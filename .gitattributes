@@ -1,0 +1,6 @@
+# Neon City is served as plain files. No Git LFS: every file stays a normal Git object
+# so any clone, CI runner or deploy gets the real bytes.
+* !filter !diff !merge text=auto
+*.js text eol=lf
+*.html text eol=lf
+*.json text eol=lf
