@@ -1,419 +1,1038 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no" />
-<title>Neon City — 3D</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Neon City — 3D Playable</title>
 <style>
-  :root{
-    --pink:#ff2d7b; --cyan:#00d4ff; --purple:#b829dd; --yellow:#ffe156; --green:#39ff14;
-    --bg:#05050d; --panel:rgba(10,10,20,.78); --border:rgba(0,212,255,.35); --text:#e8e8f0; --muted:#8888aa;
-  }
-  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
-  html,body{margin:0;height:100%;background:#000;color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow:hidden}
-  canvas{display:block}
-  #hud{position:fixed;inset:0;pointer-events:none;z-index:5}
-  .topbar{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
-  .stat{background:var(--panel);border:1px solid var(--border);padding:8px 14px;border-radius:10px;font:600 13px/1.2 "JetBrains Mono",ui-monospace,monospace;backdrop-filter:blur(8px)}
-  .stat b{color:var(--cyan)}
-  .clock{color:var(--yellow)}
-  #crosshair{position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border:1px solid rgba(0,212,255,.7);border-radius:50%;box-shadow:0 0 8px rgba(0,212,255,.6)}
-  #prompt{position:absolute;left:50%;bottom:28%;transform:translateX(-50%);background:var(--panel);border:1px solid var(--border);padding:10px 16px;border-radius:10px;font:600 14px/1.3 system-ui;display:none;backdrop-filter:blur(8px)}
-  #prompt kbd{background:#000;border:1px solid var(--cyan);color:var(--cyan);padding:2px 6px;border-radius:4px;margin:0 2px}
-  #dialog{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);width:min(720px,92vw);background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:14px 16px;backdrop-filter:blur(10px);display:none;pointer-events:auto}
-  #dialog h3{margin:0 0 6px;font:800 13px/1 "Orbitron",system-ui;letter-spacing:2px;color:var(--pink)}
-  #dialog p{margin:0 0 10px;font:400 14px/1.5 system-ui;color:var(--text)}
-  #dialog .opts{display:flex;flex-wrap:wrap;gap:8px}
-  #dialog button{background:transparent;color:var(--cyan);border:1px solid var(--cyan);padding:8px 12px;border-radius:8px;cursor:pointer;font:600 13px/1 system-ui}
-  #dialog button:hover{background:rgba(0,212,255,.12)}
-  #dialog button:focus{outline:2px solid var(--yellow);outline-offset:2px}
-  #dialog input{flex:1;min-width:200px;background:#000;color:var(--text);border:1px solid var(--border);padding:9px 11px;border-radius:8px;font:400 14px/1.3 system-ui}
-  #dialog input:focus{outline:2px solid var(--cyan)}
-  #intro{position:fixed;inset:0;background:radial-gradient(circle at 50% 40%,#1a0b2e,#000 70%);z-index:10;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:24px}
-  #intro h1{font:900 44px/1.05 "Orbitron",system-ui;letter-spacing:6px;margin:0 0 10px;background:linear-gradient(90deg,var(--cyan),var(--pink));-webkit-background-clip:text;background-clip:text;color:transparent}
-  #intro p{color:var(--muted);max-width:560px;margin:8px 0}
-  #intro button{margin-top:20px;padding:14px 28px;background:linear-gradient(90deg,var(--pink),var(--purple));border:none;color:#fff;font:800 15px "Orbitron",system-ui;letter-spacing:3px;border-radius:10px;cursor:pointer;pointer-events:auto}
-  #intro button:focus{outline:2px solid var(--yellow);outline-offset:3px}
-  #toast{position:absolute;top:70px;left:50%;transform:translateX(-50%);background:var(--panel);border:1px solid var(--border);padding:8px 14px;border-radius:10px;font:600 13px/1.2 system-ui;display:none}
-  .muted{color:var(--muted);font-size:12px}
-  a.skip{position:absolute;left:-9999px}
-  a.skip:focus{left:12px;top:12px;background:#000;color:var(--cyan);padding:6px 10px;z-index:100}
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+:root {
+  --pink: #ff2d7b; --blue: #00d4ff; --purple: #b829dd;
+  --yellow: #ffe156; --green: #39ff14; --orange: #ff6b35;
+  --bg: #0a0a12; --card: rgba(18,18,31,0.92); --surface: rgba(26,26,46,0.92);
+  --text: #e8e8f0; --muted: #8888aa; --border: rgba(255,255,255,0.08);
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
+html, body { height: 100%; overflow: hidden; font-family: 'Inter', system-ui, sans-serif; background: #000; color: var(--text); }
+canvas { display: block; }
+
+#loading {
+  position: fixed; inset: 0; background: #0a0a12; display: flex;
+  flex-direction: column; align-items: center; justify-content: center; z-index: 1000;
+  transition: opacity 0.5s;
+}
+#loading.hidden { opacity: 0; pointer-events: none; }
+#loading h1 {
+  font-family: 'Orbitron', monospace; font-size: clamp(1.5rem, 5vw, 3rem); font-weight: 900;
+  letter-spacing: 8px;
+  background: linear-gradient(135deg, var(--blue), var(--pink));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+}
+#loading p { color: var(--muted); margin-top: 1rem; font-size: 0.9rem; text-align: center; padding: 0 1rem; }
+.loader-bar { width: 200px; height: 3px; background: rgba(255,255,255,0.05); border-radius: 2px; margin-top: 1.5rem; overflow: hidden; }
+.loader-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--blue), var(--pink)); border-radius: 2px; transition: width 0.3s; }
+
+#hud {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+  background: var(--card); backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+  padding: 8px 16px; display: flex; justify-content: space-between; align-items: center;
+  pointer-events: none;
+}
+.hud-stat {
+  display: flex; align-items: center; gap: 6px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 14px; pointer-events: auto;
+}
+.hud-stat-icon { font-size: 16px; }
+.hud-stat-value { font-weight: 600; }
+.hud-stat.money .hud-stat-value { color: var(--green); }
+.hud-stat.health .hud-stat-value { color: var(--pink); }
+.hud-stat.time .hud-stat-value { color: var(--blue); }
+.hud-location {
+  font-family: 'Orbitron', monospace;
+  font-size: 11px; letter-spacing: 2px;
+  color: var(--purple);
+  text-transform: uppercase;
+}
+
+#instructions {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.85);
+  display: none; flex-direction: column; align-items: center; justify-content: center;
+  z-index: 500; text-align: center; padding: 2rem;
+}
+#instructions.visible { display: flex; }
+#instructions h2 {
+  font-family: 'Orbitron', monospace; font-size: 2rem; margin-bottom: 1rem;
+  background: linear-gradient(135deg, var(--blue), var(--pink));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+}
+#instructions p { color: var(--muted); margin: 0.5rem 0; font-size: 1rem; }
+#startBtn {
+  margin-top: 2rem; padding: 1rem 3rem;
+  font-family: 'Orbitron', monospace; font-size: 1rem; font-weight: 700;
+  background: linear-gradient(135deg, var(--blue), var(--pink));
+  color: #fff; border: none; border-radius: 4px;
+  cursor: pointer; letter-spacing: 2px;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+#startBtn:hover { transform: scale(1.05); box-shadow: 0 0 30px rgba(0,212,255,0.5); }
+#startBtn:focus { outline: 2px solid var(--blue); outline-offset: 4px; }
+
+#reputation {
+  position: fixed; top: 60px; right: 16px; z-index: 100;
+  background: var(--card); backdrop-filter: blur(12px);
+  border: 1px solid var(--border); border-radius: 8px;
+  padding: 12px; width: 200px; pointer-events: none;
+}
+.rep-bar { margin: 6px 0; }
+.rep-label {
+  font-size: 10px; letter-spacing: 1px; color: var(--muted);
+  text-transform: uppercase; margin-bottom: 2px;
+}
+.rep-track { height: 4px; background: rgba(255,255,255,0.05); border-radius: 2px; overflow: hidden; }
+.rep-fill { height: 100%; border-radius: 2px; transition: width 0.5s; }
+
+#actions {
+  position: fixed; right: 16px; top: 240px; z-index: 100;
+  background: var(--card); backdrop-filter: blur(12px);
+  border: 1px solid var(--border); border-radius: 8px;
+  padding: 12px; width: 200px; pointer-events: none;
+}
+.action-btn {
+  display: block; width: 100%; padding: 10px 12px; margin: 4px 0;
+  background: rgba(255,255,255,0.03); border: 1px solid var(--border);
+  border-radius: 6px; color: var(--text); font-size: 13px;
+  cursor: pointer; text-align: left; transition: all 0.2s;
+  pointer-events: auto;
+}
+.action-btn:hover { background: rgba(0,212,255,0.1); border-color: var(--blue); }
+.action-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+#dialogue {
+  position: fixed; bottom: 100px; left: 50%; transform: translateX(-50%);
+  z-index: 200; background: var(--card); backdrop-filter: blur(16px);
+  border: 1px solid var(--border); border-radius: 12px;
+  padding: 24px; max-width: 600px; width: 90%;
+  display: none; pointer-events: auto;
+}
+#dialogue.visible { display: block; }
+#dialogue-speaker {
+  font-family: 'Orbitron', monospace; font-size: 14px;
+  color: var(--pink); margin-bottom: 8px; letter-spacing: 1px;
+}
+#dialogue-text { font-size: 15px; line-height: 1.6; margin-bottom: 16px; }
+#dialogue-choices { display: flex; flex-direction: column; gap: 8px; }
+.choice-btn {
+  padding: 12px 16px; background: rgba(255,255,255,0.03);
+  border: 1px solid var(--border); border-radius: 8px;
+  color: var(--text); font-size: 14px; cursor: pointer;
+  text-align: left; transition: all 0.2s;
+}
+.choice-btn:hover { background: rgba(0,212,255,0.1); border-color: var(--blue); transform: translateX(4px); }
+
+#narrative {
+  position: fixed; left: 16px; top: 60px; bottom: 16px;
+  width: 320px; z-index: 100;
+  background: var(--card); backdrop-filter: blur(12px);
+  border: 1px solid var(--border); border-radius: 8px;
+  padding: 16px; overflow-y: auto; pointer-events: none;
+}
+.narrative-entry {
+  margin-bottom: 12px; padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px; line-height: 1.5;
+}
+.narrative-entry:last-child { border-bottom: none; }
+.narrative-entry.event { color: var(--blue); }
+.narrative-entry.danger { color: var(--pink); }
+.narrative-entry.success { color: var(--green); }
+
+#minimap {
+  position: fixed; bottom: 16px; right: 16px; z-index: 100;
+  width: 180px; height: 180px;
+  background: var(--card); backdrop-filter: blur(12px);
+  border: 1px solid var(--border); border-radius: 8px;
+  pointer-events: none;
+}
+
+#crosshair {
+  position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  width: 20px; height: 20px; z-index: 150;
+  pointer-events: none; display: none;
+}
+#crosshair::before, #crosshair::after {
+  content: ''; position: absolute; background: rgba(255,255,255,0.5);
+}
+#crosshair::before { width: 2px; height: 20px; left: 9px; top: 0; }
+#crosshair::after { width: 20px; height: 2px; top: 9px; left: 0; }
+
+#interact-prompt {
+  position: fixed; top: 50%; left: 50%; transform: translate(-50%, 20px);
+  z-index: 150; background: var(--card); backdrop-filter: blur(12px);
+  border: 1px solid var(--blue); border-radius: 6px;
+  padding: 8px 16px; font-size: 13px; color: var(--blue);
+  display: none; pointer-events: none;
+}
+#interact-prompt.visible { display: block; }
+
+@media (max-width: 768px) {
+  #narrative { width: 260px; left: 8px; top: 50px; bottom: 8px; padding: 12px; }
+  #actions { width: 160px; right: 8px; top: 200px; }
+  #reputation { width: 160px; right: 8px; top: 50px; }
+  #dialogue { width: 95%; padding: 16px; bottom: 80px; }
+  #minimap { width: 140px; height: 140px; }
+  .hud-stat { font-size: 12px; }
+  .hud-location { font-size: 10px; }
+}
 </style>
 </head>
 <body>
-<a class="skip" href="#startBtn">Skip to start</a>
-<div id="hud" aria-hidden="true">
-  <div class="topbar">
-    <div class="stat">💰 <b id="money">500</b></div>
-    <div class="stat">❤️ <b id="hp">100</b></div>
-    <div class="stat">⭐ Rep <b id="rep">0</b></div>
-    <div class="stat">📍 <b id="district">Docks</b></div>
-    <div class="stat clock" id="clock">🕒 22:00</div>
-  </div>
-  <div id="crosshair"></div>
-  <div id="prompt">Press <kbd>E</kbd> to talk</div>
-  <div id="toast"></div>
-  <div id="dialog" role="dialog" aria-modal="true" aria-labelledby="dlgName">
-    <h3 id="dlgName">NPC</h3>
-    <p id="dlgText"></p>
-    <div class="opts" id="dlgOpts"></div>
-  </div>
+
+<div id="loading">
+  <h1>NEON CITY</h1>
+  <p id="load-text">Initializing...</p>
+  <div class="loader-bar"><div class="loader-fill" id="loader-fill"></div></div>
 </div>
-<div id="intro" role="dialog" aria-modal="true" aria-labelledby="introTitle">
-  <h1 id="introTitle">NEON CITY</h1>
-  <p>A cyberpunk sandbox. Walk the rain-soaked streets. Talk to anyone. Become whoever you want.</p>
-  <p class="muted">WASD — move · Mouse — look · E — interact · Shift — sprint · Space — jump · Esc — close</p>
+
+<div id="instructions">
+  <h2>NEON CITY</h2>
+  <p><strong>Controls:</strong></p>
+  <p>WASD — Move | Mouse — Look</p>
+  <p>E — Interact with NPCs | ESC — Release mouse</p>
+  <p>Walk near glowing rings to find characters</p>
   <button id="startBtn">ENTER THE CITY</button>
 </div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
-<script>
-(function(){
-  "use strict";
-  var scene, camera, renderer, clock, world;
-  var keys = {}, velocity = new THREE.Vector3(), onGround = true;
-  var yaw = 0, pitch = 0, pointerLocked = false;
-  var npcs = [], colliders = [], raycaster;
-  var state = { money:500, hp:100, rep:0, district:"Docks", hour:22 };
-  var activeNPC = null, started = false;
 
-  var NPC_DATA = [
-    { id:"rex", name:"Rex 'Patch' Malone", color:0xff6b35, pos:[-18,0,-8], district:"Docks",
-      greet:"Easy, friend. The docks ain't safe after dark. You look like someone who can handle themselves.",
-      opts:[
-        {t:"Need work?", a:function(){ say("Patch: There's a crate at Pier 7. Bring it to me, no questions. $300."); state.rep += 2; close(); }},
-        {t:"Who runs this place?", a:function(){ say("Patch: The Volkovs run the Harbor. Up in Neon Strip? That's Zara Chen's territory. Don't cross either."); close(); }},
-        {t:"Goodbye", a:close}
-      ]},
-    { id:"zara", name:"Zara Chen", color:0xff2d7b, pos:[22,0,14], district:"Neon Strip",
-      greet:"You've got that hungry look. I like hungry people. They're useful.",
-      opts:[
-        {t:"Business opportunity?", a:function(){ say("Zara: I need a courier. Discreet. $500, and my goodwill — that's worth more."); state.money += 200; state.rep += 5; hud(); close(); }},
-        {t:"Tell me about yourself", a:function(){ say("Zara: I built this district from nothing. Every neon sign, every club. The city rewards the bold."); close(); }},
-        {t:"Goodbye", a:close}
-      ]},
-    { id:"mira", name:"Dr. Mira Patel", color:0x00d4ff, pos:[8,0,-22], district:"Old Town",
-      greet:"Careful around here. The clinic sees three stabbings a night. You don't look like trouble, though.",
-      opts:[
-        {t:"You're a doctor?", a:function(){ say("Mira: Free clinic. The city abandoned these people. I didn't. If you ever need patching up, come find me."); state.hp = Math.min(100, state.hp + 20); hud(); close(); }},
-        {t:"What's wrong with this city?", a:function(){ say("Mira: Greed. Power. The corps treat people like fuel. Someone has to push back."); state.rep += 3; close(); }},
-        {t:"Goodbye", a:close}
-      ]},
-    { id:"kai", name:"Kai Volkov", color:0xb829dd, pos:[-24,0,20], district:"Harbor",
-      greet:"You're new. I don't like new. But I respect bold. Speak.",
-      opts:[
-        {t:"I want in.", a:function(){ say("Kai: Bring me $1000 and a reputation. Then we'll talk business. Don't waste my time."); close(); }},
-        {t:"Just passing through", a:function(){ say("Kai: Smart. Keep walking."); close(); }},
-        {t:"Goodbye", a:close}
-      ]},
-    { id:"nova", name:"Nova", color:0x39ff14, pos:[0,0,30], district:"Midtown",
-      greet:"Hey! You look interesting. I'm Nova. I know everybody's secrets. Want to hear some?",
-      opts:[
-        {t:"Tell me gossip", a:function(){ say("Nova: Zara Chen's looking for couriers. Rex Patch is moving product tonight. Kai Volkov doesn't trust you yet. That's all free — next one costs."); state.rep += 1; close(); }},
-        {t:"Buy you a drink?", a:function(){ if(state.money >= 50){ state.money -= 50; say("Nova: Oh I like you! Here — Zara's courier drop is at the blue warehouse. Don't say I never gave you anything."); state.rep += 4; } else { say("Nova: ...You're broke. Cute. Come back when you've got coin."); } hud(); close(); }},
-        {t:"Goodbye", a:close}
+<div id="hud">
+  <div style="display:flex;gap:16px;align-items:center;">
+    <div class="hud-stat money"><span class="hud-stat-icon">💰</span><span class="hud-stat-value" id="money">$500</span></div>
+    <div class="hud-stat health"><span class="hud-stat-icon">❤️</span><span class="hud-stat-value" id="health">100</span></div>
+    <div class="hud-stat time"><span class="hud-stat-icon">🕐</span><span class="hud-stat-value" id="time">Day 1 — 08:00</span></div>
+  </div>
+  <div class="hud-location" id="location">Old Town</div>
+</div>
+
+<div id="reputation">
+  <div class="rep-bar"><div class="rep-label">Trust <span id="rep-trust-val">0</span></div><div class="rep-track"><div class="rep-fill" id="rep-trust" style="width:0%;background:var(--blue);"></div></div></div>
+  <div class="rep-bar"><div class="rep-label">Prestige <span id="rep-prestige-val">0</span></div><div class="rep-track"><div class="rep-fill" id="rep-prestige" style="width:0%;background:var(--purple);"></div></div></div>
+  <div class="rep-bar"><div class="rep-label">Notoriety <span id="rep-notoriety-val">0</span></div><div class="rep-track"><div class="rep-fill" id="rep-notoriety" style="width:0%;background:var(--pink);"></div></div></div>
+  <div class="rep-bar"><div class="rep-label">Influence <span id="rep-influence-val">0</span></div><div class="rep-track"><div class="rep-fill" id="rep-influence" style="width:0%;background:var(--yellow);"></div></div></div>
+  <div class="rep-bar"><div class="rep-label">Community <span id="rep-community-val">0</span></div><div class="rep-track"><div class="rep-fill" id="rep-community" style="width:0%;background:var(--green);"></div></div></div>
+</div>
+
+<div id="actions">
+  <button class="action-btn" onclick="doAction('work')">💼 Work</button>
+  <button class="action-btn" onclick="doAction('gamble')">🎰 Gamble</button>
+  <button class="action-btn" onclick="doAction('hustle')">🏃 Hustle</button>
+  <button class="action-btn" onclick="doAction('scavenge')">🔍 Scavenge</button>
+</div>
+
+<div id="narrative"></div>
+<div id="minimap"></div>
+<div id="crosshair"></div>
+<div id="interact-prompt">Press E to talk</div>
+
+<div id="dialogue">
+  <div id="dialogue-speaker"></div>
+  <div id="dialogue-text"></div>
+  <div id="dialogue-choices"></div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three.module.js",
+    "three/addons/": "./vendor/addons/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+
+// ===== GAME STATE =====
+const gameState = {
+  money: 500,
+  health: 100,
+  day: 1,
+  hour: 8,
+  minute: 0,
+  location: 'Old Town',
+  reputation: { trust: 0, prestige: 0, notoriety: 0, influence: 0, community: 0 }
+};
+
+// ===== NPC DATA =====
+const npcData = {
+  'Mara Chen': {
+    name: 'Mara Chen',
+    personality: 'ambitious nightclub owner, power broker, strategic and ruthless',
+    location: 'Neon Strip',
+    color: 0xff2d7b,
+    dialogue: [
+      { text: "Welcome to my club, darling. You look like someone with... potential. What do you want?", choices: [
+        { text: "I'm looking for work.", rep: { trust: 5 }, money: 0, response: "I might have something for you. Come back later." },
+        { text: "Just checking the place out.", rep: {}, money: 0, response: "Enjoy the show. But remember — everything has a price here." },
+        { text: "I heard you know things.", rep: { influence: 5 }, money: 0, response: "Information is currency. What are you offering?" }
       ]}
-  ];
-
-  function init(){
-    scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x05050d);
-    scene.fog = new THREE.Fog(0x05050d, 30, 140);
-
-    camera = new THREE.PerspectiveCamera(75, innerWidth/innerHeight, 0.1, 500);
-    camera.position.set(0, 1.7, 0);
-
-    renderer = new THREE.WebGLRenderer({ antialias:true, powerPreference:"high-performance" });
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-    renderer.setSize(innerWidth, innerHeight);
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    document.body.appendChild(renderer.domElement);
-
-    clock = new THREE.Clock();
-    world = new THREE.Group();
-    scene.add(world);
-
-    // lights
-    scene.add(new THREE.AmbientLight(0x334466, 0.4));
-    var moon = new THREE.DirectionalLight(0x88aaff, 0.3);
-    moon.position.set(50, 80, 30); scene.add(moon);
-
-    buildCity();
-    spawnNPCs();
-
-    raycaster = new THREE.Raycaster();
-    raycaster.far = 4;
-
-    addEventListener("resize", onResize);
-    addEventListener("keydown", onKeyDown);
-    addEventListener("keyup", onKeyUp);
-    addEventListener("mousemove", onMouseMove);
-    addEventListener("click", onClick);
-    document.addEventListener("pointerlockchange", onPLChange);
-
-    document.getElementById("startBtn").onclick = start;
-    hud();
+    ]
+  },
+  'Dex Holloway': {
+    name: 'Dex Holloway',
+    personality: 'smooth-talking fixer and information broker, cunning and opportunistic',
+    location: 'Eastside',
+    color: 0xffe156,
+    dialogue: [
+      { text: "Well, well. Fresh face in the neighborhood. You need something... discrete?", choices: [
+        { text: "I need a job, any job.", rep: { notoriety: 5 }, money: 50, response: "I might know someone. Here's a little something to get you started." },
+        { text: "What's the word on the street?", rep: { trust: 3 }, money: 0, response: "Word is, you're either a player or a pawn. Which are you?" },
+        { text: "I'll find my own way.", rep: {}, money: 0, response: "Suit yourself. But remember — I'm the one who makes things happen around here." }
+      ]}
+    ]
+  },
+  'Victor Sato': {
+    name: 'Victor Sato',
+    personality: 'corporate executive, cold and calculating but principled, mentor figure',
+    location: 'Downtown Core',
+    color: 0x00d4ff,
+    dialogue: [
+      { text: "You're not from around here. I can tell. What brings you to the corporate district?", choices: [
+        { text: "I'm looking for legitimate work.", rep: { prestige: 5, trust: 3 }, money: 100, response: "Good. Legitimate work builds character. Here's your first payment." },
+        { text: "Just exploring.", rep: {}, money: 0, response: "This district isn't for tourists. Be careful where you wander." },
+        { text: "I want to be like you.", rep: { prestige: 3 }, money: 0, response: "Ambition is admirable. But it must be tempered with discipline." }
+      ]}
+    ]
+  },
+  'Luna Reyes': {
+    name: 'Luna Reyes',
+    personality: 'street artist and community leader, creative and rebellious, warm spirit',
+    location: 'Old Town',
+    color: 0xb829dd,
+    dialogue: [
+      { text: "Hey there, newcomer! Welcome to the neighborhood. You like art?", choices: [
+        { text: "I love it! What are you working on?", rep: { community: 5 }, money: 0, response: "A mural about hope. This place needs more of that. Stick around, maybe you'll inspire me." },
+        { text: "I need to make some cash.", rep: { trust: 3 }, money: 25, response: "I know a few people who could use help. Here's something to start." },
+        { text: "This place needs work.", rep: { community: 3 }, money: 0, response: "That's what I keep saying! We're trying to change things from the ground up." }
+      ]}
+    ]
+  },
+  'Patch': {
+    name: 'Patch',
+    personality: 'gruff mechanic with a heart of gold, indebted to the wrong people, honest',
+    location: 'The Harbor',
+    color: 0xff6b35,
+    dialogue: [
+      { text: "What do you want? I'm busy fixing this engine.", choices: [
+        { text: "I'm looking for work.", rep: { trust: 5 }, money: 75, response: "I could use an extra pair of hands. Here's your cut." },
+        { text: "Nice ride. What is it?", rep: {}, money: 0, response: "She's a beauty. My pride and joy. Don't touch her." },
+        { text: "I heard you're in trouble.", rep: { notoriety: 3, trust: 2 }, money: 0, response: "Who's asking? Mind your own business, kid." }
+      ]}
+    ]
   }
+};
 
-  function buildCity(){
-    // ground
-    var ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(400, 400),
-      new THREE.MeshStandardMaterial({ color:0x0a0a14, roughness:0.6, metalness:0.4 })
-    );
-    ground.rotation.x = -Math.PI/2;
-    world.add(ground);
+// ===== DISTRICTS =====
+const districts = {
+  'Old Town': { danger: 1, theme: 'Residential, community', color: 0x4a4a6a, npcs: ['Luna Reyes'] },
+  'Neon Strip': { danger: 2, theme: 'Entertainment, nightlife', color: 0xff2d7b, npcs: ['Mara Chen'] },
+  'The Harbor': { danger: 2, theme: 'Industrial, docks', color: 0x3a5a7a, npcs: ['Patch'] },
+  'Downtown Core': { danger: 1, theme: 'Corporate, finance', color: 0x00d4ff, npcs: ['Victor Sato'] },
+  'The Heights': { danger: 1, theme: 'Elite, mansions', color: 0xb829dd, npcs: [] },
+  'Eastside': { danger: 3, theme: 'Working-class, markets', color: 0xffe156, npcs: ['Dex Holloway'] },
+  'The Void': { danger: 4, theme: 'Abandoned, black market', color: 0x2a0a2a, npcs: [] }
+};
 
-    // streets (reflective wet asphalt)
-    var streetMat = new THREE.MeshStandardMaterial({ color:0x111118, roughness:0.25, metalness:0.7 });
-    for(var i=-3;i<=3;i++){
-      var s = new THREE.Mesh(new THREE.PlaneGeometry(8, 400), streetMat);
-      s.rotation.x = -Math.PI/2; s.position.set(i*30, 0.01, 0); world.add(s);
-      var s2 = new THREE.Mesh(new THREE.PlaneGeometry(400, 8), streetMat);
-      s2.rotation.x = -Math.PI/2; s2.position.set(0, 0.01, i*30); world.add(s2);
-    }
+// ===== THREE.JS SETUP =====
+let scene, camera, renderer, controls;
+let npcs = [];
+let nearbyNPC = null;
+let dialogueOpen = false;
+let geminiSession = null;
+const moveState = { forward: false, backward: false, left: false, right: false, shift: false };
 
-    // buildings
-    var rng = mulberry32(42);
-    var neonColors = [0xff2d7b, 0x00d4ff, 0xb829dd, 0xffe156, 0x39ff14, 0xff6b35];
-    for(var gx=-4; gx<=4; gx++){
-      for(var gz=-4; gz<=4; gz++){
-        if(Math.abs(gx)<=0 && Math.abs(gz)<=0) continue; // plaza
-        var cx = gx*30 + (rng()-0.5)*8;
-        var cz = gz*30 + (rng()-0.5)*8;
-        var h = 8 + rng()*30;
-        var w = 8 + rng()*8;
-        var d = 8 + rng()*8;
-        var bld = new THREE.Mesh(
-          new THREE.BoxGeometry(w, h, d),
-          new THREE.MeshStandardMaterial({ color:0x1a1a2e, roughness:0.7, metalness:0.3 })
-        );
-        bld.position.set(cx, h/2, cz);
-        world.add(bld);
-        colliders.push(bld);
-
-        // windows (emissive)
-        var winMat = new THREE.MeshBasicMaterial({ color:neonColors[(rng()*neonColors.length)|0] });
-        var rows = Math.floor(h/3), cols = Math.floor(w/2);
-        for(var r=1;r<rows;r++){
-          for(var c=0;c<cols;c++){
-            if(rng() < 0.5) continue;
-            var wn = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.2), winMat);
-            wn.position.set(cx - w/2 + 1 + c*2, r*3, cz + d/2 + 0.01);
-            world.add(wn);
-          }
-        }
-
-        // neon sign on ~30% of buildings
-        if(rng() < 0.3){
-          var nc = neonColors[(rng()*neonColors.length)|0];
-          var sign = new THREE.Mesh(
-            new THREE.BoxGeometry(w*0.7, 1.2, 0.2),
-            new THREE.MeshBasicMaterial({ color:nc })
-          );
-          sign.position.set(cx, h*0.7, cz + d/2 + 0.2);
-          world.add(sign);
-          var pl = new THREE.PointLight(nc, 2.5, 18);
-          pl.position.set(cx, h*0.7 - 0.5, cz + d/2 + 1.5);
-          world.add(pl);
-        }
-      }
-    }
-
-    // plaza lamp posts
-    for(var i=0;i<8;i++){
-      var a = i/8 * Math.PI*2;
-      var lx = Math.cos(a)*10, lz = Math.sin(a)*10;
-      var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.1,4), new THREE.MeshStandardMaterial({color:0x222233}));
-      pole.position.set(lx, 2, lz); world.add(pole);
-      var lamp = new THREE.PointLight(0xffe156, 1.5, 12);
-      lamp.position.set(lx, 4, lz); world.add(lamp);
-    }
-  }
-
-  function spawnNPCs(){
-    NPC_DATA.forEach(function(n){
-      var body = new THREE.Mesh(
-        new THREE.CapsuleGeometry(0.35, 1.1, 4, 8),
-        new THREE.MeshStandardMaterial({ color:n.color, emissive:n.color, emissiveIntensity:0.25 })
-      );
-      body.position.set(n.pos[0], 1.1, n.pos[2]);
-      body.userData = { npc:n };
-      world.add(body);
-
-      // name tag (billboard sprite)
-      var canvas = document.createElement("canvas");
-      canvas.width = 512; canvas.height = 128;
-      var ctx = canvas.getContext("2d");
-      ctx.fillStyle = "rgba(0,0,0,0.6)";
-      ctx.fillRect(0,0,512,128);
-      ctx.strokeStyle = "#" + n.color.toString(16).padStart(6,"0");
-      ctx.lineWidth = 4; ctx.strokeRect(2,2,508,124);
-      ctx.fillStyle = "#fff"; ctx.font = "bold 48px system-ui";
-      ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText(n.name, 256, 64);
-      var tex = new THREE.CanvasTexture(canvas);
-      var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map:tex, depthTest:false }));
-      sp.position.set(0, 1.4, 0); sp.scale.set(2.5, 0.625, 1);
-      body.add(sp);
-
-      npcs.push(body);
-    });
-  }
-
-  function mulberry32(a){ return function(){ var t=a+=0x6D2B79F5; t=Math.imul(t^t>>>15,t|1); t^=t+Math.imul(t^t>>>7,t|61); return ((t^t>>>14)>>>0)/4294967296; }; }
-
-  function start(){
-    document.getElementById("intro").style.display = "none";
-    started = true;
-    renderer.domElement.requestPointerLock();
-    animate();
-  }
-
-  function onResize(){
-    camera.aspect = innerWidth/innerHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(innerWidth, innerHeight);
-  }
-  function onKeyDown(e){ keys[e.code] = true;
-    if(e.code === "KeyE") tryInteract();
-    if(e.code === "Escape") close();
-  }
-  function onKeyUp(e){ keys[e.code] = false; }
-  function onMouseMove(e){
-    if(!pointerLocked || !started) return;
-    yaw -= e.movementX * 0.002;
-    pitch -= e.movementY * 0.002;
-    pitch = Math.max(-1.4, Math.min(1.4, pitch));
-  }
-  function onClick(){ if(started && !pointerLocked) renderer.domElement.requestPointerLock(); }
-  function onPLChange(){ pointerLocked = document.pointerLockElement === renderer.domElement; }
-
-  function tryInteract(){
-    if(activeNPC){ /* already open, ignore */ return; }
-    raycaster.setFromCamera({x:0,y:0}, camera);
-    var hits = raycaster.intersectObjects(npcs, false);
-    if(hits.length){
-      openNPC(hits[0].object.userData.npc);
-    }
-  }
-
-  function openNPC(n){
-    activeNPC = n;
-    document.getElementById("dlgName").textContent = n.name;
-    document.getElementById("dlgText").textContent = n.greet;
-    var opts = document.getElementById("dlgOpts");
-    opts.innerHTML = "";
-    n.opts.forEach(function(o){
-      var b = document.createElement("button");
-      b.textContent = o.t;
-      b.onclick = function(){ o.a(); };
-      opts.appendChild(b);
-    });
-    document.getElementById("dialog").style.display = "block";
-  }
-  function say(text){ document.getElementById("dlgText").textContent = text; }
-  function close(){
-    activeNPC = null;
-    document.getElementById("dialog").style.display = "none";
-  }
-
-  function hud(){
-    document.getElementById("money").textContent = state.money;
-    document.getElementById("hp").textContent = state.hp;
-    document.getElementById("rep").textContent = state.rep;
-    document.getElementById("district").textContent = state.district;
-    document.getElementById("clock").textContent = "🕒 " + String(state.hour).padStart(2,"0") + ":00";
-  }
-  function toast(t){
-    var el = document.getElementById("toast");
-    el.textContent = t; el.style.display = "block";
-    clearTimeout(el._t); el._t = setTimeout(function(){ el.style.display="none"; }, 2200);
-  }
-
-  function updateDistrict(x, z){
-    var d = "Outskirts";
-    if(Math.abs(x)<14 && Math.abs(z)<14) d = "Plaza";
-    else if(x < -12 && z > 10) d = "Harbor";
-    else if(x < -10 && z < 0) d = "Docks";
-    else if(x > 10 && z > 0) d = "Neon Strip";
-    else if(x > 0 && z < -10) d = "Old Town";
-    else if(Math.abs(x) < 20 && Math.abs(z) < 20) d = "Midtown";
-    if(d !== state.district){ state.district = d; toast("Entered " + d); hud(); }
-  }
-
-  function collide(pos){
-    for(var i=0;i<colliders.length;i++){
-      var b = colliders[i];
-      var g = b.geometry.parameters;
-      var hx = g.width/2 + 0.4, hz = g.depth/2 + 0.4;
-      if(pos.x > b.position.x - hx && pos.x < b.position.x + hx &&
-         pos.z > b.position.z - hz && pos.z < b.position.z + hz){
-        return true;
-      }
-    }
+// ===== GEMINI NANO AI (with timeout) =====
+async function initGeminiNano() {
+  updateLoadText('Checking for AI capabilities...');
+  
+  // Timeout after 5 seconds — never block the app
+  const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 5000));
+  
+  try {
+    const result = await Promise.race([doInitGeminiNano(), timeout]);
+    return result;
+  } catch (e) {
+    console.log('Gemini Nano init timed out or failed:', e.message);
+    updateLoadText('Using scripted dialogue (AI not available)');
     return false;
   }
+}
 
-  function animate(){
-    requestAnimationFrame(animate);
-    var dt = Math.min(clock.getDelta(), 0.1);
+async function doInitGeminiNano() {
+  if ('ai' in window && 'languageModel' in window.ai) {
+    try {
+      updateLoadText('Initializing Gemini Nano...');
+      const available = await window.ai.languageModel.capabilities();
+      if (available.available === 'readily') {
+        geminiSession = await window.ai.languageModel.create({
+          systemPrompt: "You are an NPC in Neon City, a cyberpunk game. Respond in character, keeping responses under 50 words. Be immersive and reactive to player choices."
+        });
+        updateLoadText('AI ready!');
+        console.log('Gemini Nano initialized');
+        return true;
+      }
+    } catch (e) {
+      console.log('Gemini Nano not available, using fallback:', e);
+    }
+  }
+  
+  updateLoadText('Using scripted dialogue (AI not available)');
+  return false;
+}
 
-    // camera rotation
-    camera.rotation.order = "YXZ";
-    camera.rotation.y = yaw;
-    camera.rotation.x = pitch;
+async function generateAIResponse(npcName, context) {
+  if (!geminiSession) return null;
+  
+  try {
+    const npc = npcData[npcName];
+    const prompt = `You are ${npc.name}, ${npc.personality}. The player just interacted with you. Respond naturally in 1-2 sentences.`;
+    const response = await Promise.race([
+      geminiSession.prompt(prompt),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 10000))
+    ]);
+    return response;
+  } catch (e) {
+    console.log('AI generation failed:', e);
+    return null;
+  }
+}
 
-    // movement
-    var speed = (keys["ShiftLeft"]||keys["ShiftRight"]) ? 9 : 4.5;
-    var forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
-    var right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
-    var move = new THREE.Vector3();
-    if(keys["KeyW"]) move.add(forward);
-    if(keys["KeyS"]) move.sub(forward);
-    if(keys["KeyD"]) move.add(right);
-    if(keys["KeyA"]) move.sub(right);
-    if(move.lengthSq() > 0){
-      move.normalize().multiplyScalar(speed * dt);
-      var nx = camera.position.clone(); nx.x += move.x;
-      var nz = camera.position.clone(); nz.z += move.z;
-      if(!collide(nx)) camera.position.x = nx.x;
-      if(!collide(nz)) camera.position.z = nz.z;
+// ===== SCENE SETUP =====
+function updateLoadText(text) {
+  document.getElementById('load-text').textContent = text;
+}
+
+function updateLoader(percent) {
+  document.getElementById('loader-fill').style.width = percent + '%';
+}
+
+function initScene() {
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0a0a12);
+  scene.fog = new THREE.Fog(0x0a0a12, 50, 300);
+
+  camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+  camera.position.set(-40, 2, 40);
+
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  document.body.appendChild(renderer.domElement);
+
+  controls = new PointerLockControls(camera, renderer.domElement);
+
+  // Lighting
+  const ambientLight = new THREE.AmbientLight(0x404060, 0.5);
+  scene.add(ambientLight);
+
+  const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+  dirLight.position.set(50, 100, 50);
+  dirLight.castShadow = true;
+  dirLight.shadow.mapSize.set(2048, 2048);
+  dirLight.shadow.camera.near = 0.5;
+  dirLight.shadow.camera.far = 500;
+  dirLight.shadow.camera.left = -100;
+  dirLight.shadow.camera.right = 100;
+  dirLight.shadow.camera.top = 100;
+  dirLight.shadow.camera.bottom = -100;
+  scene.add(dirLight);
+
+  // Neon point lights
+  const neonColors = [0xff2d7b, 0x00d4ff, 0xb829dd, 0x39ff14];
+  for (let i = 0; i < 8; i++) {
+    const light = new THREE.PointLight(neonColors[i % 4], 2, 30);
+    light.position.set(Math.cos(i * Math.PI / 4) * 40, 5, Math.sin(i * Math.PI / 4) * 40);
+    scene.add(light);
+  }
+}
+
+function loadAssets() {
+  updateLoadText('Building the city...');
+  updateLoader(10);
+
+  // Ground
+  const groundGeo = new THREE.PlaneGeometry(500, 500);
+  const groundMat = new THREE.MeshStandardMaterial({ color: 0x1a1a2e, roughness: 0.9 });
+  const ground = new THREE.Mesh(groundGeo, groundMat);
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  scene.add(ground);
+  updateLoader(20);
+
+  // Grid helper
+  const grid = new THREE.GridHelper(500, 50, 0x333355, 0x222244);
+  grid.position.y = 0.01;
+  scene.add(grid);
+
+  // Build districts
+  buildDistricts();
+  updateLoader(60);
+
+  // Create NPCs
+  createNPCs();
+  updateLoader(90);
+
+  // Skybox (simple gradient)
+  const skyGeo = new THREE.SphereGeometry(400, 32, 32);
+  const skyMat = new THREE.ShaderMaterial({
+    uniforms: {
+      topColor: { value: new THREE.Color(0x0a0a12) },
+      bottomColor: { value: new THREE.Color(0x1a0a2a) }
+    },
+    vertexShader: `
+      varying vec3 vWorldPosition;
+      void main() {
+        vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+        vWorldPosition = worldPosition.xyz;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 topColor;
+      uniform vec3 bottomColor;
+      varying vec3 vWorldPosition;
+      void main() {
+        float h = normalize(vWorldPosition).y;
+        gl_FragColor = vec4(mix(bottomColor, topColor, max(h, 0.0)), 1.0);
+      }
+    `,
+    side: THREE.BackSide
+  });
+  const sky = new THREE.Mesh(skyGeo, skyMat);
+  scene.add(sky);
+
+  updateLoader(100);
+  updateLoadText('Ready!');
+}
+
+function buildDistricts() {
+  const districtPositions = {
+    'Old Town': { x: -40, z: 40 },
+    'Neon Strip': { x: 40, z: 40 },
+    'The Harbor': { x: -60, z: -20 },
+    'Downtown Core': { x: 0, z: 0 },
+    'The Heights': { x: 60, z: 60 },
+    'Eastside': { x: 60, z: -40 },
+    'The Void': { x: -60, z: -60 }
+  };
+
+  for (const [name, data] of Object.entries(districts)) {
+    const pos = districtPositions[name];
+    
+    // District platform
+    const platformGeo = new THREE.BoxGeometry(30, 0.5, 30);
+    const platformMat = new THREE.MeshStandardMaterial({ color: data.color, emissive: data.color, emissiveIntensity: 0.1 });
+    const platform = new THREE.Mesh(platformGeo, platformMat);
+    platform.position.set(pos.x, 0.25, pos.z);
+    platform.receiveShadow = true;
+    scene.add(platform);
+
+    // Buildings
+    for (let i = 0; i < 5; i++) {
+      const height = 5 + Math.random() * 15;
+      const buildingGeo = new THREE.BoxGeometry(3 + Math.random() * 3, height, 3 + Math.random() * 3);
+      const buildingMat = new THREE.MeshStandardMaterial({ 
+        color: 0x2a2a4a, 
+        emissive: data.color, 
+        emissiveIntensity: 0.05 
+      });
+      const building = new THREE.Mesh(buildingGeo, buildingMat);
+      building.position.set(
+        pos.x + (Math.random() - 0.5) * 20,
+        height / 2,
+        pos.z + (Math.random() - 0.5) * 20
+      );
+      building.castShadow = true;
+      building.receiveShadow = true;
+      scene.add(building);
+
+      // Neon accent on building
+      const accentGeo = new THREE.BoxGeometry(3.2, 0.3, 3.2);
+      const accentMat = new THREE.MeshStandardMaterial({ 
+        color: data.color, 
+        emissive: data.color, 
+        emissiveIntensity: 0.8 
+      });
+      const accent = new THREE.Mesh(accentGeo, accentMat);
+      accent.position.copy(building.position);
+      accent.position.y = height * 0.7;
+      scene.add(accent);
     }
 
-    // jump/gravity
-    if(keys["Space"] && onGround){ velocity.y = 6; onGround = false; }
-    velocity.y -= 18 * dt;
-    camera.position.y += velocity.y * dt;
-    if(camera.position.y <= 1.7){ camera.position.y = 1.7; velocity.y = 0; onGround = true; }
+    // District sign
+    const signGeo = new THREE.PlaneGeometry(8, 1.5);
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 48;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#1a1a2e';
+    ctx.fillRect(0, 0, 256, 48);
+    ctx.fillStyle = '#' + data.color.toString(16).padStart(6, '0');
+    ctx.font = 'bold 24px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(name.toUpperCase(), 128, 32);
+    const texture = new THREE.CanvasTexture(canvas);
+    const signMat = new THREE.MeshBasicMaterial({ map: texture, transparent: true });
+    const sign = new THREE.Mesh(signGeo, signMat);
+    sign.position.set(pos.x, 8, pos.z + 15);
+    scene.add(sign);
+  }
+}
 
-    // time
-    state.hour += dt * 0.5;
-    if(state.hour >= 24){ state.hour -= 24; }
+function createNPCs() {
+  const npcPositions = {
+    'Mara Chen': { x: 42, z: 42 },
+    'Dex Holloway': { x: 62, z: -38 },
+    'Victor Sato': { x: 2, z: 2 },
+    'Luna Reyes': { x: -38, z: 42 },
+    'Patch': { x: -58, z: -18 }
+  };
 
-    // district
-    updateDistrict(camera.position.x, camera.position.z);
-
-    // prompt visibility
-    raycaster.setFromCamera({x:0,y:0}, camera);
-    var hits = raycaster.intersectObjects(npcs, false);
-    document.getElementById("prompt").style.display = (hits.length && !activeNPC) ? "block" : "none";
-
-    // NPC idle animation
-    var t = clock.elapsedTime;
-    npcs.forEach(function(n, i){
-      n.position.y = 1.1 + Math.sin(t*2 + i)*0.05;
-      n.rotation.y = Math.sin(t*0.5 + i)*0.3;
+  for (const [name, data] of Object.entries(npcData)) {
+    const pos = npcPositions[name];
+    
+    // NPC body (capsule)
+    const bodyGeo = new THREE.CapsuleGeometry(0.4, 1.2, 4, 8);
+    const bodyMat = new THREE.MeshStandardMaterial({ 
+      color: data.color, 
+      emissive: data.color, 
+      emissiveIntensity: 0.3 
     });
+    const body = new THREE.Mesh(bodyGeo, bodyMat);
+    body.position.set(pos.x, 1.2, pos.z);
+    body.castShadow = true;
+    scene.add(body);
 
-    renderer.render(scene, camera);
+    // NPC head
+    const headGeo = new THREE.SphereGeometry(0.3, 16, 16);
+    const headMat = new THREE.MeshStandardMaterial({ color: 0xffdbac });
+    const head = new THREE.Mesh(headGeo, headMat);
+    head.position.set(pos.x, 2.2, pos.z);
+    head.castShadow = true;
+    scene.add(head);
+
+    // Interaction ring (glowing)
+    const ringGeo = new THREE.RingGeometry(1.2, 1.4, 32);
+    const ringMat = new THREE.MeshBasicMaterial({ 
+      color: data.color, 
+      transparent: true, 
+      opacity: 0.5,
+      side: THREE.DoubleSide
+    });
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(pos.x, 0.1, pos.z);
+    scene.add(ring);
+
+    // NPC name label
+    const labelCanvas = document.createElement('canvas');
+    labelCanvas.width = 256;
+    labelCanvas.height = 64;
+    const labelCtx = labelCanvas.getContext('2d');
+    labelCtx.fillStyle = 'rgba(0,0,0,0.7)';
+    labelCtx.fillRect(0, 0, 256, 64);
+    labelCtx.fillStyle = '#' + data.color.toString(16).padStart(6, '0');
+    labelCtx.font = 'bold 20px monospace';
+    labelCtx.textAlign = 'center';
+    labelCtx.fillText(name, 128, 40);
+    const labelTexture = new THREE.CanvasTexture(labelCanvas);
+    const labelMat = new THREE.SpriteMaterial({ map: labelTexture, transparent: true });
+    const label = new THREE.Sprite(labelMat);
+    label.position.set(pos.x, 3, pos.z);
+    label.scale.set(4, 1, 1);
+    scene.add(label);
+
+    npcs.push({
+      name: name,
+      mesh: body,
+      head: head,
+      ring: ring,
+      position: new THREE.Vector3(pos.x, 0, pos.z),
+      data: data
+    });
+  }
+}
+
+// ===== GAME LOGIC =====
+function updateHUD() {
+  document.getElementById('money').textContent = '$' + gameState.money;
+  document.getElementById('health').textContent = gameState.health;
+  document.getElementById('time').textContent = `Day ${gameState.day} — ${String(gameState.hour).padStart(2, '0')}:${String(gameState.minute).padStart(2, '0')}`;
+  document.getElementById('location').textContent = gameState.location;
+
+  for (const [key, val] of Object.entries(gameState.reputation)) {
+    document.getElementById(`rep-${key}`).style.width = val + '%';
+    document.getElementById(`rep-${key}-val`).textContent = val;
+  }
+}
+
+function updateActions() {
+  // Actions are always available for now
+}
+
+function addNarrative(text, type = 'event') {
+  const narrative = document.getElementById('narrative');
+  const entry = document.createElement('div');
+  entry.className = `narrative-entry ${type}`;
+  entry.innerHTML = text;
+  narrative.appendChild(entry);
+  narrative.scrollTop = narrative.scrollHeight;
+}
+
+function advanceTime(minutes = 30) {
+  gameState.minute += minutes;
+  while (gameState.minute >= 60) {
+    gameState.minute -= 60;
+    gameState.hour++;
+    if (gameState.hour >= 24) {
+      gameState.hour = 0;
+      gameState.day++;
+    }
+  }
+  updateHUD();
+}
+
+function doAction(action) {
+  let reward = 0;
+  let repChange = {};
+  let message = '';
+
+  switch (action) {
+    case 'work':
+      reward = 100 + Math.floor(Math.random() * 100);
+      repChange = { trust: 2, prestige: 1 };
+      message = `You work a shift and earn $${reward}.`;
+      break;
+    case 'gamble':
+      const win = Math.random() > 0.5;
+      if (win) {
+        reward = 50 + Math.floor(Math.random() * 150);
+        repChange = { notoriety: 2 };
+        message = `You win $${reward} at the tables!`;
+      } else {
+        reward = -(30 + Math.floor(Math.random() * 50));
+        repChange = { notoriety: 1 };
+        message = `You lose $${Math.abs(reward)} gambling.`;
+      }
+      break;
+    case 'hustle':
+      reward = 50 + Math.floor(Math.random() * 75);
+      repChange = { influence: 2, notoriety: 1 };
+      message = `You hustle on the streets and make $${reward}.`;
+      break;
+    case 'scavenge':
+      reward = 20 + Math.floor(Math.random() * 60);
+      repChange = { community: 1 };
+      message = `You scavenge for scraps and find $${reward}.`;
+      break;
   }
 
-  try{ init(); }
-  catch(err){
-    document.body.innerHTML = '<div style="padding:40px;font-family:monospace;color:#ff6b6b"><h1>Neon City crashed</h1><pre>'+err.message+'\n'+err.stack+'</pre></div>';
+  gameState.money += reward;
+  for (const [key, val] of Object.entries(repChange)) {
+    gameState.reputation[key] = Math.min(100, Math.max(0, gameState.reputation[key] + val));
   }
-})();
+
+  addNarrative(message, reward > 0 ? 'success' : 'danger');
+  advanceTime(60);
+  updateHUD();
+}
+
+function openDialogue(npc) {
+  dialogueOpen = true;
+  controls.enabled = false;
+  
+  const panel = document.getElementById('dialogue');
+  const speaker = document.getElementById('dialogue-speaker');
+  const text = document.getElementById('dialogue-text');
+  const choices = document.getElementById('dialogue-choices');
+  
+  speaker.textContent = npc.name;
+  text.textContent = npc.data.dialogue[0].text;
+  
+  choices.innerHTML = '';
+  npc.data.dialogue[0].choices.forEach((choice, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'choice-btn';
+    btn.textContent = choice.text;
+    btn.onclick = () => selectChoice(npc, i);
+    choices.appendChild(btn);
+  });
+  
+  panel.classList.add('visible');
+}
+
+function closeDialogue() {
+  dialogueOpen = false;
+  controls.enabled = true;
+  document.getElementById('dialogue').classList.remove('visible');
+}
+
+async function selectChoice(npc, choiceIndex) {
+  const choice = npc.data.dialogue[0].choices[choiceIndex];
+  
+  // Apply effects
+  if (choice.money) {
+    gameState.money += choice.money;
+    addNarrative(`💰 ${choice.money > 0 ? '+' : ''}$${choice.money}`, choice.money > 0 ? 'success' : 'danger');
+  }
+  for (const [key, val] of Object.entries(choice.rep)) {
+    gameState.reputation[key] = Math.min(100, Math.max(0, gameState.reputation[key] + val));
+  }
+  
+  // Show response
+  const text = document.getElementById('dialogue-text');
+  const choices = document.getElementById('dialogue-choices');
+  
+  // Try AI response
+  const aiResponse = await generateAIResponse(npc.name, choice.text);
+  text.textContent = aiResponse || choice.response;
+  
+  choices.innerHTML = '';
+  const closeBtn = document.createElement('button');
+  closeBtn.className = 'choice-btn';
+  closeBtn.textContent = 'Goodbye';
+  closeBtn.onclick = closeDialogue;
+  choices.appendChild(closeBtn);
+  
+  advanceTime(15);
+  updateHUD();
+}
+
+// ===== MOVEMENT =====
+function updateMovement(delta) {
+  const speed = moveState.shift ? 15 : 8;
+  const direction = new THREE.Vector3();
+  
+  let forward = 0;
+  let right = 0;
+  if (moveState.forward) forward += 1;
+  if (moveState.backward) forward -= 1;
+  if (moveState.right) right += 1;
+  if (moveState.left) right -= 1;
+  
+  if (forward !== 0 && right !== 0) {
+    // Walking diagonally must not be faster than walking straight.
+    forward *= Math.SQRT1_2;
+    right *= Math.SQRT1_2;
+  }
+  
+  if (forward !== 0) controls.moveForward(forward * speed * delta);
+  if (right !== 0) controls.moveRight(right * speed * delta);
+  
+  // Update location based on position
+  updateLocation();
+}
+
+function updateLocation() {
+  const x = camera.position.x;
+  const z = camera.position.z;
+  
+  let closest = 'Old Town';
+  let minDist = Infinity;
+  
+  const districtPositions = {
+    'Old Town': { x: -40, z: 40 },
+    'Neon Strip': { x: 40, z: 40 },
+    'The Harbor': { x: -60, z: -20 },
+    'Downtown Core': { x: 0, z: 0 },
+    'The Heights': { x: 60, z: 60 },
+    'Eastside': { x: 60, z: -40 },
+    'The Void': { x: -60, z: -60 }
+  };
+  
+  for (const [name, pos] of Object.entries(districtPositions)) {
+    const dist = Math.sqrt((x - pos.x) ** 2 + (z - pos.z) ** 2);
+    if (dist < minDist) {
+      minDist = dist;
+      closest = name;
+    }
+  }
+  
+  if (closest !== gameState.location) {
+    gameState.location = closest;
+    addNarrative(`📍 You enter <strong>${closest}</strong>`, 'event');
+    updateHUD();
+  }
+}
+
+// ===== NPC INTERACTION =====
+function checkNPCProximity() {
+  nearbyNPC = null;
+  const playerPos = camera.position;
+  
+  for (const npc of npcs) {
+    const dist = playerPos.distanceTo(npc.position);
+    if (dist < 5) {
+      nearbyNPC = npc;
+      document.getElementById('interact-prompt').classList.add('visible');
+      return;
+    }
+  }
+  
+  document.getElementById('interact-prompt').classList.remove('visible');
+}
+
+// ===== ANIMATION =====
+const clock = new THREE.Clock();
+
+function animate() {
+  requestAnimationFrame(animate);
+  
+  const delta = clock.getDelta();
+  
+  updateMovement(delta);
+  checkNPCProximity();
+  
+  // Animate NPC rings
+  const time = clock.getElapsedTime();
+  for (const npc of npcs) {
+    npc.ring.material.opacity = 0.3 + Math.sin(time * 2) * 0.2;
+    npc.ring.rotation.z = time * 0.5;
+  }
+  
+  renderer.render(scene, camera);
+}
+
+// ===== INPUT =====
+function onKeyDown(event) {
+  switch (event.code) {
+    case 'ArrowUp':
+    case 'KeyW':
+      moveState.forward = true;
+      break;
+    case 'ArrowLeft':
+    case 'KeyA':
+      moveState.left = true;
+      break;
+    case 'ArrowDown':
+    case 'KeyS':
+      moveState.backward = true;
+      break;
+    case 'ArrowRight':
+    case 'KeyD':
+      moveState.right = true;
+      break;
+    case 'ShiftLeft':
+    case 'ShiftRight':
+      moveState.shift = true;
+      break;
+    case 'KeyE':
+      if (nearbyNPC && !dialogueOpen) {
+        openDialogue(nearbyNPC);
+      }
+      break;
+    case 'Escape':
+      if (dialogueOpen) {
+        closeDialogue();
+      }
+      break;
+  }
+}
+
+function onKeyUp(event) {
+  switch (event.code) {
+    case 'ArrowUp':
+    case 'KeyW':
+      moveState.forward = false;
+      break;
+    case 'ArrowLeft':
+    case 'KeyA':
+      moveState.left = false;
+      break;
+    case 'ArrowDown':
+    case 'KeyS':
+      moveState.backward = false;
+      break;
+    case 'ArrowRight':
+    case 'KeyD':
+      moveState.right = false;
+      break;
+    case 'ShiftLeft':
+    case 'ShiftRight':
+      moveState.shift = false;
+      break;
+  }
+}
+
+// ===== RESIZE =====
+function onWindowResize() {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+}
+
+// ===== INITIALIZATION =====
+window.addEventListener('load', async () => {
+  console.log('Window loaded, initializing...');
+  
+  // Initialize AI with timeout — never blocks the app
+  await initGeminiNano();
+  
+  initScene();
+  loadAssets();
+  
+  // Wait for assets to load
+  setTimeout(() => {
+    document.getElementById('loading').classList.add('hidden');
+    document.getElementById('instructions').classList.add('visible');
+    
+    // Attach event listeners
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('keyup', onKeyUp);
+    window.addEventListener('resize', onWindowResize);
+    
+    // Start button
+    document.getElementById('startBtn').addEventListener('click', () => {
+      console.log('Start button clicked');
+      document.getElementById('instructions').classList.remove('visible');
+      document.getElementById('hud').style.pointerEvents = 'auto';
+      document.getElementById('crosshair').style.display = 'block';
+      
+      controls.lock();
+      
+      addNarrative('You arrive in <strong>Neon City</strong> with $500 and a dream.', 'event');
+      addNarrative('Walk near the glowing rings to find NPCs. Press E or click to talk.', 'event');
+      addNarrative('Explore the 7 districts. Build your reputation. Shape your story.', 'event');
+      
+      updateHUD();
+      updateActions();
+      animate();
+    });
+    
+    // Pointer lock events
+    controls.addEventListener('unlock', () => {
+      if (!dialogueOpen) {
+        document.getElementById('crosshair').style.display = 'none';
+      }
+    });
+    controls.addEventListener('lock', () => {
+      document.getElementById('crosshair').style.display = 'block';
+    });
+    
+    // Canvas click for NPC interaction
+    renderer.domElement.addEventListener('click', (event) => {
+      console.log('Canvas clicked, nearbyNPC:', nearbyNPC, 'dialogueOpen:', dialogueOpen, 'isLocked:', controls.isLocked);
+      if (nearbyNPC && !dialogueOpen) {
+        openDialogue(nearbyNPC);
+      } else if (!controls.isLocked && !dialogueOpen) {
+        controls.lock();
+      }
+    });
+    
+    console.log('Initialization complete');
+  }, 1000);
+});
 </script>
 </body>
 </html>
