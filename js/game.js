@@ -285,7 +285,7 @@ function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(clock.getDelta(), 0.1);
   updatePlayer(dt);
-  traffic.update(dt); peds.update(dt);
+  traffic.update(dt, camera.position); peds.update(dt, camera.position);
   nearby = null;
   for (const n of npcList) {
     n.mixer.update(dt);
