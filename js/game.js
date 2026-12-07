@@ -66,7 +66,6 @@ let vy = 0, bobT = 0, stepT = 0;
 
 function setupScene() {
   scene = new THREE.Scene();
-  addSkyAndFog(scene);
   camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.1, 400);
   camera.position.set(0, GROUND + 1.7, 30);
   camera.rotation.order = 'YXZ';
@@ -75,12 +74,15 @@ function setupScene() {
   renderer.setSize(innerWidth, innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.15;
+  renderer.toneMappingExposure = 1.4;
+  addSkyAndFog(scene, renderer);
   document.body.prepend(renderer.domElement);
   addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
   world = new World(scene);
   traffic = new Traffic(scene);
   peds = new Pedestrians(scene);
+  // ?debug exposes the scene for automated screenshots and checks
+  if (/[?&]debug\b/.test(location.search)) window.__nc = { THREE, renderer, scene, camera, traffic, peds, state };
 }
 
 // ---- story characters ----
