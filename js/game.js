@@ -317,7 +317,7 @@ function updateNanoStatus() {
 function onNanoClick() {
   // create() must run inside the click, so enable() is called straight away.
   const run = nano.mode === 'unavailable' ? nano.init() : nano.enable();
-  run.then(ok => { if (ok && director) director.news('Gemini Nano came online', { force: true }); });
+  run.then(ok => { if (ok && director) director.pushNews('Gemini Nano came online', { force: true }); });
 }
 function onHeistChange() {
   if (!$('heist-hud')) return;
@@ -360,7 +360,7 @@ function handleHeistResult(result) {
     sfx.money();
     if (director) {
       director.remember('heist', 'Completed ' + result.heist.title + '.');
-      director.news('Completed heist: ' + result.heist.title);
+      director.pushNews('Completed heist: ' + result.heist.title);
     }
   } else if (result.type === 'stage-complete') {
     story.showNarrative('Objective complete: ' + result.next.title);
@@ -444,6 +444,8 @@ let tileT = 0, timeAcc = 0;
 function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(clock.getDelta(), 0.1);
+  // ?nogl: run every update but skip the WebGL draw (software-GL test machines).
+  const draw = !/[?&]nogl\b/.test(location.search);
   if (window.__nc && window.__nc.freeze) return;   // debug: hold the world while a shot is set up
   updatePlayer(dt);
   if (heistMarkers) heistMarkers.update(performance.now() / 1000);
@@ -484,9 +486,9 @@ function frame() {
     updateHUD(); drawMinimap();
     saveTimer += dt;
     if (saveTimer > 8) { saveTimer = 0; saveGame(); }
-    if (director && started && !dialogueOpen && Math.random() < dt / 35) director.news('ambient city update');
+    if (director && started && !dialogueOpen && Math.random() < dt / 35) director.pushNews('ambient city update');
   }
-  renderer.render(scene, camera);
+  if (draw) renderer.render(scene, camera);
 }
 
 async function boot() {
@@ -503,7 +505,7 @@ async function boot() {
       root: $('heist-journal'), system: heists,
       onAccept: h => {
         story.showNarrative('Contract accepted: ' + h.title + '. Follow the gold marker.');
-        if (director) { director.remember('contract', 'Accepted ' + h.title); director.heistHook(h); director.news('New contract: ' + h.title, { force: true }); }
+        if (director) { director.remember('contract', 'Accepted ' + h.title); director.heistHook(h); director.pushNews('New contract: ' + h.title, { force: true }); }
         onHeistChange(); saveGame();
       },
       onClose: () => { if (started && !dialogueOpen) controls.lock(); },
@@ -546,7 +548,7 @@ async function boot() {
   const btn = $('startBtn');
   btn.disabled = false; btn.textContent = 'ENTER NEON CITY';
   btn.addEventListener('click', () => {
-    sfx.unlock();
+    try { sfx.unlock(); } catch (e) { /* sound is optional */ }
     const first = !started;
     started = true;
     $('start').hidden = true;
@@ -555,7 +557,7 @@ async function boot() {
     try { controls.lock(); } catch (e) { /* pointer lock may be refused */ }
     if (first) {
       story.showNarrative('You have ' + CUR + state.money.toLocaleString('en-US') + ', a basic car and a small apartment. Your city. Your decisions. Your story.');
-      director.news('The player arrived in Neon City with $500 and a small apartment.', { force: true });
+      director.pushNews('The player arrived in Neon City with $500 and a small apartment.', { force: true });
     }
   });
   if (/[?&]debug\b/.test(location.search)) {

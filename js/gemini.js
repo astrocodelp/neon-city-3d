@@ -38,8 +38,10 @@ export async function nanoAvailability(root = globalThis) {
   const modern = root.LanguageModel;
   const legacy = root.ai && root.ai.languageModel;
   const known = ['available', 'downloadable', 'downloading', 'unavailable'];
+  let sawApi = false;
   try {
     if (modern && typeof modern.availability === 'function') {
+      sawApi = true;
       let value;
       try { value = await modern.availability(LANG_OPTIONS); } catch { value = await modern.availability(); }
       // Early builds said "readily" / "after-download" / "no".
@@ -47,10 +49,15 @@ export async function nanoAvailability(root = globalThis) {
       if (known.includes(value)) return value;
     }
     if (legacy && typeof legacy.capabilities === 'function') {
-      const caps = await legacy.capabilities();
-      return { readily: 'available', 'after-download': 'downloadable', no: 'unavailable' }[caps.available] || 'unavailable';
+      sawApi = true;
+      const caps = await legacy.capabilities().catch(() => null);
+      if (caps && caps.available) {
+        return { readily: 'available', 'after-download': 'downloadable', no: 'unavailable' }[caps.available] || 'unavailable';
+      }
     }
-  } catch { /* an API that throws is treated as unavailable */ }
+  } catch { /* fall through */ }
+  // The API exists but would not say: let the player try Enable instead of hiding it.
+  if (sawApi) return 'downloadable';
   return 'unavailable';
 }
 
@@ -66,8 +73,8 @@ export function unavailableReason(root = globalThis) {
   }
   if (!root.LanguageModel && !(root.ai && root.ai.languageModel)) {
     const v = chrome ? Number(chrome[1]) : 0;
-    if (v && v < 148) return 'Chrome ' + v + ' needs the Prompt API flag, or update to Chrome 148+';
-    return 'the Prompt API is switched off in this Chrome';
+    if (v && v < 148) return 'Chrome ' + v + ': the Prompt API is off by default in this version. Open chrome://flags, turn on #prompt-api-for-gemini-nano and #optimization-guide-on-device-model (BypassPerfRequirement), relaunch — or update to Chrome 148+';
+    return 'the Prompt API is switched off in this Chrome (chrome://flags: #prompt-api-for-gemini-nano, #optimization-guide-on-device-model)';
   }
   return 'Chrome reports the model is unavailable on this device (check chrome://on-device-internals)';
 }

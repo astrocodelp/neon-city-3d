@@ -19,6 +19,7 @@ export function createStory(ctx) {
       if (el) el.style.width = clamp(state.rep[k] * 4, 0, 100) + '%';
     }
   }
+  // Escape closes the dialogue from anywhere (keyboard parity with the close button).
   function closeDialogue() {
     dialogueToken++;
     $('dialogue').hidden = true;
@@ -83,5 +84,10 @@ export function createStory(ctx) {
       });
     }
   }
+  // Escape closes the dialogue (keyboard parity with the close button), even when
+  // the dialogue is opened by a script rather than a click.
+  addEventListener('keydown', e => {
+    if (e.code === 'Escape' && isDialogueOpen()) closeDialogue();
+  });
   return { showNarrative, updateRep, openDialogue, closeDialogue };
 }

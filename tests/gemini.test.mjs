@@ -21,7 +21,8 @@ test('shortText strips HTML and caps length', () => {
 test('nano availability supports modern and legacy APIs and never throws', async () => {
   assert.equal(await nanoAvailability({ LanguageModel: { availability: async () => 'available' } }), 'available');
   assert.equal(await nanoAvailability({ ai: { languageModel: { capabilities: async () => ({ available: 'after-download' }) } } }), 'downloadable');
-  assert.equal(await nanoAvailability({ LanguageModel: { availability: async () => { throw new Error('no'); } } }), 'unavailable');
+  assert.equal(await nanoAvailability({ LanguageModel: { availability: async () => { throw new Error('no'); } } }), 'downloadable'); // API present but unsure: let the player try Enable
+  assert.equal(await nanoAvailability({}), 'unavailable');
   assert.equal(await nanoAvailability({}), 'unavailable');
 });
 
@@ -75,7 +76,9 @@ test('no API gives a visible reason and scripted fallback', async () => {
   assert.equal(await nano.init(), false);
   assert.equal(nano.status().mode, 'unavailable');
   assert.match(nano.status().message, /^Gemini Nano: not available, using scripted story/);
-  assert.match(nano.status().message, /Chrome 140 needs the Prompt API flag/);
+  assert.match(nano.status().message, /Chrome 140: the Prompt API is off by default/);
+  assert.match(nano.status().message, /#prompt-api-for-gemini-nano/);
+  assert.match(nano.status().message, /update to Chrome 148\+/);
   assert.match(unavailableReason({ isSecureContext: false }), /https/);
   assert.match(unavailableReason({ navigator: { userAgent: 'Firefox/130' } }), /no built-in Gemini Nano/);
 });

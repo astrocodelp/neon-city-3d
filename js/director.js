@@ -87,6 +87,8 @@ export class StoryDirector {
     return result;
   }
 
+  // pushNews(): fire-and-forget headline; news(): the async generator it wraps.
+  pushNews(reason, opts = {}) { this.news(reason, opts).catch(() => {}); return null; }
   async news(reason = 'city update', { force = false } = {}) {
     if (this.pending && !force) return null;
     if (!force && Date.now() - this.lastNewsAt < 12000) return null;
