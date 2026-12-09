@@ -14,6 +14,12 @@ export async function loadManifest() {
   return manifest;
 }
 
+// Baked signal meshes, by node name as GLTFLoader leaves it (spaces become _, dots are dropped):
+// 'Traffic Signal Lamp.004' -> 'Traffic_Signal_Lamp004', 'NC17_Block_-56_112_Signal_1_-1_Lenses'
+export function isBakedSignal(name) {
+  return /^Traffic[ _]Signal[ _]Lamp(\.?_?\d+)?$|_Signal_-?\d+_-?\d+_Lenses(\.?_?\d+)?$/.test(name || '');
+}
+
 function tileKey(tx, tz) { return tx + '_' + tz; }
 
 export class World {
@@ -44,6 +50,9 @@ export class World {
       loader.load('assets/city/tile_' + key + '.glb', gltf => {
         pending.delete(key);
         gltf.scene.traverse(o => {
+          // the city's baked signal lenses never change colour and stand off the stop lines; the
+          // live signals are drawn by Traffic (agents.js) at the positions the cars stop at
+          if (isBakedSignal(o.name)) { o.visible = false; return; }
           if (o.isMesh) {
             o.matrixAutoUpdate = false;
             o.updateMatrix();

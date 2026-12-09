@@ -3,7 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Neon City: an open-world story driven by Chrome's on-device Gemini Nano, with five heists across seven districts.">
 <title>Neon City</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2307071a'/%3E%3Cpath d='M12 48V16l40 32V16' fill='none' stroke='%2300d4ff' stroke-width='7'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="game.css">
 </head>
 <body>
@@ -14,19 +16,38 @@
 </div>
 <div id="start">
   <h1>NEON CITY</h1>
-  <p class="tag">Seven districts. Five people. One way up.</p>
+  <p class="tag">Seven districts. Five people. Your city. Your decisions. Your story.</p>
   <div class="controls">
     <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk</p>
     <p><kbd>Shift</kbd> sprint &nbsp; <kbd>Space</kbd> jump</p>
-    <p><kbd>Mouse</kbd> look &nbsp; <kbd>E</kbd> talk &nbsp; <kbd>Esc</kbd> pause</p>
+    <p><kbd>Mouse</kbd> look &nbsp; <kbd>E</kbd> talk / work objective &nbsp; <kbd>Esc</kbd> pause</p>
+    <p><kbd>H</kbd> heist contracts</p>
   </div>
   <button id="startBtn" disabled>Loading the city...</button>
-  <p class="hint" id="start-hint">The city loads the streets around you as you walk.</p>
+  <section class="nano-box" aria-labelledby="nano-title">
+    <h2 id="nano-title">AI story director</h2>
+    <p id="nano-status-start" role="status" aria-live="polite">Gemini Nano: checking Chrome…</p>
+    <button id="nano-enable-start" class="nano-btn" type="button" hidden>Enable on-device AI</button>
+    <details class="nano-help">
+      <summary>How to turn on Gemini Nano in Chrome</summary>
+      <ol>
+        <li>Use desktop Chrome 148 or later on Windows 10/11, macOS 13+, Linux or a Chromebook Plus. Phones are not supported. Check the version at <code>chrome://settings/help</code>.</li>
+        <li>You need about 22 GB free disk space and either a GPU with more than 4 GB memory or 16 GB RAM with 4+ CPU cores.</li>
+        <li>Make sure on-device AI is on: Chrome Settings, System, "On-device AI".</li>
+        <li>On Chrome 147 or older, open <code>chrome://flags</code>, set <code>#prompt-api-for-gemini-nano</code> to Enabled and <code>#optimization-guide-on-device-model</code> to "Enabled BypassPerfRequirement", then Relaunch.</li>
+        <li>Reload this page and press <strong>Enable on-device AI</strong>. The first download is a few GB and the status shows the percent.</li>
+        <li>Still not available? Open <code>chrome://on-device-internals</code>, check the Model status tab for errors, and press <strong>Check Gemini Nano again</strong>.</li>
+      </ol>
+      <p>Without Gemini Nano the game still runs with a scripted story.</p>
+    </details>
+  </section>
+  <p class="hint" id="start-hint">The city loads the streets around you as you walk. Progress saves in this browser.</p>
 </div>
 <div id="hud" hidden>
   <div class="hud-row">
     <div class="hud-stat money">$<span id="money">500</span></div>
     <div class="hud-stat health"><span id="health">100</span></div>
+    <div class="hud-stat heat" title="Police attention">HEAT <span id="heat">0</span></div>
     <div class="hud-stat time" id="time">Day 1 - 08:00</div>
   </div>
   <div class="hud-location" id="location">Neon City</div>
@@ -38,21 +59,40 @@
   <div class="rep"><span>Influence</span><div class="track"><div id="rep-influence"></div></div></div>
   <div class="rep"><span>Community</span><div class="track"><div id="rep-community"></div></div></div>
 </div>
+<aside id="story-panel" aria-label="Neon City Wire" hidden>
+  <div class="story-head"><span>NEON CITY WIRE</span><span id="news-source">SCRIPTED</span></div>
+  <h2 id="news-headline">The city is waking up</h2>
+  <p id="news-body">Five fixers are looking for a new face. Press H to read the contracts.</p>
+  <div class="nano-row">
+    <span id="nano-status" aria-live="polite">Gemini Nano: checking Chrome…</span>
+    <button id="nano-enable" class="nano-btn" type="button" hidden>Enable on-device AI</button>
+  </div>
+</aside>
+<section id="heist-hud" aria-label="Active heist objective" aria-live="polite" hidden>
+  <span class="heist-kicker">ACTIVE CONTRACT</span>
+  <h2 id="heist-hud-title"></h2>
+  <p id="heist-stage"></p>
+  <p id="heist-distance"></p>
+  <div id="heist-progress" role="progressbar" aria-label="Heist objective progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden><div></div></div>
+</section>
 <div id="actions" hidden>
   <button class="action-btn" data-act="work">Work</button>
   <button class="action-btn" data-act="hustle">Hustle</button>
   <button class="action-btn" data-act="scavenge">Scavenge</button>
   <button class="action-btn" data-act="rest">Rest</button>
+  <button class="action-btn" id="heist-open">Heists (H)</button>
 </div>
-<div id="narrative" hidden aria-live="polite"></div>
-<canvas id="minimap" width="180" height="180" hidden></canvas>
+<div id="narrative" role="status" aria-live="polite" hidden></div>
+<canvas id="minimap" width="180" height="180" role="img" aria-label="Minimap: the white arrow is you, coloured dots are contacts, gold is the active heist objective" hidden></canvas>
 <div id="crosshair" hidden></div>
-<div id="interact-prompt" hidden>Press E to talk</div>
-<div id="dialogue" role="dialog" aria-labelledby="dialogue-speaker" hidden>
+<div id="interact-prompt" role="status" aria-live="polite" hidden>Press E to talk</div>
+<div id="dialogue" role="dialog" aria-labelledby="dialogue-speaker" aria-modal="true" hidden>
   <div id="dialogue-speaker"></div>
   <div id="dialogue-text"></div>
+  <div id="dialogue-source"></div>
   <div id="dialogue-choices"></div>
 </div>
+<section id="heist-journal" role="dialog" aria-modal="true" aria-labelledby="heist-title" hidden></section>
 <script type="module" src="js/game.js"></script>
 </body>
 </html>
