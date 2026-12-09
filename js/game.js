@@ -4,6 +4,7 @@ import { GLTFLoader } from './GLTFLoader.js';
 import { PointerLockControls } from './PointerLockControls.js';
 import { World, addSkyAndFog, loadManifest } from './world.js';
 import { Traffic, Pedestrians } from './agents.js';
+import { prepareCharacter } from './material-fix.js';
 
 const loader = new GLTFLoader();
 const $ = id => document.getElementById(id);
@@ -59,6 +60,7 @@ const DIALOGUE = {
 // ---- game state ----
 const state = { money: 500, health: 100, day: 1, minutes: 8 * 60, rep: { trust: 0, prestige: 0, notoriety: 0, influence: 0, community: 0 } };
 let scene, camera, renderer, controls, world, traffic, peds;
+const npcList = [];
 let dialogueOpen = false, nearby = null, started = false;
 const keys = { f: false, b: false, l: false, r: false, sprint: false };
 const vel = new THREE.Vector3();
@@ -82,11 +84,10 @@ function setupScene() {
   traffic = new Traffic(scene);
   peds = new Pedestrians(scene);
   // ?debug exposes the scene for automated screenshots and checks
-  if (/[?&]debug\b/.test(location.search)) window.__nc = { THREE, renderer, scene, camera, traffic, peds, state };
+  if (/[?&]debug\b/.test(location.search)) window.__nc = { THREE, renderer, scene, camera, traffic, peds, state, npcs: npcList, freeze: false };
 }
 
 // ---- story characters ----
-const npcList = [];
 function ring(color, x, z) {
   const g = new THREE.RingGeometry(0.9, 1.2, 48);
   const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, side: THREE.DoubleSide });
@@ -101,7 +102,7 @@ async function loadNpcs() {
     const obj = gltf.scene;
     obj.position.set(n.x, GROUND, n.z);
     obj.rotation.y = Math.PI; // face the street
-    obj.traverse(o => { if (o.isMesh) { o.frustumCulled = true; } });
+    prepareCharacter(obj);
     scene.add(obj);
     const r = ring(n.color, n.x, n.z);
     scene.add(r);
@@ -133,7 +134,7 @@ function collide(px, pz) {
 }
 const EYE = 1.7;
 function updatePlayer(dt) {
-  if (!started || dialogueOpen) return;
+  if (!started || dialogueOpen || window.__nc?.freeze) return;
   const speed = keys.sprint ? 8.5 : 4.2;
   const f = (keys.f ? 1 : 0) - (keys.b ? 1 : 0);
   const s = (keys.r ? 1 : 0) - (keys.l ? 1 : 0);
@@ -286,6 +287,7 @@ let tileT = 0, timeAcc = 0;
 function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(clock.getDelta(), 0.1);
+  if (window.__nc && window.__nc.freeze) return;   // debug: hold the world while a shot is set up
   updatePlayer(dt);
   traffic.update(dt, camera.position); peds.update(dt, camera.position);
   nearby = null;

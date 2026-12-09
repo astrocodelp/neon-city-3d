@@ -1,4 +1,6 @@
-node_modules/
+*.log
 .DS_Store
 .vercel/
-*.log
+browser-check.log
+browser-check/
+node_modules/
