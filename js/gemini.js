@@ -25,15 +25,26 @@ export function shortText(value, max, fallback = '') {
   return text.length > max ? text.slice(0, max - 1).trimEnd() + '…' : text;
 }
 
+// The options Chrome expects for an English-only text session. Chrome 148+ warns or
+// refuses when the languages are missing, so they go to both availability() and create().
+export const LANG_OPTIONS = {
+  expectedInputs: [{ type: 'text', languages: ['en'] }],
+  expectedOutputs: [{ type: 'text', languages: ['en'] }],
+};
+
 // Returns "available", "downloadable", "downloading" or "unavailable" for both the
 // current LanguageModel API and the older window.ai.languageModel API.
 export async function nanoAvailability(root = globalThis) {
   const modern = root.LanguageModel;
   const legacy = root.ai && root.ai.languageModel;
+  const known = ['available', 'downloadable', 'downloading', 'unavailable'];
   try {
     if (modern && typeof modern.availability === 'function') {
-      const value = await modern.availability();
-      if (['available', 'downloadable', 'downloading', 'unavailable'].includes(value)) return value;
+      let value;
+      try { value = await modern.availability(LANG_OPTIONS); } catch { value = await modern.availability(); }
+      // Early builds said "readily" / "after-download" / "no".
+      value = { readily: 'available', 'after-download': 'downloadable', no: 'unavailable' }[value] || value;
+      if (known.includes(value)) return value;
     }
     if (legacy && typeof legacy.capabilities === 'function') {
       const caps = await legacy.capabilities();
@@ -43,18 +54,40 @@ export async function nanoAvailability(root = globalThis) {
   return 'unavailable';
 }
 
+// Why Gemini Nano cannot run, in words a player can act on.
+export function unavailableReason(root = globalThis) {
+  if (root.isSecureContext === false) return 'this page is not on https';
+  const ua = (root.navigator && root.navigator.userAgent) || '';
+  if (/Android|iPhone|iPad|Mobile/i.test(ua)) return 'phones are not supported yet, desktop Chrome only';
+  const chrome = ua.match(/Chrome\/(\d+)/);
+  const isEdgeOrOpera = /Edg\/|OPR\//.test(ua);
+  if (!chrome || isEdgeOrOpera) {
+    if (!root.LanguageModel && !(root.ai && root.ai.languageModel)) return 'this browser has no built-in Gemini Nano, use desktop Chrome 148 or later';
+  }
+  if (!root.LanguageModel && !(root.ai && root.ai.languageModel)) {
+    const v = chrome ? Number(chrome[1]) : 0;
+    if (v && v < 148) return 'Chrome ' + v + ' needs the Prompt API flag, or update to Chrome 148+';
+    return 'the Prompt API is switched off in this Chrome';
+  }
+  return 'Chrome reports the model is unavailable on this device (check chrome://on-device-internals)';
+}
+
+const SCRIPTED = 'not available, using scripted story';
+
 export class GeminiNano {
-  constructor({ onStatus = () => {} } = {}) {
+  constructor({ onStatus = () => {}, root = globalThis } = {}) {
     this.onStatus = onStatus;
+    this.root = root;
     this.session = null;
     this.mode = 'checking';
-    this.message = 'Story director: checking Chrome AI…';
+    this.message = 'Gemini Nano: checking Chrome…';
+    this.reason = '';
     this.progress = 0;
     this.queue = Promise.resolve();
     this.generationCount = 0;
   }
 
-  status() { return { mode: this.mode, message: this.message, progress: this.progress, ready: this.mode === 'ready' }; }
+  status() { return { mode: this.mode, message: this.message, progress: this.progress, reason: this.reason, ready: this.mode === 'ready' }; }
 
   setStatus(mode, message, progress = this.progress) {
     this.mode = mode; this.message = message; this.progress = progress;
@@ -62,61 +95,82 @@ export class GeminiNano {
   }
 
   api() {
-    if (globalThis.LanguageModel) return { modern: true, api: globalThis.LanguageModel };
-    if (globalThis.ai && globalThis.ai.languageModel) return { modern: false, api: globalThis.ai.languageModel };
+    const r = this.root;
+    if (r.LanguageModel && typeof r.LanguageModel.create === 'function') return { modern: true, api: r.LanguageModel };
+    if (r.ai && r.ai.languageModel) return { modern: false, api: r.ai.languageModel };
     return null;
   }
 
-  // Automatic setup never downloads the model. A player gesture calls enable() for that.
+  markUnavailable(reason) {
+    this.reason = reason || unavailableReason(this.root);
+    this.setStatus('unavailable', 'Gemini Nano: ' + SCRIPTED + ' (' + this.reason + ')', 0);
+    return false;
+  }
+
+  // Automatic setup never downloads the model. A player click calls enable() for that.
   async init() {
-    const availability = await nanoAvailability();
+    if (!this.api()) return this.markUnavailable();
+    const availability = await nanoAvailability(this.root);
     if (availability === 'available') return this.enable();
     if (availability === 'downloadable') {
-      this.setStatus('downloadable', 'Gemini Nano can run here. Enable on-device AI to download it.');
+      this.reason = '';
+      this.setStatus('downloadable', 'Gemini Nano: ready to download (about 4 GB, once). Press Enable on-device AI.', 0);
     } else if (availability === 'downloading') {
-      this.setStatus('downloading', 'Gemini Nano is downloading in Chrome…');
+      this.reason = '';
+      this.setStatus('downloadable', 'Gemini Nano: Chrome is downloading it. Press Enable on-device AI to see progress.', 0);
     } else {
-      this.setStatus('unavailable', 'Scripted story director · Chrome Gemini Nano unavailable');
+      return this.markUnavailable();
     }
     return false;
   }
 
+  // Must be called straight from a click: create() starts the download and Chrome
+  // refuses it (NotAllowedError) without a user gesture.
   async enable() {
-    if (this.session) { this.setStatus('ready', 'Gemini Nano · on-device story director', 1); return true; }
+    if (this.session) { this.setStatus('ready', 'Gemini Nano: ready, writing the story on this device', 1); return true; }
     const found = this.api();
-    if (!found) { this.setStatus('unavailable', 'Scripted story director · Chrome Gemini Nano unavailable'); return false; }
-    const availability = await nanoAvailability();
-    if (availability === 'unavailable') {
-      this.setStatus('unavailable', 'Scripted story director · Chrome Gemini Nano unavailable');
-      return false;
-    }
-    this.setStatus('downloading', availability === 'available' ? 'Starting Gemini Nano…' : 'Gemini Nano: preparing download…', 0);
-    try {
-      const monitor = m => {
-        if (m && typeof m.addEventListener === 'function') {
-          m.addEventListener('downloadprogress', e => {
-            const p = typeof e.loaded === 'number' ? Math.max(0, Math.min(1, e.loaded)) : 0;
-            this.setStatus('downloading', 'Downloading Gemini Nano · ' + Math.round(p * 100) + '%', p);
-          });
-        }
-      };
-      const common = { temperature: 0.8, topK: 40, monitor };
-      try {
-        this.session = await found.api.create({
-          ...common,
-          initialPrompts: [{ role: 'system', content: NANO_SYSTEM }],
+    if (!found) return this.markUnavailable();
+    this.setStatus('downloading', 'Gemini Nano: starting…', 0);
+    const monitor = m => {
+      if (m && typeof m.addEventListener === 'function') {
+        m.addEventListener('downloadprogress', e => {
+          let p = typeof e.loaded === 'number' ? e.loaded : 0;
+          if (typeof e.total === 'number' && e.total > 1) p = p / e.total;
+          p = Math.max(0, Math.min(1, p));
+          this.setStatus('downloading', 'Gemini Nano: downloading ' + Math.round(p * 100) + '%', p);
         });
-      } catch {
-        // Older Chrome builds name the system prompt option differently.
-        this.session = await found.api.create({ ...common, systemPrompt: NANO_SYSTEM });
       }
-      this.setStatus('ready', 'Gemini Nano · on-device story director', 1);
-      return true;
-    } catch (error) {
-      console.warn('Gemini Nano could not start', error);
-      this.setStatus('unavailable', 'Scripted story director · Gemini Nano could not start');
-      return false;
+    };
+    const attempts = found.modern
+      ? [
+          { ...LANG_OPTIONS, initialPrompts: [{ role: 'system', content: NANO_SYSTEM }], monitor },
+          { initialPrompts: [{ role: 'system', content: NANO_SYSTEM }], monitor },
+        ]
+      : [
+          { systemPrompt: NANO_SYSTEM, monitor },
+          { initialPrompts: [{ role: 'system', content: NANO_SYSTEM }], monitor },
+        ];
+    let lastError = null;
+    for (const opts of attempts) {
+      try {
+        this.session = await found.api.create(opts);
+        break;
+      } catch (error) {
+        lastError = error;
+        if (error && error.name === 'NotAllowedError') {
+          this.setStatus('downloadable', 'Gemini Nano: Chrome needs a click to start the download. Press Enable on-device AI again.', 0);
+          return false;
+        }
+      }
     }
+    if (!this.session) {
+      console.warn('Gemini Nano could not start', lastError);
+      const name = lastError && lastError.name ? lastError.name : 'error';
+      return this.markUnavailable('Chrome refused to start it: ' + name + ', check chrome://on-device-internals');
+    }
+    this.reason = '';
+    this.setStatus('ready', 'Gemini Nano: ready, writing the story on this device', 1);
+    return true;
   }
 
   // One prompt at a time; a slow model never blocks the game loop.

@@ -9,6 +9,7 @@ import { StoryDirector } from './director.js';
 import { createHeistSystem, heistById } from './heists.js';
 import { HeistMarkers, objectiveDistance } from './heist-view.js';
 import { createHeistUI } from './heist-ui.js';
+import { prepareCharacter } from './material-fix.js';
 
 const loader = new GLTFLoader();
 const $ = id => document.getElementById(id);
@@ -67,6 +68,7 @@ let scene, camera, renderer, controls, world, traffic, peds, heistMarkers, heist
 const nano = new GeminiNano({ onStatus: updateNanoStatus });
 const heists = createHeistSystem({ onChange: onHeistChange });
 let saveTimer = 0, noticeT = 0;
+const npcList = [];
 let dialogueOpen = false, nearby = null, started = false;
 const keys = { f: false, b: false, l: false, r: false, sprint: false };
 const vel = new THREE.Vector3();
@@ -90,11 +92,10 @@ function setupScene() {
   traffic = new Traffic(scene);
   peds = new Pedestrians(scene);
   // ?debug exposes the scene for automated screenshots and checks
-  if (/[?&]debug\b/.test(location.search)) window.__nc = { THREE, renderer, scene, camera, traffic, peds, state };
+  if (/[?&]debug\b/.test(location.search)) window.__nc = { THREE, renderer, scene, camera, traffic, peds, state, npcs: npcList, freeze: false };
 }
 
 // ---- story characters ----
-const npcList = [];
 function ring(color, x, z) {
   const g = new THREE.RingGeometry(0.9, 1.2, 48);
   const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, side: THREE.DoubleSide });
@@ -109,7 +110,7 @@ async function loadNpcs() {
     const obj = gltf.scene;
     obj.position.set(n.x, GROUND, n.z);
     obj.rotation.y = Math.PI; // face the street
-    obj.traverse(o => { if (o.isMesh) { o.frustumCulled = true; } });
+    prepareCharacter(obj);
     scene.add(obj);
     const r = ring(n.color, n.x, n.z);
     scene.add(r);
@@ -148,7 +149,7 @@ function collide(px, pz) {
 }
 const EYE = 1.7;
 function updatePlayer(dt) {
-  if (!started || dialogueOpen) return;
+  if (!started || dialogueOpen || window.__nc?.freeze) return;
   const speed = keys.sprint ? 8.5 : 4.2;
   const f = (keys.f ? 1 : 0) - (keys.b ? 1 : 0);
   const s = (keys.r ? 1 : 0) - (keys.l ? 1 : 0);
@@ -300,16 +301,23 @@ function loadGame() {
 }
 function updateNanoStatus() {
   const s = nano.status();
-  const label = $('nano-status');
-  if (label) label.textContent = s.message;
-  const enable = $('nano-enable');
-  if (!enable) return;
-  const show = s.mode === 'downloadable' || s.mode === 'downloading' || s.mode === 'unavailable';
-  enable.hidden = !show;
-  enable.disabled = s.mode === 'downloading' || s.mode === 'unavailable';
-  enable.textContent = s.mode === 'downloading' ? (s.progress ? 'Downloading ' + Math.round(s.progress * 100) + '%' : 'Downloading…') : 'Enable on-device AI';
+  for (const id of ['nano-status', 'nano-status-start']) { const el = $(id); if (el) el.textContent = s.message; }
+  for (const id of ['nano-enable', 'nano-enable-start']) {
+    const enable = $(id);
+    if (!enable) continue;
+    enable.hidden = s.mode === 'ready' || s.mode === 'checking';
+    enable.disabled = s.mode === 'downloading';
+    enable.textContent = s.mode === 'downloading'
+      ? (s.progress ? 'Downloading ' + Math.round(s.progress * 100) + '%' : 'Downloading…')
+      : s.mode === 'unavailable' ? 'Check Gemini Nano again' : 'Enable on-device AI';
+  }
   const source = $('news-source');
   if (source) source.textContent = s.ready ? 'GEMINI NANO' : 'SCRIPTED';
+}
+function onNanoClick() {
+  // create() must run inside the click, so enable() is called straight away.
+  const run = nano.mode === 'unavailable' ? nano.init() : nano.enable();
+  run.then(ok => { if (ok && director) director.news('Gemini Nano came online', { force: true }); });
 }
 function onHeistChange() {
   if (!$('heist-hud')) return;
@@ -436,6 +444,7 @@ let tileT = 0, timeAcc = 0;
 function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(clock.getDelta(), 0.1);
+  if (window.__nc && window.__nc.freeze) return;   // debug: hold the world while a shot is set up
   updatePlayer(dt);
   if (heistMarkers) heistMarkers.update(performance.now() / 1000);
   if (started) {
@@ -509,7 +518,8 @@ async function boot() {
       },
     });
     window.__ncDirector = director;
-    $('nano-enable').addEventListener('click', () => nano.enable().then(ok => { if (ok && director) director.news('Gemini Nano came online', { force: true }); }));
+    nano.init().catch(e => { console.warn('Gemini Nano check failed', e); nano.markUnavailable(); });
+    for (const id of ['nano-enable', 'nano-enable-start']) { const b = $(id); if (b) b.addEventListener('click', onNanoClick); }
     $('heist-open').addEventListener('click', openHeists);
     addEventListener('beforeunload', () => { if (started) saveGame(); });
     setP(10, 'Reading the city map...');

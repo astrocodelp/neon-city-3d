@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { extractJSON, shortText, GeminiNano, nanoAvailability } from '../js/gemini.js';
+import { extractJSON, shortText, GeminiNano, nanoAvailability, unavailableReason, LANG_OPTIONS } from '../js/gemini.js';
 import { StoryDirector } from '../js/director.js';
 import { createHeistSystem, HEISTS } from '../js/heists.js';
 
@@ -38,7 +38,7 @@ test('Nano does not auto-download; enable creates a session and reports status',
     assert.equal(nano.status().mode, 'downloadable');
     assert.equal(await nano.enable(), true);
     assert.equal(nano.status().ready, true);
-    assert.equal(statuses.at(-1).message, 'Gemini Nano · on-device story director');
+    assert.equal(statuses.at(-1).message, 'Gemini Nano: ready, writing the story on this device');
   } finally { if (old) globalThis.LanguageModel = old; else delete globalThis.LanguageModel; }
 });
 
@@ -60,4 +60,48 @@ test('director validates AI fields and uses script when Nano is absent', async (
   assert.ok(news.headline.length <= 70);
   assert.ok(news.body.length <= 260);
   assert.ok(news.tag.length <= 32);
+});
+
+test('availability passes English language options and maps old values', async () => {
+  let seen = null;
+  assert.equal(await nanoAvailability({ LanguageModel: { availability: async o => { seen = o; return 'downloading'; } } }), 'downloading');
+  assert.deepEqual(seen, LANG_OPTIONS);
+  assert.equal(await nanoAvailability({ LanguageModel: { availability: async () => 'readily' } }), 'available');
+});
+
+test('no API gives a visible reason and scripted fallback', async () => {
+  const root = { isSecureContext: true, navigator: { userAgent: 'Mozilla/5.0 Chrome/140.0.0.0 Safari/537.36' } };
+  const nano = new GeminiNano({ root });
+  assert.equal(await nano.init(), false);
+  assert.equal(nano.status().mode, 'unavailable');
+  assert.match(nano.status().message, /^Gemini Nano: not available, using scripted story/);
+  assert.match(nano.status().message, /Chrome 140 needs the Prompt API flag/);
+  assert.match(unavailableReason({ isSecureContext: false }), /https/);
+  assert.match(unavailableReason({ navigator: { userAgent: 'Firefox/130' } }), /no built-in Gemini Nano/);
+});
+
+test('enable reports download progress, needs a click, and never sends temperature or topK', async () => {
+  const calls = [];
+  let allow = false;
+  const root = {
+    LanguageModel: {
+      availability: async () => 'downloadable',
+      create: async opts => {
+        calls.push(opts);
+        if (!allow) { const e = new Error('gesture'); e.name = 'NotAllowedError'; throw e; }
+        opts.monitor({ addEventListener: (t, fn) => { fn({ loaded: 0.5 }); fn({ loaded: 1 }); } });
+        return { prompt: async () => '{}' };
+      },
+    },
+  };
+  const statuses = [];
+  const nano = new GeminiNano({ root, onStatus: s => statuses.push(s.message) });
+  assert.equal(await nano.enable(), false);
+  assert.equal(nano.status().mode, 'downloadable');
+  assert.match(nano.status().message, /needs a click/);
+  allow = true;
+  assert.equal(await nano.enable(), true);
+  assert.ok(statuses.includes('Gemini Nano: downloading 50%'));
+  for (const o of calls) { assert.equal('temperature' in o, false); assert.equal('topK' in o, false); }
+  assert.deepEqual(calls.at(-1).expectedOutputs, LANG_OPTIONS.expectedOutputs);
 });

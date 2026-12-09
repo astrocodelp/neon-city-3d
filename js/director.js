@@ -42,7 +42,7 @@ export class StoryDirector {
     this.getHeists = getHeists;
     this.onNews = onNews;
     this.memory = [];
-    this.news = [];
+    this.newsFeed = [];
     this.pending = false;
     this.lastNewsAt = 0;
   }
@@ -95,8 +95,8 @@ export class StoryDirector {
     try {
       const item = await this.generate('news');
       const entry = { ...item, day: this.getState().day, reason };
-      this.news.unshift(entry);
-      this.news = this.news.slice(0, 6);
+      this.newsFeed.unshift(entry);
+      this.newsFeed = this.newsFeed.slice(0, 6);
       this.lastNewsAt = Date.now();
       this.onNews(entry);
       return entry;

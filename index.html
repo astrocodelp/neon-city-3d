@@ -24,6 +24,23 @@
     <p><kbd>H</kbd> heist contracts</p>
   </div>
   <button id="startBtn" disabled>Loading the city...</button>
+  <section class="nano-box" aria-labelledby="nano-title">
+    <h2 id="nano-title">AI story director</h2>
+    <p id="nano-status-start" role="status" aria-live="polite">Gemini Nano: checking Chrome…</p>
+    <button id="nano-enable-start" class="nano-btn" type="button" hidden>Enable on-device AI</button>
+    <details class="nano-help">
+      <summary>How to turn on Gemini Nano in Chrome</summary>
+      <ol>
+        <li>Use desktop Chrome 148 or later on Windows 10/11, macOS 13+, Linux or a Chromebook Plus. Phones are not supported. Check the version at <code>chrome://settings/help</code>.</li>
+        <li>You need about 22 GB free disk space and either a GPU with more than 4 GB memory or 16 GB RAM with 4+ CPU cores.</li>
+        <li>Make sure on-device AI is on: Chrome Settings, System, "On-device AI".</li>
+        <li>On Chrome 147 or older, open <code>chrome://flags</code>, set <code>#prompt-api-for-gemini-nano</code> to Enabled and <code>#optimization-guide-on-device-model</code> to "Enabled BypassPerfRequirement", then Relaunch.</li>
+        <li>Reload this page and press <strong>Enable on-device AI</strong>. The first download is a few GB and the status shows the percent.</li>
+        <li>Still not available? Open <code>chrome://on-device-internals</code>, check the Model status tab for errors, and press <strong>Check Gemini Nano again</strong>.</li>
+      </ol>
+      <p>Without Gemini Nano the game still runs with a scripted story.</p>
+    </details>
+  </section>
   <p class="hint" id="start-hint">The city loads the streets around you as you walk. Progress saves in this browser.</p>
 </div>
 <div id="hud" hidden>
@@ -47,8 +64,8 @@
   <h2 id="news-headline">The city is waking up</h2>
   <p id="news-body">Five fixers are looking for a new face. Press H to read the contracts.</p>
   <div class="nano-row">
-    <span id="nano-status" aria-live="polite">Story director: checking Chrome AI…</span>
-    <button id="nano-enable" class="nano-btn" hidden>Enable on-device AI</button>
+    <span id="nano-status" aria-live="polite">Gemini Nano: checking Chrome…</span>
+    <button id="nano-enable" class="nano-btn" type="button" hidden>Enable on-device AI</button>
   </div>
 </aside>
 <section id="heist-hud" aria-label="Active heist objective" aria-live="polite" hidden>
