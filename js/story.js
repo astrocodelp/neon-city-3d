@@ -1,9 +1,10 @@
 // Neon City story layer: dialogue, actions, reputation, and optional on-device AI.
 import { shortText } from './gemini.js';
+import { cycleFocus, focusFirst } from './input.js';
 
 export function createStory(ctx) {
   const { $, clamp, state, DIALOGUE, sfx, getControls, isStarted, setDialogueOpen, isDialogueOpen,
-    advanceTime, updateHUD, getStoryDirector = () => null, onChoice = () => {} } = ctx;
+    advanceTime, updateHUD, getStoryDirector = () => null, onChoice = () => {}, onBeforeOpen = () => {}, onAfterClose = () => {} } = ctx;
   let dialogueToken = 0;
 
   function showNarrative(text) {
@@ -24,7 +25,7 @@ export function createStory(ctx) {
     dialogueToken++;
     $('dialogue').hidden = true;
     setDialogueOpen(false);
-    if (isStarted()) getControls().lock();
+    onAfterClose();
   }
   function setSource(text) {
     const el = $('dialogue-source');
@@ -44,6 +45,7 @@ export function createStory(ctx) {
     box.replaceChildren();
     const b = document.createElement('button');
     b.className = 'choice'; b.textContent = 'Leave';
+    b.dataset.choiceIndex = '0'; b.setAttribute('aria-keyshortcuts', '1');
     b.onclick = closeDialogue;
     box.appendChild(b);
     b.focus();
@@ -61,7 +63,7 @@ export function createStory(ctx) {
     const storyDirector = getStoryDirector();
     const d = DIALOGUE[npc.def.name];
     setDialogueOpen(true);
-    getControls().unlock();
+    onBeforeOpen();
     const token = ++dialogueToken;
     $('dialogue-speaker').textContent = npc.def.name + ' - ' + npc.def.district;
     $('dialogue-text').textContent = d.text;
@@ -71,6 +73,8 @@ export function createStory(ctx) {
     d.choices.forEach(c => {
       const b = document.createElement('button');
       b.className = 'choice'; b.textContent = c.text;
+      b.dataset.choiceIndex = d.choices.indexOf(c);
+      b.setAttribute('aria-keyshortcuts', String(d.choices.indexOf(c) + 1));
       b.onclick = () => choose(c, npc);
       box.appendChild(b);
     });
@@ -84,10 +88,18 @@ export function createStory(ctx) {
       });
     }
   }
-  // Escape closes the dialogue (keyboard parity with the close button), even when
-  // the dialogue is opened by a script rather than a click.
-  addEventListener('keydown', e => {
-    if (e.code === 'Escape' && isDialogueOpen()) closeDialogue();
+  const root = $('dialogue');
+  root.querySelector('#dialogue-close').addEventListener('click', closeDialogue);
+  root.addEventListener('keydown', event => {
+    if (!isDialogueOpen() || event.ctrlKey || event.metaKey || event.altKey) return;
+    const directions = { ArrowUp: 'previous', ArrowLeft: 'previous', ArrowDown: 'next', ArrowRight: 'next' };
+    if (directions[event.key]) { event.preventDefault(); cycleFocus(root, directions[event.key]); }
   });
-  return { showNarrative, updateRep, openDialogue, closeDialogue };
+  function chooseChoice(index) {
+    const button = root.querySelector(`[data-choice-index="${index}"]:not([disabled])`);
+    if (!button) return false;
+    button.click();
+    return true;
+  }
+  return { root, showNarrative, updateRep, openDialogue, closeDialogue, choose: chooseChoice, active: isDialogueOpen };
 }

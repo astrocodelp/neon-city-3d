@@ -2,6 +2,8 @@
 import * as THREE from './three.module.js';
 import { GLTFLoader } from './GLTFLoader.js';
 import { PointerLockControls } from './PointerLockControls.js';
+import { applyKeyboardLook } from './input.js';
+import { createGameSession } from './game-session.js';
 import { World, addSkyAndFog, loadManifest } from './world.js';
 import { Traffic, Pedestrians } from './agents.js';
 import { GeminiNano } from './gemini.js';
@@ -64,7 +66,7 @@ const DIALOGUE = {
 
 // ---- game state ----
 const state = { money: 500, health: 100, day: 1, minutes: 8 * 60, rep: { trust: 0, prestige: 0, notoriety: 0, influence: 0, community: 0 } };
-let scene, camera, renderer, controls, world, traffic, peds, heistMarkers, heistUI, director;
+let scene, camera, renderer, controls, world, traffic, peds, heistMarkers, heistUI, director, session;
 const nano = new GeminiNano({ onStatus: updateNanoStatus });
 const heists = createHeistSystem({ onChange: onHeistChange });
 let saveTimer = 0, noticeT = 0;
@@ -374,15 +376,29 @@ function handleHeistResult(result) {
   story.updateRep(); updateHUD(); onHeistChange(); saveGame();
 }
 function openHeists() {
-  if (!started || dialogueOpen) return;
-  heistUI.show();
-  controls.unlock();
-  heistUI.render();
-  if (director && heists.active()) director.remember('contract', 'Tracking ' + heists.active().title + '.');
+  return session?.openHeists() ?? false;
 }
 function closeHeists() {
-  heistUI.hide(false);
-  if (started && !dialogueOpen) controls.lock();
+  heistUI.hide();
+}
+function interact() {
+  if (!started || session?.blocked || heists.isBusy()) return;
+  if (heists.canInteract(camera.position.x, camera.position.z)) heists.begin(camera.position.x, camera.position.z);
+  else if (nearby) story.openDialogue(nearby);
+}
+function jump() {
+  if (!started || session?.blocked || camera.position.y > GROUND + EYE + 0.05) return;
+  vy = 7;
+}
+function syncPlayerInput(dt) {
+  const held = session?.held || new Set();
+  keys.f = held.has('KeyW'); keys.b = held.has('KeyS');
+  keys.l = held.has('KeyA'); keys.r = held.has('KeyD');
+  keys.sprint = held.has('ShiftLeft') || held.has('ShiftRight');
+  if (session?.blocked) for (const key of Object.keys(keys)) keys[key] = false;
+  if (controls && applyKeyboardLook(controls.camera.rotation, held, dt)) {
+    controls.camera.quaternion.setFromEuler(controls.camera.rotation);
+  }
 }
 
 // ---- story wiring ----
@@ -392,6 +408,8 @@ const story = createStory({
   getControls: () => controls, isStarted: () => started,
   setDialogueOpen: v => { dialogueOpen = v; }, isDialogueOpen: () => dialogueOpen,
   getStoryDirector: () => director,
+  onBeforeOpen: () => session?.beforeDialogue(),
+  onAfterClose: () => { if (started && !heistUI.isOpen()) session?.resume(); },
   onChoice: (npc, text) => { if (director) director.remember('dialogue', npc + ': ' + text); },
 });
 // Dialogue reads the director lazily, so it is ready before the player enters.
@@ -407,7 +425,7 @@ const ACTIONS = {
   rest: () => { advanceTime(480); state.health = Math.min(100, state.health + 40); return 'You sleep in your apartment. Health restored.'; },
 };
 function doAction(a) {
-  if (!started || dialogueOpen) return;
+  if (!started || session?.blocked || session?.panel || heists.isBusy()) return;
   const msg = ACTIONS[a]();
   state.health = clamp(state.health, 0, 100);
   if (state.health <= 0) {
@@ -419,25 +437,7 @@ function doAction(a) {
 }
 document.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => doAction(b.dataset.act)));
 
-// ---- keys ----
-const KEYMAP = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', ShiftLeft: 'sprint', ShiftRight: 'sprint' };
-addEventListener('keydown', e => {
-  if (KEYMAP[e.code]) keys[KEYMAP[e.code]] = true;
-  if (e.code === 'Space' && started && !dialogueOpen && camera.position.y <= GROUND + EYE + 0.05) vy = 7;
-  if (e.code === 'KeyE' && started && !dialogueOpen && !heistUI.isOpen() && !heists.isBusy()) {
-    if (heists.canInteract(camera.position.x, camera.position.z)) heists.begin(camera.position.x, camera.position.z);
-    else if (nearby) story.openDialogue(nearby);
-  }
-  if (e.code === 'KeyH' && started && !dialogueOpen) {
-    if (heistUI.isOpen()) closeHeists(); else openHeists();
-  }
-  if (e.code === 'Escape' && heistUI.isOpen()) closeHeists();
-  if (e.code === 'KeyM' && started && !dialogueOpen) saveGame(true);
-  const act = { Digit1: 'work', Digit2: 'hustle', Digit3: 'scavenge', Digit4: 'rest' }[e.code];
-  if (act) doAction(act);
-});
-addEventListener('keyup', e => { if (KEYMAP[e.code]) keys[KEYMAP[e.code]] = false; });
-
+// Gameplay keyboard input is owned by game-session.js. Do not add parallel global shortcuts.
 // ---- main loop ----
 const clock = new THREE.Clock();
 let tileT = 0, timeAcc = 0;
@@ -446,7 +446,8 @@ function frame() {
   const dt = Math.min(clock.getDelta(), 0.1);
   // ?nogl: run every update but skip the WebGL draw (software-GL test machines).
   const draw = !/[?&]nogl\b/.test(location.search);
-  if (window.__nc && window.__nc.freeze) return;   // debug: hold the world while a shot is set up
+  // Debug freeze applies only to the 3D world draw; the real player loop still runs.
+  syncPlayerInput(dt);
   updatePlayer(dt);
   if (heistMarkers) heistMarkers.update(performance.now() / 1000);
   if (started) {
@@ -497,9 +498,6 @@ async function boot() {
   try {
     setupScene();
     controls = new PointerLockControls(camera, renderer.domElement);
-    controls.addEventListener('unlock', () => {
-      if (started && !dialogueOpen && !heistUI.isOpen()) { $('start').hidden = false; $('startBtn').textContent = 'RESUME'; }
-    });
     heistMarkers = new HeistMarkers(scene, heists, GROUND);
     heistUI = createHeistUI({
       root: $('heist-journal'), system: heists,
@@ -508,7 +506,12 @@ async function boot() {
         if (director) { director.remember('contract', 'Accepted ' + h.title); director.heistHook(h); director.pushNews('New contract: ' + h.title, { force: true }); }
         onHeistChange(); saveGame();
       },
-      onClose: () => { if (started && !dialogueOpen) controls.lock(); },
+      onClose: () => { if (started) session?.resume(); },
+    });
+    session = createGameSession({
+      controls, canvas: renderer.domElement, story, heists: heistUI,
+      start: $('start'), help: $('keyboard-help'),
+      interact, jump, save: () => saveGame(true),
     });
     director = new StoryDirector({
       nano, getState: () => state, getHeists: () => heists,
@@ -523,6 +526,8 @@ async function boot() {
     nano.init().catch(e => { console.warn('Gemini Nano check failed', e); nano.markUnavailable(); });
     for (const id of ['nano-enable', 'nano-enable-start']) { const b = $(id); if (b) b.addEventListener('click', onNanoClick); }
     $('heist-open').addEventListener('click', openHeists);
+    $('help-open').addEventListener('click', () => session.openHelp());
+    $('save-game').addEventListener('click', () => saveGame(true));
     addEventListener('beforeunload', () => { if (started) saveGame(); });
     setP(10, 'Reading the city map...');
     const manifest = await loadManifest();
@@ -552,16 +557,17 @@ async function boot() {
     const first = !started;
     started = true;
     $('start').hidden = true;
+    session.begin();
     for (const id of ['hud', 'reputation', 'story-panel', 'actions', 'minimap', 'crosshair']) $(id).hidden = false;
     onHeistChange();
-    try { controls.lock(); } catch (e) { /* pointer lock may be refused */ }
+    session.resume();
     if (first) {
       story.showNarrative('You have ' + CUR + state.money.toLocaleString('en-US') + ', a basic car and a small apartment. Your city. Your decisions. Your story.');
       director.pushNews('The player arrived in Neon City with $500 and a small apartment.', { force: true });
     }
   });
   if (/[?&]debug\b/.test(location.search)) {
-    Object.assign(window.__nc, { heists, director, nano, heistUI, saveGame, loadGame, story, openHeists });
+    Object.assign(window.__nc, { heists, director, nano, heistUI, saveGame, loadGame, story, openHeists, closeHeists, session, controls, interact, keys, doAction });
   }
   frame();
 }

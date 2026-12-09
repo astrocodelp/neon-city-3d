@@ -158,3 +158,44 @@ kbd {
 #start { justify-content: flex-start; }
 #start > :first-child { margin-top: auto; }
 #start > :last-child { margin-bottom: auto; }
+
+/* Keyboard session UI: readable, scrollable and operable without pointer lock. */
+[hidden] { display: none !important; }
+button:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+canvas:focus-visible { outline: 2px solid #00d4ff; outline-offset: -2px; }
+.hud-button, .close-button, .panel-guide { font: inherit; }
+.hud-button { color: #fff; background: #10182d; border: 1px solid #00d4ff; padding: 6px 10px; cursor: pointer; }
+.dialogue-head, .help-heading, .heist-head { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
+.dialogue-head h2, .help-heading h2, .heist-head h2 { margin: 0; }
+.close-button, .heist-close, #help-close { color: #fff; background: #18233c; border: 1px solid #00d4ff; padding: 10px 14px; min-height: 44px; cursor: pointer; }
+.panel-guide { color: #d6e5ff; font-size: 14px; }
+#heist-journal { overflow-y: auto; overscroll-behavior: contain; max-height: calc(100dvh - 40px); }
+#heist-journal > [role="dialog"] { outline: none; }
+.heist-card { margin: 12px 0; padding: 14px; background: #10182d; border: 1px solid #52627c; }
+.heist-card.active { border-color: #ffd166; }
+.heist-card-top { display: flex; justify-content: space-between; gap: 12px; }
+.heist-card h3 { margin: 0; }
+.heist-meta, .heist-brief { color: #e0e8f5; }
+.heist-steps { padding-left: 24px; }
+.heist-steps .done { text-decoration: line-through; }
+.heist-steps .current { color: #ffd166; font-weight: 700; }
+.heist-reward, .heist-done { color: #ffd166; }
+.choice:disabled { opacity: .65; cursor: not-allowed; }
+#keyboard-help { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px; background: rgb(0 0 0 / 80%); }
+.help-panel { width: min(680px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto; padding: 22px; color: #fff; background: #0b1224; border: 1px solid #00d4ff; }
+.help-panel dl > div { display: grid; grid-template-columns: minmax(130px, 1fr) 2fr; gap: 12px; padding: 9px 0; border-bottom: 1px solid #34425c; }
+.help-panel dt, .help-panel dd { margin: 0; }
+.help-panel kbd, .action-btn kbd { display: inline-block; margin-right: 3px; }
+#dialogue { max-height: calc(100dvh - 32px); overflow-y: auto; }
+@media (max-width: 600px) {
+  #start { overflow-y: auto; padding: 18px 12px; justify-content: flex-start; }
+  #start h1 { font-size: clamp(32px, 12vw, 54px); margin-top: 12px; }
+  #start .controls { font-size: 13px; }
+  #actions { max-width: calc(100vw - 16px); overflow-x: auto; }
+  .action-btn { min-height: 44px; white-space: nowrap; }
+  .help-panel { padding: 16px; }
+  .help-panel dl > div { grid-template-columns: 1fr; gap: 5px; }
+  #heist-journal { width: calc(100vw - 24px); max-height: calc(100dvh - 24px); padding: 12px; }
+  .heist-card-top { flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }

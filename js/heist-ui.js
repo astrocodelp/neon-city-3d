@@ -1,112 +1,130 @@
-// Accessible heist journal. All text is inserted with textContent.
 import { HEISTS } from './heists.js';
+import { cycleFocus, focusFirst } from './input.js';
 
-export function createHeistUI({ root, system, onAccept, onClose }) {
+// Contract journal. Pointer-lock and gameplay focus are owned by game-session.js.
+export function createHeistUI({ root, system, onAccept, onOpen, onClose }) {
   let open = false;
-
-  function button(text, className, onClick) {
+  function button(label, className, handler, index) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = className;
-    b.textContent = text;
-    b.addEventListener('click', onClick);
+    if (index !== undefined) {
+      const key = document.createElement('kbd');
+      key.textContent = String(index + 1);
+      key.setAttribute('aria-hidden', 'true');
+      b.appendChild(key);
+      b.dataset.choiceIndex = index;
+      b.setAttribute('aria-keyshortcuts', String(index + 1));
+    }
+    b.appendChild(document.createTextNode(label));
+    b.addEventListener('click', handler);
     return b;
   }
-
-  function render() {
-    if (!open) return;
-    const active = system.active();
-    root.replaceChildren();
-    const head = document.createElement('div');
+  function header() {
+    const head = document.createElement('header');
     head.className = 'heist-head';
     const title = document.createElement('h2');
     title.id = 'heist-title';
-    title.textContent = 'Heist contracts';
+    title.textContent = 'HEISTS';
     head.appendChild(title);
-    head.appendChild(button('Close (H)', 'choice heist-close', () => hide(true)));
+    const close = button('Close', 'heist-close', () => hide());
+    const key = document.createElement('kbd'); key.textContent = 'Esc'; close.appendChild(key);
+    close.setAttribute('aria-label', 'Close heists (Escape)');
+    head.appendChild(close);
     root.appendChild(head);
-
-    const intro = document.createElement('p');
-    intro.className = 'heist-intro';
-    intro.textContent = active
-      ? `Active: ${active.title}. Reach the gold marker and press E to work the objective.`
-      : 'Five fixers. One active contract at a time. Accept a job, follow the gold marker, and press E at each objective.';
-    root.appendChild(intro);
-
-    for (const h of HEISTS) {
+    const guide = document.createElement('p');
+    guide.id = 'heist-keyboard-help';
+    guide.className = 'panel-guide';
+    guide.textContent = '↑ ↓ navigate · 1–5 accept · Enter select · Esc close';
+    root.appendChild(guide);
+    const role = document.createElement('div');
+    role.setAttribute('role', 'dialog');
+    role.setAttribute('aria-modal', 'true');
+    role.setAttribute('aria-labelledby', 'heist-title');
+    role.setAttribute('aria-describedby', 'heist-keyboard-help');
+    role.tabIndex = -1;
+    // Move semantic dialog markup around the existing content without changing its style.
+    root.appendChild(role);
+    role.appendChild(head); role.appendChild(guide);
+    return role;
+  }
+  let dialog;
+  function render() {
+    if (!open) return;
+    const focused = document.activeElement?.dataset?.choiceIndex;
+    const scroll = dialog?.scrollTop || 0;
+    root.replaceChildren();
+    dialog = header();
+    const active = system.active();
+    for (const [index, h] of HEISTS.entries()) {
       const p = system.get(h.id);
       const card = document.createElement('article');
-      card.className = 'heist-card' + (active && active.id === h.id ? ' active' : '');
-      const top = document.createElement('div');
-      top.className = 'heist-card-top';
-      const name = document.createElement('h3');
-      name.textContent = h.title;
-      top.appendChild(name);
-      const reward = document.createElement('strong');
-      reward.className = 'heist-reward';
-      reward.textContent = '$' + h.reward.toLocaleString('en-US');
-      top.appendChild(reward);
+      card.className = 'heist-card' + (active?.id === h.id ? ' active' : '');
+      const top = document.createElement('div'); top.className = 'heist-card-top';
+      const title = document.createElement('h3'); title.textContent = h.title; top.appendChild(title);
+      const reward = document.createElement('strong'); reward.className = 'heist-reward'; reward.textContent = '$' + h.reward.toLocaleString('en-US'); top.appendChild(reward);
       card.appendChild(top);
-
-      const meta = document.createElement('p');
-      meta.className = 'heist-meta';
+      const meta = document.createElement('p'); meta.className = 'heist-meta';
       meta.textContent = `${h.fixer} · ${h.district} · ${p.status === 'complete' ? 'Completed' : p.status === 'active' ? 'In progress' : 'Available'}`;
       card.appendChild(meta);
-      const brief = document.createElement('p');
-      brief.className = 'heist-brief';
-      brief.textContent = h.brief;
-      card.appendChild(brief);
-
-      const steps = document.createElement('ol');
-      steps.className = 'heist-steps';
+      const brief = document.createElement('p'); brief.className = 'heist-brief'; brief.textContent = h.brief; card.appendChild(brief);
+      const steps = document.createElement('ol'); steps.className = 'heist-steps';
       h.stages.forEach((s, i) => {
-        const li = document.createElement('li');
-        li.textContent = s.title;
+        const li = document.createElement('li'); li.textContent = s.title;
         if (p.status === 'complete' || i < p.stage) li.className = 'done';
         if (p.status === 'active' && i === p.stage) li.className = 'current';
         steps.appendChild(li);
       });
       card.appendChild(steps);
-
-      const row = document.createElement('div');
-      row.className = 'heist-actions';
+      const row = document.createElement('div'); row.className = 'heist-actions';
       if (p.status === 'available') {
         row.appendChild(button(active ? 'Finish the active contract first' : 'Accept contract', 'choice', () => {
-          if (system.accept(h.id)) {
-            onAccept(h);
-            hide(false);
-          }
-        }));
+          if (system.accept(h.id)) { onAccept(h); hide(); }
+        }, index));
         if (active) row.lastChild.disabled = true;
       } else if (p.status === 'active') {
         row.appendChild(button('Abandon contract', 'choice danger', () => {
           system.abandon(h.id);
           render();
-        }));
+          focusFirst(dialog);
+        }, index));
       } else {
-        const done = document.createElement('span');
-        done.className = 'heist-done';
-        done.textContent = 'Contract complete';
-        row.appendChild(done);
+        const done = document.createElement('span'); done.className = 'heist-done'; done.textContent = 'Contract complete'; row.appendChild(done);
       }
       card.appendChild(row);
-      root.appendChild(card);
+      dialog.appendChild(card);
     }
+    dialog.scrollTop = scroll;
+    if (focused !== undefined) dialog.querySelector(`[data-choice-index="${focused}"]:not([disabled])`)?.focus({ preventScroll: true });
   }
-
+  root.addEventListener('keydown', event => {
+    if (!open || event.ctrlKey || event.metaKey || event.altKey) return;
+    const directions = { ArrowUp: 'previous', ArrowLeft: 'previous', ArrowDown: 'next', ArrowRight: 'next' };
+    if (directions[event.key]) { event.preventDefault(); cycleFocus(dialog, directions[event.key]); }
+    else if (event.key === 'Home' || event.key === 'End') {
+      event.preventDefault();
+      const buttons = [...dialog.querySelectorAll('button:not([disabled])')];
+      buttons[event.key === 'Home' ? 0 : buttons.length - 1]?.focus({ preventScroll: true });
+    }
+  });
   function show() {
     open = true;
     root.hidden = false;
     render();
-    const close = root.querySelector('.heist-close');
-    if (close) close.focus();
+    focusFirst(dialog);
+    onOpen?.();
   }
-
   function hide(notify = true) {
+    if (!open) return;
     open = false;
     root.hidden = true;
     if (notify) onClose();
   }
-
-  return { show, hide, render, isOpen: () => open };
+  function choose(index) {
+    const target = dialog?.querySelector(`[data-choice-index="${index}"]:not([disabled])`);
+    if (!target) return false;
+    target.click();
+    return true;
+  }
+  return { root, show, hide, render, choose, isOpen: () => open };
 }
