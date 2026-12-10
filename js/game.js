@@ -12,6 +12,9 @@ import { createHeistSystem, heistById } from './heists.js';
 import { HeistMarkers, objectiveDistance } from './heist-view.js';
 import { createHeistUI } from './heist-ui.js';
 import { prepareCharacter } from './material-fix.js';
+import { PlayerVehicles } from './player-vehicles.js';
+import { createVehicleSystem } from './vehicle-system.js';
+import { createCombatSystem } from './combat-system.js';
 
 const loader = new GLTFLoader();
 const $ = id => document.getElementById(id);
@@ -66,7 +69,8 @@ const DIALOGUE = {
 
 // ---- game state ----
 const state = { money: 500, health: 100, day: 1, minutes: 8 * 60, rep: { trust: 0, prestige: 0, notoriety: 0, influence: 0, community: 0 } };
-let scene, camera, renderer, controls, world, traffic, peds, heistMarkers, heistUI, director, session;
+let scene, camera, renderer, controls, world, traffic, peds, heistMarkers, heistUI, director, session, playerVehicles;
+let combat, vehicleSystem, nearbyVehicle = null, policeCooldown = 0, pedestrianAccumulator = 0;
 const nano = new GeminiNano({ onStatus: updateNanoStatus });
 const heists = createHeistSystem({ onChange: onHeistChange });
 let saveTimer = 0, noticeT = 0;
@@ -74,6 +78,9 @@ const npcList = [];
 let dialogueOpen = false, nearby = null, started = false;
 const keys = { f: false, b: false, l: false, r: false, sprint: false };
 const vel = new THREE.Vector3();
+const moveDir = new THREE.Vector3(), moveRight = new THREE.Vector3(), moveDelta = new THREE.Vector3(), mapDir = new THREE.Vector3();
+const WORLD_UP = new THREE.Vector3(0,1,0);
+const player = { x: 0, z: 26 };
 let vy = 0, bobT = 0, stepT = 0;
 
 function setupScene() {
@@ -151,16 +158,16 @@ function collide(px, pz) {
 }
 const EYE = 1.7;
 function updatePlayer(dt) {
-  if (!started || dialogueOpen || window.__nc?.freeze) return;
+  if (!started || dialogueOpen || window.__nc?.freeze || vehicleSystem?.driving) return;
   const speed = keys.sprint ? 8.5 : 4.2;
   const f = (keys.f ? 1 : 0) - (keys.b ? 1 : 0);
   const s = (keys.r ? 1 : 0) - (keys.l ? 1 : 0);
-  const dir = new THREE.Vector3();
+  const dir = moveDir;
   camera.getWorldDirection(dir);
   dir.y = 0;
   dir.normalize();
-  const right = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0));
-  const move = new THREE.Vector3().addScaledVector(dir, f).addScaledVector(right, s);
+  const right = moveRight.crossVectors(dir, WORLD_UP);
+  const move = moveDelta.set(0,0,0).addScaledVector(dir, f).addScaledVector(right, s);
   if (move.lengthSq() > 0) move.normalize().multiplyScalar(speed);
   vel.x = move.x; vel.z = move.z;
   const p = camera.position;
@@ -213,7 +220,7 @@ function drawMinimap() {
     }
   }
   // player arrow
-  const d = new THREE.Vector3(); camera.getWorldDirection(d);
+  const d = mapDir; camera.getWorldDirection(d);
   const a = Math.atan2(d.x, d.z);
   g.save(); g.translate(W / 2, H / 2); g.rotate(-a);
   g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, -8); g.lineTo(5, 6); g.lineTo(-5, 6); g.closePath(); g.fill();
@@ -255,6 +262,8 @@ function districtAt(x, z) {
 function updateHUD() {
   $('money').textContent = '$' + state.money;
   $('health').textContent = Math.round(state.health);
+  if ($('weapon')) $('weapon').textContent = combat?.equipped ? 'PULSE READY' : 'HOLSTERED';
+  if (combat) $('heat').textContent = Math.round(combat.heat);
   const h = Math.floor(state.minutes / 60) % 24, m = Math.floor(state.minutes % 60);
   $('time').textContent = 'Day ' + state.day + ' - ' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
   const here = districtAt(camera.position.x, camera.position.z);
@@ -274,6 +283,10 @@ function saveGame(showNotice = false) {
       savedAt: new Date().toISOString(),
       state: { money: state.money, health: state.health, day: state.day, minutes: state.minutes, rep: { ...state.rep } },
       heists: heists.serialize(),
+      vehicle: vehicleSystem?.driving ? { id: vehicleSystem.driving.vehicle.id, stolen: vehicleSystem.driving.stolen } : null,
+      weaponEquipped: !!combat?.equipped,
+      playerHealth: state.health,
+      vehicleHeat: combat?.heat || 0,
       memory: director ? director.memory.slice(0, 8) : [],
     }));
     if (showNotice && started) story.showNarrative('Progress saved in this browser.');
@@ -330,7 +343,7 @@ function onHeistChange() {
   if (!h || !s) return;
   $('heist-hud-title').textContent = h.title;
   $('heist-stage').textContent = (heists.get(h.id).stage + 1) + '/' + h.stages.length + ' · ' + s.title;
-  const distance = objectiveDistance(heists, camera.position.x, camera.position.z);
+  const distance = objectiveDistance(heists, player.x, player.z);
   $('heist-distance').textContent = distance + ' m to objective · ' + h.fixer + ' · $' + h.reward.toLocaleString('en-US') + ' payout';
   if (heists.isBusy()) {
     const b = heists.busy;
@@ -342,7 +355,7 @@ function onHeistChange() {
     $('interact-prompt').textContent = s.action + '… ' + pct + '%';
   } else {
     $('heist-progress').hidden = true;
-    if (heists.canInteract(camera.position.x, camera.position.z)) {
+    if (heists.canInteract(player.x, player.z, { inVehicle: !!vehicleSystem?.driving })) {
       $('interact-prompt').hidden = false;
       $('interact-prompt').textContent = 'Press E to ' + s.action.toLowerCase();
     } else if (!nearby) {
@@ -355,6 +368,7 @@ function awardRep(rep) {
 }
 function handleHeistResult(result) {
   if (!result) return;
+  if (result.type === 'interrupted') { story.showNarrative('Action interrupted. Stay at the marker and hold position.'); return; }
   if (result.type === 'heist-complete') {
     state.money += result.reward;
     awardRep(result.heist.rep);
@@ -368,10 +382,9 @@ function handleHeistResult(result) {
     story.showNarrative('Objective complete: ' + result.next.title);
     if (director) director.remember('objective', result.stage.title + ' · ' + result.heist.title);
   } else if (result.type === 'failed') {
-    state.health = clamp(state.health - result.damage, 0, 100);
-    story.showNarrative('Objective blown. Security is looking. -' + result.damage + ' HP');
+    story.showNarrative('Heist failed: ' + (result.reason || 'Contract interrupted') + '. Retry from the journal when ready.');
     sfx.hurt();
-    if (director) director.remember('failed', 'Failed objective: ' + result.stage.title);
+    if (director) director.remember('failed', 'Failed contract: ' + result.heist.title);
   }
   story.updateRep(); updateHUD(); onHeistChange(); saveGame();
 }
@@ -383,11 +396,13 @@ function closeHeists() {
 }
 function interact() {
   if (!started || session?.blocked || heists.isBusy()) return;
-  if (heists.canInteract(camera.position.x, camera.position.z)) heists.begin(camera.position.x, camera.position.z);
+  if (heists.canInteract(player.x, player.z, { inVehicle: !!vehicleSystem?.driving })) { const result = heists.begin(player.x, player.z, { inVehicle: !!vehicleSystem?.driving }); if (result?.type) handleHeistResult(result); }
+  else if (vehicleSystem?.driving) exitVehicle();
+  else if (nearbyVehicle) enterVehicle(nearbyVehicle);
   else if (nearby) story.openDialogue(nearby);
 }
 function jump() {
-  if (!started || session?.blocked || camera.position.y > GROUND + EYE + 0.05) return;
+  if (!started || session?.blocked || vehicleSystem?.driving || camera.position.y > GROUND + EYE + 0.05) return;
   vy = 7;
 }
 function syncPlayerInput(dt) {
@@ -401,6 +416,128 @@ function syncPlayerInput(dt) {
   }
 }
 
+// ---- driving and non-graphic combat ----
+function setupGameplaySystems() {
+  vehicleSystem = createVehicleSystem({
+    onCrime: crime => {
+      combat.setHeat(combat.heat + 20); heists.addHeat(12);
+      state.rep.notoriety = clamp(state.rep.notoriety + 3, 0, 99);
+      story.showNarrative('VEHICLE THEFT · the driver reported you. Heat and notoriety increased.');
+      if (director) director.remember('crime', 'Stole an occupied vehicle.');
+      story.updateRep();
+    },
+    onCollision: () => { story.showNarrative('Collision. Slow down and leave room to exit.'); },
+  });
+  combat = createCombatSystem({
+    onCrime: crime => { heists.addHeat(crime.type === 'assault-officer' ? 18 : 10); },
+    onDefeated: ({ npc }) => {
+      npc.fleeing = false;
+      state.rep.notoriety = clamp(state.rep.notoriety + 5, 0, 99);
+      state.rep.trust = clamp(state.rep.trust - 3, 0, 99);
+      story.showNarrative(npc.name + ' is incapacitated. No graphic injury. Civilians are fleeing; police are responding.');
+      if (director) director.remember('crime', 'Incapacitated ' + npc.name + '.');
+      story.updateRep();
+    },
+  });
+  for (const n of npcList) {
+    n.health = 100; n.id = 'story-' + n.def.name; n.name = n.def.name; n.x = n.def.x; n.z = n.def.z;
+    combat.register(n.id, n);
+  }
+  for (const [i, ped] of peds.sim.peds.entries()) {
+    const view = peds.list[i];
+    if (!view) continue;
+    view.health = 100; view.id = 'ped-' + i; view.name = 'Pedestrian ' + (i + 1); view.police = i % 6 === 0;
+    combat.register(view.id, view);
+  }
+  window.__ncGameplay = { vehicleSystem, combat, playerVehicles, heists, peds, player, state, enterVehicle, exitVehicle, updateVehicle, updateCombat, fireWeapon, toggleWeapon };
+}
+function enterVehicle(vehicle) {
+  const result = vehicleSystem.enter(vehicle, { x: camera.position.x, z: camera.position.z });
+  if (!result.ok) { story.showNarrative(result.reason); return; }
+  keys.f = keys.b = keys.l = keys.r = false; camera.position.set(vehicle.x, 2.1, vehicle.z);
+  player.x = vehicle.x; player.z = vehicle.z;
+  story.showNarrative((result.stolen ? 'Vehicle stolen. ' : 'Driver seat. ') + 'W/S accelerate/reverse · A/D steer · Space brake · E exit.');
+}
+function exitVehicle() {
+  const v = vehicleSystem.driving?.vehicle; if (!v) return;
+  const result = vehicleSystem.exit(v, player, (vehicle, offsets) => {
+    for (const [dx,dz] of offsets) {
+      const x = vehicle.x + dx, z = vehicle.z + dz;
+      const [cx,cz] = collide(x,z);
+      if (Math.hypot(cx-x,cz-z) < .05 && !playerVehicles.list.some(other => other !== vehicle && Math.hypot(other.x-x,other.z-z)<2)) return {x,z};
+    }
+    return null;
+  });
+  if (!result.ok) { story.showNarrative(result.reason); return; }
+  camera.position.set(result.position.x, GROUND + EYE, result.position.z);
+  player.x = result.position.x; player.z = result.position.z;
+  keys.f = keys.b = keys.l = keys.r = false;
+  story.showNarrative('Exited safely. On-foot controls restored.');
+}
+function updateVehicle(dt) {
+  nearbyVehicle = vehicleSystem.driving ? null : playerVehicles?.nearest(player.x, player.z) || null;
+  if (!vehicleSystem?.driving) return;
+  const v = vehicleSystem.driving.vehicle;
+  const move = vehicleSystem.step({ forward: keys.f, back: keys.b, left: keys.l, right: keys.r, brake: session?.held.has('Space') }, dt);
+  if (!move) return;
+  const nx = v.x + move.dx, nz = v.z + move.dz;
+  const [cx,cz] = collide(nx,nz);
+  if (Math.hypot(cx-nx,cz-nz) > .15) vehicleSystem.collision();
+  else { v.x = nx; v.z = nz; }
+  player.x = v.x; player.z = v.z; playerVehicles.sync();
+  const backX = Math.sin(v.heading) * 8, backZ = Math.cos(v.heading) * 8;
+  camera.position.x += (v.x + backX - camera.position.x) * Math.min(1,dt*7);
+  camera.position.z += (v.z + backZ - camera.position.z) * Math.min(1,dt*7);
+  camera.position.y += (4.7 - camera.position.y) * Math.min(1,dt*7);
+  camera.lookAt(v.x, 1.1, v.z);
+}
+function toggleWeapon() {
+  if (!started || session?.blocked) return;
+  const equipped = combat.equip(); $('crosshair').classList.toggle('combat-hit', equipped);
+  story.showNarrative(equipped ? 'Pulse sidearm equipped. Aim with the camera; F or click fires. Non-graphic arcade damage.' : 'Weapon holstered.');
+  updateHUD();
+}
+function fireWeapon() {
+  if (!started || session?.blocked || dialogueOpen || heistUI.isOpen()) return;
+  if (!combat.equipped) { story.showNarrative('Press Q to equip the pulse sidearm first.'); return; }
+  if (vehicleSystem.driving) { story.showNarrative('Holster while driving. Exit the vehicle to aim.'); return; }
+  const targets = [...npcList, ...peds.list].filter(n => !n.incapacitated).map(n => {
+    if (n.holder) { n.x = n.holder.position.x; n.z = n.holder.position.z; }
+    return n;
+  });
+  const result = combat.fire({ x: player.x, z: player.z, yaw: camera.rotation.y, targets, blocked: session.blocked });
+  if (result.hit) {
+    $('crosshair').classList.add('combat-hit'); setTimeout(()=>$('crosshair').classList.remove('combat-hit'),130);
+    story.showNarrative(result.incapacitated ? 'Target incapacitated. Police response increased.' : 'Hit confirmed · target health '+result.health);
+  } else if (!result.ok && result.reason !== 'Recharging') story.showNarrative(result.reason);
+}
+function updateCombat(dt) {
+  if (!combat) return;
+  combat.tick(dt); policeCooldown = Math.max(0, policeCooldown-dt);
+  for (const [i,ped] of peds.sim.peds.entries()) {
+    const view = peds.list[i]; if (!view) continue;
+    if (view.incapacitated) {
+      if (!view.defeatedVisual) { view.holder.rotation.z = Math.PI/2; view.holder.position.y = .1; view.walk?.stop(); view.idle?.stop(); view.defeatedVisual = true; }
+      continue;
+    }
+    if (view.fleeing) {
+      const dx = view.holder.position.x-player.x, dz = view.holder.position.z-player.z, len=Math.hypot(dx,dz)||1;
+      if (len < 55) { view.holder.position.x += dx/len*dt*4; view.holder.position.z += dz/len*dt*4; view.holder.rotation.y = Math.atan2(dx,dz); }
+    }
+    if (view.police && combat.heat>=45 && policeCooldown<=0 && Math.hypot(view.holder.position.x-player.x,view.holder.position.z-player.z)<22) {
+      policeCooldown=2.4; state.health=clamp(state.health-8,0,100); combat.setHeat(combat.heat+2);
+      story.showNarrative('Police stun pulse · -8 HP. Leave the area to cool your heat.'); sfx.hurt();
+      if (state.health<=0) {
+        if (heists.activeId) handleHeistResult(heists.fail('Incapacitated by police'));
+        state.health=50; state.money=Math.max(0,state.money-100); combat.setHeat(0);
+        if (vehicleSystem.driving) { vehicleSystem.driving.vehicle.speed=0; exitVehicle(); }
+        camera.position.set(PLAYER_SPAWN.x,GROUND+EYE,PLAYER_SPAWN.z);
+        story.showNarrative('You wake in a clinic. Medical fee $100. Active contract reset.');
+      }
+    }
+  }
+}
+
 // ---- story wiring ----
 import { createStory } from './story.js';
 const story = createStory({
@@ -408,6 +545,8 @@ const story = createStory({
   getControls: () => controls, isStarted: () => started,
   setDialogueOpen: v => { dialogueOpen = v; }, isDialogueOpen: () => dialogueOpen,
   getStoryDirector: () => director,
+  getHeistStatus: id => heists.get(id)?.status,
+  onHeist: id => { heists.accept(id); const h = heistById(id); if (h) { director?.remember('contract','Accepted '+h.title); story.showNarrative('Contract accepted: '+h.title+'. Follow the gold marker.'); } },
   onBeforeOpen: () => session?.beforeDialogue(),
   onAfterClose: () => { if (started && !heistUI.isOpen()) session?.resume(); },
   onChoice: (npc, text) => { if (director) director.remember('dialogue', npc + ': ' + text); },
@@ -451,13 +590,20 @@ function frame() {
   updatePlayer(dt);
   if (heistMarkers) heistMarkers.update(performance.now() / 1000);
   if (started) {
-    handleHeistResult(heists.tick(dt));
+    player.x = vehicleSystem?.driving ? vehicleSystem.driving.vehicle.x : camera.position.x;
+    player.z = vehicleSystem?.driving ? vehicleSystem.driving.vehicle.z : camera.position.z;
+    updateVehicle(dt);
+    updateCombat(dt);
+    handleHeistResult(heists.tick(dt, { x: player.x, z: player.z, inVehicle: !!vehicleSystem?.driving, playerHealth: state.health, incapacitated: state.health <= 0 }));
     onHeistChange();
   }
-  traffic.update(dt, camera.position); peds.update(dt, camera.position);
+  traffic.update(dt, camera.position);
+  pedestrianAccumulator += dt;
+  if (pedestrianAccumulator >= 1/20) { peds.update(pedestrianAccumulator, camera.position); pedestrianAccumulator = 0; }
   nearby = null;
   for (const n of npcList) {
     n.mixer.update(dt);
+    if (n.incapacitated) continue;
     const d = Math.hypot(camera.position.x - n.def.x, camera.position.z - n.def.z);
     n.ring.material.opacity = 0.5 + 0.35 * Math.sin(performance.now() / 300);
     if (d < 3.2 && !nearby) nearby = n;
@@ -467,9 +613,13 @@ function frame() {
     const hs = heists.stage();
     if (heists.isBusy()) {
       // The heist HUD owns the progress prompt.
-    } else if (hs && heists.canInteract(camera.position.x, camera.position.z)) {
+    } else if (hs && heists.canInteract(player.x, player.z, { inVehicle: !!vehicleSystem?.driving })) {
       prompt.hidden = false;
       prompt.textContent = 'Press E to ' + hs.action.toLowerCase();
+    } else if (vehicleSystem?.driving) {
+      prompt.hidden = false; prompt.textContent = 'Press E to exit · '+Math.round(Math.abs(vehicleSystem.driving.vehicle.speed)*3.6)+' km/h';
+    } else if (nearbyVehicle) {
+      prompt.hidden = false; prompt.textContent = 'Press E to '+(nearbyVehicle.occupied?'steal occupied vehicle':'enter parked vehicle');
     } else if (nearby) {
       prompt.hidden = false;
       prompt.textContent = 'Press E to talk to ' + nearby.def.name;
@@ -480,10 +630,9 @@ function frame() {
     prompt.hidden = true;
   }
   tileT += dt;
-  if (tileT > 0.5) { tileT = 0; world.update(camera.position.x, camera.position.z); }
+  if (tileT > 0.5) { tileT = 0; world.update(player.x, player.z); }
   if (started && !dialogueOpen) { timeAcc += dt; if (timeAcc > 1) { timeAcc = 0; advanceTime(1); } }
   if (started) {
-    $('heat').textContent = Math.round(heists.heat);
     updateHUD(); drawMinimap();
     saveTimer += dt;
     if (saveTimer > 8) { saveTimer = 0; saveGame(); }
@@ -511,7 +660,7 @@ async function boot() {
     session = createGameSession({
       controls, canvas: renderer.domElement, story, heists: heistUI,
       start: $('start'), help: $('keyboard-help'),
-      interact, jump, save: () => saveGame(true),
+      interact, jump, save: () => saveGame(true), toggleWeapon, fireWeapon,
     });
     director = new StoryDirector({
       nano, getState: () => state, getHeists: () => heists,
@@ -534,11 +683,13 @@ async function boot() {
     manifest.tileSet = new Set(manifest.tiles.map(t => t.k));
     buildColliders(manifest);
     setP(25, 'Building the streets...');
-    world.update(camera.position.x, camera.position.z);
+    world.update(player.x, player.z);
     setP(45, 'Meeting the locals...');
     await loadNpcs();
     setP(70, 'Starting the traffic...');
     await Promise.all([traffic.init().catch(e => console.warn('traffic', e)), peds.init().catch(e => console.warn('peds', e))]);
+    playerVehicles = new PlayerVehicles(scene, loader); await playerVehicles.init();
+    setupGameplaySystems();
     setP(100, 'Ready');
   } catch (err) {
     console.error(err);
@@ -567,7 +718,7 @@ async function boot() {
     }
   });
   if (/[?&]debug\b/.test(location.search)) {
-    Object.assign(window.__nc, { heists, director, nano, heistUI, saveGame, loadGame, story, openHeists, closeHeists, session, controls, interact, keys, doAction });
+    Object.assign(window.__nc, { heists, director, nano, heistUI, saveGame, loadGame, story, openHeists, closeHeists, session, controls, interact, keys, doAction, vehicleSystem, combat, playerVehicles, player, camera, renderer, world, peds, traffic });
   }
   frame();
 }

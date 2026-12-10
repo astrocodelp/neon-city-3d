@@ -135,7 +135,7 @@ export class Pedestrians {
   update(dt, player) {
     if (!this.ready) return;
     dt = Math.min(dt, MAX_DT);
-    const p = playerXZ(player);
+    const p = playerXZ(player); this.playerX = p.x; this.playerZ = p.z;
     for (let left = dt; left > 1e-6; left -= SUBSTEP) this.sim.update(Math.min(SUBSTEP, left), p);
     this.draw(dt);
   }
@@ -148,9 +148,11 @@ export class Pedestrians {
       v.holder.position.set(p.x, SIDEWALK_Y, p.z);
       v.holder.rotation.y = v.yaw;
       const moving = Math.min(1, p.v / 0.4);
+      const near = Math.hypot(p.x-(this.playerX||0),p.z-(this.playerZ||0)) < 90;
+      v.holder.visible = near;
       if (v.walk) { v.walk.timeScale = Math.max(p.v, 0.05) / WALK_CLIP_SPEED; v.walk.setEffectiveWeight(v.idle ? moving : 1); }
       if (v.idle) v.idle.setEffectiveWeight(1 - moving);
-      v.mixer.update(dt);
+      if (near) v.mixer.update(dt);
     });
   }
 }

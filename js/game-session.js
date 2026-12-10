@@ -1,7 +1,7 @@
 import { cycleFocus, focusFirst, isTypingTarget, trapTab } from './input.js';
 
 // Single owner for gameplay keyboard input, modal focus and pointer-lock recovery.
-export function createGameSession({ controls, canvas, story, heists, start, help, interact, jump, save }) {
+export function createGameSession({ controls, canvas, story, heists, start, help, interact, jump, save, toggleWeapon = () => {}, fire = () => {} }) {
   const held = new Set();
   let started = false;
   let blocked = false;
@@ -10,11 +10,12 @@ export function createGameSession({ controls, canvas, story, heists, start, help
   const look = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
   const visible = element => element && !element.hidden;
   const panel = () => visible(help) ? help : story.active() ? story.root : heists.isOpen() ? heists.root : null;
-  const clear = () => { held.clear(); blocked = true; };
+  const clear = () => { held.clear(); blocked = true; fireGuard = true; };
   const startButton = () => start.querySelector('#startBtn');
   // When pointer lock is denied the overlay must keep its keyboard-only label;
   // sync() would otherwise overwrite it with the generic resume wording.
   let lockDenied = false;
+  let fireGuard = false;
   // Unlocks we request while opening a panel must not raise the pause overlay if
   // the browser delivers their pointerlockchange after the panel has closed again.
   let panelUnlockPending = false;
@@ -42,6 +43,7 @@ export function createGameSession({ controls, canvas, story, heists, start, help
 
   function resume() {
     held.clear();
+    fireGuard = true;
     blocked = false;
     if (started) {
       start.hidden = true;
@@ -171,9 +173,11 @@ export function createGameSession({ controls, canvas, story, heists, start, help
       event.preventDefault();
       return;
     }
-    if (event.code === 'Space') { event.preventDefault(); if (!event.repeat) jump(); return; }
+    if (event.code === 'Space') { event.preventDefault(); held.add('Space'); if (!event.repeat) jump(); return; }
+    if (event.code === 'KeyF') { event.preventDefault(); if (!event.repeat) fire(); return; }
     if (event.repeat) return;
-    if (event.code === 'KeyH') { event.preventDefault(); openHeists(); }
+    if (event.code === 'KeyQ') { event.preventDefault(); toggleWeapon(); }
+    else if (event.code === 'KeyH') { event.preventDefault(); openHeists(); }
     else if (event.code === 'KeyE') { event.preventDefault(); interact(); }
     else if (event.code === 'KeyM') { event.preventDefault(); save(); }
     else {
@@ -199,13 +203,20 @@ export function createGameSession({ controls, canvas, story, heists, start, help
     held.clear();
     if (started && !panel()) { blocked = true; start.hidden = false; sync(); }
   });
+  canvas.addEventListener('mousedown', event => {
+    if (event.button !== 0 || !controls.isLocked || blocked || panel() || visible(start)) return;
+    if (fireGuard) { fireGuard = false; return; }
+    fire();
+  });
   canvas.addEventListener('click', () => {
+    if (fireGuard) { fireGuard = false; return; }
     if (started && !blocked && !panel() && !visible(start) && !controls.isLocked) { canvas.focus({ preventScroll: true }); controls.lock(); }
   });
   help.querySelector('#help-close').addEventListener('click', close);
 
   return {
-    held, clear, close, openHeists, openHelp, beforeDialogue, resume, sync,
+    held, clear, close,
+    get fireGuard() { return fireGuard; }, openHeists, openHelp, beforeDialogue, resume, sync,
     get blocked() { return blocked; },
     get panel() { const value = panel(); return value === help ? 'help' : value === story.root ? 'dialogue' : value === heists.root ? 'heists' : null; },
     begin() { started = true; held.clear(); blocked = false; sync(); },
