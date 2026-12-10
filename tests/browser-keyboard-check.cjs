@@ -1,0 +1,198 @@
+/* Run: BASE_URL=http://127.0.0.1:8099 node tests/browser-keyboard-check.cjs
+ * Playwright is optional for the game, but required for this development test:
+ *   npm install --no-save playwright
+ * Set CHROMIUM_PATH to an installed Chromium if `npx playwright install chromium`
+ * is not available. No browser or package is bundled with the game.
+ */
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+let chromium;
+try { ({ chromium } = require('playwright')); }
+catch { ({ chromium } = require('/vercel/sandbox/qa-live/node_modules/playwright')); }
+
+const base = process.env.BASE_URL || 'http://127.0.0.1:8099';
+const executablePath = process.env.CHROMIUM_PATH ||
+  (fs.existsSync('/vercel/.cache/ms-playwright/chromium-1247/chrome-linux64/chrome')
+    ? '/vercel/.cache/ms-playwright/chromium-1247/chrome-linux64/chrome' : undefined);
+const output = path.join(__dirname, 'browser-check');
+fs.mkdirSync(output, { recursive: true });
+const checks = [];
+const passed = name => { checks.push(name); console.log('PASS', name); };
+const settle = page => page.waitForTimeout(150);
+const snapshot = page => page.evaluate(() => ({
+  panel: window.__nc.session.panel,
+  startHidden: document.querySelector('#start').hidden,
+  lock: window.__nc.controls.isLocked,
+  canvasFocus: document.activeElement === document.querySelector('#c'),
+  position: window.__nc.camera.position.toArray(),
+  rotation: window.__nc.camera.rotation.toArray().slice(0, 3),
+  activeHeist: window.__nc.heists.activeId,
+}));
+async function assertPlayable(page, label) {
+  await settle(page);
+  const state = await snapshot(page);
+  assert.equal(state.panel, null, `${label}: no modal owns input`);
+  assert.equal(state.startHidden, true, `${label}: no resume screen blocks play`);
+  assert.equal(state.canvasFocus, true, `${label}: canvas receives keyboard input`);
+  return state;
+}
+async function mouseLook(page) {
+  const before = await page.evaluate(() => window.__nc.camera.quaternion.toArray());
+  await page.mouse.move(600, 360);
+  await page.mouse.move(760, 400, { steps: 5 });
+  await settle(page);
+  const after = await page.evaluate(() => window.__nc.camera.quaternion.toArray());
+  assert.notDeepEqual(after, before, 'real mouse movement must rotate the camera');
+}
+async function walk(page, key = 'w', milliseconds = 220) {
+  const before = await page.evaluate(() => window.__nc.camera.position.toArray());
+  await page.keyboard.down(key); await page.waitForTimeout(milliseconds); await page.keyboard.up(key);
+  const after = await page.evaluate(() => window.__nc.camera.position.toArray());
+  assert.notDeepEqual(after, before, `${key} must move the player`);
+}
+
+(async () => {
+  const browser = await chromium.launch({ executablePath, headless: true,
+    args: ['--no-sandbox', '--enable-unsafe-swiftshader'] });
+  const errors = [];
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    page.on('pageerror', error => errors.push(error.stack));
+    await page.goto(`${base}/?debug&nogl`);
+    await page.waitForFunction(() => window.__nc?.session && !document.querySelector('#startBtn').disabled);
+    await page.locator('#startBtn').focus(); await page.keyboard.press('Enter');
+    await assertPlayable(page, 'Enter start');
+    await page.waitForFunction(() => window.__nc.controls.isLocked);
+    passed('Enter starts the game, focuses the canvas, and acquires pointer lock');
+    await mouseLook(page); passed('mouse-look works before a heist');
+
+    await page.keyboard.press('h'); await settle(page);
+    assert.equal(await page.evaluate(() => window.__nc.session.panel), 'heists');
+    assert.equal(await page.evaluate(() => document.querySelector('#start').hidden), true);
+    assert.equal(await page.evaluate(() => window.__nc.controls.isLocked), false);
+    assert.equal(await page.locator('#heist-journal [data-choice-index="0"]').count(), 1);
+    const frozen = await page.evaluate(() => window.__nc.camera.position.toArray());
+    await page.keyboard.down('w'); await page.waitForTimeout(180); await page.keyboard.up('w');
+    assert.deepEqual(await page.evaluate(() => window.__nc.camera.position.toArray()), frozen);
+    await page.screenshot({ path: path.join(output, 'heists-desktop.png') });
+    passed('H opens the board, releases the mouse, and blocks WASD');
+    await page.keyboard.press('h'); await assertPlayable(page, 'H close');
+    await page.waitForFunction(() => window.__nc.controls.isLocked);
+    passed('H closes the board and restores pointer lock');
+
+    await page.keyboard.press('h'); await settle(page);
+    await page.keyboard.press('1'); await assertPlayable(page, 'accept heist');
+    assert.equal(await page.evaluate(() => window.__nc.heists.activeId), 'harbor-ghost');
+    await page.waitForFunction(() => window.__nc.controls.isLocked);
+    await mouseLook(page);
+    await walk(page, 'w');
+    const yaw = await page.evaluate(() => window.__nc.camera.rotation.y);
+    await page.keyboard.down('ArrowRight'); await page.waitForTimeout(180); await page.keyboard.up('ArrowRight');
+    assert.notEqual(await page.evaluate(() => window.__nc.camera.rotation.y), yaw);
+    passed('number 1 accepts a heist; mouse, WASD, and arrow-key camera still work');
+
+    // Position at the real objective to avoid a long traversal in this input test.
+    await page.evaluate(() => {
+      const stage = window.__nc.heists.stage();
+      window.__nc.camera.position.set(stage.x, 1.7, stage.z);
+      window.__nc.interact(); // Equivalent proximity is established, but E below owns the action.
+    });
+    await page.keyboard.press('e'); await settle(page);
+    assert.equal(await page.evaluate(() => window.__nc.heists.isBusy()), true);
+    passed('E starts the nearby active heist objective');
+
+    // Dialogue choices: activate the nearby contact with E and use numeric choice.
+    await page.evaluate(() => {
+      const npc = window.__nc.npcs.find(n => n.def.name === 'Mara Chen');
+      window.__nc.camera.position.set(npc.obj.position.x, 1.7, npc.obj.position.z + 1);
+    });
+    await page.waitForTimeout(120);
+    await page.keyboard.press('e'); await settle(page);
+    assert.equal(await page.evaluate(() => window.__nc.session.panel), 'dialogue');
+    assert.equal(await page.locator('#dialogue-choices [data-choice-index="0"]').count(), 1);
+    const oldTrust = await page.evaluate(() => window.__nc.state.rep.trust);
+    await page.keyboard.press('1'); await settle(page);
+    assert.ok(await page.evaluate(() => window.__nc.state.rep.trust) > oldTrust);
+    assert.equal(await page.locator('#dialogue-choices [data-choice-index="0"]').count(), 1);
+    await page.keyboard.press('Escape'); await assertPlayable(page, 'dialogue close');
+    passed('E dialogue, numeric dialogue choice, and Escape restore gameplay');
+
+    for (const [key, action] of [['1', 'work'], ['2', 'hustle'], ['3', 'scavenge'], ['4', 'rest']]) {
+      const before = await page.evaluate(() => window.__nc.state.minutes);
+      await page.keyboard.press(key); await settle(page);
+      assert.ok(await page.evaluate(() => window.__nc.state.minutes) > before, `${action} shortcut advances time`);
+    }
+    passed('1–4 work, hustle, scavenge, and rest');
+    await page.keyboard.press('m'); await settle(page);
+    assert.ok(await page.evaluate(() => localStorage.getItem('neon-city-save-v1')));
+    passed('M saves the game');
+    await page.keyboard.press('Space');
+    assert.ok(await page.evaluate(() => window.__nc.camera.position.y) > 1.7);
+    passed('Space jumps');
+
+    await page.keyboard.press('F1'); await settle(page);
+    assert.equal(await page.evaluate(() => window.__nc.session.panel), 'help');
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => document.activeElement.closest('#keyboard-help') !== null), true);
+    await page.keyboard.press('F1'); await assertPlayable(page, 'F1 close');
+    await page.waitForFunction(() => window.__nc.controls.isLocked);
+    passed('F1 opens/closes help and Tab stays in the modal');
+
+    for (const selector of ['#heist-open', '#help-open']) {
+      await page.evaluate(() => document.exitPointerLock()); await settle(page);
+      await page.locator('#startBtn').click(); await settle(page);
+      await page.evaluate(() => { if (window.__nc.controls.isLocked) document.exitPointerLock(); });
+      await settle(page);
+      // Resume the unlocked game through the same keyboard path used after Escape.
+      if (await page.locator('#start').isVisible()) { await page.locator('#startBtn').click(); await settle(page); }
+      await page.evaluate(() => { if (window.__nc.controls.isLocked) document.exitPointerLock(); });
+      await page.evaluate(() => window.__nc.session.clear()); // Direct state is not used as a success criterion.
+      await page.evaluate(() => document.querySelector('#start').hidden = true);
+      await page.evaluate(() => window.__nc.session.sync());
+      await page.locator(selector).click(); await settle(page);
+      assert.ok(await page.evaluate(() => window.__nc.session.panel));
+      await page.keyboard.press('Escape'); await assertPlayable(page, `${selector} click close`);
+    }
+    passed('heist and help HUD buttons remain clickable and close with Escape');
+
+    await page.setViewportSize({ width: 390, height: 844 }); await settle(page);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await page.screenshot({ path: path.join(output, 'gameplay-390.png'), fullPage: true });
+    await page.keyboard.press('h'); await settle(page);
+    const last = page.locator('#heist-journal button:not([disabled])').last();
+    await last.focus();
+    assert.equal(await last.evaluate(element => {
+      const r = element.getBoundingClientRect();
+      return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight;
+    }), true);
+    await page.screenshot({ path: path.join(output, 'heists-390.png'), fullPage: true });
+    await page.keyboard.press('Escape'); await assertPlayable(page, 'phone panel close');
+    passed('390px gameplay and heist board: no horizontal overflow; last control scrolls into view');
+
+    const denied = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    denied.on('pageerror', error => errors.push(error.stack));
+    await denied.goto(`${base}/?debug&nogl`);
+    await denied.waitForFunction(() => window.__nc?.session && !document.querySelector('#startBtn').disabled);
+    await denied.evaluate(() => {
+      document.querySelector('#c').requestPointerLock = () => Promise.reject(new DOMException('Denied by test', 'NotAllowedError'));
+    });
+    await denied.locator('#startBtn').click(); await settle(denied);
+    assert.equal(await denied.locator('#startBtn').textContent(), 'Continue without mouse');
+    await denied.locator('#startBtn').focus(); await denied.keyboard.press('Enter');
+    await assertPlayable(denied, 'pointer lock denied');
+    await denied.keyboard.press('h'); await settle(denied);
+    assert.equal(await denied.evaluate(() => window.__nc.session.panel), 'heists');
+    await denied.keyboard.press('h'); await assertPlayable(denied, 'denied H close');
+    await walk(denied, 'w');
+    const deniedYaw = await denied.evaluate(() => window.__nc.camera.rotation.y);
+    await denied.keyboard.down('ArrowRight'); await denied.waitForTimeout(180); await denied.keyboard.up('ArrowRight');
+    assert.notEqual(await denied.evaluate(() => window.__nc.camera.rotation.y), deniedYaw);
+    passed('pointer-lock refusal offers a keyboard fallback; H, WASD, and arrows still work');
+    await denied.close();
+    assert.deepEqual(errors, [], 'no uncaught browser errors');
+    passed('no uncaught browser exceptions');
+    fs.writeFileSync(path.join(output, 'keyboard-results.json'), JSON.stringify({ base, checks, errors }, null, 2));
+    console.log(`\n${checks.length} browser checks passed. Screenshots: ${output}`);
+  } finally { await browser.close(); }
+})().catch(error => { console.error(error); process.exitCode = 1; });

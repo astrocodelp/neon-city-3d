@@ -17,6 +17,13 @@ export const LANE = 3;           // lane centre from the road centre line
 export const CAR_LEN = 4.8;
 export const CAR_WID = 2.4;
 export const V_MAX = 11;         // about 40 km/h
+// Stop line: a white bar across each approach lane, STOP_LINE metres from the junction centre
+// (the kerb corner is at ROAD_HALF). Cars stop with their nose STOP_GAP behind its near edge, and
+// the signal pole stands on the right-hand sidewalk level with the line.
+export const STOP_LINE = ROAD_HALF + 1.0;
+export const STOP_LINE_W = 0.4;
+export const STOP_GAP = 0.3;
+export const POLE_KERB = 0.7;    // pole distance in from the kerb, on the sidewalk
 const V_RIGHT = 4.5, V_LEFT = 6.5;
 const A_MAX = 2.0, B_COMF = 3.0, B_MAX = 8.0, S0 = 2.5, T_HEAD = 1.2;
 const GREEN = 12, YELLOW = 3, ALL_RED = 3;
@@ -74,6 +81,26 @@ function allowedExits(n, dIn) {
 }
 
 // ---------- traffic lights ----------
+// Where every signal stands: one per approach that has a real road arriving, at a junction with 3
+// or 4 roads (the only ones Lights controls). d is the heading of the cars it faces.
+export function signalLayout() {
+  const out = [];
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+    const n = nodeAt(i, j);
+    if (degree(n) < 3) continue;
+    for (let d = 0; d < 4; d++) {
+      if (!step(n, (d + 2) % 4)) continue;            // no road arrives heading d
+      const [dx, dz] = DIRS[d], [rx, rz] = DIRS[right(d)];
+      const back = STOP_LINE + STOP_LINE_W / 2, side = ROAD_HALF + POLE_KERB;
+      out.push({ i, j, d, node: { i, j, x: n.x, z: n.z },
+        x: n.x - dx * back + rx * side, z: n.z - dz * back + rz * side,
+        // the stop line spans the approach lane, from the centre line to the kerb
+        line: { x: n.x - dx * STOP_LINE + rx * ROAD_HALF / 2, z: n.z - dz * STOP_LINE + rz * ROAD_HALF / 2,
+          along: [rx, rz], length: ROAD_HALF, width: STOP_LINE_W } });
+    }
+  }
+  return out;
+}
 export class Lights {
   constructor(rand) { this.offset = {}; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) this.offset[`${i},${j}`] = rand() * CYCLE; }
   // 'G', 'Y' or 'R' for a car arriving at junction n heading d (d even = east-west)
@@ -137,7 +164,8 @@ export class TrafficSim {
   }
   stopLineGap(car) { // distance to where the car must stop, or Infinity
     if (car.piece.kind !== 'edge' || car.committed) return Infinity;
-    const toLine = car.piece.len - car.s - CAR_LEN / 2 - 0.5;
+    // nose to the near edge of the stop line (the edge piece starts at the junction box, ROAD_HALF out)
+    const toLine = car.piece.len - car.s - CAR_LEN / 2 - (STOP_LINE + STOP_LINE_W / 2 - ROAD_HALF);
     const st = this.lights.state(car.piece.to, car.piece.d, this.t);
     let stop = st === 'R' || (st === 'Y' && toLine > car.v * car.v / (2 * 4.0));
     // do not enter the junction when the exit lane has no room
@@ -158,7 +186,7 @@ export class TrafficSim {
       v0 = Math.max(v0, 0.5);
       let a = A_MAX * (1 - Math.pow(car.v / v0, 4));
       const L = this.leaderGap(car, player); if (L.gap < 80) a = Math.min(a, this.idm(car.v, v0, L.gap, car.v - L.v));
-      const sl = this.stopLineGap(car); if (sl < 80) a = Math.min(a, this.idm(car.v, v0, sl + S0 * 0.6, car.v));
+      const sl = this.stopLineGap(car); if (sl < 80) a = Math.min(a, this.idm(car.v, v0, sl + S0 - STOP_GAP, car.v));
       return Math.max(-B_MAX, Math.min(A_MAX, a));
     });
     this.cars.forEach((car, k) => {
