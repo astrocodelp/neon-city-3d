@@ -2,86 +2,53 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { HEISTS, createHeistSystem, heistById } from '../js/heists.js';
 
-test('five heists with four reachable objectives and real rewards', () => {
-  assert.equal(HEISTS.length, 5);
-  for (const h of HEISTS) {
-    assert.ok(h.title && h.brief.length > 40, h.id + ' needs a briefing');
-    assert.equal(h.stages.length, 4);
-    assert.ok(h.reward > 0);
-    assert.ok(h.stages.every(s => Number.isFinite(s.x) && Number.isFinite(s.z) && s.duration > 0));
-    assert.ok(h.stages.every(s => s.chance > 0 && s.chance <= 1));
-    assert.ok(h.stages.every(s => Math.abs(s.x) <= 90 && Math.abs(s.z) <= 90), h.id + ' objective outside playable city');
-  }
+function context(h, overrides={}) { const s=h.stage(); return {x:s?.x||0,z:s?.z||0,inVehicle:false,playerHealth:100,...overrides}; }
+function finishStage(h) {
+ const s=h.stage(); assert.ok(s); const c=context(h,{inVehicle:s.kind==='getaway'});
+ if(s.kind==='getaway'){for(let i=0;i<100;i++)h.tick(.1,{...c,x:s.x+30});}
+ assert.equal(h.canInteract(c.x,c.z,c),true,s.kind+' must become playable');
+ const b=h.begin(c.x,c.z,c); assert.ok(b);
+ if(b.type){return b}
+ for(let i=0;i<200&&h.isBusy();i++){const r=h.tick(.1,c);if(r?.type==='heist-complete')return r}
+ return h.stage();
+}
+
+test('all five contracts have preparation, entry, objectives, driving getaway and handover',()=>{
+ assert.equal(HEISTS.length,5);
+ for(const h of HEISTS){assert.deepEqual(h.stages.map(s=>s.kind),['prepare','objective','entry','objective','getaway','handover']);assert.ok(h.stages.every(s=>Number.isFinite(s.x)&&Number.isFinite(s.z)&&Math.abs(s.x)<=90&&Math.abs(s.z)<=90));assert.ok(h.reward>0);}
 });
 
-test('only one contract can be active; abandoning resets its stage', () => {
-  const h = createHeistSystem({ rng: () => 0 });
-  assert.equal(h.accept('after-hours-ledger'), true);
-  assert.equal(h.accept('harbor-ghost'), false);
-  assert.equal(h.activeId, 'after-hours-ledger');
-  h.abandon();
-  assert.equal(h.activeId, null);
-  assert.deepEqual(h.get('after-hours-ledger'), { status: 'available', stage: 0 });
-  assert.equal(h.accept('harbor-ghost'), true);
+test('one active contract and abandonment restores a fresh attempt',()=>{
+ const h=createHeistSystem();assert.equal(h.accept('after-hours-ledger'),true);assert.equal(h.accept('harbor-ghost'),false);
+ const p=h.get('after-hours-ledger');assert.equal(p.attempt,1);h.abandon();assert.equal(h.activeId,null);assert.equal(h.get('after-hours-ledger').stage,0);assert.equal(h.accept('harbor-ghost'),true);
 });
 
-test('staged heist interaction completes and pays exactly once', () => {
-  const h = createHeistSystem({ rng: () => 0 });
-  h.accept('eastside-dawn');
-  let completions = 0;
-  for (let i = 0; i < 4; i++) {
-    const s = h.stage();
-    assert.equal(h.canInteract(s.x, s.z), true);
-    assert.equal(h.begin(s.x, s.z).stage, s);
-    assert.equal(h.isBusy(), true);
-    for (let t = 0; t < 200 && h.isBusy(); t++) {
-      const result = h.tick(0.1);
-      if (result && result.type === 'heist-complete') {
-        completions++;
-        assert.equal(result.reward, 1600);
-        assert.equal(h.get('eastside-dawn').status, 'complete');
-      }
-    }
-  }
-  assert.equal(completions, 1);
-  assert.equal(h.accept('eastside-dawn'), false);
-  assert.equal(h.tick(1), null);
+test('each of five heists completes and grants exactly one reward',()=>{
+ for(const spec of HEISTS){const h=createHeistSystem();h.accept(spec.id);finishStage(h); // preparation
+  for(let i=0;i<3;i++)finishStage(h);
+  const before=h.heat;assert.equal(h.stage().kind,'getaway');assert.equal(h.canInteract(h.stage().x,h.stage().z,{inVehicle:false}),false,'getaway requires vehicle');
+  for(let i=0;i<100;i++)h.tick(.1,{x:h.stage().x+30,z:h.stage().z,inVehicle:true});h.addHeat(0);
+  if(h.heat>=45){h.tick(.1,{x:0,z:0,inVehicle:true})}
+  while(h.heat>=45)h.tick(.1,{x:0,z:0,inVehicle:true});
+  finishStage(h);const result=finishStage(h);assert.equal(result.type,'heist-complete');assert.equal(result.reward,spec.reward);
+  assert.equal(h.get(spec.id).rewarded,spec.reward);assert.equal(h.accept(spec.id),false);assert.equal(h.tick(.1,{}),null);
+ }
 });
 
-test('failure raises heat and does not advance', () => {
-  const h = createHeistSystem({ rng: () => 1 });
-  h.accept('void-frequency');
-  const s = h.stage();
-  h.begin(s.x, s.z);
-  let failed = null;
-  for (let i = 0; i < 100 && !failed; i++) failed = h.tick(0.1);
-  assert.equal(failed.type, 'failed');
-  assert.equal(h.get('void-frequency').stage, 0);
-  assert.ok(h.heat > 0);
-  assert.ok(failed.damage > 0);
+test('leaving an action interrupts it without advancing',()=>{
+ const h=createHeistSystem();h.accept('harbor-ghost');finishStage(h);const s=h.stage();h.begin(s.x,s.z,{});const r=h.tick(.1,{x:s.x+30,z:s.z});assert.equal(r.type,'interrupted');assert.equal(h.get('harbor-ghost').stage,1);assert.equal(h.isBusy(),false);
 });
 
-test('save round-trip restores active stage and heat, ignores tampering', () => {
-  const a = createHeistSystem({ rng: () => 0 });
-  a.accept('harbor-ghost');
-  const s = a.stage();
-  a.begin(s.x, s.z);
-  for (let i = 0; i < 100 && a.isBusy(); i++) a.tick(0.1);
-  a.tick(10);
-  const saved = a.serialize();
-  assert.equal(saved.activeId, 'harbor-ghost');
-  assert.equal(saved.progress['harbor-ghost'].stage, 1);
-  const b = createHeistSystem();
-  b.restore(saved);
-  assert.equal(b.activeId, 'harbor-ghost');
-  assert.equal(b.get('harbor-ghost').stage, 1);
-  assert.equal(b.get('harbor-ghost').status, 'active');
-  const bad = JSON.parse(JSON.stringify(saved));
-  bad.progress['harbor-ghost'].stage = 999;
-  bad.activeId = 'not-a-heist';
-  const c = createHeistSystem();
-  c.restore(bad);
-  assert.equal(c.get('harbor-ghost').stage, 4);
-  assert.equal(c.activeId, 'harbor-ghost');
-  assert.equal(heistById('missing'), null);
+test('failure and retry reset objectives without duplicate reward',()=>{
+ for(const spec of HEISTS){const h=createHeistSystem();h.accept(spec.id);finishStage(h);const failed=h.fail('QA forced failure');assert.equal(failed.type,'failed');assert.equal(h.get(spec.id).rewarded,0);assert.equal(h.get(spec.id).failures,1);assert.equal(h.activeId,null);h.accept(spec.id);assert.equal(h.get(spec.id).stage,0);assert.equal(h.get(spec.id).attempt,2);
+ }
+});
+
+test('incapacitation fails an active preparation action',()=>{
+ const h=createHeistSystem();h.accept('dead-drop-frequency');finishStage(h);const s=h.stage();h.begin(s.x,s.z,{});const r=h.tick(.1,{x:s.x,z:s.z,playerHealth:0});assert.equal(r.type,'failed');assert.equal(h.get('dead-drop-frequency').stage,0);
+});
+
+test('save round-trip keeps validated stage and rewards',()=>{
+ const h=createHeistSystem();h.accept('harbor-ghost');finishStage(h);finishStage(h);const saved=h.serialize();const b=createHeistSystem();assert.equal(b.restore(saved),true);assert.equal(b.get('harbor-ghost').stage,2);assert.equal(b.activeId,'harbor-ghost');assert.equal(b.isBusy(),false);
+ const bad=structuredClone(saved);bad.progress['harbor-ghost'].stage=999;bad.activeId='missing';b.restore(bad);assert.equal(b.get('harbor-ghost').stage,6);assert.equal(b.activeId,null);assert.equal(heistById('missing'),null);
 });
