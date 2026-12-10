@@ -12,6 +12,13 @@ export function createGameSession({ controls, canvas, story, heists, start, help
   const panel = () => visible(help) ? help : story.active() ? story.root : heists.isOpen() ? heists.root : null;
   const clear = () => { held.clear(); blocked = true; };
   const startButton = () => start.querySelector('#startBtn');
+  // When pointer lock is denied the overlay must keep its keyboard-only label;
+  // sync() would otherwise overwrite it with the generic resume wording.
+  let lockDenied = false;
+  // Unlocks we request while opening a panel must not raise the pause overlay if
+  // the browser delivers their pointerlockchange after the panel has closed again.
+  let panelUnlockPending = false;
+  const unlockForPanel = () => { panelUnlockPending = true; controls.unlock(); };
   // Chromium can dispatch pointerlockchange after unlock() returns. Defer the
   // resume prompt so a panel opened in the meantime retains input ownership.
   let unlockPrompt = 0;
@@ -30,7 +37,7 @@ export function createGameSession({ controls, canvas, story, heists, start, help
     canvas.setAttribute('aria-hidden', String(Boolean(active || visible(start))));
     for (const element of [story.root, heists.root]) element.inert = Boolean(active && element !== active);
     start.inert = Boolean(active);
-    if (visible(start) && started) start.querySelector('#startBtn').textContent = 'Resume game';
+    if (visible(start) && started) startButton().textContent = lockDenied ? 'Continue without mouse' : 'Resume game';
   }
 
   function resume() {
@@ -38,8 +45,14 @@ export function createGameSession({ controls, canvas, story, heists, start, help
     blocked = false;
     if (started) {
       start.hidden = true;
+      // sync() first: it clears the canvas's inert state, and focusing an
+      // inert element is silently ignored (keyboard focus would stay on body).
+      sync();
       canvas.focus({ preventScroll: true });
-      controls.lock();
+      // After a pointer-lock denial the game stays keyboard-only; requesting
+      // the lock again would re-raise the overlay and trap the player in it.
+      if (lockDenied) lockDenied = false;
+      else controls.lock();
     }
     sync();
   }
@@ -64,7 +77,7 @@ export function createGameSession({ controls, canvas, story, heists, start, help
     clear();
     start.hidden = true;
     heists.show();
-    controls.unlock();
+    unlockForPanel();
     sync();
     return true;
   }
@@ -75,7 +88,7 @@ export function createGameSession({ controls, canvas, story, heists, start, help
     clear();
     if (started) start.hidden = true;
     help.hidden = false;
-    controls.unlock();
+    unlockForPanel();
     focusFirst(help);
     sync();
     return true;
@@ -83,21 +96,29 @@ export function createGameSession({ controls, canvas, story, heists, start, help
 
   function beforeDialogue() {
     clear();
-    controls.unlock();
+    unlockForPanel();
     sync();
   }
 
-  controls.addEventListener('lock', sync);
+  controls.addEventListener('lock', () => { panelUnlockPending = false; sync(); });
   controls.addEventListener('unlock', () => {
     held.clear();
+    if (panelUnlockPending) {
+      // This unlock was requested to open a panel; the pause decision belongs
+      // to the panel that is open now, not to this late event.
+      panelUnlockPending = false;
+      sync();
+      return;
+    }
     cancelUnlockPrompt();
     unlockPrompt = setTimeout(() => {
       unlockPrompt = 0;
       if (started && !panel()) {
         blocked = false;
         start.hidden = false;
-        start.querySelector('#startBtn').textContent = 'Resume game';
-        focusFirst(start);
+        lockDenied = false;
+        startButton().textContent = 'Resume game';
+        startButton().focus({ preventScroll: true });
       }
       sync();
     }, 0);
@@ -107,10 +128,10 @@ export function createGameSession({ controls, canvas, story, heists, start, help
     blocked = false;
     if (started && !panel()) {
       start.hidden = false;
-      start.querySelector('#startBtn').textContent = 'Continue without mouse';
+      lockDenied = true;
       const note = start.querySelector('#start-hint');
-      if (note) note.textContent = 'Mouse capture was declined. Choose Resume, or press Enter here. WASD and arrow-key camera still work after resuming.';
-      focusFirst(start);
+      if (note) note.textContent = 'Mouse capture was declined. Press Enter to continue with keyboard only: WASD to move, arrow keys to look, H for jobs, F1 for help.';
+      startButton().focus({ preventScroll: true });
     }
     sync();
   });
