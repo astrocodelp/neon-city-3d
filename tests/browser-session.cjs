@@ -5,7 +5,7 @@ const browser=await chromium.launch({executablePath:'/vercel/.cache/ms-playwrigh
 const page=await browser.newPage({viewport:{width:1280,height:800}});
 const errors=[];page.on('pageerror',e=>{errors.push(e.message);console.log('PAGEERROR',e.message)});
 await page.goto('http://127.0.0.1:8099/?debug&nogl');
-await page.waitForFunction(()=>window.__nc?.camera && window.__nc?.session && !document.querySelector('#startBtn').disabled,null,{timeout:60000});
+await page.waitForFunction(()=>window.__nc?.camera && window.__nc?.session && window.__nc?.playerVehicles?.ready && !document.querySelector('#startBtn').disabled,null,{timeout:60000});
 await page.screenshot({path:'/tmp/neon-start.png'});
 await page.locator('#startBtn').click();await page.waitForTimeout(700);
 const state=()=>page.evaluate(()=>({pos:__nc.camera.position.toArray(),start:document.querySelector('#start').hidden,blocked:__nc.session.blocked,panel:__nc.session.panel,focus:document.activeElement.id,locked:__nc.controls.isLocked}));
@@ -46,7 +46,7 @@ assert.equal(await page.evaluate(()=>__nc.session.panel),null);
 assert.equal(await page.evaluate(()=>__nc.session.blocked),false);
 console.log('HELP_CLOSED',await state());
 // Denial is a normal recoverable UI state, never an unhandled exception.
-await page.evaluate(()=>{document.querySelector('#c').requestPointerLock=()=>Promise.reject(new Error('Denied by test'));});
+await page.evaluate(()=>{window.__nc.renderer.domElement.requestPointerLock=()=>Promise.reject(new Error('Denied by test'));});
 await page.keyboard.press('Escape');await page.waitForTimeout(100);
 await page.locator('#startBtn').click();await page.waitForTimeout(300);
 console.log('DENIAL',await state());

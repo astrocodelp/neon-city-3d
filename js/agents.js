@@ -17,6 +17,11 @@ const SIGNAL_H = 4.2;      // pole height above the sidewalk
 
 function playerXZ(p) { return p ? { x: p.x, z: p.z } : null; }
 
+// Shared with the small player-vehicle pool. Traffic models already face +x.
+export const VehicleFactory = {
+  bodyToRoot(obj) { obj.rotation.y = 0; obj.position.y = 0; return obj; },
+};
+
 export class Traffic {
   constructor(scene, { count = 20, seed = (Math.random() * 1e9) | 0 } = {}) {
     this.scene = scene; this.cars = []; this.ready = false; this.count = count; this.seed = seed; this.lamps = [];
@@ -145,6 +150,8 @@ export class Pedestrians {
       const target = Math.atan2(p.hx, p.hz);
       let dy = target - v.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
       v.yaw += dy * Math.min(1, dt * 8 || 1);
+      if (v.incapacitated) { v.holder.visible = true; return; }
+      if (v.fleeing) { v.holder.position.y = SIDEWALK_Y; return; }
       v.holder.position.set(p.x, SIDEWALK_Y, p.z);
       v.holder.rotation.y = v.yaw;
       const moving = Math.min(1, p.v / 0.4);

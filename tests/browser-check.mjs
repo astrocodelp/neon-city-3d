@@ -20,13 +20,16 @@ await mkdir(out, { recursive: true });
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.glb': 'model/gltf-binary', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.svg': 'image/svg+xml' };
 const server = createServer(async (q, r) => {
   try { const p = join(root, decodeURIComponent(new URL(q.url, 'http://x').pathname)); const f = p.endsWith('/') ? p + 'index.html' : p;
-    r.writeHead(200, { 'content-type': types[extname(f)] || 'application/octet-stream' }); r.end(await readFile(f)); }
-  catch { r.writeHead(404); r.end(); }
+    const body = await readFile(f);
+    r.writeHead(200, { 'content-type': types[extname(f)] || 'application/octet-stream' }); r.end(body); }
+  catch { if (!r.headersSent) r.writeHead(404); r.end(); }
 }).listen(0);
+// A malformed request URL must not kill the whole visual check.
+process.on('uncaughtException', error => { report.errors.push(`server: ${error.message}`); });
 const url = `http://127.0.0.1:${server.address().port}/?debug`;
-const exe = process.env.NC_BROWSER_EXE || '/tmp/chromium';
-const libs = process.env.NC_BROWSER_LIBS || '/tmp/al2023/lib';
-const launch = () => chromium.launch({ executablePath: exe, env: { ...process.env, LD_LIBRARY_PATH: libs, HOME: '/tmp/pw-home' }, args: ['--no-sandbox', '--no-zygote', '--single-process', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-dev-shm-usage', '--disable-gpu-sandbox'] });
+const exe = process.env.NC_BROWSER_EXE || (require('node:fs').existsSync('/tmp/chromium') ? '/tmp/chromium' : '/vercel/.cache/ms-playwright/chromium-1247/chrome-linux64/chrome');
+const libs = process.env.NC_BROWSER_LIBS || '/usr/lib/x86_64-linux-gnu';
+const launch = () => chromium.launch({ executablePath: exe, env: { ...process.env, LD_LIBRARY_PATH: libs, HOME: '/tmp/pw-home' }, args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-dev-shm-usage', '--disable-gpu-sandbox'] });
 let report = { errors: [], views: {} };
 try { const prev = JSON.parse(require('node:fs').readFileSync(`${out}/report.json`, 'utf8')); report = prev && prev.views ? prev : report; } catch {}
 try {

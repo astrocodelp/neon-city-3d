@@ -12,9 +12,10 @@ export function createGameSession({ controls, canvas, story, heists, start, help
   const panel = () => visible(help) ? help : story.active() ? story.root : heists.isOpen() ? heists.root : null;
   const clear = () => { held.clear(); blocked = true; fireGuard = true; };
   const startButton = () => start.querySelector('#startBtn');
-  // When pointer lock is denied the overlay must keep its keyboard-only label;
-  // sync() would otherwise overwrite it with the generic resume wording.
-  let lockDenied = false;
+  // Keyboard-only is a session choice, not just the most recent pointer-lock
+  // error. Closing a panel calls resume(); retrying a known-denied lock would
+  // reopen the pause screen behind the player's next movement key.
+  let keyboardOnly = false;
   let fireGuard = false;
   // Unlocks we request while opening a panel must not raise the pause overlay if
   // the browser delivers their pointerlockchange after the panel has closed again.
@@ -38,10 +39,11 @@ export function createGameSession({ controls, canvas, story, heists, start, help
     canvas.setAttribute('aria-hidden', String(Boolean(active || visible(start))));
     for (const element of [story.root, heists.root]) element.inert = Boolean(active && element !== active);
     start.inert = Boolean(active);
-    if (visible(start) && started) startButton().textContent = lockDenied ? 'Continue without mouse' : 'Resume game';
+    if (visible(start) && started) startButton().textContent = keyboardOnly ? 'Continue without mouse' : 'Resume game';
   }
 
   function resume() {
+    cancelUnlockPrompt();
     held.clear();
     fireGuard = true;
     blocked = false;
@@ -51,10 +53,9 @@ export function createGameSession({ controls, canvas, story, heists, start, help
       // inert element is silently ignored (keyboard focus would stay on body).
       sync();
       canvas.focus({ preventScroll: true });
-      // After a pointer-lock denial the game stays keyboard-only; requesting
-      // the lock again would re-raise the overlay and trap the player in it.
-      if (lockDenied) lockDenied = false;
-      else controls.lock();
+      // Keep the explicit keyboard-only choice for the whole play session.
+      // The player can still opt into mouse capture by clicking the canvas.
+      if (!keyboardOnly) controls.lock();
     }
     sync();
   }
@@ -102,7 +103,7 @@ export function createGameSession({ controls, canvas, story, heists, start, help
     sync();
   }
 
-  controls.addEventListener('lock', () => { panelUnlockPending = false; sync(); });
+  controls.addEventListener('lock', () => { panelUnlockPending = false; keyboardOnly = false; sync(); });
   controls.addEventListener('unlock', () => {
     held.clear();
     if (panelUnlockPending) {
@@ -118,7 +119,7 @@ export function createGameSession({ controls, canvas, story, heists, start, help
       if (started && !panel()) {
         blocked = false;
         start.hidden = false;
-        lockDenied = false;
+        keyboardOnly = false;
         startButton().textContent = 'Resume game';
         startButton().focus({ preventScroll: true });
       }
@@ -130,7 +131,7 @@ export function createGameSession({ controls, canvas, story, heists, start, help
     blocked = false;
     if (started && !panel()) {
       start.hidden = false;
-      lockDenied = true;
+      keyboardOnly = true;
       const note = start.querySelector('#start-hint');
       if (note) note.textContent = 'Mouse capture was declined. Press Enter to continue with keyboard only: WASD to move, arrow keys to look, H for jobs, F1 for help.';
       startButton().focus({ preventScroll: true });
@@ -210,7 +211,12 @@ export function createGameSession({ controls, canvas, story, heists, start, help
   });
   canvas.addEventListener('click', () => {
     if (fireGuard) { fireGuard = false; return; }
-    if (started && !blocked && !panel() && !visible(start) && !controls.isLocked) { canvas.focus({ preventScroll: true }); controls.lock(); }
+    if (started && !blocked && !panel() && !visible(start) && !controls.isLocked) {
+      canvas.focus({ preventScroll: true });
+      // A direct canvas click is the explicit opt back into mouse capture.
+      keyboardOnly = false;
+      controls.lock();
+    }
   });
   help.querySelector('#help-close').addEventListener('click', close);
 

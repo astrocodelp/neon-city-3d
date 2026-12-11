@@ -7,11 +7,11 @@ const plans = [
   ['harbor-ghost', 'Harbor Ghost', 'Patch', 'The Harbor', 3000, { notoriety: 5, trust: 2 },
     'A ghost container is carrying seized community drives. Patch needs the original hardware returned before the harbor manifest is wiped.',
     ['Copy the manifest', 'Open the ghost container', 'Secure the community drives'],
-    [[66,-48],[84,-48],[66,-72]],[0,28]],
+    [[66.5,-39.4],[84,-48],[75,-72]],[0,28]],
   ['dead-drop-frequency', 'Dead Drop Frequency', 'Dex Holloway', 'Downtown Core', 3500, { notoriety: 4, influence: 3 },
     'Dex found a pirate transmitter broadcasting names and debts. Take its core before the next scheduled transmission.',
     ['Tune the relay', 'Clone the access codes', 'Pull the transmitter core'],
-    [[12,22],[12,-42],[-84,-28]],[0,22]],
+    [[12,22],[13.5,-40.2],[-84,-28]],[0,22]],
   ['heights-ransom', 'The Heights Ransom', 'Victor Sato', 'The Heights', 4200, { prestige: 3, notoriety: 5, influence: 2 },
     'Victor calls it an audit. Someone in The Heights has been buying debts and people. Take the archive before the next payment clears.',
     ['Clone the executive key', 'Blind the mansion grid', 'Copy the blackmail archive'],
@@ -19,7 +19,7 @@ const plans = [
   ['eastside-dawn', 'Eastside Dawn', 'Luna Reyes', 'Eastside', 1600, { community: 6, trust: 3 },
     'Luna’s community fund was stolen and laundered through a market ledger. Steal it back quietly, then restore the neighborhood record.',
     ['Collect the paint and plans', 'Recover the community fund', 'Replace the market ledger'],
-    [[-34,62],[66,-28],[66,-18]],[-34,62]],
+    [[-34,62],[66,-28],[64.8,-20.2]],[-34,62]],
 ];
 export const HEISTS = plans.map(([id,title,fixer,district,reward,rep,brief,actions,points,drop], hi) => ({
   id,title,fixer,district,reward,rep,brief, getaway: hi % 2 === 0 ? [76,66] : [76,-16],
@@ -51,7 +51,8 @@ export function createHeistSystem({ onChange = () => {} } = {}) {
   function canInteract(x,z,context={}) {
     const s=stage();if(!s||busy||progress[activeId]?.status!=='active')return false;
     if(Math.hypot(x-s.x,z-s.z)>(s.radius||5))return false;
-    if(s.kind==='getaway'&&(!context.inVehicle||heat>=45))return false;
+    if(s.kind==='getaway'&&!context.inVehicle)return false;
+    if(s.kind==='handover'&&heat>=45)return false;
     return true;
   }
   function begin(x,z,context={}) {

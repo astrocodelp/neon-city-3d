@@ -15,6 +15,7 @@ import { prepareCharacter } from './material-fix.js';
 import { PlayerVehicles } from './player-vehicles.js';
 import { createVehicleSystem } from './vehicle-system.js';
 import { createCombatSystem } from './combat-system.js';
+import { pixelRatioForWidth } from './render-budget.js';
 
 const loader = new GLTFLoader();
 const $ = id => document.getElementById(id);
@@ -89,14 +90,23 @@ function setupScene() {
   camera.position.set(PLAYER_SPAWN.x, GROUND + EYE, PLAYER_SPAWN.z);
   camera.rotation.order = 'YXZ';
   renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setPixelRatio(pixelRatioForWidth(innerWidth, devicePixelRatio));
   renderer.setSize(innerWidth, innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.4;
+  // The game view is keyboard-operated; make it a real focus target so the
+  // session can hand focus back after the start/pause overlay closes.
+  renderer.domElement.tabIndex = 0;
+  renderer.domElement.setAttribute('aria-label', 'Neon City game view. W A S D moves, arrow keys look, E interacts, H opens contracts, F1 opens help.');
   addSkyAndFog(scene, renderer);
   document.body.prepend(renderer.domElement);
-  addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+  addEventListener('resize', () => {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setPixelRatio(pixelRatioForWidth(innerWidth, devicePixelRatio));
+    renderer.setSize(innerWidth, innerHeight);
+  });
   world = new World(scene);
   traffic = new Traffic(scene);
   peds = new Pedestrians(scene);
@@ -134,25 +144,42 @@ async function loadNpcs() {
 // Start on the street just south of the central junction. The old spawn
 // at (0, 30) was inside solid building colliders and could trap the player.
 const PLAYER_SPAWN = { x: 0, z: 26 };
-let colliders = []; // { x, z, r } around solid building pieces only
-function buildColliders(manifest) {
+// Axis-aligned building footprints, generated from the tile geometry by
+// tools/gen_colliders.py. The manifest only carries a bounding-sphere radius,
+// which for a 28 m block reports ~19.7 m: as a collision circle that swallowed
+// the street and left 11 of 17 contract objectives physically unreachable.
+// Real footprints leave 78% of the map walkable instead of 36%.
+const PLAYER_RADIUS = 0.45;
+let colliders = []; // { x, z, hx, hz, top }
+async function buildColliders() {
   colliders = [];
-  for (const p of manifest.pieces) {
-    if (!/^NC\d+_Block/.test(p.n)) continue;
-    const half = p.r;
-    if (half < 1.5) continue;
-    // Manifest y is the piece's highest point. Flat roads and sidewalks
-    // top out at 4.2 m; treating those as walls gave them huge collision
-    // circles that pushed every WASD step straight back.
-    if (p.y <= 5) continue;
-    colliders.push({ x: p.c[0], z: p.c[2], r: half, y: p.y, name: p.n });
+  try {
+    const res = await fetch('assets/city/colliders.json');
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    colliders = (data.cells || []).filter(c => c.top >= 2.5 && c.hx >= 0.4 && c.hz >= 0.4);
+  } catch (err) {
+    console.warn('collision data failed to load; buildings will not block movement', err);
+    colliders = [];
   }
+  if (window.__nc) window.__nc.colliders = colliders;
+  return colliders;
 }
+// Push the player out along the shallowest axis of every footprint it overlaps,
+// so sliding along a wall keeps the other axis of movement.
 function collide(px, pz) {
-  for (const c of colliders) {
-    const dx = px - c.x, dz = pz - c.z;
-    const d = Math.hypot(dx, dz), min = c.r + 0.5;
-    if (d < min && d > 0.0001) { px = c.x + dx / d * min; pz = c.z + dz / d * min; }
+  for (let pass = 0; pass < 2; pass++) {
+    let moved = false;
+    for (const c of colliders) {
+      const dx = px - c.x, dz = pz - c.z;
+      const ox = c.hx + PLAYER_RADIUS - Math.abs(dx);
+      const oz = c.hz + PLAYER_RADIUS - Math.abs(dz);
+      if (ox <= 0 || oz <= 0) continue;
+      if (ox < oz) px = c.x + Math.sign(dx || 1) * (c.hx + PLAYER_RADIUS);
+      else pz = c.z + Math.sign(dz || 1) * (c.hz + PLAYER_RADIUS);
+      moved = true;
+    }
+    if (!moved) break;
   }
   return [px, pz];
 }
@@ -681,7 +708,7 @@ async function boot() {
     setP(10, 'Reading the city map...');
     const manifest = await loadManifest();
     manifest.tileSet = new Set(manifest.tiles.map(t => t.k));
-    buildColliders(manifest);
+    await buildColliders();
     setP(25, 'Building the streets...');
     world.update(player.x, player.z);
     setP(45, 'Meeting the locals...');
