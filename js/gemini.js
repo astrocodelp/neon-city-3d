@@ -181,8 +181,9 @@ export class GeminiNano {
   }
 
   // One prompt at a time; a slow model never blocks the game loop.
-  generateJSON(prompt, fallback, { timeout = 20000 } = {}) {
-    if (!this.session || this.mode !== 'ready') return Promise.resolve({ ...fallback, source: 'scripted' });
+  // One prompt at a time through a single queue, so a slow model never blocks the
+  // game loop or races another prompt. Resolves { ok, text } and never rejects.
+  _run(prompt, { timeout = 20000 } = {}) {
     this.generationCount++;
     const run = async () => {
       try {
@@ -190,17 +191,32 @@ export class GeminiNano {
           this.session.prompt(prompt),
           new Promise((_, reject) => setTimeout(() => reject(new Error('Gemini Nano timed out')), timeout)),
         ]);
-        const parsed = extractJSON(typeof text === 'string' ? text : text && text.text);
-        if (!parsed) return { ...fallback, source: 'scripted' };
-        return { ...parsed, source: 'nano' };
+        return { ok: true, text: typeof text === 'string' ? text : text && text.text };
       } catch (error) {
-        console.warn('story generation fell back', error);
-        return { ...fallback, source: 'scripted' };
+        console.warn('Gemini Nano generation failed', error);
+        return { ok: false, error };
       }
     };
     const result = this.queue.then(run, run);
     this.queue = result.then(() => undefined, () => undefined);
     return result;
+  }
+
+  // Validated JSON for the director. Any failure resolves the scripted fallback.
+  generateJSON(prompt, fallback, { timeout = 20000 } = {}) {
+    if (!this.session || this.mode !== 'ready') return Promise.resolve({ ...fallback, source: 'scripted' });
+    return this._run(prompt, { timeout }).then(({ ok, text }) => {
+      const parsed = ok ? extractJSON(text) : null;
+      if (!parsed) return { ...fallback, source: 'scripted' };
+      return { ...parsed, source: 'nano' };
+    });
+  }
+
+  // Free-form line for the dialogue embellishment in story.js. Resolves
+  // { ok: true, text } or { ok: false, reason } and never rejects.
+  generateText(prompt, { timeout = 20000 } = {}) {
+    if (!this.session || this.mode !== 'ready') return Promise.resolve({ ok: false, reason: 'scripted' });
+    return this._run(prompt, { timeout });
   }
 
   destroy() {

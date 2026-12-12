@@ -10,6 +10,7 @@ import { createServer } from 'node:http';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { extname, join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
+import assert from 'node:assert/strict';
 const require = createRequire('/tmp/pw/package.json');
 
 const only = process.argv[3];
@@ -97,7 +98,7 @@ try {
         const pos = new T.Vector3(); obj.getWorldPosition(pos);
         return { label, x: +pos.x.toFixed(1), z: +pos.z.toFixed(1), height: +size.y.toFixed(2), meshes, drawable, skinned };
       }
-      return { pedTotal: __nc.peds.list.length, people: __nc.peds.list.slice(0, 14).map((p, i) => person(p.holder, 'ped' + i)) };
+      return { pedTotal: __nc.peds.list.length, people: __nc.peds.list.map((p, i) => person(p.holder, 'ped' + i)) };
     });
     report.views[label] = { ...v0, ...v1, ...v2 };
     const save = () => writeFile(`${out}/report.json`, JSON.stringify(report, null, 1));
@@ -128,13 +129,15 @@ try {
     await save();
     await page.close().catch(() => {});
     await browser.close().catch(() => {});
-    await page.close();
   }
 } finally { await server.close(); }
 await writeFile(`${out}/report.json`, JSON.stringify(report, null, 1));
 const ok = v => v && v.signals >= 36 && !v.badSignals.length && !v.litMismatch.length && !v.bakedShown.length
   && v.story.length >= 4 && v.story.every(s => s.drawable > 0 && s.height >= 1.2 && s.height <= 2.4)
-  && v.people.length >= 30 && v.people.every(p => p.drawable > 0 && p.height >= 1.2 && p.height <= 2.4);
+  && v.pedTotal >= 20 && v.people.length === v.pedTotal
+  && v.people.every(p => p.drawable > 0 && p.height >= 1.2 && p.height <= 2.4) && !v.hscroll;
 console.log(JSON.stringify({ desktop: ok(report.views.desktop), phone: ok(report.views.phone), errors: report.errors.length }, null, 1));
 console.log(JSON.stringify(report.views.desktop, (k, val) => (k === 'people' || k === 'peds' ? undefined : val), 1).slice(0, 2500));
 if (report.views.phone) console.log('phone signals', report.views.phone.signals, 'bad', report.views.phone.badSignals.length, 'hscroll', report.views.phone.hscroll, 'people', report.views.phone.people.length);
+for (const [label, view] of Object.entries(report.views)) assert.ok(ok(view), `${label} visual checks`);
+assert.deepEqual(report.errors, [], 'no browser errors');

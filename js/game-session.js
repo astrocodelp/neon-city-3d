@@ -1,7 +1,7 @@
 import { cycleFocus, focusFirst, isTypingTarget, trapTab } from './input.js';
 
 // Single owner for gameplay keyboard input, modal focus and pointer-lock recovery.
-export function createGameSession({ controls, canvas, story, heists, start, help, interact, jump, save, toggleWeapon = () => {}, fire = () => {} }) {
+export function createGameSession({ controls, canvas, story, heists, start, help, interact, jump, save, toggleWeapon = () => {}, fireWeapon = () => {} }) {
   const held = new Set();
   let started = false;
   let blocked = false;
@@ -175,7 +175,7 @@ export function createGameSession({ controls, canvas, story, heists, start, help
       return;
     }
     if (event.code === 'Space') { event.preventDefault(); held.add('Space'); if (!event.repeat) jump(); return; }
-    if (event.code === 'KeyF') { event.preventDefault(); if (!event.repeat) fire(); return; }
+    if (event.code === 'KeyF') { event.preventDefault(); if (!event.repeat) fireWeapon(); return; }
     if (event.repeat) return;
     if (event.code === 'KeyQ') { event.preventDefault(); toggleWeapon(); }
     else if (event.code === 'KeyH') { event.preventDefault(); openHeists(); }
@@ -207,7 +207,7 @@ export function createGameSession({ controls, canvas, story, heists, start, help
   canvas.addEventListener('mousedown', event => {
     if (event.button !== 0 || !controls.isLocked || blocked || panel() || visible(start)) return;
     if (fireGuard) { fireGuard = false; return; }
-    fire();
+    fireWeapon();
   });
   canvas.addEventListener('click', () => {
     if (fireGuard) { fireGuard = false; return; }

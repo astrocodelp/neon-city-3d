@@ -14,9 +14,14 @@ export function createStory(ctx) {
  function embellish(text){const d=getStoryDirector(),t=++token;if(!d||!currentNpc)return;const status=d.nano.status();
    if(!status.ready){setSource(sourceLabel(status.status));return}
    setSource('Gemini Nano · writing an on-device variation…');
-   d.nano.prompt(`Rewrite one short NPC line for ${currentNpc.def.name}. Preserve all facts, choices and mission instructions. Do not add rewards or claims. Line: ${text}`,{system:'You write concise cyberpunk game dialogue. Return only one paragraph.'}).then(result=>{
+   // GeminiNano exposes generateText(), not prompt(): with a ready model the old call
+   // threw a TypeError before the catch, so every dialogue render after it broke.
+   const request=typeof d.nano.generateText==='function'?d.nano.generateText(`Rewrite one short NPC line for ${currentNpc.def.name}. Preserve all facts, choices and mission instructions. Do not add rewards or claims. Return only one paragraph. Line: ${text}`):null;
+   if(!request){setSource(sourceLabel(d.nano.status().status));return}
+   Promise.resolve(request).then(result=>{
      if(t!==token||!isDialogueOpen())return;
-     if(result.ok){$('dialogue-text').textContent=shortText(result.text,700);setSource('Gemini Nano · on-device variation · choices are scripted')}
+     const line=result&&result.ok?shortText(result.text,700,''):'';
+     if(line){$('dialogue-text').textContent=line;setSource('Gemini Nano · on-device variation · choices are scripted')}
      else setSource(sourceLabel(d.nano.status().status));
    }).catch(()=>{if(t===token)setSource('Scripted dialogue · Gemini Nano error')});
  }
