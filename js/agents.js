@@ -158,9 +158,7 @@ export class Pedestrians {
       let dy = target - v.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
       v.yaw += dy * Math.min(1, dt * 8 || 1);
       if (v.incapacitated) { v.holder.visible = true; return; }
-      if (v.fleeing) { v.holder.position.y = SIDEWALK_Y; return; }
-      if (v.incapacitated) continue;
-      if (v.intent) { v.mixer.update(dt); continue; }
+      if (v.intent) { v.holder.visible=true; v.mixer.update(dt); return; }
       v.holder.position.set(p.x, SIDEWALK_Y, p.z);
       v.holder.rotation.y = v.yaw;
       v.blend += (Math.min(1, p.v / 0.55) - v.blend) * (1 - Math.exp(-12 * dt));
