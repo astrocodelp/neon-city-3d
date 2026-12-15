@@ -1,3 +1,5 @@
+import { readVenueState, checkIn, nearestSpeaker } from './venue-state.js';
+import {dress,pose} from './street-effects.js';
 import { moveActor } from './street-life.js';
 import { createGear } from './arcade-gear.js';
 let gear;
@@ -19,7 +21,7 @@ import { HeistMarkers, objectiveDistance } from './heist-view.js';
 import { createHeistUI } from './heist-ui.js';
 import { prepareCharacter } from './material-fix.js';
 import { PlayerVehicles } from './player-vehicles.js';
-import { createVehicleSystem } from './vehicle-system.js';
+import { createVehicleSystem, blockedPose } from './vehicle-system.js';
 import { createCombatSystem } from './combat-system.js';
 import { pixelRatioForWidth } from './render-budget.js';
 
@@ -306,7 +308,7 @@ function districtAt(x, z) {
 function updateHUD() {
   $('money').textContent = '$' + state.money;
   $('health').textContent = Math.round(state.health);
-  if ($('weapon')) $('weapon').textContent = combat?.equipped ? combat.active.toUpperCase()+' · F fire' : 'Q · Equip';
+  if ($('weapon')) $('weapon').textContent = combat?.equipped ? combat.active.toUpperCase()+' · '+(combat.remaining?'Reloading…':combat.ammo+'/8 · R reload') : 'Q · Equip';
   if (combat) $('heat').textContent = Math.round(combat.heat);
   const h = Math.floor(state.minutes / 60) % 24, m = Math.floor(state.minutes % 60);
   $('time').textContent = 'Day ' + state.day + ' - ' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
@@ -320,10 +322,11 @@ function advanceTime(min) {
 
 // ---- heist system and persistence ----
 const SAVE_KEY = 'neon-city-save-v1';
+const venueState = readVenueState();
 function saveGame(showNotice = false) {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
-      version: 1,
+      version: 1, venueState,
       savedAt: new Date().toISOString(),
       state: { money: state.money, health: state.health, day: state.day, minutes: state.minutes, rep: { ...state.rep } },
       heists: heists.serialize(),
@@ -350,6 +353,7 @@ function loadGame() {
     if (Number.isFinite(s.day)) state.day = Math.max(1, Math.min(9999, Math.round(s.day)));
     if (Number.isFinite(s.minutes)) state.minutes = Math.max(0, Math.min(24 * 60 - 1, Math.round(s.minutes)));
     for (const k of Object.keys(state.rep)) if (Number.isFinite(s.rep && s.rep[k])) state.rep[k] = clamp(s.rep[k], 0, 99);
+    Object.assign(venueState, readVenueState(data.venueState, state.day));
     heists.restore(data.heists);
     if (director && Array.isArray(data.memory)) director.memory = data.memory.filter(m => m && typeof m.text === 'string').slice(0, 8);
     return true;
@@ -439,13 +443,18 @@ function openHeists() {
 function closeHeists() {
   heistUI.hide();
 }
+function talk() {
+  if (!started || session.blocked || session.panel || vehicleSystem.driving || venues.loading || venues.current || heists.isBusy()) return;
+  const target = nearestSpeaker(npcList, camera.position);
+  if (target) story.openDialogue(target);
+}
 function interact() {
-  if (venues?.near) return venues.interact();
+  if (venues?.near && !vehicleSystem?.driving) return venues.interact();
   if (!started || session?.blocked || heists.isBusy()) return;
   if (heists.canInteract(player.x, player.z, { inVehicle: !!vehicleSystem?.driving })) { const result = heists.begin(player.x, player.z, { inVehicle: !!vehicleSystem?.driving }); if (result?.type) handleHeistResult(result); }
   else if (vehicleSystem?.driving) exitVehicle();
   else if (nearbyVehicle) enterVehicle(nearbyVehicle);
-  else if (nearby) story.openDialogue(nearby);
+  else if (nearby) talk();
 }
 function jump() {
   if (venues?.current || venues?.loading) return;
@@ -458,7 +467,7 @@ function syncPlayerInput(dt) {
   keys.l = held.has('KeyA'); keys.r = held.has('KeyD');
   keys.sprint = held.has('ShiftLeft') || held.has('ShiftRight');
   if (session?.blocked) for (const key of Object.keys(keys)) keys[key] = false;
-  if (controls && applyKeyboardLook(controls.camera.rotation, held, dt)) {
+  if (!vehicleSystem?.driving && controls && applyKeyboardLook(controls.camera.rotation, held, dt)) {
     controls.camera.quaternion.setFromEuler(controls.camera.rotation);
   }
 }
@@ -482,8 +491,8 @@ function setupGameplaySystems() {
       npc.fleeing = false;
       state.rep.notoriety = clamp(state.rep.notoriety + 5, 0, 99);
       state.rep.trust = clamp(state.rep.trust - 3, 0, 99);
-      story.showNarrative(npc.name + ' is incapacitated. No graphic injury. Civilians are fleeing; police are responding.');
-      if (director) director.remember('crime', 'Incapacitated ' + npc.name + '.');
+      story.showNarrative(npc.name + ' died. Civilians are fleeing; police are responding.');
+      if (director) director.remember('crime', 'Death of ' + npc.name + '.');
       story.updateRep();
     },
   });
@@ -496,19 +505,22 @@ function setupGameplaySystems() {
     if (!view) continue;
     view.route = ped; view.health = 100; view.id = 'ped-' + i; view.name = 'Pedestrian ' + (i + 1); view.police = i % 6 === 0;
     if (view.police) view.name = 'Patrol officer';
-    combat.register(view.id, view);
+    dress(view,i); combat.register(view.id, view);
   }
   window.__ncGameplay = { vehicleSystem, combat, playerVehicles, heists, peds, player, state, enterVehicle, exitVehicle, updateVehicle, updateCombat, fireWeapon, toggleWeapon };
 }
 function enterVehicle(vehicle) {
   const result = vehicleSystem.enter(vehicle, { x: camera.position.x, z: camera.position.z });
   if (!result.ok) { story.showNarrative(result.reason); return; }
-  keys.f = keys.b = keys.l = keys.r = false; camera.position.set(vehicle.x, 2.1, vehicle.z);
+  keys.f = keys.b = keys.l = keys.r = false; vy = 0;
+  camera.position.set(vehicle.x-7*Math.sin(vehicle.heading),4.2,vehicle.z-7*Math.cos(vehicle.heading));
+  camera.lookAt(vehicle.x,1.1,vehicle.z);
   player.x = vehicle.x; player.z = vehicle.z;
   story.showNarrative((result.stolen ? 'Vehicle stolen. ' : 'Driver seat. ') + 'W/S accelerate/reverse · A/D steer · Space brake · E exit.');
 }
 function exitVehicle() {
   const v = vehicleSystem.driving?.vehicle; if (!v) return;
+  if (Math.abs(v.speed)>1) return story.showNarrative("Brake to a stop before exiting");
   const result = vehicleSystem.exit(v, player, (vehicle, offsets) => {
     for (const [dx,dz] of offsets) {
       const x = vehicle.x + dx, z = vehicle.z + dz;
@@ -519,6 +531,7 @@ function exitVehicle() {
   });
   if (!result.ok) { story.showNarrative(result.reason); return; }
   camera.position.set(result.position.x, GROUND + EYE, result.position.z);
+  camera.lookAt(v.x,GROUND + EYE,v.z);
   player.x = result.position.x; player.z = result.position.z;
   keys.f = keys.b = keys.l = keys.r = false;
   story.showNarrative('Exited safely. On-foot controls restored.');
@@ -527,26 +540,34 @@ function updateVehicle(dt) {
   nearbyVehicle = vehicleSystem.driving ? null : playerVehicles?.nearest(player.x, player.z) || null;
   if (!vehicleSystem?.driving) return;
   const v = vehicleSystem.driving.vehicle;
-  const move = vehicleSystem.step({ forward: keys.f, back: keys.b, left: keys.l, right: keys.r, brake: session?.held.has('Space') }, dt);
-  if (!move) return;
-  const nx = v.x + move.dx, nz = v.z + move.dz;
-  const [cx,cz] = collide(nx,nz);
-  if (Math.hypot(cx-nx,cz-nz) > .15) vehicleSystem.collision();
-  else { v.x = nx; v.z = nz; }
+  const input={forward:keys.f,back:keys.b,left:keys.l||session.held.has('ArrowLeft'),right:keys.r||session.held.has('ArrowRight'),brake:session.held.has('Space')};
+  for(let time=dt; time>1e-6; time-=1/60){
+    const heading=v.heading;
+    const move=vehicleSystem.step(input,Math.min(time,1/60));
+    v.x+=move.dx; v.z+=move.dz;
+    if(blockedPose(v,colliders,playerVehicles.list,traffic.sim?.cars||[])){
+      v.x-=move.dx; v.z-=move.dz; v.heading=heading;
+      vehicleSystem.collision(Math.abs(v.speed)); break;
+    }
+  }
   player.x = v.x; player.z = v.z; playerVehicles.sync();
-  const backX = Math.sin(v.heading) * 8, backZ = Math.cos(v.heading) * 8;
-  camera.position.x += (v.x + backX - camera.position.x) * Math.min(1,dt*7);
-  camera.position.z += (v.z + backZ - camera.position.z) * Math.min(1,dt*7);
-  camera.position.y += (4.7 - camera.position.y) * Math.min(1,dt*7);
+  // Shorten the camera boom before a facade occludes the car.
+  let boom=7;
+  for(let d=2;d<=7;d+=.5){
+    const x=v.x-Math.sin(v.heading)*d,z=v.z-Math.cos(v.heading)*d;
+    if(colliders.some(c=>Math.abs(x-c.x)<c.hx+.5&&Math.abs(z-c.z)<c.hz+.5)){boom=d-.5;break;}
+  }
+  camera.position.set(v.x-Math.sin(v.heading)*boom,4.2,v.z-Math.cos(v.heading)*boom);
   camera.lookAt(v.x, 1.1, v.z);
 }
 function toggleWeapon() {
   if (venues?.current || venues?.loading) return;
   if (!started || session?.blocked) return;
   const equipped = combat.equip(); $('crosshair').classList.toggle('combat-hit', equipped);
-  story.showNarrative(equipped ? combat.weapons[combat.active].label+' equipped. Aim with the camera; F or click fires. Non-graphic arcade damage.' : 'Weapon holstered.');
+  story.showNarrative(equipped ? combat.weapons[combat.active].label+' equipped. Aim with the camera; F or click fires. R reloads.' : 'Weapon holstered.');
   updateHUD();
 }
+function reload(){if(!vehicleSystem.driving && !session.blocked) combat.reload();}
 function fireWeapon() {
   if (venues?.current || venues?.loading) return;
   if (!started || session?.blocked || dialogueOpen || heistUI.isOpen()) return;
@@ -559,23 +580,16 @@ function fireWeapon() {
   const result = combat.fire({ x: player.x, z: player.z, yaw: camera.rotation.y, targets, blocked: session.blocked });
   if (result.hit) {
     $('crosshair').classList.add('combat-hit'); setTimeout(()=>$('crosshair').classList.remove('combat-hit'),130);
-    story.showNarrative(result.incapacitated ? 'Target incapacitated. Police response increased.' : 'Hit confirmed · target health '+result.health);
+    story.showNarrative(result.incapacitated ? 'Target down. Police response increased.' : 'Hit confirmed · target health '+result.health);
   } else if (!result.ok && result.reason !== 'Recharging') story.showNarrative(result.reason);
 }
 function updateCombat(dt) {
   if (!combat) return;
   combat.tick(dt); policeCooldown = Math.max(0, policeCooldown-dt);
-  gear.update(combat,player,!vehicleSystem.driving && !session.blocked, msg=>story.showNarrative(msg));
+  gear.update(combat,player,!vehicleSystem.driving && !session.blocked, msg=>story.showNarrative(msg),dt);
   for (const view of [...peds.list,...npcList]) {
-    if (view.incapacitated) {
-      if (!view.defeatedVisual) {
-        const node=view.obj || view.holder;
-        node.rotation.z=Math.PI/2; node.position.y=.45;
-        view.mixer.stopAllAction(); view.defeatedVisual=true;
-        if (view.ring) view.ring.visible=false;
-      }
-      continue;
-    }
+    pose(view,dt,scene);
+    if(view.incapacitated) continue;
     const attacking=moveActor(view,view.def || view.route,player,combat.heat,dt,collide);
     if (view.ring) view.ring.visible=!view.intent;
     if (attacking && policeCooldown<=0 && !session.blocked) {
@@ -658,16 +672,15 @@ function frame() {
     handleHeistResult(heists.tick(dt, { x: player.x, z: player.z, inVehicle: !!vehicleSystem?.driving, playerHealth: state.health, incapacitated: state.health <= 0 }));
     onHeistChange();
   }
-  traffic.update(dt, camera.position);
+  traffic.update(dt, vehicleSystem.driving ? player : camera.position);
   pedestrianAccumulator += dt;
   if (pedestrianAccumulator >= 1/20) { peds.update(pedestrianAccumulator, camera.position); pedestrianAccumulator = 0; }
-  nearby = null;
+  nearby = nearestSpeaker(npcList, camera.position);
   for (const n of npcList) {
     n.mixer.update(dt);
     if (n.incapacitated || n.intent) continue;
-    const d = Math.hypot(camera.position.x - n.def.x, camera.position.z - n.def.z);
     n.ring.material.opacity = 0.5 + 0.35 * Math.sin(performance.now() / 300);
-    if (d < 3.2 && !nearby) nearby = n;
+
   }
   const prompt = $('interact-prompt');
   if (started && !dialogueOpen && !heistUI.isOpen()) {
@@ -690,8 +703,8 @@ function frame() {
   } else if (!dialogueOpen) {
     prompt.hidden = true;
   }
-  venues.refresh(player);
-  if (venues.near) prompt.hidden = true;
+  venues.refresh(player, nearby?.def.name);
+  if (venues.near && !vehicleSystem.driving) prompt.hidden = true;
   tileT += dt;
   if (tileT > 0.5) { tileT = 0; world.update(player.x, player.z); }
   if (started && !dialogueOpen) { timeAcc += dt; if (timeAcc > 1) { timeAcc = 0; advanceTime(1); } }
@@ -723,7 +736,7 @@ async function boot() {
     session = createGameSession({
       controls, canvas: renderer.domElement, story, heists: heistUI,
       start: $('start'), help: $('keyboard-help'),
-      interact, indoor: () => venues?.current || venues?.loading, service: () => venues.activate(), jump, save: () => saveGame(true), toggleWeapon, fireWeapon,
+      interact, talk, indoor: () => venues?.current || venues?.loading, service: () => venues.activate(), jump, save: () => saveGame(true), toggleWeapon, fireWeapon, reload,
     });
     director = new StoryDirector({
       nano, getState: () => state, getHeists: () => heists,
@@ -755,14 +768,24 @@ async function boot() {
     setupGameplaySystems();
     venues = new Interiors({city:scene,camera,session,loader,canvas:renderer.domElement,
       allowed: () => started && !session.blocked && !session.panel && !vehicleSystem.driving && !heists.active() && Math.abs(camera.position.y-GROUND-EYE)<0.06,
+      talk, venueState,
       use({door,key}) {
         switch (door.file) {
+          case 'BEK_Studios': {
+            const previous = venueState.shiftDay;
+            const message = checkIn(state, venueState);
+            if (previous === venueState.shiftDay) return message;
+            advanceTime(240);
+            updateHUD();
+            return saveGame() ? message : message+' · Not saved';
+          }
           case 'Neon_Bank': return 'Balance: '+CUR+state.money;
           case 'Police_Station': return 'Heat: '+Math.round(combat.heat);
           case 'Astrocode_HQ': return world.tileCount+' city tiles loaded';
           case 'After_Dark_Nightclub':
-            key.color.setHex(key.color.getHex()===door.color ? 0x20ffff : door.color);
-            return key.color.getHex()===door.color ? 'Rose lights' : 'Ice lights';
+            venueState.ice = !venueState.ice;
+            key.color.setHex(venueState.ice ? 0x20ffff : door.color);
+            return (venueState.ice ? 'Ice lights' : 'Rose lights') + (saveGame() ? '' : ' · Not saved');
           case 'Nexus_Cafe':
             if (state.health >= 100) return 'Already at full health';
             if (state.money < 5) return 'Not enough cash';
@@ -770,7 +793,7 @@ async function boot() {
           case 'Player_Apartment': advanceTime(480); state.health = Math.min(100,state.health+40); break;
           default: return door.note;
         }
-        updateHUD(); saveGame(); return door.note;
+        updateHUD(); return door.note + (saveGame() ? '' : ' · Not saved');
       },
     });
     for (const button of document.querySelectorAll('[data-walk]')) {
@@ -783,6 +806,9 @@ async function boot() {
       button.onclick = e => { if (!e.detail && !session.blocked && !session.panel) {
         session.held.add(code); setTimeout(() => session.held.delete(code),180);
       }};
+    }
+    for(const [name,action] of Object.entries({interact,toggleWeapon,fireWeapon,reload})){
+      $(name).onclick=()=>{if(started&&!session.blocked&&!session.panel&&!venues.current)action()};
     }
     setP(100, 'Ready');
   } catch (err) {

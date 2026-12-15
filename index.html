@@ -18,7 +18,9 @@
   <h1>NEON CITY</h1>
   <p class="tag">Seven districts. Five people. Your city. Your decisions. Your story.</p>
   <div class="controls">
-    <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk</p>
+    <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · D toward the first car</p>
+    <p><kbd>E</kbd> enter / exit · W/S drive · A/D steer · Space brake</p>
+    <p><kbd>Q</kbd> equip · <kbd>F</kbd> fire · <kbd>R</kbd> reload</p>
     <p><kbd>Shift</kbd> sprint &nbsp; <kbd>Space</kbd> jump</p>
     <p><kbd>Mouse</kbd> look &nbsp; <kbd>E</kbd> talk / work objective &nbsp; <kbd>Esc</kbd> pause</p>
     <p><kbd>H</kbd> heists &nbsp; <kbd>1</kbd>–<kbd>4</kbd> actions &nbsp; <kbd>M</kbd> save &nbsp; <kbd>F1</kbd> help</p>
@@ -99,14 +101,18 @@
 <section id="heist-journal" role="dialog" aria-modal="true" aria-labelledby="heist-title" hidden></section>
 <section id="venue" aria-label="Venue" hidden>
   <button id="door" type="button">Enter</button>
+  <button id="speak" type="button" hidden>Talk</button>
   <button id="service" type="button" hidden>Use</button>
   <output id="venue-status" aria-live="polite"></output>
 </section>
 <div id="walking" role="group" aria-label="Walking controls">
+  <div class="street-buttons"><button id="interact">Use / Car</button> <button id="toggleWeapon">Equip</button> <button id="fireWeapon">Fire</button> <button id="reload">Reload</button></div>
+  <button data-walk="KeyD" aria-label="Step right">→</button>
   <button data-walk="ArrowLeft" aria-label="Turn left">↶</button>
   <button data-walk="KeyW" aria-label="Walk forward">↑</button>
   <button data-walk="KeyS" aria-label="Walk back">↓</button>
   <button data-walk="ArrowRight" aria-label="Turn right">↷</button>
+  <button data-walk="Space" aria-label="Brake">■</button>
 </div>
 <aside id="keyboard-help" hidden>
   <section class="help-panel" role="dialog" aria-modal="true" aria-labelledby="help-title" aria-describedby="help-note" tabindex="-1">
@@ -116,6 +122,7 @@
       <div><dt>Sidearm</dt><dd><kbd>Q</kbd> equip or holster · <kbd>F</kbd> fire. Walk over glowing pickups to switch. Hollow map squares are pickups; solid squares are patrols.</dd></div>
       <div><dt>Look around</dt><dd>Mouse or <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd></dd></div>
       <div><dt>Talk / enter / exit / objective</dt><dd><kbd>E</kbd></dd></div>
+      <div><dt>Talk near a doorway</dt><dd><kbd>T</kbd></dd></div>
       <div><dt>Use room service</dt><dd><kbd>R</kbd></dd></div>
       <div><dt>Drive</dt><dd><kbd>W</kbd><kbd>S</kbd> accelerate / reverse · <kbd>A</kbd><kbd>D</kbd> steer · <kbd>Space</kbd> brake</dd></div>
       <div><dt>Pulse sidearm</dt><dd><kbd>Q</kbd> equip / holster · <kbd>F</kbd> or click fire</dd></div>

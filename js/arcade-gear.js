@@ -1,5 +1,5 @@
 import * as T from './three.module.js';
-function model(id) {
+export function model(id) {
   const group=new T.Group(), neon=id==='nova'?0xff428c:0x43efff;
   function box(x,y,z,w,h,d,color,lit=false){
     const mat=lit?new T.MeshBasicMaterial({color}):new T.MeshStandardMaterial({color,metalness:.35,roughness:.33});
@@ -19,13 +19,16 @@ export function createGear(scene,camera){
   const held={pulse:model('pulse'),nova:model('nova')};
   for(const m of Object.values(held)){m.visible=false;camera.add(m);}
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let seen=0, kick=0;
+  const flash=new T.Mesh(new T.OctahedronGeometry(.08),new T.MeshBasicMaterial({color:0xffde86}));
+  flash.name='Pulse burst'; camera.add(flash);
   const drops=[[0,22,'nova'],[-14,28,'pulse'],[28,8,'nova'],[-28,-8,'pulse']].map(([x,z,id])=>{
     const root=new T.Group(), mesh=model(id);mesh.scale.setScalar(2);mesh.position.y=.75;root.add(mesh);
     const halo=new T.Mesh(new T.RingGeometry(.55,.62,40),new T.MeshBasicMaterial({color:id==='nova'?0xff428c:0x43efff,side:T.DoubleSide}));
     halo.rotation.x=-Math.PI/2;root.add(halo);root.position.set(x,.43,z);scene.add(root);
     return {id,root,mesh,x,z};
   });
-  return {drops, update(combat,player,walking,notify){
+  return {drops, update(combat,player,walking,notify,dt){
     const t=performance.now()/1000;
     for(const item of drops){
       if(!item.root.visible) continue;
@@ -34,10 +37,16 @@ export function createGear(scene,camera){
         item.root.visible=false; combat.collect(item.id); notify(combat.weapons[item.id].label+' collected · Q holster · F fire');
       }
     }
+    const burst=combat.shots!==seen;
+    seen=combat.shots;
+    kick=burst?1:Math.max(0,kick-dt*5);
+    const swing=reduced?0:Math.sin(Math.PI*combat.remaining);
+    flash.visible=!reduced && walking && combat.equipped && kick>.68;
     for(const [id,m] of Object.entries(held)){
       m.visible=walking && combat.equipped && id===combat.active;
-      m.position.set(.21*Math.min(1,camera.aspect),-.18,-.51+(reduced?0:.12*combat.cooldown));
-      m.rotation.y=.18;
+      m.position.set(.21*Math.min(1,camera.aspect),-.18-.11*swing,-.51+(reduced?0:.065*kick));
+      m.rotation.set(reduced?0:.23*kick-.52*swing,.18,.92*swing);
+      if(m.visible) flash.position.copy(m.position).add(new T.Vector3(-.035,.05,-.19));
     }
   }};
 }

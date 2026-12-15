@@ -67,3 +67,28 @@ test('conversation outcomes are not reset on revisit and no fabricated AI source
  const c=createConversationSystem();c.open('Luna Reyes');c.choose(0);const memory=c.memory('Luna Reyes');assert.equal(memory.memory,'fund-for-community');
  const again=c.open('Luna Reyes');assert.equal(again.source,'scripted');assert.ok(memory.choices.length>0);assert.ok(c.memory('Luna Reyes').visits===2);
 });
+
+test('returning to the same car does not charge theft twice',()=>{
+ const car={x:0,z:0,heading:0,occupied:true}, player={x:1,z:0};
+ const system=createVehicleSystem();
+ assert.ok(system.enter(car,player).stolen);
+ assert.ok(system.exit(car,player,()=>({x:1,z:0})).ok);
+ assert.equal(system.enter(car,player).stolen,false);
+});
+import {blockedPose} from '../js/vehicle-system.js';
+test('chassis clears corners and detects parked and moving traffic',()=>{
+ const car={x:0,z:0,heading:0};
+ assert.equal(blockedPose(car,[{x:0,z:3,hx:1,hz:1}],[car],[]),true);
+ assert.equal(blockedPose(car,[],[car,{x:2,z:0,heading:0}],[]),true);
+ assert.equal(blockedPose(car,[],[],[{x:0,z:4,hx:0,hz:1}]),true);
+ assert.equal(blockedPose(car,[],[car],[]),false);
+ const v=createVehicleSystem();car.speed=22;v.enter(car,car);
+ for(let i=0;i<20;i++)v.step({forward:true,brake:true},.05);
+ assert.equal(car.speed,0);
+});
+test('arcade burst counter and timed reload',()=>{
+ const c=createCombatSystem();c.equip();const shot=()=>c.fire({targets:[],yaw:0});
+ for(let i=0;i<8;i++){assert.ok(shot().ok);c.tick(.4)}
+ assert.equal(shot().ok,false);assert.equal(c.shots,8);assert.ok(c.reload());
+ c.tick(.5);assert.equal(shot().ok,false);c.tick(.6);assert.equal(c.ammo,8);
+});
