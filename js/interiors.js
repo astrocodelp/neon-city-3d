@@ -3,7 +3,7 @@ import { createWorldRegistry, registerWorldTile } from './render-budget.js';
 
 // Sidewalk points outside the V2.1 signs, not the centres of solid buildings.
 export const doors = [
-  ['BEK_Studios',0,22,0x66ebff,'Check schedule','Recording session at 21:00. Visitors welcome.'],
+  ['BEK_Studios',0,22,0x66ebff,'Work 4h · +$60 · −8 HP'],
   ['Nexus_Cafe',10,22,0xffbc75,'Coffee · $5','Coffee break · +10 health'],
   ['Neon_Bank',10,35,0x76ffcd,'Check balance'],
   ['After_Dark_Nightclub',-22.6,10,0xff48be,'Switch dance lights'],
@@ -45,20 +45,28 @@ function obstacles(root) {
 }
 
 export class Interiors {
-  constructor({city,loader,camera,session,canvas,use,allowed}) {
-    Object.assign(this,{city,loader,camera,session,canvas,use,allowed});
+  constructor({city,loader,camera,session,canvas,use,allowed,talk,venueState}) {
+    Object.assign(this,{city,loader,camera,session,canvas,use,allowed,talk,venueState});
     this.registry = createWorldRegistry();
     this.panel = document.querySelector('#venue');
     this.toggle = document.querySelector('#door');
     this.service = document.querySelector('#service');
     this.status = document.querySelector('#venue-status');
+    this.speak = document.querySelector('#speak');
+    this.speak.onclick = talk;
     this.toggle.onclick = () => this.interact();
     this.service.onclick = () => this.activate();
     doors.forEach(d => mark(city,d));
   }
-  refresh(player) {
+  refresh(player, speaker) {
     if (this.current || this.loading) return;
     const next = this.allowed() && doors.find(d => Math.hypot(d.x-player.x,d.z-player.z)<2.4);
+    const label = speaker ? `T · Talk to ${speaker}` : '';
+    if (label !== this.speakerLabel) {
+      this.speakerLabel = label;
+      this.speak.textContent = label;
+      this.speak.hidden = !speaker;
+    }
     if (next !== this.near) {
       this.near = next;
       this.panel.hidden = !next;
@@ -72,6 +80,8 @@ export class Interiors {
     const door = this.near;
     if (!door || !this.allowed()) return;
     this.loading = true;
+    this.speak.hidden = true;
+    this.speakerLabel = null;
     this.status.textContent = 'Opening '+door.name+'…';
     this.session.held.clear();
     try {
@@ -102,6 +112,11 @@ export class Interiors {
       this.toggle.textContent = 'E · Exit '+door.name;
       this.service.hidden = false; this.service.textContent = 'R · '+door.action;
       this.status.textContent = door.name;
+      if (door.file === 'After_Dark_Nightclub') {
+        if (this.venueState.ice) key.color.setHex(0x20ffff);
+        this.status.textContent = this.venueState.ice ? 'Ice lights' : 'Rose lights';
+      }
+      if (door.file === 'BEK_Studios') this.status.textContent = 'Studio desk · One shift per day';
       this.session.held.clear(); this.canvas.focus({preventScroll:true});
     } catch (err) {
       this.owner?.release(); this.status.textContent = 'Room unavailable. Try again.';

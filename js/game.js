@@ -1,3 +1,4 @@
+import { readVenueState, checkIn, nearestSpeaker } from './venue-state.js';
 import {dress,pose} from './street-effects.js';
 import { moveActor } from './street-life.js';
 import { createGear } from './arcade-gear.js';
@@ -321,10 +322,11 @@ function advanceTime(min) {
 
 // ---- heist system and persistence ----
 const SAVE_KEY = 'neon-city-save-v1';
+const venueState = readVenueState();
 function saveGame(showNotice = false) {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
-      version: 1,
+      version: 1, venueState,
       savedAt: new Date().toISOString(),
       state: { money: state.money, health: state.health, day: state.day, minutes: state.minutes, rep: { ...state.rep } },
       heists: heists.serialize(),
@@ -351,6 +353,7 @@ function loadGame() {
     if (Number.isFinite(s.day)) state.day = Math.max(1, Math.min(9999, Math.round(s.day)));
     if (Number.isFinite(s.minutes)) state.minutes = Math.max(0, Math.min(24 * 60 - 1, Math.round(s.minutes)));
     for (const k of Object.keys(state.rep)) if (Number.isFinite(s.rep && s.rep[k])) state.rep[k] = clamp(s.rep[k], 0, 99);
+    Object.assign(venueState, readVenueState(data.venueState, state.day));
     heists.restore(data.heists);
     if (director && Array.isArray(data.memory)) director.memory = data.memory.filter(m => m && typeof m.text === 'string').slice(0, 8);
     return true;
@@ -440,13 +443,18 @@ function openHeists() {
 function closeHeists() {
   heistUI.hide();
 }
+function talk() {
+  if (!started || session.blocked || session.panel || vehicleSystem.driving || venues.loading || venues.current || heists.isBusy()) return;
+  const target = nearestSpeaker(npcList, camera.position);
+  if (target) story.openDialogue(target);
+}
 function interact() {
   if (venues?.near && !vehicleSystem?.driving) return venues.interact();
   if (!started || session?.blocked || heists.isBusy()) return;
   if (heists.canInteract(player.x, player.z, { inVehicle: !!vehicleSystem?.driving })) { const result = heists.begin(player.x, player.z, { inVehicle: !!vehicleSystem?.driving }); if (result?.type) handleHeistResult(result); }
   else if (vehicleSystem?.driving) exitVehicle();
   else if (nearbyVehicle) enterVehicle(nearbyVehicle);
-  else if (nearby) story.openDialogue(nearby);
+  else if (nearby) talk();
 }
 function jump() {
   if (venues?.current || venues?.loading) return;
@@ -667,13 +675,12 @@ function frame() {
   traffic.update(dt, vehicleSystem.driving ? player : camera.position);
   pedestrianAccumulator += dt;
   if (pedestrianAccumulator >= 1/20) { peds.update(pedestrianAccumulator, camera.position); pedestrianAccumulator = 0; }
-  nearby = null;
+  nearby = nearestSpeaker(npcList, camera.position);
   for (const n of npcList) {
     n.mixer.update(dt);
     if (n.incapacitated || n.intent) continue;
-    const d = Math.hypot(camera.position.x - n.def.x, camera.position.z - n.def.z);
     n.ring.material.opacity = 0.5 + 0.35 * Math.sin(performance.now() / 300);
-    if (d < 3.2 && !nearby) nearby = n;
+
   }
   const prompt = $('interact-prompt');
   if (started && !dialogueOpen && !heistUI.isOpen()) {
@@ -696,7 +703,7 @@ function frame() {
   } else if (!dialogueOpen) {
     prompt.hidden = true;
   }
-  venues.refresh(player);
+  venues.refresh(player, nearby?.def.name);
   if (venues.near && !vehicleSystem.driving) prompt.hidden = true;
   tileT += dt;
   if (tileT > 0.5) { tileT = 0; world.update(player.x, player.z); }
@@ -729,7 +736,7 @@ async function boot() {
     session = createGameSession({
       controls, canvas: renderer.domElement, story, heists: heistUI,
       start: $('start'), help: $('keyboard-help'),
-      interact, indoor: () => venues?.current || venues?.loading, service: () => venues.activate(), jump, save: () => saveGame(true), toggleWeapon, fireWeapon, reload,
+      interact, talk, indoor: () => venues?.current || venues?.loading, service: () => venues.activate(), jump, save: () => saveGame(true), toggleWeapon, fireWeapon, reload,
     });
     director = new StoryDirector({
       nano, getState: () => state, getHeists: () => heists,
@@ -761,14 +768,24 @@ async function boot() {
     setupGameplaySystems();
     venues = new Interiors({city:scene,camera,session,loader,canvas:renderer.domElement,
       allowed: () => started && !session.blocked && !session.panel && !vehicleSystem.driving && !heists.active() && Math.abs(camera.position.y-GROUND-EYE)<0.06,
+      talk, venueState,
       use({door,key}) {
         switch (door.file) {
+          case 'BEK_Studios': {
+            const previous = venueState.shiftDay;
+            const message = checkIn(state, venueState);
+            if (previous === venueState.shiftDay) return message;
+            advanceTime(240);
+            updateHUD();
+            return saveGame() ? message : message+' · Not saved';
+          }
           case 'Neon_Bank': return 'Balance: '+CUR+state.money;
           case 'Police_Station': return 'Heat: '+Math.round(combat.heat);
           case 'Astrocode_HQ': return world.tileCount+' city tiles loaded';
           case 'After_Dark_Nightclub':
-            key.color.setHex(key.color.getHex()===door.color ? 0x20ffff : door.color);
-            return key.color.getHex()===door.color ? 'Rose lights' : 'Ice lights';
+            venueState.ice = !venueState.ice;
+            key.color.setHex(venueState.ice ? 0x20ffff : door.color);
+            return (venueState.ice ? 'Ice lights' : 'Rose lights') + (saveGame() ? '' : ' · Not saved');
           case 'Nexus_Cafe':
             if (state.health >= 100) return 'Already at full health';
             if (state.money < 5) return 'Not enough cash';
@@ -776,7 +793,7 @@ async function boot() {
           case 'Player_Apartment': advanceTime(480); state.health = Math.min(100,state.health+40); break;
           default: return door.note;
         }
-        updateHUD(); saveGame(); return door.note;
+        updateHUD(); return door.note + (saveGame() ? '' : ' · Not saved');
       },
     });
     for (const button of document.querySelectorAll('[data-walk]')) {
