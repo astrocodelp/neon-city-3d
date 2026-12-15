@@ -83,6 +83,7 @@ export class World {
         for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
           if (seen.has(m)) continue;
           seen.add(m);
+          m.side = THREE.DoubleSide;
           if (/asphalt|concrete/i.test(m.name)) { m.roughness = 0.78; m.metalness = 0.04; }
           if (/glass/i.test(m.name)) { m.roughness = 0.28; m.metalness = 0.22; }
           if (m.emissive && /neon|warm window|cool window/i.test(m.name)) {

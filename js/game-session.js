@@ -31,7 +31,7 @@ export function createGameSession({ controls, canvas, story, heists, start, help
 
   function sync() {
     const active = panel();
-    for (const id of ['hud', 'reputation', 'story-panel', 'actions', 'heist-hud', 'minimap', 'interact-prompt']) {
+    for (const id of ['hud', 'reputation', 'story-panel', 'actions', 'heist-hud', 'venue', 'walking', 'minimap', 'interact-prompt']) {
       const element = document.getElementById(id);
       if (element) element.inert = Boolean(active || visible(start));
     }
@@ -55,7 +55,7 @@ export function createGameSession({ controls, canvas, story, heists, start, help
       canvas.focus({ preventScroll: true });
       // Keep the explicit keyboard-only choice for the whole play session.
       // The player can still opt into mouse capture by clicking the canvas.
-      if (!keyboardOnly) controls.lock();
+      if (!keyboardOnly && !globalThis.matchMedia?.('(pointer: coarse)').matches) controls.lock();
     }
     sync();
   }
@@ -217,7 +217,7 @@ export function createGameSession({ controls, canvas, story, heists, start, help
   });
   canvas.addEventListener('click', () => {
     if (fireGuard) { fireGuard = false; return; }
-    if (started && !blocked && !panel() && !visible(start) && !controls.isLocked) {
+    if (started && !blocked && !panel() && !visible(start) && !controls.isLocked && !globalThis.matchMedia?.('(pointer: coarse)').matches) {
       canvas.focus({ preventScroll: true });
       // A direct canvas click is the explicit opt back into mouse capture.
       keyboardOnly = false;
