@@ -86,3 +86,9 @@ test('chassis clears corners and detects parked and moving traffic',()=>{
  for(let i=0;i<20;i++)v.step({forward:true,brake:true},.05);
  assert.equal(car.speed,0);
 });
+test('arcade burst counter and timed reload',()=>{
+ const c=createCombatSystem();c.equip();const shot=()=>c.fire({targets:[],yaw:0});
+ for(let i=0;i<8;i++){assert.ok(shot().ok);c.tick(.4)}
+ assert.equal(shot().ok,false);assert.equal(c.shots,8);assert.ok(c.reload());
+ c.tick(.5);assert.equal(shot().ok,false);c.tick(.6);assert.equal(c.ammo,8);
+});

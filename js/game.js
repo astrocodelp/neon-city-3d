@@ -306,7 +306,7 @@ function districtAt(x, z) {
 function updateHUD() {
   $('money').textContent = '$' + state.money;
   $('health').textContent = Math.round(state.health);
-  if ($('weapon')) $('weapon').textContent = combat?.equipped ? combat.active.toUpperCase()+' · F fire' : 'Q · Equip';
+  if ($('weapon')) $('weapon').textContent = combat?.equipped ? combat.active.toUpperCase()+' · '+(combat.remaining?'Reloading…':combat.ammo+'/8 · R reload') : 'Q · Equip';
   if (combat) $('heat').textContent = Math.round(combat.heat);
   const h = Math.floor(state.minutes / 60) % 24, m = Math.floor(state.minutes % 60);
   $('time').textContent = 'Day ' + state.day + ' - ' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
@@ -482,8 +482,8 @@ function setupGameplaySystems() {
       npc.fleeing = false;
       state.rep.notoriety = clamp(state.rep.notoriety + 5, 0, 99);
       state.rep.trust = clamp(state.rep.trust - 3, 0, 99);
-      story.showNarrative(npc.name + ' is incapacitated. No graphic injury. Civilians are fleeing; police are responding.');
-      if (director) director.remember('crime', 'Incapacitated ' + npc.name + '.');
+      story.showNarrative(npc.name + ' died. Civilians are fleeing; police are responding.');
+      if (director) director.remember('crime', 'Death of ' + npc.name + '.');
       story.updateRep();
     },
   });
@@ -538,7 +538,7 @@ function updateVehicle(dt) {
     v.x+=move.dx; v.z+=move.dz;
     if(blockedPose(v,colliders,playerVehicles.list,traffic.sim?.cars||[])){
       v.x-=move.dx; v.z-=move.dz; v.heading=heading;
-      vehicleSystem.collide(Math.abs(v.speed)); break;
+      vehicleSystem.collision(Math.abs(v.speed)); break;
     }
   }
   player.x = v.x; player.z = v.z; playerVehicles.sync();
@@ -555,9 +555,10 @@ function toggleWeapon() {
   if (venues?.current || venues?.loading) return;
   if (!started || session?.blocked) return;
   const equipped = combat.equip(); $('crosshair').classList.toggle('combat-hit', equipped);
-  story.showNarrative(equipped ? combat.weapons[combat.active].label+' equipped. Aim with the camera; F or click fires. Non-graphic arcade damage.' : 'Weapon holstered.');
+  story.showNarrative(equipped ? combat.weapons[combat.active].label+' equipped. Aim with the camera; F or click fires. R reloads.' : 'Weapon holstered.');
   updateHUD();
 }
+function reload(){if(!vehicleSystem.driving && !session.blocked) combat.reload();}
 function fireWeapon() {
   if (venues?.current || venues?.loading) return;
   if (!started || session?.blocked || dialogueOpen || heistUI.isOpen()) return;
@@ -570,13 +571,13 @@ function fireWeapon() {
   const result = combat.fire({ x: player.x, z: player.z, yaw: camera.rotation.y, targets, blocked: session.blocked });
   if (result.hit) {
     $('crosshair').classList.add('combat-hit'); setTimeout(()=>$('crosshair').classList.remove('combat-hit'),130);
-    story.showNarrative(result.incapacitated ? 'Target incapacitated. Police response increased.' : 'Hit confirmed · target health '+result.health);
+    story.showNarrative(result.incapacitated ? 'Target down. Police response increased.' : 'Hit confirmed · target health '+result.health);
   } else if (!result.ok && result.reason !== 'Recharging') story.showNarrative(result.reason);
 }
 function updateCombat(dt) {
   if (!combat) return;
   combat.tick(dt); policeCooldown = Math.max(0, policeCooldown-dt);
-  gear.update(combat,player,!vehicleSystem.driving && !session.blocked, msg=>story.showNarrative(msg));
+  gear.update(combat,player,!vehicleSystem.driving && !session.blocked, msg=>story.showNarrative(msg),dt);
   for (const view of [...peds.list,...npcList]) {
     if (view.incapacitated) {
       if (!view.defeatedVisual) {
@@ -734,7 +735,7 @@ async function boot() {
     session = createGameSession({
       controls, canvas: renderer.domElement, story, heists: heistUI,
       start: $('start'), help: $('keyboard-help'),
-      interact, indoor: () => venues?.current || venues?.loading, service: () => venues.activate(), jump, save: () => saveGame(true), toggleWeapon, fireWeapon,
+      interact, indoor: () => venues?.current || venues?.loading, service: () => venues.activate(), jump, save: () => saveGame(true), toggleWeapon, fireWeapon, reload,
     });
     director = new StoryDirector({
       nano, getState: () => state, getHeists: () => heists,
