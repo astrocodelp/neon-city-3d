@@ -18,7 +18,7 @@ export function moveActor(actor, home, player, heat, dt, collide) {
   const len = Math.hypot(x,z);
   if (back && len < .3) {
     actor.intent = null; pos.x=home.x; pos.z=home.z;
-    if (actor.obj) actor.obj.rotation.y=Math.PI;
+    if (actor.obj) { actor.obj.rotation.y=Math.PI; actor.walk?.setEffectiveWeight(0); actor.idle?.setEffectiveWeight(1); }
     return false;
   }
   const reach = actor.police ? 7 : 1.6;

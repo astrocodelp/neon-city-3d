@@ -1,3 +1,6 @@
+import { moveActor } from './street-life.js';
+import { createGear } from './arcade-gear.js';
+let gear;
 import { Interiors } from './interiors.js';
 let venues;
 import { contactShadow } from './agents.js';
@@ -140,7 +143,9 @@ async function loadNpcs() {
     const mixer = new THREE.AnimationMixer(obj);
     const idle = gltf.animations.find(a => a.name === 'Idle') || gltf.animations[0];
     if (idle) { mixer.clipAction(idle).play(); mixer.setTime(Math.abs(n.x * 0.37) % idle.duration); }
-    npcList.push({ def: n, obj, mixer, ring: r });
+    const walkClip=gltf.animations.find(a=>/walk/i.test(a.name));
+    const walk=walkClip ? mixer.clipAction(walkClip).play().setEffectiveWeight(0) : null;
+    npcList.push({ def: n, obj, mixer, ring: r, walk, idle:idle ? mixer.clipAction(idle) : null });
   }));
 }
 
@@ -236,6 +241,13 @@ function drawMinimap() {
     let a = T(L, -112), b = T(L, 112); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
     a = T(-112, L); b = T(112, L); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
   }
+  for (const a of peds.list) if (a.police && !a.incapacitated) {
+    const [x,y]=T(a.holder.position.x,a.holder.position.z);
+    g.fillStyle='#69d9ff'; g.fillRect(x-3,y-3,6,6);
+  }
+  for (const item of gear?.drops || []) if (item.root.visible) {
+    const [x,y]=T(item.x,item.z); g.strokeStyle='#ff77ad';g.strokeRect(x-4,y-4,8,8);
+  }
   // story characters
   for (const n of NPCS) {
     const [x, y] = T(n.x, n.z);
@@ -294,7 +306,7 @@ function districtAt(x, z) {
 function updateHUD() {
   $('money').textContent = '$' + state.money;
   $('health').textContent = Math.round(state.health);
-  if ($('weapon')) $('weapon').textContent = combat?.equipped ? 'PULSE READY' : 'HOLSTERED';
+  if ($('weapon')) $('weapon').textContent = combat?.equipped ? combat.active.toUpperCase()+' · F fire' : 'Q · Equip';
   if (combat) $('heat').textContent = Math.round(combat.heat);
   const h = Math.floor(state.minutes / 60) % 24, m = Math.floor(state.minutes % 60);
   $('time').textContent = 'Day ' + state.day + ' - ' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
@@ -463,6 +475,7 @@ function setupGameplaySystems() {
     },
     onCollision: () => { story.showNarrative('Collision. Slow down and leave room to exit.'); },
   });
+  gear = createGear(scene,camera);
   combat = createCombatSystem({
     onCrime: crime => { heists.addHeat(crime.type === 'assault-officer' ? 18 : 10); },
     onDefeated: ({ npc }) => {
@@ -478,10 +491,11 @@ function setupGameplaySystems() {
     n.health = 100; n.id = 'story-' + n.def.name; n.name = n.def.name; n.x = n.def.x; n.z = n.def.z;
     combat.register(n.id, n);
   }
-  for (const [i, ped] of peds.sim.peds.entries()) {
+  for (const [i, ped] of (peds.sim?.peds || []).entries()) {
     const view = peds.list[i];
     if (!view) continue;
-    view.health = 100; view.id = 'ped-' + i; view.name = 'Pedestrian ' + (i + 1); view.police = i % 6 === 0;
+    view.route = ped; view.health = 100; view.id = 'ped-' + i; view.name = 'Pedestrian ' + (i + 1); view.police = i % 6 === 0;
+    if (view.police) view.name = 'Patrol officer';
     combat.register(view.id, view);
   }
   window.__ncGameplay = { vehicleSystem, combat, playerVehicles, heists, peds, player, state, enterVehicle, exitVehicle, updateVehicle, updateCombat, fireWeapon, toggleWeapon };
@@ -530,7 +544,7 @@ function toggleWeapon() {
   if (venues?.current || venues?.loading) return;
   if (!started || session?.blocked) return;
   const equipped = combat.equip(); $('crosshair').classList.toggle('combat-hit', equipped);
-  story.showNarrative(equipped ? 'Pulse sidearm equipped. Aim with the camera; F or click fires. Non-graphic arcade damage.' : 'Weapon holstered.');
+  story.showNarrative(equipped ? combat.weapons[combat.active].label+' equipped. Aim with the camera; F or click fires. Non-graphic arcade damage.' : 'Weapon holstered.');
   updateHUD();
 }
 function fireWeapon() {
@@ -539,7 +553,7 @@ function fireWeapon() {
   if (!combat.equipped) { story.showNarrative('Press Q to equip the pulse sidearm first.'); return; }
   if (vehicleSystem.driving) { story.showNarrative('Holster while driving. Exit the vehicle to aim.'); return; }
   const targets = [...npcList, ...peds.list].filter(n => !n.incapacitated).map(n => {
-    if (n.holder) { n.x = n.holder.position.x; n.z = n.holder.position.z; }
+    const pos=(n.holder || n.obj).position; n.x=pos.x; n.z=pos.z;
     return n;
   });
   const result = combat.fire({ x: player.x, z: player.z, yaw: camera.rotation.y, targets, blocked: session.blocked });
@@ -551,19 +565,23 @@ function fireWeapon() {
 function updateCombat(dt) {
   if (!combat) return;
   combat.tick(dt); policeCooldown = Math.max(0, policeCooldown-dt);
-  for (const [i,ped] of peds.sim.peds.entries()) {
-    const view = peds.list[i]; if (!view) continue;
+  gear.update(combat,player,!vehicleSystem.driving && !session.blocked, msg=>story.showNarrative(msg));
+  for (const view of [...peds.list,...npcList]) {
     if (view.incapacitated) {
-      if (!view.defeatedVisual) { view.holder.rotation.z = Math.PI/2; view.holder.position.y = .1; view.walk?.stop(); view.idle?.stop(); view.defeatedVisual = true; }
+      if (!view.defeatedVisual) {
+        const node=view.obj || view.holder;
+        node.rotation.z=Math.PI/2; node.position.y=.45;
+        view.mixer.stopAllAction(); view.defeatedVisual=true;
+        if (view.ring) view.ring.visible=false;
+      }
       continue;
     }
-    if (view.fleeing) {
-      const dx = view.holder.position.x-player.x, dz = view.holder.position.z-player.z, len=Math.hypot(dx,dz)||1;
-      if (len < 55) { view.holder.position.x += dx/len*dt*4; view.holder.position.z += dz/len*dt*4; view.holder.rotation.y = Math.atan2(dx,dz); }
-    }
-    if (view.police && combat.heat>=45 && policeCooldown<=0 && Math.hypot(view.holder.position.x-player.x,view.holder.position.z-player.z)<22) {
-      policeCooldown=2.4; state.health=clamp(state.health-8,0,100); combat.setHeat(combat.heat+2);
-      story.showNarrative('Police stun pulse · -8 HP. Leave the area to cool your heat.'); sfx.hurt();
+    const attacking=moveActor(view,view.def || view.route,player,combat.heat,dt,collide);
+    if (view.ring) view.ring.visible=!view.intent;
+    if (attacking && policeCooldown<=0 && !session.blocked) {
+      const cost=view.police ? 8 : 5;
+      policeCooldown=2.4; state.health=clamp(state.health-cost,0,100);
+      story.showNarrative((view.police?'Patrol stun pulse':'Counterattack')+' · −'+cost+' HP'); sfx.hurt();
       if (state.health<=0) {
         if (heists.activeId) handleHeistResult(heists.fail('Incapacitated by police'));
         state.health=50; state.money=Math.max(0,state.money-100); combat.setHeat(0);
@@ -646,7 +664,7 @@ function frame() {
   nearby = null;
   for (const n of npcList) {
     n.mixer.update(dt);
-    if (n.incapacitated) continue;
+    if (n.incapacitated || n.intent) continue;
     const d = Math.hypot(camera.position.x - n.def.x, camera.position.z - n.def.z);
     n.ring.material.opacity = 0.5 + 0.35 * Math.sin(performance.now() / 300);
     if (d < 3.2 && !nearby) nearby = n;

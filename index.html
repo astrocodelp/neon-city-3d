@@ -52,7 +52,7 @@
     <div class="hud-stat time" id="time">Day 1 - 08:00</div>
     <button type="button" id="help-open" class="hud-button" aria-haspopup="dialog" aria-controls="keyboard-help"><kbd>F1</kbd> Help</button>
   </div>
-  <div class="hud-location" id="location">Neon City</div>
+  <div class="hud-location"><span id="location">Neon City</span> · <span id="weapon">Q · Equip</span></div>
 </div>
 <div id="reputation" hidden>
   <div class="rep"><span>Trust</span><div class="track"><div id="rep-trust"></div></div></div>
@@ -113,6 +113,7 @@
     <div class="help-heading"><h2 id="help-title">Keyboard controls</h2><button id="help-close" type="button">Close <kbd>Esc</kbd></button></div>
     <dl>
       <div><dt>Move / sprint / jump</dt><dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> · <kbd>Shift</kbd> · <kbd>Space</kbd></dd></div>
+      <div><dt>Sidearm</dt><dd><kbd>Q</kbd> equip or holster · <kbd>F</kbd> fire. Walk over glowing pickups to switch. Hollow map squares are pickups; solid squares are patrols.</dd></div>
       <div><dt>Look around</dt><dd>Mouse or <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd></dd></div>
       <div><dt>Talk / enter / exit / objective</dt><dd><kbd>E</kbd></dd></div>
       <div><dt>Use room service</dt><dd><kbd>R</kbd></dd></div>
