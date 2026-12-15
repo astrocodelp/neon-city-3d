@@ -22,14 +22,16 @@ export function createVehicleSystem({ onCrime = () => {}, onCollision = () => {}
     const throttle = input.forward ? 1 : input.back ? -1 : 0;
     const maxForward = v.maxSpeed || 25;
     const maxReverse = -9;
-    if (throttle > 0) v.speed = Math.min(maxForward, v.speed + 12 * dt);
+    if (input.brake) v.speed = Math.sign(v.speed)*Math.max(0,Math.abs(v.speed)-30*dt);
+    else if (throttle > 0) v.speed = Math.min(maxForward, v.speed + 12 * dt);
     else if (throttle < 0) v.speed = Math.max(maxReverse, v.speed - (v.speed > 0 ? 24 : 10) * dt);
     else v.speed *= Math.exp(-1.25 * dt);
-    if (input.brake) v.speed *= Math.exp(-7 * dt);
+
     if (Math.abs(v.speed) < 0.015) v.speed = 0;
     const steer = (input.left ? 1 : 0) - (input.right ? 1 : 0);
     const turn = Math.min(1, Math.abs(v.speed) / 2.5) * Math.sign(v.speed || 1);
-    v.heading += steer * turn * 1.25 * dt;
+    v.steering = (v.steering||0)+(steer-(v.steering||0))*(1-Math.exp(-10*dt));
+    v.heading += v.steering * turn * 1.65 * dt / (1+Math.abs(v.speed)*.035);
     const dx = Math.sin(v.heading) * v.speed * dt;
     const dz = Math.cos(v.heading) * v.speed * dt;
     return { dx, dz, speed: v.speed, heading: v.heading };
@@ -51,7 +53,7 @@ export function createVehicleSystem({ onCrime = () => {}, onCollision = () => {}
     const position = findSafePosition(vehicle, candidates);
     if (!position) return { ok: false, reason: 'Stop somewhere with room to open the door' };
     player.x = position.x; player.z = position.z;
-    vehicle.playerDriving = false; vehicle.speed = 0; vehicle.occupied = false;
+    vehicle.playerDriving = false; vehicle.speed = 0; vehicle.steering=0; vehicle.occupied = false;
     driving = null;
     return { ok: true, position };
   }
@@ -59,3 +61,22 @@ export function createVehicleSystem({ onCrime = () => {}, onCollision = () => {}
     reset() { if (driving) driving.vehicle.playerDriving = false; driving = null; } };
 }
 function performanceNow() { return globalThis.performance?.now?.() || Date.now(); }
+
+// Three overlapping discs follow the chassis, including during turns.
+export function blockedPose(v, walls, parked, traffic) {
+  for (const d of [-1.25,0,1.25]) {
+    const x=v.x+d*Math.sin(v.heading), z=v.z+d*Math.cos(v.heading);
+    if (Math.max(Math.abs(x),Math.abs(z))>109) return true;
+    for (const c of walls) {
+      const dx=Math.max(0,Math.abs(x-c.x)-c.hx), dz=Math.max(0,Math.abs(z-c.z)-c.hz);
+      if (dx*dx+dz*dz<1.21) return true;
+    }
+    for (const group of [parked,traffic]) for (const c of group) {
+      if (c===v || Math.abs(x-c.x)>4 || Math.abs(z-c.z)>4) continue;
+      const hx=c.hx??Math.sin(c.heading), hz=c.hz??Math.cos(c.heading);
+      const t=Math.max(-1.25,Math.min(1.25,(x-c.x)*hx+(z-c.z)*hz));
+      if (Math.hypot(x-c.x-t*hx,z-c.z-t*hz)<2.18) return true;
+    }
+  }
+  return false;
+}

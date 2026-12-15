@@ -19,7 +19,7 @@ import { HeistMarkers, objectiveDistance } from './heist-view.js';
 import { createHeistUI } from './heist-ui.js';
 import { prepareCharacter } from './material-fix.js';
 import { PlayerVehicles } from './player-vehicles.js';
-import { createVehicleSystem } from './vehicle-system.js';
+import { createVehicleSystem, blockedPose } from './vehicle-system.js';
 import { createCombatSystem } from './combat-system.js';
 import { pixelRatioForWidth } from './render-budget.js';
 
@@ -458,7 +458,7 @@ function syncPlayerInput(dt) {
   keys.l = held.has('KeyA'); keys.r = held.has('KeyD');
   keys.sprint = held.has('ShiftLeft') || held.has('ShiftRight');
   if (session?.blocked) for (const key of Object.keys(keys)) keys[key] = false;
-  if (controls && applyKeyboardLook(controls.camera.rotation, held, dt)) {
+  if (!vehicleSystem?.driving && controls && applyKeyboardLook(controls.camera.rotation, held, dt)) {
     controls.camera.quaternion.setFromEuler(controls.camera.rotation);
   }
 }
@@ -511,6 +511,7 @@ function enterVehicle(vehicle) {
 }
 function exitVehicle() {
   const v = vehicleSystem.driving?.vehicle; if (!v) return;
+  if (Math.abs(v.speed)>1) return story.showNarrative("Brake to a stop before exiting");
   const result = vehicleSystem.exit(v, player, (vehicle, offsets) => {
     for (const [dx,dz] of offsets) {
       const x = vehicle.x + dx, z = vehicle.z + dz;
@@ -530,17 +531,24 @@ function updateVehicle(dt) {
   nearbyVehicle = vehicleSystem.driving ? null : playerVehicles?.nearest(player.x, player.z) || null;
   if (!vehicleSystem?.driving) return;
   const v = vehicleSystem.driving.vehicle;
-  const move = vehicleSystem.step({ forward: keys.f, back: keys.b, left: keys.l, right: keys.r, brake: session?.held.has('Space') }, dt);
-  if (!move) return;
-  const nx = v.x + move.dx, nz = v.z + move.dz;
-  const [cx,cz] = collide(nx,nz);
-  if (Math.hypot(cx-nx,cz-nz) > .15) vehicleSystem.collision();
-  else { v.x = nx; v.z = nz; }
+  const input={forward:keys.f,back:keys.b,left:keys.l||session.held.has('ArrowLeft'),right:keys.r||session.held.has('ArrowRight'),brake:session.held.has('Space')};
+  for(let time=dt; time>1e-6; time-=1/60){
+    const heading=v.heading;
+    const move=vehicleSystem.step(input,Math.min(time,1/60));
+    v.x+=move.dx; v.z+=move.dz;
+    if(blockedPose(v,colliders,playerVehicles.list,traffic.sim?.cars||[])){
+      v.x-=move.dx; v.z-=move.dz; v.heading=heading;
+      vehicleSystem.collide(Math.abs(v.speed)); break;
+    }
+  }
   player.x = v.x; player.z = v.z; playerVehicles.sync();
-  const backX = Math.sin(v.heading) * 8, backZ = Math.cos(v.heading) * 8;
-  camera.position.x += (v.x - backX - camera.position.x) * Math.min(1,dt*7);
-  camera.position.z += (v.z - backZ - camera.position.z) * Math.min(1,dt*7);
-  camera.position.y += (4.7 - camera.position.y) * Math.min(1,dt*7);
+  // Shorten the camera boom before a facade occludes the car.
+  let boom=7;
+  for(let d=2;d<=7;d+=.5){
+    const x=v.x-Math.sin(v.heading)*d,z=v.z-Math.cos(v.heading)*d;
+    if(colliders.some(c=>Math.abs(x-c.x)<c.hx+.5&&Math.abs(z-c.z)<c.hz+.5)){boom=d-.5;break;}
+  }
+  camera.position.set(v.x-Math.sin(v.heading)*boom,4.2,v.z-Math.cos(v.heading)*boom);
   camera.lookAt(v.x, 1.1, v.z);
 }
 function toggleWeapon() {
@@ -661,7 +669,7 @@ function frame() {
     handleHeistResult(heists.tick(dt, { x: player.x, z: player.z, inVehicle: !!vehicleSystem?.driving, playerHealth: state.health, incapacitated: state.health <= 0 }));
     onHeistChange();
   }
-  traffic.update(dt, camera.position);
+  traffic.update(dt, vehicleSystem.driving ? player : camera.position);
   pedestrianAccumulator += dt;
   if (pedestrianAccumulator >= 1/20) { peds.update(pedestrianAccumulator, camera.position); pedestrianAccumulator = 0; }
   nearby = null;

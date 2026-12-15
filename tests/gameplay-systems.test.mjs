@@ -75,3 +75,14 @@ test('returning to the same car does not charge theft twice',()=>{
  assert.ok(system.exit(car,player,()=>({x:1,z:0})).ok);
  assert.equal(system.enter(car,player).stolen,false);
 });
+import {blockedPose} from '../js/vehicle-system.js';
+test('chassis clears corners and detects parked and moving traffic',()=>{
+ const car={x:0,z:0,heading:0};
+ assert.equal(blockedPose(car,[{x:0,z:3,hx:1,hz:1}],[car],[]),true);
+ assert.equal(blockedPose(car,[],[car,{x:2,z:0,heading:0}],[]),true);
+ assert.equal(blockedPose(car,[],[],[{x:0,z:4,hx:0,hz:1}]),true);
+ assert.equal(blockedPose(car,[],[car],[]),false);
+ const v=createVehicleSystem();car.speed=22;v.enter(car,car);
+ for(let i=0;i<20;i++)v.step({forward:true,brake:true},.05);
+ assert.equal(car.speed,0);
+});
