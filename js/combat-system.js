@@ -1,3 +1,4 @@
+import { react } from './street-life.js';
 // Non-graphic arcade combat: range, cooldown, incapacitation and consequences.
 export function createCombatSystem({ onCrime = () => {}, onDefeated = () => {}, onPlayerDamage = () => {} } = {}) {
   let equipped = false;
@@ -5,7 +6,8 @@ export function createCombatSystem({ onCrime = () => {}, onDefeated = () => {}, 
   let heat = 0;
   let alertTimer = 0;
   const npcs = new Map();
-  const weapons = { pulse: { label: 'Pulse sidearm', range: 32, damage: 34, cooldown: 0.32 } };
+  let active = 'pulse';
+  const weapons = { nova: { label: 'Nova', range: 24, damage: 24, cooldown: .2 }, pulse: { label: 'Pulse sidearm', range: 32, damage: 34, cooldown: 0.32 } };
   function register(id, npc) { if (!npcs.has(id)) npcs.set(id, npc); }
   function equip(value = !equipped) { equipped = !!value; return equipped; }
   function tick(dt) {
@@ -25,27 +27,27 @@ export function createCombatSystem({ onCrime = () => {}, onDefeated = () => {}, 
     if (!equipped) return { ok: false, reason: 'Press Q to equip the pulse sidearm' };
     if (blocked) return { ok: false, reason: 'Holstered while a menu is open' };
     if (cooldown > 0) return { ok: false, reason: 'Recharging' };
-    cooldown = weapons.pulse.cooldown;
+    cooldown = weapons[active].cooldown;
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
     let hit = null, nearest = Infinity;
     for (const target of targets) {
       if (target.incapacitated) continue;
       const dx = target.x - x, dz = target.z - z;
       const distance = Math.hypot(dx, dz);
-      if (distance > weapons.pulse.range || distance < 0.01) continue;
+      if (distance > weapons[active].range || distance < 0.01) continue;
       const dot = (dx * fx + dz * fz) / distance;
       const angle = Math.acos(Math.max(-1, Math.min(1, dot)));
       if (angle <= 0.16 && distance < nearest) { hit = target; nearest = distance; }
     }
     if (!hit) return { ok: true, hit: false };
-    const result = damage(hit.id, weapons.pulse.damage, { x, z, witnessed: true });
+    const result = damage(hit.id, weapons[active].damage, { x, z, witnessed: true });
     return { ok: true, hit: true, ...result };
   }
   function damage(id, amount, source = {}) {
     const npc = npcs.get(id);
     if (!npc || npc.incapacitated) return { ok: false, reason: 'Target is already incapacitated' };
     npc.health = Math.max(0, npc.health - Math.max(0, amount));
-    npc.fleeing = true;
+    react(npc);
     onCrime({ type: npc.police ? 'assault-officer' : 'assault', x: source.x ?? npc.x, z: source.z ?? npc.z, target: npc });
     heat = Math.min(100, heat + (npc.police ? 24 : 14)); alertTimer = 35;
     if (npc.health === 0) {
@@ -54,7 +56,7 @@ export function createCombatSystem({ onCrime = () => {}, onDefeated = () => {}, 
     }
     return { ok: true, id, health: npc.health, incapacitated: npc.incapacitated };
   }
-  return { register, equip, tick, fire, damage, weapons,
+  return { get active() { return active; }, collect(id) { if (Object.hasOwn(weapons,id)) { active=id; equipped=true; } }, register, equip, tick, fire, damage, weapons,
     get equipped() { return equipped; }, get heat() { return heat; }, get cooldown() { return cooldown; },
     setHeat(value) { heat = Math.max(0, Math.min(100, value)); alertTimer = heat >= 15 ? 35 : alertTimer; } };
 }

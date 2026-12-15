@@ -111,22 +111,25 @@ export class Traffic {
 // Pedestrians walk baked loops around each block's sidewalk, with the walk clip matched to
 // their real ground speed so feet do not slide, and they stop for each other and the player.
 export class Pedestrians {
-  constructor(scene, { count = 24, seed = (Math.random() * 1e9) | 0 } = {}) {
+  constructor(scene, { count = 40, seed = (Math.random() * 1e9) | 0 } = {}) {
     this.scene = scene; this.list = []; this.ready = false; this.count = count; this.seed = seed;
   }
   async init() {
     const ids = [];
     for (let i = 2; i <= 16; i++) ids.push('NC7_Pedestrian_' + String(i).padStart(2, '0') + '_001.glb');
-    const gltfs = await Promise.all(ids.slice(0, 8).map(n => loader.loadAsync('assets/models/Characters/' + n).catch(() => null)));
+    const gltfs = await Promise.all([...ids, "NC7_Police_17_001.glb", "NC7_Police_18_001.glb"].map(n => loader.loadAsync('assets/models/Characters/' + n).catch(() => null)));
+    const officers = gltfs.splice(-2).filter(Boolean);
+    officers.forEach(g => prepareCharacter(g.scene));
     const ok = gltfs.filter(Boolean);
     ok.forEach(g => prepareCharacter(g.scene));   // clones share these materials
     if (!ok.length) return;
     this.sim = new PedSim(PED_LOOPS, { seed: this.seed, count: this.count });
     this.sim.peds.forEach((p, i) => {
-      const g = ok[i % ok.length];
+      const g = (i%6 === 0 && officers[(i/6)%officers.length]) || ok[i % ok.length];
       const obj = skClone(g.scene);                 // model faces +z
       obj.traverse(o => { if (o.isSkinnedMesh) o.frustumCulled = false; });
       const holder = new THREE.Group();
+      holder.position.set(p.x,SIDEWALK_Y,p.z);
       holder.add(obj, contactShadow());
       this.scene.add(holder);
       const mixer = new THREE.AnimationMixer(obj);
@@ -156,6 +159,8 @@ export class Pedestrians {
       v.yaw += dy * Math.min(1, dt * 8 || 1);
       if (v.incapacitated) { v.holder.visible = true; return; }
       if (v.fleeing) { v.holder.position.y = SIDEWALK_Y; return; }
+      if (v.incapacitated) continue;
+      if (v.intent) { v.mixer.update(dt); continue; }
       v.holder.position.set(p.x, SIDEWALK_Y, p.z);
       v.holder.rotation.y = v.yaw;
       v.blend += (Math.min(1, p.v / 0.55) - v.blend) * (1 - Math.exp(-12 * dt));
