@@ -10,7 +10,7 @@ Local branch `stellarfirm/coder/world-loop` starts at Street Drive `bc47f1a`, no
 
 # Neon City — expansion requirements and verification ledger
 
-Source: CEO brief §§1–34. Extend the existing game so players can choose how to live and see the city remember their decisions. This is a requirements baseline, not evidence of current behavior. Integrate below the current architecture audit. Keep one canonical row per ID; cross-references are dependencies, not additional deliverables.
+Source: CEO brief §§1–34. Extend the existing game so players can choose how to live and see the city remember their decisions. This is a requirements baseline, not evidence of current behavior. Keep one canonical row per ID; cross-references are dependencies, not additional deliverables.
 
 **§31 order:** 1 Interactive World → 2 Connected City → 3 Living Economy → 4 City Simulation → 5 Intelligent Storytelling → 6 Production Quality. Each phase inherits the preceding §32 gate. Deliver a working increment before moving on; later hooks never justify dummy controls. P0 = prerequisite or release protection; P1 = required capability; P2 = conditional on stated compatibility or suitability, document evidence if BLOCKED. Priorities order work, not permission to cut scope.
 
@@ -187,14 +187,19 @@ These are integration gates. Apply persistence, accessible controls, performance
 
 |ID / case|Implementation|Verification|Revision / evidence|Known bugs / limitations|Remaining work / blocker resolution|
 |---|---|---|---|---|---|
-|A0|NOT STARTED|NOT STARTED|—|Not assessed|Inventory current revision|
+|A0 / A1|IN PROGRESS|IN PROGRESS|bc47f1a inventory and smoke above|Production revision not confirmed|Map remaining providers and capture hardware route|
+|I1 nearest speaker|IMPLEMENTED|TESTED|0597619 · venue-state.test.mjs|Only eligible speakers|General object registration remains open|
+|I2 Victor / BEK|IMPLEMENTED|TESTED|0597619 · world-loop.cjs|Direct buttons, no general menu|Cover vehicles and cancel|
+|B4 BEK shift payout / duplicate / reload|IMPLEMENTED|TESTED|0597619 · world-loop.cjs|Separate from generic work|Test midnight crossing|
+|O2 club light on + reload|IMPLEMENTED|TESTED|0597619 · world-loop.cjs|State text verified, not pixel color|Verify off and two complete cycles|
+|B1 eight room entry / draw / exit|IMPLEMENTED|TESTED|0597619 · interiors-browser.cjs|Camera placed at doors|Walk street routes, check closing hours|
 
 |Phase / revision / hardware / route / preset|FPS|p95 ms|Draw calls|Memory|Cold / warm seconds|Delta vs baseline / limitation|
 |---|---|---|---|---|---|---|
-|A1 baseline|—|—|—|—|—|Measure before edits|
+|A1 bc47f1a / software WebGL / W / default|0.55|unmeasured|815|94 MB JS|6.79 debug ready / —|Single sample, 37 GLB requests|
+|A1 0597619 / same setup|0.54|unmeasured|944|83.4 MB JS|9.09 debug ready / —|+2.30 s, +129 calls, 38 GLB requests. Mean 1838 ms vs 1835; both 1.68 units. Different streamed workload; no causal conclusion.|
 
 ### §34 Milestone report · P0 · QA, QA2, LOG
 - [ ] REPORT — For each milestone record phase, revision and scope; implemented features by ID; modified files and added files separately; new controls and available interactions; architecture changes; test, lint, type, build and performance results with evidence; known limitations; remaining tasks in execution order, exact next file/action and verification command. Distinguish local build from deployment. Never claim untested functionality works.
 
 **Coverage index (brief section → owning phase):** 1: 1–4, 23, 30; 2: 5–7, 22; 3: 9–14; 4: 8, 15, 19–21 plus §2 routine integration; 5: 16–18; 6: 24–29; all phases: 31–34. Where a later provider is named, test its integration at that phase, not as an assumed result of the earlier registration.
-
