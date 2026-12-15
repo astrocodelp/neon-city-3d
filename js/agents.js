@@ -64,7 +64,7 @@ export class Traffic {
       const pole = new THREE.Mesh(poleGeo, steel); pole.position.y = SIGNAL_H / 2; g.add(pole);
       // Aim the head at the centre of the approaching lane 12 m back.
       const face = new THREE.Group();
-      face.rotation.y = Math.atan2(Math.hypot(s.x-s.line.x,s.z-s.line.z),12);
+      face.rotation.y = -Math.atan2(Math.hypot(s.x-s.line.x,s.z-s.line.z),12);
       g.add(face);
       const head = new THREE.Mesh(headGeo, steel); head.position.set(0, SIGNAL_H - 0.55, 0.2); face.add(head);
       const lenses = {};

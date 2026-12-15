@@ -67,6 +67,7 @@ export class World {
       this.load(key);
     }
   }
+  get tileCount() { return this.tiles.size; }
   async load(key) {
     let owner;
     try {
@@ -104,15 +105,19 @@ export class World {
   }
 }
 
+export const SKY_COLOR = 0x293458;
 export function addSkyAndFog(scene, renderer) {
   scene.background = new THREE.Color(SKY_COLOR);
   scene.fog = new THREE.Fog(SKY_COLOR, 90, 340);
-  scene.add(new THREE.HemisphereLight(0x8a96e0, 0x3a2a55, 2.2));
+  scene.add(new THREE.HemisphereLight(0xa9b8eb, 0x593f69, 2.2));
   scene.add(new THREE.AmbientLight(0x5a5a80, 0.8));
   const moon = new THREE.DirectionalLight(0xb8d0ff, 2.4);
   moon.position.set(60, 120, 40);
   moon.castShadow = false;
   scene.add(moon);
+  const rim = new THREE.DirectionalLight(0xff95bb, 0.78);
+  rim.position.set(-30, 15, -40);
+  scene.add(rim);
   if (renderer) scene.environment = makeNeonEnvironment(renderer);
 }
 
