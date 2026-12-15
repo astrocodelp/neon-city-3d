@@ -210,3 +210,11 @@ canvas:focus-visible { outline: 2px solid #00d4ff; outline-offset: -2px; }
 .inside :is(#hud,#story-panel,#reputation,#minimap,#actions,#interact-prompt,#crosshair), body:has(:is(#start,#keyboard-help):not([hidden])) :is(#walking,#venue) { display:none!important; }
 #walking { display:none; bottom:calc(76px + env(safe-area-inset-bottom)); }
 @media (pointer:coarse) { #walking { display:block; } #walking button {font-size:21px;} }
+@media (pointer:coarse){
+  #actions {width:96vw;max-width:96vw;flex-wrap:nowrap;overflow:auto;justify-content:flex-start;bottom:8px;left:2vw;transform:none}
+  #actions button {flex:none}
+  #walking {bottom:calc(64px + env(safe-area-inset-bottom));z-index:122}
+  #walking button{font-size:16px;min-width:44px;padding:6px}
+  #interact-prompt {bottom:166px;pointer-events:none;width:max-content;max-width:92vw}
+  .inside .street-buttons {display:none}
+}

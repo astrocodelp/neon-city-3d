@@ -1,3 +1,4 @@
+import {dress,pose} from './street-effects.js';
 import { moveActor } from './street-life.js';
 import { createGear } from './arcade-gear.js';
 let gear;
@@ -496,7 +497,7 @@ function setupGameplaySystems() {
     if (!view) continue;
     view.route = ped; view.health = 100; view.id = 'ped-' + i; view.name = 'Pedestrian ' + (i + 1); view.police = i % 6 === 0;
     if (view.police) view.name = 'Patrol officer';
-    combat.register(view.id, view);
+    dress(view,i); combat.register(view.id, view);
   }
   window.__ncGameplay = { vehicleSystem, combat, playerVehicles, heists, peds, player, state, enterVehicle, exitVehicle, updateVehicle, updateCombat, fireWeapon, toggleWeapon };
 }
@@ -579,15 +580,8 @@ function updateCombat(dt) {
   combat.tick(dt); policeCooldown = Math.max(0, policeCooldown-dt);
   gear.update(combat,player,!vehicleSystem.driving && !session.blocked, msg=>story.showNarrative(msg),dt);
   for (const view of [...peds.list,...npcList]) {
-    if (view.incapacitated) {
-      if (!view.defeatedVisual) {
-        const node=view.obj || view.holder;
-        node.rotation.z=Math.PI/2; node.position.y=.45;
-        view.mixer.stopAllAction(); view.defeatedVisual=true;
-        if (view.ring) view.ring.visible=false;
-      }
-      continue;
-    }
+    pose(view,dt,scene);
+    if(view.incapacitated) continue;
     const attacking=moveActor(view,view.def || view.route,player,combat.heat,dt,collide);
     if (view.ring) view.ring.visible=!view.intent;
     if (attacking && policeCooldown<=0 && !session.blocked) {
@@ -795,6 +789,9 @@ async function boot() {
       button.onclick = e => { if (!e.detail && !session.blocked && !session.panel) {
         session.held.add(code); setTimeout(() => session.held.delete(code),180);
       }};
+    }
+    for(const [name,action] of Object.entries({interact,toggleWeapon,fireWeapon,reload})){
+      $(name).onclick=()=>{if(started&&!session.blocked&&!session.panel&&!venues.current)action()};
     }
     setP(100, 'Ready');
   } catch (err) {

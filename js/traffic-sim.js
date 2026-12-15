@@ -238,7 +238,7 @@ export class PedSim {
         const g = ((((o.s - p.s) * L.dir) % L.len) + L.len) % L.len; if (g > 0 && g < gap) gap = g;
       }
       if (player) for (let s = 0.3; s <= 2.5; s += 0.3) { const q = this.at(L, p.s + s * L.dir); if (Math.hypot(q.x - player.x, q.z - player.z) < 0.7) { gap = Math.min(gap, s); break; } }
-      const want = gap < 1.4 ? 0 : gap < 3 ? p.vPref * (gap - 1.4) / 1.6 : p.vPref;
+      const want = p.resting || gap < 1.4 ? 0 : gap < 3 ? p.vPref * (gap - 1.4) / 1.6 : p.vPref;
       p.v += Math.max(-3 * dt, Math.min(1.5 * dt, want - p.v));
       p.s = (((p.s + p.v * dt * L.dir) % L.len) + L.len) % L.len;
     }
