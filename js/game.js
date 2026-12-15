@@ -1,9 +1,27 @@
+import { moveActor } from './street-life.js';
+import { createGear } from './arcade-gear.js';
+let gear;
+import { Interiors } from './interiors.js';
+let venues;
+import { contactShadow } from './agents.js';
 // Neon City: player, HUD, story and controls on the real city model.
 import * as THREE from './three.module.js';
 import { GLTFLoader } from './GLTFLoader.js';
 import { PointerLockControls } from './PointerLockControls.js';
+import { applyKeyboardLook } from './input.js';
+import { createGameSession } from './game-session.js';
 import { World, addSkyAndFog, loadManifest } from './world.js';
 import { Traffic, Pedestrians } from './agents.js';
+import { GeminiNano } from './gemini.js';
+import { StoryDirector } from './director.js';
+import { createHeistSystem, heistById } from './heists.js';
+import { HeistMarkers, objectiveDistance } from './heist-view.js';
+import { createHeistUI } from './heist-ui.js';
+import { prepareCharacter } from './material-fix.js';
+import { PlayerVehicles } from './player-vehicles.js';
+import { createVehicleSystem } from './vehicle-system.js';
+import { createCombatSystem } from './combat-system.js';
+import { pixelRatioForWidth } from './render-budget.js';
 
 const loader = new GLTFLoader();
 const $ = id => document.getElementById(id);
@@ -58,10 +76,18 @@ const DIALOGUE = {
 
 // ---- game state ----
 const state = { money: 500, health: 100, day: 1, minutes: 8 * 60, rep: { trust: 0, prestige: 0, notoriety: 0, influence: 0, community: 0 } };
-let scene, camera, renderer, controls, world, traffic, peds;
+let scene, camera, renderer, controls, world, traffic, peds, heistMarkers, heistUI, director, session, playerVehicles;
+let combat, vehicleSystem, nearbyVehicle = null, policeCooldown = 0, pedestrianAccumulator = 0;
+const nano = new GeminiNano({ onStatus: updateNanoStatus });
+const heists = createHeistSystem({ onChange: onHeistChange });
+let saveTimer = 0, noticeT = 0;
+const npcList = [];
 let dialogueOpen = false, nearby = null, started = false;
 const keys = { f: false, b: false, l: false, r: false, sprint: false };
 const vel = new THREE.Vector3();
+const moveDir = new THREE.Vector3(), moveRight = new THREE.Vector3(), moveDelta = new THREE.Vector3(), mapDir = new THREE.Vector3();
+const WORLD_UP = new THREE.Vector3(0,1,0);
+const player = { x: 0, z: 26 };
 let vy = 0, bobT = 0, stepT = 0;
 
 function setupScene() {
@@ -70,23 +96,31 @@ function setupScene() {
   camera.position.set(PLAYER_SPAWN.x, GROUND + EYE, PLAYER_SPAWN.z);
   camera.rotation.order = 'YXZ';
   renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setPixelRatio(pixelRatioForWidth(innerWidth, devicePixelRatio));
   renderer.setSize(innerWidth, innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.4;
+  // The game view is keyboard-operated; make it a real focus target so the
+  // session can hand focus back after the start/pause overlay closes.
+  renderer.domElement.tabIndex = 0;
+  renderer.domElement.setAttribute('aria-label', 'Neon City game view. W A S D moves, arrow keys look, E interacts, H opens contracts, F1 opens help.');
   addSkyAndFog(scene, renderer);
   document.body.prepend(renderer.domElement);
-  addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+  addEventListener('resize', () => {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setPixelRatio(pixelRatioForWidth(innerWidth, devicePixelRatio));
+    renderer.setSize(innerWidth, innerHeight);
+  });
   world = new World(scene);
   traffic = new Traffic(scene);
   peds = new Pedestrians(scene);
   // ?debug exposes the scene for automated screenshots and checks
-  if (/[?&]debug\b/.test(location.search)) window.__nc = { THREE, renderer, scene, camera, traffic, peds, state };
+  if (/[?&]debug\b/.test(location.search)) window.__nc = { THREE, renderer, scene, camera, traffic, peds, state, npcs: npcList, freeze: false };
 }
 
 // ---- story characters ----
-const npcList = [];
 function ring(color, x, z) {
   const g = new THREE.RingGeometry(0.9, 1.2, 48);
   const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, side: THREE.DoubleSide });
@@ -101,14 +135,17 @@ async function loadNpcs() {
     const obj = gltf.scene;
     obj.position.set(n.x, GROUND, n.z);
     obj.rotation.y = Math.PI; // face the street
-    obj.traverse(o => { if (o.isMesh) { o.frustumCulled = true; } });
+    prepareCharacter(obj);
+    obj.add(contactShadow());
     scene.add(obj);
     const r = ring(n.color, n.x, n.z);
     scene.add(r);
     const mixer = new THREE.AnimationMixer(obj);
     const idle = gltf.animations.find(a => a.name === 'Idle') || gltf.animations[0];
-    mixer.clipAction(idle).play();
-    npcList.push({ def: n, obj, mixer, ring: r });
+    if (idle) { mixer.clipAction(idle).play(); mixer.setTime(Math.abs(n.x * 0.37) % idle.duration); }
+    const walkClip=gltf.animations.find(a=>/walk/i.test(a.name));
+    const walk=walkClip ? mixer.clipAction(walkClip).play().setEffectiveWeight(0) : null;
+    npcList.push({ def: n, obj, mixer, ring: r, walk, idle:idle ? mixer.clipAction(idle) : null });
   }));
 }
 
@@ -116,41 +153,59 @@ async function loadNpcs() {
 // Start on the street just south of the central junction. The old spawn
 // at (0, 30) was inside solid building colliders and could trap the player.
 const PLAYER_SPAWN = { x: 0, z: 26 };
-let colliders = []; // { x, z, r } around solid building pieces only
-function buildColliders(manifest) {
+// Axis-aligned building footprints, generated from the tile geometry by
+// tools/gen_colliders.py. The manifest only carries a bounding-sphere radius,
+// which for a 28 m block reports ~19.7 m: as a collision circle that swallowed
+// the street and left 11 of 17 contract objectives physically unreachable.
+// Real footprints leave 78% of the map walkable instead of 36%.
+const PLAYER_RADIUS = 0.45;
+let colliders = []; // { x, z, hx, hz, top }
+async function buildColliders() {
   colliders = [];
-  for (const p of manifest.pieces) {
-    if (!/^NC\d+_Block/.test(p.n)) continue;
-    const half = p.r;
-    if (half < 1.5) continue;
-    // Manifest y is the piece's highest point. Flat roads and sidewalks
-    // top out at 4.2 m; treating those as walls gave them huge collision
-    // circles that pushed every WASD step straight back.
-    if (p.y <= 5) continue;
-    colliders.push({ x: p.c[0], z: p.c[2], r: half, y: p.y, name: p.n });
+  try {
+    const res = await fetch('assets/city/colliders.json');
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    colliders = (data.cells || []).filter(c => c.top >= 2.5 && c.hx >= 0.4 && c.hz >= 0.4);
+  } catch (err) {
+    console.warn('collision data failed to load; buildings will not block movement', err);
+    colliders = [];
   }
+  if (window.__nc) window.__nc.colliders = colliders;
+  return colliders;
 }
+// Push the player out along the shallowest axis of every footprint it overlaps,
+// so sliding along a wall keeps the other axis of movement.
 function collide(px, pz) {
-  for (const c of colliders) {
-    const dx = px - c.x, dz = pz - c.z;
-    const d = Math.hypot(dx, dz), min = c.r + 0.5;
-    if (d < min && d > 0.0001) { px = c.x + dx / d * min; pz = c.z + dz / d * min; }
+  for (let pass = 0; pass < 2; pass++) {
+    let moved = false;
+    for (const c of colliders) {
+      const dx = px - c.x, dz = pz - c.z;
+      const ox = c.hx + PLAYER_RADIUS - Math.abs(dx);
+      const oz = c.hz + PLAYER_RADIUS - Math.abs(dz);
+      if (ox <= 0 || oz <= 0) continue;
+      if (ox < oz) px = c.x + Math.sign(dx || 1) * (c.hx + PLAYER_RADIUS);
+      else pz = c.z + Math.sign(dz || 1) * (c.hz + PLAYER_RADIUS);
+      moved = true;
+    }
+    if (!moved) break;
   }
   return [px, pz];
 }
 const EYE = 1.7;
 function updatePlayer(dt) {
-  if (!started || dialogueOpen) return;
+  if (!started || dialogueOpen || window.__nc?.freeze || vehicleSystem?.driving) return;
   const speed = keys.sprint ? 8.5 : 4.2;
   const f = (keys.f ? 1 : 0) - (keys.b ? 1 : 0);
   const s = (keys.r ? 1 : 0) - (keys.l ? 1 : 0);
-  const dir = new THREE.Vector3();
+  const dir = moveDir;
   camera.getWorldDirection(dir);
   dir.y = 0;
   dir.normalize();
-  const right = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0));
-  const move = new THREE.Vector3().addScaledVector(dir, f).addScaledVector(right, s);
+  const right = moveRight.crossVectors(dir, WORLD_UP);
+  const move = moveDelta.set(0,0,0).addScaledVector(dir, f).addScaledVector(right, s);
   if (move.lengthSq() > 0) move.normalize().multiplyScalar(speed);
+  if (venues.current) return venues.move(move.x*dt,move.z*dt);
   vel.x = move.x; vel.z = move.z;
   const p = camera.position;
   let nx = p.x + vel.x * dt, nz = p.z + vel.z * dt;
@@ -186,14 +241,30 @@ function drawMinimap() {
     let a = T(L, -112), b = T(L, 112); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
     a = T(-112, L); b = T(112, L); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
   }
+  for (const a of peds.list) if (a.police && !a.incapacitated) {
+    const [x,y]=T(a.holder.position.x,a.holder.position.z);
+    g.fillStyle='#69d9ff'; g.fillRect(x-3,y-3,6,6);
+  }
+  for (const item of gear?.drops || []) if (item.root.visible) {
+    const [x,y]=T(item.x,item.z); g.strokeStyle='#ff77ad';g.strokeRect(x-4,y-4,8,8);
+  }
   // story characters
   for (const n of NPCS) {
     const [x, y] = T(n.x, n.z);
     g.fillStyle = '#' + n.color.toString(16).padStart(6, '0');
     g.beginPath(); g.arc(x, y, 4, 0, Math.PI * 2); g.fill();
   }
+  // active heist objective
+  const hs = heists.stage();
+  if (hs && heists.active()) {
+    const [hx, hy] = T(hs.x, hs.z);
+    if (hx > 0 && hx < W && hy > 0 && hy < H) {
+      g.fillStyle = '#ffe156'; g.beginPath(); g.arc(hx, hy, 4, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#ff2d7b'; g.lineWidth = 1.5; g.stroke();
+    }
+  }
   // player arrow
-  const d = new THREE.Vector3(); camera.getWorldDirection(d);
+  const d = mapDir; camera.getWorldDirection(d);
   const a = Math.atan2(d.x, d.z);
   g.save(); g.translate(W / 2, H / 2); g.rotate(-a);
   g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, -8); g.lineTo(5, 6); g.lineTo(-5, 6); g.closePath(); g.fill();
@@ -235,6 +306,8 @@ function districtAt(x, z) {
 function updateHUD() {
   $('money').textContent = '$' + state.money;
   $('health').textContent = Math.round(state.health);
+  if ($('weapon')) $('weapon').textContent = combat?.equipped ? combat.active.toUpperCase()+' · F fire' : 'Q · Equip';
+  if (combat) $('heat').textContent = Math.round(combat.heat);
   const h = Math.floor(state.minutes / 60) % 24, m = Math.floor(state.minutes % 60);
   $('time').textContent = 'Day ' + state.day + ' - ' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
   const here = districtAt(camera.position.x, camera.position.z);
@@ -245,13 +318,295 @@ function advanceTime(min) {
   if (state.minutes >= 24 * 60) { state.minutes -= 24 * 60; state.day++; }
 }
 
+// ---- heist system and persistence ----
+const SAVE_KEY = 'neon-city-save-v1';
+function saveGame(showNotice = false) {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({
+      version: 1,
+      savedAt: new Date().toISOString(),
+      state: { money: state.money, health: state.health, day: state.day, minutes: state.minutes, rep: { ...state.rep } },
+      heists: heists.serialize(),
+      vehicle: vehicleSystem?.driving ? { id: vehicleSystem.driving.vehicle.id, stolen: vehicleSystem.driving.stolen } : null,
+      weaponEquipped: !!combat?.equipped,
+      playerHealth: state.health,
+      vehicleHeat: combat?.heat || 0,
+      memory: director ? director.memory.slice(0, 8) : [],
+    }));
+    if (showNotice && started) story.showNarrative('Progress saved in this browser.');
+    return true;
+  } catch (e) {
+    if (showNotice) story.showNarrative('Browser storage is unavailable. Progress cannot be saved here.');
+    return false;
+  }
+}
+function loadGame() {
+  try {
+    const data = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+    if (!data || data.version !== 1) return false;
+    const s = data.state || {};
+    if (Number.isFinite(s.money)) state.money = Math.max(0, Math.min(999999, Math.round(s.money)));
+    if (Number.isFinite(s.health)) state.health = clamp(s.health, 0, 100);
+    if (Number.isFinite(s.day)) state.day = Math.max(1, Math.min(9999, Math.round(s.day)));
+    if (Number.isFinite(s.minutes)) state.minutes = Math.max(0, Math.min(24 * 60 - 1, Math.round(s.minutes)));
+    for (const k of Object.keys(state.rep)) if (Number.isFinite(s.rep && s.rep[k])) state.rep[k] = clamp(s.rep[k], 0, 99);
+    heists.restore(data.heists);
+    if (director && Array.isArray(data.memory)) director.memory = data.memory.filter(m => m && typeof m.text === 'string').slice(0, 8);
+    return true;
+  } catch (e) {
+    console.warn('save could not be read', e);
+    return false;
+  }
+}
+function updateNanoStatus() {
+  const s = nano.status();
+  for (const id of ['nano-status', 'nano-status-start']) { const el = $(id); if (el) el.textContent = s.message; }
+  for (const id of ['nano-enable', 'nano-enable-start']) {
+    const enable = $(id);
+    if (!enable) continue;
+    enable.hidden = s.mode === 'ready' || s.mode === 'checking';
+    enable.disabled = s.mode === 'downloading';
+    enable.textContent = s.mode === 'downloading'
+      ? (s.progress ? 'Downloading ' + Math.round(s.progress * 100) + '%' : 'Downloading…')
+      : s.mode === 'unavailable' ? 'Check Gemini Nano again' : 'Enable on-device AI';
+  }
+  const source = $('news-source');
+  if (source) source.textContent = s.ready ? 'GEMINI NANO' : 'SCRIPTED';
+}
+function onNanoClick() {
+  // create() must run inside the click, so enable() is called straight away.
+  const run = nano.mode === 'unavailable' ? nano.init() : nano.enable();
+  run.then(ok => { if (ok && director) director.pushNews('Gemini Nano came online', { force: true }); });
+}
+function onHeistChange() {
+  if (!$('heist-hud')) return;
+  const h = heists.active(), s = heists.stage();
+  const box = $('heist-hud');
+  box.hidden = !(h && s);
+  box.classList.toggle('active-phone', !!(h && s));
+  if (!h || !s) return;
+  $('heist-hud-title').textContent = h.title;
+  $('heist-stage').textContent = (heists.get(h.id).stage + 1) + '/' + h.stages.length + ' · ' + s.title;
+  const distance = objectiveDistance(heists, player.x, player.z);
+  $('heist-distance').textContent = distance + ' m to objective · ' + h.fixer + ' · $' + h.reward.toLocaleString('en-US') + ' payout';
+  if (heists.isBusy()) {
+    const b = heists.busy;
+    const pct = Math.round((1 - b.remaining / b.total) * 100);
+    $('heist-progress').hidden = false;
+    $('heist-progress').setAttribute('aria-valuenow', String(pct));
+    $('heist-progress').firstElementChild.style.width = pct + '%';
+    $('interact-prompt').hidden = false;
+    $('interact-prompt').textContent = s.action + '… ' + pct + '%';
+  } else {
+    $('heist-progress').hidden = true;
+    if (heists.canInteract(player.x, player.z, { inVehicle: !!vehicleSystem?.driving })) {
+      $('interact-prompt').hidden = false;
+      $('interact-prompt').textContent = 'Press E to ' + s.action.toLowerCase();
+    } else if (!nearby) {
+      $('interact-prompt').hidden = true;
+    }
+  }
+}
+function awardRep(rep) {
+  for (const [k, v] of Object.entries(rep || {})) if (Number.isFinite(state.rep[k])) state.rep[k] = clamp(state.rep[k] + v, 0, 99);
+}
+function handleHeistResult(result) {
+  if (!result) return;
+  if (result.type === 'interrupted') { story.showNarrative('Action interrupted. Stay at the marker and hold position.'); return; }
+  if (result.type === 'heist-complete') {
+    state.money += result.reward;
+    awardRep(result.heist.rep);
+    story.showNarrative('HEIST COMPLETE: ' + result.heist.title + ' +' + CUR + result.reward.toLocaleString('en-US'));
+    sfx.money();
+    if (director) {
+      director.remember('heist', 'Completed ' + result.heist.title + '.');
+      director.pushNews('Completed heist: ' + result.heist.title);
+    }
+  } else if (result.type === 'stage-complete') {
+    story.showNarrative('Objective complete: ' + result.next.title);
+    if (director) director.remember('objective', result.stage.title + ' · ' + result.heist.title);
+  } else if (result.type === 'failed') {
+    story.showNarrative('Heist failed: ' + (result.reason || 'Contract interrupted') + '. Retry from the journal when ready.');
+    sfx.hurt();
+    if (director) director.remember('failed', 'Failed contract: ' + result.heist.title);
+  }
+  story.updateRep(); updateHUD(); onHeistChange(); saveGame();
+}
+function openHeists() {
+  if (venues?.current || venues?.loading) return;
+  return session?.openHeists() ?? false;
+}
+function closeHeists() {
+  heistUI.hide();
+}
+function interact() {
+  if (venues?.near) return venues.interact();
+  if (!started || session?.blocked || heists.isBusy()) return;
+  if (heists.canInteract(player.x, player.z, { inVehicle: !!vehicleSystem?.driving })) { const result = heists.begin(player.x, player.z, { inVehicle: !!vehicleSystem?.driving }); if (result?.type) handleHeistResult(result); }
+  else if (vehicleSystem?.driving) exitVehicle();
+  else if (nearbyVehicle) enterVehicle(nearbyVehicle);
+  else if (nearby) story.openDialogue(nearby);
+}
+function jump() {
+  if (venues?.current || venues?.loading) return;
+  if (!started || session?.blocked || vehicleSystem?.driving || camera.position.y > GROUND + EYE + 0.05) return;
+  vy = 7;
+}
+function syncPlayerInput(dt) {
+  const held = session?.held || new Set();
+  keys.f = held.has('KeyW'); keys.b = held.has('KeyS');
+  keys.l = held.has('KeyA'); keys.r = held.has('KeyD');
+  keys.sprint = held.has('ShiftLeft') || held.has('ShiftRight');
+  if (session?.blocked) for (const key of Object.keys(keys)) keys[key] = false;
+  if (controls && applyKeyboardLook(controls.camera.rotation, held, dt)) {
+    controls.camera.quaternion.setFromEuler(controls.camera.rotation);
+  }
+}
+
+// ---- driving and non-graphic combat ----
+function setupGameplaySystems() {
+  vehicleSystem = createVehicleSystem({
+    onCrime: crime => {
+      combat.setHeat(combat.heat + 20); heists.addHeat(12);
+      state.rep.notoriety = clamp(state.rep.notoriety + 3, 0, 99);
+      story.showNarrative('VEHICLE THEFT · the driver reported you. Heat and notoriety increased.');
+      if (director) director.remember('crime', 'Stole an occupied vehicle.');
+      story.updateRep();
+    },
+    onCollision: () => { story.showNarrative('Collision. Slow down and leave room to exit.'); },
+  });
+  gear = createGear(scene,camera);
+  combat = createCombatSystem({
+    onCrime: crime => { heists.addHeat(crime.type === 'assault-officer' ? 18 : 10); },
+    onDefeated: ({ npc }) => {
+      npc.fleeing = false;
+      state.rep.notoriety = clamp(state.rep.notoriety + 5, 0, 99);
+      state.rep.trust = clamp(state.rep.trust - 3, 0, 99);
+      story.showNarrative(npc.name + ' is incapacitated. No graphic injury. Civilians are fleeing; police are responding.');
+      if (director) director.remember('crime', 'Incapacitated ' + npc.name + '.');
+      story.updateRep();
+    },
+  });
+  for (const n of npcList) {
+    n.health = 100; n.id = 'story-' + n.def.name; n.name = n.def.name; n.x = n.def.x; n.z = n.def.z;
+    combat.register(n.id, n);
+  }
+  for (const [i, ped] of (peds.sim?.peds || []).entries()) {
+    const view = peds.list[i];
+    if (!view) continue;
+    view.route = ped; view.health = 100; view.id = 'ped-' + i; view.name = 'Pedestrian ' + (i + 1); view.police = i % 6 === 0;
+    if (view.police) view.name = 'Patrol officer';
+    combat.register(view.id, view);
+  }
+  window.__ncGameplay = { vehicleSystem, combat, playerVehicles, heists, peds, player, state, enterVehicle, exitVehicle, updateVehicle, updateCombat, fireWeapon, toggleWeapon };
+}
+function enterVehicle(vehicle) {
+  const result = vehicleSystem.enter(vehicle, { x: camera.position.x, z: camera.position.z });
+  if (!result.ok) { story.showNarrative(result.reason); return; }
+  keys.f = keys.b = keys.l = keys.r = false; camera.position.set(vehicle.x, 2.1, vehicle.z);
+  player.x = vehicle.x; player.z = vehicle.z;
+  story.showNarrative((result.stolen ? 'Vehicle stolen. ' : 'Driver seat. ') + 'W/S accelerate/reverse · A/D steer · Space brake · E exit.');
+}
+function exitVehicle() {
+  const v = vehicleSystem.driving?.vehicle; if (!v) return;
+  const result = vehicleSystem.exit(v, player, (vehicle, offsets) => {
+    for (const [dx,dz] of offsets) {
+      const x = vehicle.x + dx, z = vehicle.z + dz;
+      const [cx,cz] = collide(x,z);
+      if (Math.hypot(cx-x,cz-z) < .05 && !playerVehicles.list.some(other => other !== vehicle && Math.hypot(other.x-x,other.z-z)<2)) return {x,z};
+    }
+    return null;
+  });
+  if (!result.ok) { story.showNarrative(result.reason); return; }
+  camera.position.set(result.position.x, GROUND + EYE, result.position.z);
+  player.x = result.position.x; player.z = result.position.z;
+  keys.f = keys.b = keys.l = keys.r = false;
+  story.showNarrative('Exited safely. On-foot controls restored.');
+}
+function updateVehicle(dt) {
+  nearbyVehicle = vehicleSystem.driving ? null : playerVehicles?.nearest(player.x, player.z) || null;
+  if (!vehicleSystem?.driving) return;
+  const v = vehicleSystem.driving.vehicle;
+  const move = vehicleSystem.step({ forward: keys.f, back: keys.b, left: keys.l, right: keys.r, brake: session?.held.has('Space') }, dt);
+  if (!move) return;
+  const nx = v.x + move.dx, nz = v.z + move.dz;
+  const [cx,cz] = collide(nx,nz);
+  if (Math.hypot(cx-nx,cz-nz) > .15) vehicleSystem.collision();
+  else { v.x = nx; v.z = nz; }
+  player.x = v.x; player.z = v.z; playerVehicles.sync();
+  const backX = Math.sin(v.heading) * 8, backZ = Math.cos(v.heading) * 8;
+  camera.position.x += (v.x + backX - camera.position.x) * Math.min(1,dt*7);
+  camera.position.z += (v.z + backZ - camera.position.z) * Math.min(1,dt*7);
+  camera.position.y += (4.7 - camera.position.y) * Math.min(1,dt*7);
+  camera.lookAt(v.x, 1.1, v.z);
+}
+function toggleWeapon() {
+  if (venues?.current || venues?.loading) return;
+  if (!started || session?.blocked) return;
+  const equipped = combat.equip(); $('crosshair').classList.toggle('combat-hit', equipped);
+  story.showNarrative(equipped ? combat.weapons[combat.active].label+' equipped. Aim with the camera; F or click fires. Non-graphic arcade damage.' : 'Weapon holstered.');
+  updateHUD();
+}
+function fireWeapon() {
+  if (venues?.current || venues?.loading) return;
+  if (!started || session?.blocked || dialogueOpen || heistUI.isOpen()) return;
+  if (!combat.equipped) { story.showNarrative('Press Q to equip the pulse sidearm first.'); return; }
+  if (vehicleSystem.driving) { story.showNarrative('Holster while driving. Exit the vehicle to aim.'); return; }
+  const targets = [...npcList, ...peds.list].filter(n => !n.incapacitated).map(n => {
+    const pos=(n.holder || n.obj).position; n.x=pos.x; n.z=pos.z;
+    return n;
+  });
+  const result = combat.fire({ x: player.x, z: player.z, yaw: camera.rotation.y, targets, blocked: session.blocked });
+  if (result.hit) {
+    $('crosshair').classList.add('combat-hit'); setTimeout(()=>$('crosshair').classList.remove('combat-hit'),130);
+    story.showNarrative(result.incapacitated ? 'Target incapacitated. Police response increased.' : 'Hit confirmed · target health '+result.health);
+  } else if (!result.ok && result.reason !== 'Recharging') story.showNarrative(result.reason);
+}
+function updateCombat(dt) {
+  if (!combat) return;
+  combat.tick(dt); policeCooldown = Math.max(0, policeCooldown-dt);
+  gear.update(combat,player,!vehicleSystem.driving && !session.blocked, msg=>story.showNarrative(msg));
+  for (const view of [...peds.list,...npcList]) {
+    if (view.incapacitated) {
+      if (!view.defeatedVisual) {
+        const node=view.obj || view.holder;
+        node.rotation.z=Math.PI/2; node.position.y=.45;
+        view.mixer.stopAllAction(); view.defeatedVisual=true;
+        if (view.ring) view.ring.visible=false;
+      }
+      continue;
+    }
+    const attacking=moveActor(view,view.def || view.route,player,combat.heat,dt,collide);
+    if (view.ring) view.ring.visible=!view.intent;
+    if (attacking && policeCooldown<=0 && !session.blocked) {
+      const cost=view.police ? 8 : 5;
+      policeCooldown=2.4; state.health=clamp(state.health-cost,0,100);
+      story.showNarrative((view.police?'Patrol stun pulse':'Counterattack')+' · −'+cost+' HP'); sfx.hurt();
+      if (state.health<=0) {
+        if (heists.activeId) handleHeistResult(heists.fail('Incapacitated by police'));
+        state.health=50; state.money=Math.max(0,state.money-100); combat.setHeat(0);
+        if (vehicleSystem.driving) { vehicleSystem.driving.vehicle.speed=0; exitVehicle(); }
+        camera.position.set(PLAYER_SPAWN.x,GROUND+EYE,PLAYER_SPAWN.z);
+        story.showNarrative('You wake in a clinic. Medical fee $100. Active contract reset.');
+      }
+    }
+  }
+}
+
 // ---- story wiring ----
 import { createStory } from './story.js';
 const story = createStory({
   $, clamp, state, DIALOGUE, sfx, advanceTime, updateHUD,
   getControls: () => controls, isStarted: () => started,
   setDialogueOpen: v => { dialogueOpen = v; }, isDialogueOpen: () => dialogueOpen,
+  getStoryDirector: () => director,
+  getHeistStatus: id => heists.get(id)?.status,
+  onHeist: id => { heists.accept(id); const h = heistById(id); if (h) { director?.remember('contract','Accepted '+h.title); story.showNarrative('Contract accepted: '+h.title+'. Follow the gold marker.'); } },
+  onBeforeOpen: () => session?.beforeDialogue(),
+  onAfterClose: () => { if (started && !heistUI.isOpen()) session?.resume(); },
+  onChoice: (npc, text) => { if (director) director.remember('dialogue', npc + ': ' + text); },
 });
+// Dialogue reads the director lazily, so it is ready before the player enters.
 const CUR = String.fromCharCode(36);
 const ACTIONS = {
   work: () => { advanceTime(240); state.money += 60; state.health -= 8; state.rep.prestige += 1; return 'You work a shift in the city. +' + CUR + '60'; },
@@ -264,7 +619,8 @@ const ACTIONS = {
   rest: () => { advanceTime(480); state.health = Math.min(100, state.health + 40); return 'You sleep in your apartment. Health restored.'; },
 };
 function doAction(a) {
-  if (!started || dialogueOpen) return;
+  if (venues?.current || venues?.loading) return;
+  if (!started || session?.blocked || session?.panel || heists.isBusy()) return;
   const msg = ACTIONS[a]();
   state.health = clamp(state.health, 0, 100);
   if (state.health <= 0) {
@@ -276,40 +632,76 @@ function doAction(a) {
 }
 document.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => doAction(b.dataset.act)));
 
-// ---- keys ----
-const KEYMAP = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', ShiftLeft: 'sprint', ShiftRight: 'sprint' };
-addEventListener('keydown', e => {
-  if (KEYMAP[e.code]) keys[KEYMAP[e.code]] = true;
-  if (e.code === 'Space' && started && !dialogueOpen && camera.position.y <= GROUND + EYE + 0.05) vy = 7;
-  if (e.code === 'KeyE' && nearby && !dialogueOpen && started) story.openDialogue(nearby);
-  const act = { Digit1: 'work', Digit2: 'hustle', Digit3: 'scavenge', Digit4: 'rest' }[e.code];
-  if (act) doAction(act);
-});
-addEventListener('keyup', e => { if (KEYMAP[e.code]) keys[KEYMAP[e.code]] = false; });
-
+// Gameplay keyboard input is owned by game-session.js. Do not add parallel global shortcuts.
 // ---- main loop ----
 const clock = new THREE.Clock();
 let tileT = 0, timeAcc = 0;
 function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(clock.getDelta(), 0.1);
+  // ?nogl: run every update but skip the WebGL draw (software-GL test machines).
+  const draw = !/[?&]nogl\b/.test(location.search);
+  // Debug freeze applies only to the 3D world draw; the real player loop still runs.
+  if (venues.loading) return;
+  syncPlayerInput(dt);
   updatePlayer(dt);
-  traffic.update(dt, camera.position); peds.update(dt, camera.position);
+  if (venues.current) {
+    if (draw) renderer.render(venues.current.room,camera);
+    return;
+  }
+  if (heistMarkers) heistMarkers.update(performance.now() / 1000);
+  if (started) {
+    player.x = vehicleSystem?.driving ? vehicleSystem.driving.vehicle.x : camera.position.x;
+    player.z = vehicleSystem?.driving ? vehicleSystem.driving.vehicle.z : camera.position.z;
+    updateVehicle(dt);
+    updateCombat(dt);
+    handleHeistResult(heists.tick(dt, { x: player.x, z: player.z, inVehicle: !!vehicleSystem?.driving, playerHealth: state.health, incapacitated: state.health <= 0 }));
+    onHeistChange();
+  }
+  traffic.update(dt, camera.position);
+  pedestrianAccumulator += dt;
+  if (pedestrianAccumulator >= 1/20) { peds.update(pedestrianAccumulator, camera.position); pedestrianAccumulator = 0; }
   nearby = null;
   for (const n of npcList) {
     n.mixer.update(dt);
+    if (n.incapacitated || n.intent) continue;
     const d = Math.hypot(camera.position.x - n.def.x, camera.position.z - n.def.z);
     n.ring.material.opacity = 0.5 + 0.35 * Math.sin(performance.now() / 300);
     if (d < 3.2 && !nearby) nearby = n;
   }
   const prompt = $('interact-prompt');
-  prompt.hidden = !(nearby && started && !dialogueOpen);
-  if (nearby) prompt.textContent = 'Press E to talk to ' + nearby.def.name;
+  if (started && !dialogueOpen && !heistUI.isOpen()) {
+    const hs = heists.stage();
+    if (heists.isBusy()) {
+      // The heist HUD owns the progress prompt.
+    } else if (hs && heists.canInteract(player.x, player.z, { inVehicle: !!vehicleSystem?.driving })) {
+      prompt.hidden = false;
+      prompt.textContent = 'Press E to ' + hs.action.toLowerCase();
+    } else if (vehicleSystem?.driving) {
+      prompt.hidden = false; prompt.textContent = 'Press E to exit · '+Math.round(Math.abs(vehicleSystem.driving.vehicle.speed)*3.6)+' km/h';
+    } else if (nearbyVehicle) {
+      prompt.hidden = false; prompt.textContent = 'Press E to '+(nearbyVehicle.occupied?'steal occupied vehicle':'enter parked vehicle');
+    } else if (nearby) {
+      prompt.hidden = false;
+      prompt.textContent = 'Press E to talk to ' + nearby.def.name;
+    } else {
+      prompt.hidden = true;
+    }
+  } else if (!dialogueOpen) {
+    prompt.hidden = true;
+  }
+  venues.refresh(player);
+  if (venues.near) prompt.hidden = true;
   tileT += dt;
-  if (tileT > 0.5) { tileT = 0; world.update(camera.position.x, camera.position.z); }
+  if (tileT > 0.5) { tileT = 0; world.update(player.x, player.z); }
   if (started && !dialogueOpen) { timeAcc += dt; if (timeAcc > 1) { timeAcc = 0; advanceTime(1); } }
-  if (started) { updateHUD(); drawMinimap(); }
-  renderer.render(scene, camera);
+  if (started) {
+    updateHUD(); drawMinimap();
+    saveTimer += dt;
+    if (saveTimer > 8) { saveTimer = 0; saveGame(); }
+    if (director && started && !dialogueOpen && Math.random() < dt / 35) director.pushNews('ambient city update');
+  }
+  if (draw) renderer.render(scene, camera);
 }
 
 async function boot() {
@@ -318,38 +710,110 @@ async function boot() {
   try {
     setupScene();
     controls = new PointerLockControls(camera, renderer.domElement);
-    controls.addEventListener('unlock', () => {
-      if (started && !dialogueOpen) { $('start').hidden = false; $('startBtn').textContent = 'RESUME'; }
+    heistMarkers = new HeistMarkers(scene, heists, GROUND);
+    heistUI = createHeistUI({
+      root: $('heist-journal'), system: heists,
+      onAccept: h => {
+        story.showNarrative('Contract accepted: ' + h.title + '. Follow the gold marker.');
+        if (director) { director.remember('contract', 'Accepted ' + h.title); director.heistHook(h); director.pushNews('New contract: ' + h.title, { force: true }); }
+        onHeistChange(); saveGame();
+      },
+      onClose: () => { if (started) session?.resume(); },
     });
+    session = createGameSession({
+      controls, canvas: renderer.domElement, story, heists: heistUI,
+      start: $('start'), help: $('keyboard-help'),
+      interact, indoor: () => venues?.current || venues?.loading, service: () => venues.activate(), jump, save: () => saveGame(true), toggleWeapon, fireWeapon,
+    });
+    director = new StoryDirector({
+      nano, getState: () => state, getHeists: () => heists,
+      onNews: item => {
+        $('news-headline').textContent = item.headline;
+        $('news-body').textContent = item.body;
+        $('news-source').textContent = (item.source === 'nano' ? 'GEMINI NANO' : 'SCRIPTED') + (item.tag ? ' · ' + item.tag : '');
+        story.showNarrative(item.headline);
+      },
+    });
+    window.__ncDirector = director;
+    nano.init().catch(e => { console.warn('Gemini Nano check failed', e); nano.markUnavailable(); });
+    for (const id of ['nano-enable', 'nano-enable-start']) { const b = $(id); if (b) b.addEventListener('click', onNanoClick); }
+    $('heist-open').addEventListener('click', openHeists);
+    $('help-open').addEventListener('click', () => session.openHelp());
+    $('save-game').addEventListener('click', () => saveGame(true));
+    addEventListener('beforeunload', () => { if (started) saveGame(); });
     setP(10, 'Reading the city map...');
     const manifest = await loadManifest();
     manifest.tileSet = new Set(manifest.tiles.map(t => t.k));
-    buildColliders(manifest);
+    await buildColliders();
     setP(25, 'Building the streets...');
-    world.update(camera.position.x, camera.position.z);
+    world.update(player.x, player.z);
     setP(45, 'Meeting the locals...');
     await loadNpcs();
     setP(70, 'Starting the traffic...');
     await Promise.all([traffic.init().catch(e => console.warn('traffic', e)), peds.init().catch(e => console.warn('peds', e))]);
+    playerVehicles = new PlayerVehicles(scene, loader); await playerVehicles.init();
+    setupGameplaySystems();
+    venues = new Interiors({city:scene,camera,session,loader,canvas:renderer.domElement,
+      allowed: () => started && !session.blocked && !session.panel && !vehicleSystem.driving && !heists.active() && Math.abs(camera.position.y-GROUND-EYE)<0.06,
+      use({door,key}) {
+        switch (door.file) {
+          case 'Neon_Bank': return 'Balance: '+CUR+state.money;
+          case 'Police_Station': return 'Heat: '+Math.round(combat.heat);
+          case 'Astrocode_HQ': return world.tileCount+' city tiles loaded';
+          case 'After_Dark_Nightclub':
+            key.color.setHex(key.color.getHex()===door.color ? 0x20ffff : door.color);
+            return key.color.getHex()===door.color ? 'Rose lights' : 'Ice lights';
+          case 'Nexus_Cafe':
+            if (state.health >= 100) return 'Already at full health';
+            if (state.money < 5) return 'Not enough cash';
+            state.money -= 5; state.health = Math.min(100,state.health+10); break;
+          case 'Player_Apartment': advanceTime(480); state.health = Math.min(100,state.health+40); break;
+          default: return door.note;
+        }
+        updateHUD(); saveGame(); return door.note;
+      },
+    });
+    for (const button of document.querySelectorAll('[data-walk]')) {
+      const code = button.dataset.walk;
+      button.onpointerdown = e => {
+        if (!started || session.panel || session.blocked) return;
+        button.setPointerCapture(e.pointerId); session.held.add(code);
+      };
+      button.onlostpointercapture = () => session.held.delete(code);
+      button.onclick = e => { if (!e.detail && !session.blocked && !session.panel) {
+        session.held.add(code); setTimeout(() => session.held.delete(code),180);
+      }};
+    }
     setP(100, 'Ready');
   } catch (err) {
     console.error(err);
     text.textContent = /WebGL/.test(err.message) ? 'Your browser could not start 3D graphics (WebGL). Try Chrome or Edge with hardware acceleration on.' : 'Could not load the city: ' + err.message;
     return;
   }
-  story.updateRep(); updateHUD();
+  loadGame();
+  director = director || new StoryDirector({ nano, getState: () => state, getHeists: () => heists, onNews: () => {} });
+  // Route dialogue through the director without rebuilding the story module.
+  story.updateRep(); updateHUD(); onHeistChange();
   $('loading').hidden = true;
   const btn = $('startBtn');
   btn.disabled = false; btn.textContent = 'ENTER NEON CITY';
   btn.addEventListener('click', () => {
-    sfx.unlock();
+    try { sfx.unlock(); } catch (e) { /* sound is optional */ }
     const first = !started;
     started = true;
     $('start').hidden = true;
-    for (const id of ['hud', 'reputation', 'actions', 'minimap', 'crosshair']) $(id).hidden = false;
-    try { controls.lock(); } catch (e) { /* pointer lock may be refused */ }
-    if (first) story.showNarrative('You have ' + CUR + '500, a basic car and a small apartment. Your city. Your decisions. Your story.');
+    session.begin();
+    for (const id of ['hud', 'reputation', 'story-panel', 'actions', 'minimap', 'crosshair']) $(id).hidden = false;
+    onHeistChange();
+    session.resume();
+    if (first) {
+      story.showNarrative('You have ' + CUR + state.money.toLocaleString('en-US') + ', a basic car and a small apartment. Your city. Your decisions. Your story.');
+      director.pushNews('The player arrived in Neon City with $500 and a small apartment.', { force: true });
+    }
   });
+  if (/[?&]debug\b/.test(location.search)) {
+    Object.assign(window.__nc, { venues, heists, director, nano, heistUI, saveGame, loadGame, story, openHeists, closeHeists, session, controls, interact, keys, doAction, vehicleSystem, combat, playerVehicles, player, camera, renderer, world, peds, traffic });
+  }
   frame();
 }
 boot();

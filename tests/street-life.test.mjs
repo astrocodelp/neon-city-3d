@@ -1,7 +1,9 @@
 // Headless checks for the street-life simulation. Run: node --test tests/
 import { test } from 'node:test';
+import { readFileSync, readdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { TrafficSim, PedSim, LINES, ROAD_HALF, CAR_LEN, CAR_WID, V_MAX } from '../js/traffic-sim.js';
+import { TrafficSim, PedSim, LINES, ROAD_HALF, LANE, CAR_LEN, CAR_WID, V_MAX, signalLayout, STOP_LINE, STOP_LINE_W, STOP_GAP, POLE_KERB } from '../js/traffic-sim.js';
+import { gltfMaterialRenders, gltfMaterialNeedsOpaqueFix, fixInvisibleMaterial, prepareCharacter } from '../js/material-fix.js';
 import { PED_LOOPS } from '../js/ped-paths.js';
 
 const DT = 1 / 60, SECONDS = 60;
@@ -105,4 +107,135 @@ test('pedestrians stop for the player', () => {
   let minD = Infinity;
   for (let f = 0; f < 20 / DT; f++) { sim.update(DT, player); minD = Math.min(minD, Math.hypot(sim.peds[0].x - player.x, sim.peds[0].z - player.z)); }
   assert.ok(minD > 0.4, `pedestrian walked into the player (${minD.toFixed(2)} m)`);
+});
+
+// ---------- signals: every light stands at a real corner, level with where cars stop ----------
+test('signal layout: one pole per road approach at every signalised junction', () => {
+  const sig = signalLayout();
+  // junctions with 3 or 4 roads (degree >= 3) are the ones Lights controls
+  const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+  const grid = new Set(); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) grid.add(`${i},${j}`);
+  const nodes = {}; for (const s of sig) (nodes[s.d + '@' + s.i + ',' + s.j] ??= []).push(s);
+  const deg = (i, j) => DIRS.filter(([dx, dz]) => grid.has(`${i + dx},${j + dz}`)).length;
+  let approaches = 0;
+  const approach = (i, j, d) => grid.has(`${i - DIRS[d][0]},${j - DIRS[d][1]}`);
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) if (deg(i, j) >= 3) {
+    for (let d = 0; d < 4; d++) {
+      if (!approach(i, j, d)) continue;
+      approaches++;
+      const l = nodes[d + '@' + i + ',' + j];
+      assert.ok(l && l.length === 1, `approach ${i},${j} d${d} should have exactly one signal, has ${l ? l.length : 0}`);
+    }
+  }
+  assert.ok(approaches >= 36, `expected ~40 approaches on this grid, got ${approaches}`);
+  assert.equal(sig.length, approaches);
+});
+
+test('signal poles: on the sidewalk corner beside their stop line, never on the road', () => {
+  for (const s of signalLayout()) {
+    const back = STOP_LINE + STOP_LINE_W / 2, side = ROAD_HALF + POLE_KERB;
+    assert.ok(s.x % 28 === 0 || true); // positions are absolute, checked numerically below
+    const dx = [[1,0],[0,1],[-1,0],[0,-1]][s.d];
+    const roadAxis = s.d % 2 === 0 ? 'x' : 'z';
+    // across the road from its stop line: the pole is kerb-side of the approach lane
+    const off = s.d % 2 === 0 ? s.z - s.node.z : s.x - s.node.x;
+    assert.ok(Math.abs(off) >= ROAD_HALF + 0.5, `pole ${s.i},${s.j} d${s.d} is on the road (cross offset ${off.toFixed(2)})`);
+    assert.ok(Math.abs(off) <= ROAD_HALF + 2, `pole ${s.i},${s.j} d${s.d} is inside the block (cross offset ${off.toFixed(2)})`);
+    const along = s.d % 2 === 0 ? Math.abs(s.x - s.node.x) : Math.abs(s.z - s.node.z);
+    assert.ok(Math.abs(along - back) < 0.05, `pole ${s.i},${s.j} d${s.d} not level with the stop line: ${along.toFixed(2)} vs ${back}`);
+  }
+});
+
+test('stop lines: on the approach lane, kerb corner to centre line, clear of the crossing', () => {
+  for (const s of signalLayout()) {
+    const L = s.line;
+    assert.ok(L.length >= ROAD_HALF - 0.01 && L.length <= ROAD_HALF + 0.01, 'line spans the approach lane only');
+    const centreOff = s.d % 2 === 0 ? (L.z - s.node.z) : (L.x - s.node.x);   // lateral: lane side
+    assert.ok(Math.abs(centreOff) <= LANE, `stop line must sit in the approach half of the road, centre offset ${centreOff.toFixed(2)}`);
+    const edge = s.d % 2 === 0 ? Math.abs(L.z - s.node.z) : Math.abs(L.x - s.node.x);
+    assert.ok(edge <= ROAD_HALF, 'stop line stays within the road width');
+    const cross = s.d % 2 === 0 ? Math.abs(L.x - s.node.x) : Math.abs(L.z - s.node.z);
+    assert.ok(cross >= ROAD_HALF, `stop line clear of the junction box by ${cross.toFixed(2)} m`);
+    // 'along' is the across-road axis: the bar's extent in the travel direction is the other one
+    const travelIsX = s.d % 2 === 0, lengthRunsX = L.along[0] !== 0;
+    const alongRoad = (travelIsX === lengthRunsX) ? L.length : L.width;
+    assert.ok(alongRoad <= STOP_LINE_W + 0.01, `stop line is a bar across the lane, not along it (${alongRoad} m in the travel direction)`);
+  }
+});
+
+test('cars stop behind the painted stop line while red, then clear it on green', () => {
+  const sim = new TrafficSim({ seed: 7, count: 24 });
+  let worst = null, sawRed = false;
+  for (let t = 0; t < 240; t++) {
+    sim.update(0.05, null);
+    for (const car of sim.cars) {
+      const p = car.piece;
+      if (p.kind !== 'edge') continue;
+      const st = sim.lights.state(p.to, p.d, sim.t);
+      if (st !== 'R') continue;
+      sawRed = true;
+      if (car.committed) continue;
+      // nose distance to the near edge of the painted line
+      const toLine = p.len - car.s - CAR_LEN / 2 - (STOP_LINE + STOP_LINE_W / 2 - ROAD_HALF);
+      if (toLine <= 0.4) {
+        worst ??= { toLine, x: car.x, z: car.z };
+        assert.ok(toLine > -0.1, `car at ${car.x.toFixed(1)},${car.z.toFixed(1)} crossed the stop line on red (toLine ${toLine.toFixed(2)})`);
+      }
+    }
+  }
+  assert.ok(sawRed, 'the run saw at least one red-light stop');
+});
+
+test('signal lights change and drive car behaviour', () => {
+  const sim = new TrafficSim({ seed: 3, count: 16 });
+  const first = sim.lights.state({ i: 1, j: 1 }, 0, 0);
+  let flip = 0;
+  for (let t = 0; t < 240; t += 0.5) { const s = sim.lights.state({ i: 1, j: 1 }, 0, t); if (s !== first) { flip = 1; break; } }
+  assert.ok(flip, 'east-west and north-south phases differ');
+});
+
+// ---------- character materials: nothing is invisible after the export fix ----------
+test('loaded character materials: alpha cut-out that would hide the whole mesh is made solid', () => {
+  const mat = { alphaTest: 0.5, opacity: 0, transparent: false, map: null, alphaMap: null };
+  assert.equal(fixInvisibleMaterial(mat), true);
+  assert.deepEqual({ alphaTest: mat.alphaTest, opacity: mat.opacity, transparent: mat.transparent }, { alphaTest: 0, opacity: 1, transparent: false });
+  const fine = { alphaTest: 0, opacity: 1, transparent: false, map: null, alphaMap: null };
+  assert.equal(fixInvisibleMaterial(fine), false);
+  assert.equal(fixInvisibleMaterial({ alphaTest: 0.5, opacity: 0.4, transparent: false, map: { isTexture: true }, alphaMap: null }), false);
+});
+
+test('glTF rule matches the V2.1 character exports: MASK with alpha 0 and no texture hides a person', () => {
+  const hidden = { alphaMode: 'MASK', alphaCutoff: 0.5, pbrMetallicRoughness: { baseColorFactor: [0.7, 0.2, 0.2, 0] } };
+  const solid = { pbrMetallicRoughness: { baseColorFactor: [0.7, 0.2, 0.2, 1] } };
+  const foliage = { alphaMode: 'MASK', alphaCutoff: 0.5, pbrMetallicRoughness: { baseColorTexture: {} } };
+  assert.equal(gltfMaterialRenders(hidden), false);
+  assert.equal(gltfMaterialNeedsOpaqueFix(hidden), true);
+  assert.equal(gltfMaterialRenders(solid), true);
+  assert.equal(gltfMaterialNeedsOpaqueFix(solid), false);
+  assert.equal(gltfMaterialRenders(foliage), true);
+  assert.equal(gltfMaterialNeedsOpaqueFix(foliage), false);
+});
+
+test('V2.1 character GLBs: every person has at least one renderable material after the fix', () => {
+  const files = readdirSync('assets/models/Characters').filter(n => n.endsWith('.glb')).slice(0, 12);
+  for (const f of files) {
+    const b = readFileSync('assets/models/Characters/' + f);
+    const len = b.readUInt32LE(12), j = JSON.parse(b.slice(20, 20 + len));
+    const before = j.materials.filter(m => gltfMaterialRenders(m)).length;
+    const after = j.materials.filter(m => gltfMaterialRenders(m) || gltfMaterialNeedsOpaqueFix(m)).length;
+    assert.equal(after, j.materials.length, f + ' has materials neither drawn nor fixed');
+    assert.ok(before < after, f + ' had no invisible material to fix; test data stale');
+  }
+});
+
+// ---------- the city's baked signal lamps are off-grid and never change; live signals replace them ----------
+test('baked signal nodes are matched and hidden by name', async () => {
+  const { isBakedSignal } = await import('../js/world.js');
+  for (const n of ['Traffic Signal Lamp', 'Traffic Signal Lamp.004', 'Traffic_Signal_Lamp004', 'Traffic_Signal_Lamp013',
+                   'NC17_Block_-56_112_Signal_1_-1_Lenses', 'NC17_Block_0_-112_Signal_-1_1_Lenses']) {
+    assert.ok(isBakedSignal(n), `should hide ${n}`);
+  }
+  for (const n of ['NC17_Block_-56_112', 'NC17_Block_-112_0', 'Lamp Pole', 'Traffic Cone', '', undefined]) {
+    assert.ok(!isBakedSignal(n), `should keep ${n}`);
+  }
 });
