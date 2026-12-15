@@ -62,11 +62,15 @@ export class Traffic {
       g.rotation.y = Math.atan2(-dx, -dz);       // local +z faces back down the approach, at the drivers
       g.name = `signal_${s.i}_${s.j}_${s.d}`;
       const pole = new THREE.Mesh(poleGeo, steel); pole.position.y = SIGNAL_H / 2; g.add(pole);
-      const head = new THREE.Mesh(headGeo, steel); head.position.set(0, SIGNAL_H - 0.55, 0.2); g.add(head);
+      // Aim the head at the centre of the approaching lane 12 m back.
+      const face = new THREE.Group();
+      face.rotation.y = Math.atan2(Math.hypot(s.x-s.line.x,s.z-s.line.z),12);
+      g.add(face);
+      const head = new THREE.Mesh(headGeo, steel); head.position.set(0, SIGNAL_H - 0.55, 0.2); face.add(head);
       const lenses = {};
       [['R', 0.36], ['Y', 0], ['G', -0.36]].forEach(([k, y]) => {
-        const m = new THREE.Mesh(lensGeo, this.lensMat[k].off); m.position.set(0, SIGNAL_H - 0.55 + y, 0.351); g.add(m); lenses[k] = m;
-        const v = new THREE.Mesh(visorGeo, steel); v.position.set(0, SIGNAL_H - 0.55 + y + 0.15, 0.44); g.add(v);
+        const m = new THREE.Mesh(lensGeo, this.lensMat[k].off); m.position.set(0, SIGNAL_H - 0.55 + y, 0.351); face.add(m); lenses[k] = m;
+        const v = new THREE.Mesh(visorGeo, steel); v.position.set(0, SIGNAL_H - 0.55 + y + 0.15, 0.44); face.add(v);
       });
       this.scene.add(g);
       const L = s.line, line = new THREE.Mesh(lineGeo, paint);
@@ -123,7 +127,7 @@ export class Pedestrians {
       const obj = skClone(g.scene);                 // model faces +z
       obj.traverse(o => { if (o.isSkinnedMesh) o.frustumCulled = false; });
       const holder = new THREE.Group();
-      holder.add(obj);
+      holder.add(obj, contactShadow());
       this.scene.add(holder);
       const mixer = new THREE.AnimationMixer(obj);
       const walkClip = g.animations.find(a => /^walk$/i.test(a.name)) || g.animations.find(a => /walk/i.test(a.name));
@@ -132,7 +136,7 @@ export class Pedestrians {
       const idle = idleClip ? mixer.clipAction(idleClip) : null;
       if (walk) { walk.time = Math.random() * walkClip.duration; walk.play(); }
       if (idle) { idle.play(); idle.setEffectiveWeight(0); }
-      this.list.push({ holder, mixer, walk, idle, yaw: Math.atan2(p.hx, p.hz) });
+      this.list.push({ holder, mixer, walk, idle, blend: 0, yaw: Math.atan2(p.hx, p.hz) });
     });
     this.ready = true;
     this.draw(0);
@@ -154,7 +158,8 @@ export class Pedestrians {
       if (v.fleeing) { v.holder.position.y = SIDEWALK_Y; return; }
       v.holder.position.set(p.x, SIDEWALK_Y, p.z);
       v.holder.rotation.y = v.yaw;
-      const moving = Math.min(1, p.v / 0.4);
+      v.blend += (Math.min(1, p.v / 0.55) - v.blend) * (1 - Math.exp(-12 * dt));
+      const moving = v.blend;
       const near = Math.hypot(p.x-(this.playerX||0),p.z-(this.playerZ||0)) < 90;
       v.holder.visible = near;
       if (v.walk) { v.walk.timeScale = Math.max(p.v, 0.05) / WALK_CLIP_SPEED; v.walk.setEffectiveWeight(v.idle ? moving : 1); }
@@ -162,4 +167,18 @@ export class Pedestrians {
       if (near) v.mixer.update(dt);
     });
   }
+}
+
+// Shared soft contact decal; no second city-wide shadow render pass.
+let shadow;
+export function contactShadow() {
+  if (!shadow) {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const ctx = c.getContext('2d'), fade = ctx.createRadialGradient(32,32,2,32,32,32);
+    fade.addColorStop(0,'#05031bcc'); fade.addColorStop(1,'#05031b00');
+    ctx.fillStyle = fade; ctx.fillRect(0,0,64,64);
+    shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.35,0.92), new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));
+    shadow.rotation.x = -Math.PI/2; shadow.position.y = 0.018;
+  }
+  return shadow.clone();
 }

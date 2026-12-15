@@ -3,9 +3,9 @@ import * as THREE from './three.module.js';
 import { GLTFLoader } from './GLTFLoader.js';
 
 const loader = new GLTFLoader();
-const loaded = new Map(); // key -> { group, dispose }
+import { createWorldRegistry, registerWorldTile } from './render-budget.js';
 let manifest = null;
-let pending = new Set();
+
 
 export async function loadManifest() {
   if (manifest) return manifest;
@@ -26,68 +26,84 @@ export class World {
   constructor(scene) {
     this.scene = scene;
     this.tiles = new Map();
-    this.radius = 1;
+    this.registry = createWorldRegistry();
+    this.pending = new Set();
+    this.warm = new Map();
+    this.want = new Set();
+    this.failed = new Map();
   }
-  // loads tiles whose centre is within `radius` tiles of the player
-  update(x, z, onDone) {
-    const T = manifest.tile;
-    const tx = Math.floor(x / T), tz = Math.floor(z / T);
-    const want = new Set();
-    const r = this.radius;
-    for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) want.add(tileKey(tx + dx, tz + dz));
-    for (const [key, tile] of this.tiles) {
-      if (!want.has(key)) {
-        this.scene.remove(tile.group);
-        tile.dispose();
-        this.tiles.delete(key);
-      }
+  update(x, z) {
+    const tx = Math.floor(x / manifest.tile), tz = Math.floor(z / manifest.tile);
+    // 0_0 owns the continuous road surface, even in distant blocks.
+    const want = new Set(['0_0']);
+    for (const [a,b] of [[0,0],[0,-1],[-1,0],[1,0],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]]) {
+      const key = tileKey(tx+a,tz+b);
+      if (manifest.tileSet.has(key)) want.add(key);
     }
-    let started = 0;
-    for (const key of want) {
-      if (this.tiles.has(key) || pending.has(key) || !manifest.tileSet.has(key)) continue;
-      pending.add(key);
-      started++;
-      loader.load('assets/city/tile_' + key + '.glb', gltf => {
-        pending.delete(key);
-        gltf.scene.traverse(o => {
-          // the city's baked signal lenses never change colour and stand off the stop lines; the
-          // live signals are drawn by Traffic (agents.js) at the positions the cars stop at
-          if (isBakedSignal(o.name)) { o.visible = false; return; }
-          if (o.isMesh) {
-            o.matrixAutoUpdate = false;
-            o.updateMatrix();
-            o.frustumCulled = true;
-            const m = o.material;
-            if (m) { m.side = THREE.DoubleSide; }
+    this.want = want;
+    for (const [key,tile] of this.tiles) if (!want.has(key)) {
+      this.scene.remove(tile.group);
+      this.tiles.delete(key);
+      this.warm.set(key,tile);
+    }
+    for (const key of want) if (this.warm.has(key)) {
+      const tile = this.warm.get(key);
+      this.warm.delete(key);
+      this.tiles.set(key,tile);
+      this.scene.add(tile.group);
+    }
+    while (this.warm.size > 2) {
+      const key = this.warm.keys().next().value;
+      this.warm.get(key).owner.release();
+      this.warm.delete(key);
+    }
+    this.pump();
+  }
+  pump() {
+    for (const key of this.want) {
+      if (this.pending.size >= 2) break;
+      if (this.tiles.has(key) || this.pending.has(key) || this.failed.get(key) > performance.now()) continue;
+      this.pending.add(key);
+      this.load(key);
+    }
+  }
+  async load(key) {
+    let owner;
+    try {
+      const {scene: group} = await loader.loadAsync('assets/city/tile_' + key + '.glb');
+      owner = registerWorldTile(this.registry,key,group);
+      owner.releaseOwned();
+      if (!this.want.has(key)) return owner.release();
+      const seen = new Set();
+      group.traverse(o => {
+        if (!o.isMesh) return;
+        if (isBakedSignal(o.name)) { o.visible = false; return; }
+        o.updateMatrix(); o.matrixAutoUpdate = false;
+        for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+          if (seen.has(m)) continue;
+          seen.add(m);
+          if (/asphalt|concrete/i.test(m.name)) { m.roughness = 0.78; m.metalness = 0.04; }
+          if (/glass/i.test(m.name)) { m.roughness = 0.28; m.metalness = 0.22; }
+          if (m.emissive && /neon|warm window|cool window/i.test(m.name)) {
+            if (!m.emissive.getHex()) m.emissive.copy(m.color).multiplyScalar(0.38);
+            m.emissiveIntensity = Math.min(2,m.emissiveIntensity);
           }
-        });
-        const group = new THREE.Group();
-        group.add(gltf.scene);
-        this.scene.add(group);
-        this.tiles.set(key, { group, dispose: () => disposeTree(gltf.scene) });
-        if (onDone) onDone(key, true);
-      }, undefined, err => { pending.delete(key); console.warn('tile failed', key, err); });
+        }
+      });
+      this.scene.add(group);
+      this.tiles.set(key,{group,owner});
+      this.failed.delete(key);
+    } catch (err) {
+      owner?.release();
+      this.failed.set(key,performance.now()+5000);
+      console.warn('Tile failed',key,err);
+    } finally {
+      this.pending.delete(key);
+      requestAnimationFrame(() => this.pump());
     }
-    return started;
   }
-  get tileCount() { return this.tiles.size; }
 }
 
-function disposeTree(root) {
-  root.traverse(o => {
-    if (o.isMesh) {
-      o.geometry.dispose();
-      const mats = Array.isArray(o.material) ? o.material : [o.material];
-      for (const m of mats) { if (!m) continue; for (const k of Object.keys(m)) { const v = m[k]; if (v && v.isTexture) v.dispose(); } m.dispose(); }
-    }
-  });
-}
-
-// Night-time lighting. The city tiles use PBR (metal/rough) materials, which look almost black
-// with only a dim hemisphere light, so the scene also gets a soft neon environment map, an
-// ambient fill and a brighter moon. Background and fog are a lighter dusk blue so building
-// silhouettes read against the sky instead of melting into black.
-export const SKY_COLOR = 0x1b1a44;
 export function addSkyAndFog(scene, renderer) {
   scene.background = new THREE.Color(SKY_COLOR);
   scene.fog = new THREE.Fog(SKY_COLOR, 90, 340);

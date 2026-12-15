@@ -1,3 +1,4 @@
+import { contactShadow } from './agents.js';
 // Neon City: player, HUD, story and controls on the real city model.
 import * as THREE from './three.module.js';
 import { GLTFLoader } from './GLTFLoader.js';
@@ -130,12 +131,13 @@ async function loadNpcs() {
     obj.position.set(n.x, GROUND, n.z);
     obj.rotation.y = Math.PI; // face the street
     prepareCharacter(obj);
+    obj.add(contactShadow());
     scene.add(obj);
     const r = ring(n.color, n.x, n.z);
     scene.add(r);
     const mixer = new THREE.AnimationMixer(obj);
     const idle = gltf.animations.find(a => a.name === 'Idle') || gltf.animations[0];
-    mixer.clipAction(idle).play();
+    if (idle) { mixer.clipAction(idle).play(); mixer.setTime(Math.abs(n.x * 0.37) % idle.duration); }
     npcList.push({ def: n, obj, mixer, ring: r });
   }));
 }
