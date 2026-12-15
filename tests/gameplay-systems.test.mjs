@@ -67,3 +67,11 @@ test('conversation outcomes are not reset on revisit and no fabricated AI source
  const c=createConversationSystem();c.open('Luna Reyes');c.choose(0);const memory=c.memory('Luna Reyes');assert.equal(memory.memory,'fund-for-community');
  const again=c.open('Luna Reyes');assert.equal(again.source,'scripted');assert.ok(memory.choices.length>0);assert.ok(c.memory('Luna Reyes').visits===2);
 });
+
+test('returning to the same car does not charge theft twice',()=>{
+ const car={x:0,z:0,heading:0,occupied:true}, player={x:1,z:0};
+ const system=createVehicleSystem();
+ assert.ok(system.enter(car,player).stolen);
+ assert.ok(system.exit(car,player,()=>({x:1,z:0})).ok);
+ assert.equal(system.enter(car,player).stolen,false);
+});

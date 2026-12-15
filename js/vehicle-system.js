@@ -51,7 +51,7 @@ export function createVehicleSystem({ onCrime = () => {}, onCollision = () => {}
     const position = findSafePosition(vehicle, candidates);
     if (!position) return { ok: false, reason: 'Stop somewhere with room to open the door' };
     player.x = position.x; player.z = position.z;
-    vehicle.playerDriving = false; vehicle.speed = 0; vehicle.occupied = true;
+    vehicle.playerDriving = false; vehicle.speed = 0; vehicle.occupied = false;
     driving = null;
     return { ok: true, position };
   }

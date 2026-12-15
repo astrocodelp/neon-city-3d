@@ -440,7 +440,7 @@ function closeHeists() {
   heistUI.hide();
 }
 function interact() {
-  if (venues?.near) return venues.interact();
+  if (venues?.near && !vehicleSystem?.driving) return venues.interact();
   if (!started || session?.blocked || heists.isBusy()) return;
   if (heists.canInteract(player.x, player.z, { inVehicle: !!vehicleSystem?.driving })) { const result = heists.begin(player.x, player.z, { inVehicle: !!vehicleSystem?.driving }); if (result?.type) handleHeistResult(result); }
   else if (vehicleSystem?.driving) exitVehicle();
@@ -503,7 +503,9 @@ function setupGameplaySystems() {
 function enterVehicle(vehicle) {
   const result = vehicleSystem.enter(vehicle, { x: camera.position.x, z: camera.position.z });
   if (!result.ok) { story.showNarrative(result.reason); return; }
-  keys.f = keys.b = keys.l = keys.r = false; camera.position.set(vehicle.x, 2.1, vehicle.z);
+  keys.f = keys.b = keys.l = keys.r = false; vy = 0;
+  camera.position.set(vehicle.x-7*Math.sin(vehicle.heading),4.2,vehicle.z-7*Math.cos(vehicle.heading));
+  camera.lookAt(vehicle.x,1.1,vehicle.z);
   player.x = vehicle.x; player.z = vehicle.z;
   story.showNarrative((result.stolen ? 'Vehicle stolen. ' : 'Driver seat. ') + 'W/S accelerate/reverse · A/D steer · Space brake · E exit.');
 }
@@ -519,6 +521,7 @@ function exitVehicle() {
   });
   if (!result.ok) { story.showNarrative(result.reason); return; }
   camera.position.set(result.position.x, GROUND + EYE, result.position.z);
+  camera.lookAt(v.x,GROUND + EYE,v.z);
   player.x = result.position.x; player.z = result.position.z;
   keys.f = keys.b = keys.l = keys.r = false;
   story.showNarrative('Exited safely. On-foot controls restored.');
@@ -535,8 +538,8 @@ function updateVehicle(dt) {
   else { v.x = nx; v.z = nz; }
   player.x = v.x; player.z = v.z; playerVehicles.sync();
   const backX = Math.sin(v.heading) * 8, backZ = Math.cos(v.heading) * 8;
-  camera.position.x += (v.x + backX - camera.position.x) * Math.min(1,dt*7);
-  camera.position.z += (v.z + backZ - camera.position.z) * Math.min(1,dt*7);
+  camera.position.x += (v.x - backX - camera.position.x) * Math.min(1,dt*7);
+  camera.position.z += (v.z - backZ - camera.position.z) * Math.min(1,dt*7);
   camera.position.y += (4.7 - camera.position.y) * Math.min(1,dt*7);
   camera.lookAt(v.x, 1.1, v.z);
 }
@@ -691,7 +694,7 @@ function frame() {
     prompt.hidden = true;
   }
   venues.refresh(player);
-  if (venues.near) prompt.hidden = true;
+  if (venues.near && !vehicleSystem.driving) prompt.hidden = true;
   tileT += dt;
   if (tileT > 0.5) { tileT = 0; world.update(player.x, player.z); }
   if (started && !dialogueOpen) { timeAcc += dt; if (timeAcc > 1) { timeAcc = 0; advanceTime(1); } }
