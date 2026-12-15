@@ -1,7 +1,7 @@
 import { cycleFocus, focusFirst, isTypingTarget, trapTab } from './input.js';
 
 // Single owner for gameplay keyboard input, modal focus and pointer-lock recovery.
-export function createGameSession({ controls, canvas, story, heists, start, help, interact, jump, save, toggleWeapon = () => {}, fireWeapon = () => {} }) {
+export function createGameSession({ controls, canvas, story, heists, start, help, interact, indoor = () => false, service = () => {}, jump, save, toggleWeapon = () => {}, fireWeapon = () => {} }) {
   const held = new Set();
   let started = false;
   let blocked = false;
@@ -74,7 +74,7 @@ export function createGameSession({ controls, canvas, story, heists, start, help
   }
 
   function openHeists() {
-    if (!started || story.active() || visible(help)) return false;
+    if (indoor() || !started || story.active() || visible(help)) return false;
     if (heists.isOpen()) { heists.hide(); return true; }
     if (blocked || visible(start)) return false;
     clear();
@@ -169,6 +169,12 @@ export function createGameSession({ controls, canvas, story, heists, start, help
       return;
     }
     if (!started || blocked || visible(start)) return;
+    if (event.code === 'Space' && event.target.closest?.('button')) return;
+    if (indoor() && !movement.has(event.code) && !look.has(event.code)) {
+      if (!event.repeat && event.code === 'KeyR') service();
+      if (!event.repeat && event.code === 'KeyE') interact();
+      return;
+    }
     if (movement.has(event.code) || look.has(event.code)) {
       held.add(event.code);
       event.preventDefault();

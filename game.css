@@ -201,3 +201,12 @@ canvas:focus-visible { outline: 2px solid #00d4ff; outline-offset: -2px; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }
 
 #weapon-wrap{color:#ffe156;font:600 10px monospace;margin-top:4px}#crosshair{width:14px;height:14px;border:1px solid #ffe156;border-radius:50%;box-shadow:0 0 8px #ffe156;background:transparent}#crosshair::after{content:"";position:absolute;left:5px;top:5px;width:2px;height:2px;background:#fff}.combat-hit{animation:hitFlash .12s linear}@keyframes hitFlash{50%{background:#ffe156}}@media(prefers-reduced-motion:reduce){.combat-hit{animation:none}}
+#venue, #walking { position:fixed; z-index:45; left:50%; transform:translateX(-50%); width:max-content; max-width:96vw; text-align:center; }
+#venue { top:42%; background:#071125; border:1px solid #77faff; padding:5px; border-radius:12px; }
+#venue button, #walking button { min-height:44px; min-width:46px; background:#102741; color:white; border:1px solid #75eaff; border-radius:8px; padding:8px; font:bold 14px system-ui; cursor:pointer; touch-action:none; }
+#venue button:focus-visible, #walking button:focus-visible { outline:3px solid #ffe678; outline-offset:2px; }
+#venue-status:not(:empty) { display:block; margin:6px; color:white; }
+.inside #venue { top:12px; }
+.inside :is(#hud,#story-panel,#reputation,#minimap,#actions,#interact-prompt,#crosshair), body:has(:is(#start,#keyboard-help):not([hidden])) :is(#walking,#venue) { display:none!important; }
+#walking { display:none; bottom:calc(76px + env(safe-area-inset-bottom)); }
+@media (pointer:coarse) { #walking { display:block; } #walking button {font-size:21px;} }

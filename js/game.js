@@ -1,3 +1,5 @@
+import { Interiors } from './interiors.js';
+let venues;
 import { contactShadow } from './agents.js';
 // Neon City: player, HUD, story and controls on the real city model.
 import * as THREE from './three.module.js';
@@ -198,6 +200,7 @@ function updatePlayer(dt) {
   const right = moveRight.crossVectors(dir, WORLD_UP);
   const move = moveDelta.set(0,0,0).addScaledVector(dir, f).addScaledVector(right, s);
   if (move.lengthSq() > 0) move.normalize().multiplyScalar(speed);
+  if (venues.current) return venues.move(move.x*dt,move.z*dt);
   vel.x = move.x; vel.z = move.z;
   const p = camera.position;
   let nx = p.x + vel.x * dt, nz = p.z + vel.z * dt;
@@ -418,12 +421,14 @@ function handleHeistResult(result) {
   story.updateRep(); updateHUD(); onHeistChange(); saveGame();
 }
 function openHeists() {
+  if (venues?.current || venues?.loading) return;
   return session?.openHeists() ?? false;
 }
 function closeHeists() {
   heistUI.hide();
 }
 function interact() {
+  if (venues?.near) return venues.interact();
   if (!started || session?.blocked || heists.isBusy()) return;
   if (heists.canInteract(player.x, player.z, { inVehicle: !!vehicleSystem?.driving })) { const result = heists.begin(player.x, player.z, { inVehicle: !!vehicleSystem?.driving }); if (result?.type) handleHeistResult(result); }
   else if (vehicleSystem?.driving) exitVehicle();
@@ -431,6 +436,7 @@ function interact() {
   else if (nearby) story.openDialogue(nearby);
 }
 function jump() {
+  if (venues?.current || venues?.loading) return;
   if (!started || session?.blocked || vehicleSystem?.driving || camera.position.y > GROUND + EYE + 0.05) return;
   vy = 7;
 }
@@ -521,12 +527,14 @@ function updateVehicle(dt) {
   camera.lookAt(v.x, 1.1, v.z);
 }
 function toggleWeapon() {
+  if (venues?.current || venues?.loading) return;
   if (!started || session?.blocked) return;
   const equipped = combat.equip(); $('crosshair').classList.toggle('combat-hit', equipped);
   story.showNarrative(equipped ? 'Pulse sidearm equipped. Aim with the camera; F or click fires. Non-graphic arcade damage.' : 'Weapon holstered.');
   updateHUD();
 }
 function fireWeapon() {
+  if (venues?.current || venues?.loading) return;
   if (!started || session?.blocked || dialogueOpen || heistUI.isOpen()) return;
   if (!combat.equipped) { story.showNarrative('Press Q to equip the pulse sidearm first.'); return; }
   if (vehicleSystem.driving) { story.showNarrative('Holster while driving. Exit the vehicle to aim.'); return; }
@@ -593,6 +601,7 @@ const ACTIONS = {
   rest: () => { advanceTime(480); state.health = Math.min(100, state.health + 40); return 'You sleep in your apartment. Health restored.'; },
 };
 function doAction(a) {
+  if (venues?.current || venues?.loading) return;
   if (!started || session?.blocked || session?.panel || heists.isBusy()) return;
   const msg = ACTIONS[a]();
   state.health = clamp(state.health, 0, 100);
@@ -615,8 +624,13 @@ function frame() {
   // ?nogl: run every update but skip the WebGL draw (software-GL test machines).
   const draw = !/[?&]nogl\b/.test(location.search);
   // Debug freeze applies only to the 3D world draw; the real player loop still runs.
+  if (venues.loading) return;
   syncPlayerInput(dt);
   updatePlayer(dt);
+  if (venues.current) {
+    if (draw) renderer.render(venues.current.room,camera);
+    return;
+  }
   if (heistMarkers) heistMarkers.update(performance.now() / 1000);
   if (started) {
     player.x = vehicleSystem?.driving ? vehicleSystem.driving.vehicle.x : camera.position.x;
@@ -658,6 +672,8 @@ function frame() {
   } else if (!dialogueOpen) {
     prompt.hidden = true;
   }
+  venues.refresh(player);
+  if (venues.near) prompt.hidden = true;
   tileT += dt;
   if (tileT > 0.5) { tileT = 0; world.update(player.x, player.z); }
   if (started && !dialogueOpen) { timeAcc += dt; if (timeAcc > 1) { timeAcc = 0; advanceTime(1); } }
@@ -689,7 +705,7 @@ async function boot() {
     session = createGameSession({
       controls, canvas: renderer.domElement, story, heists: heistUI,
       start: $('start'), help: $('keyboard-help'),
-      interact, jump, save: () => saveGame(true), toggleWeapon, fireWeapon,
+      interact, indoor: () => venues?.current || venues?.loading, service: () => venues.activate(), jump, save: () => saveGame(true), toggleWeapon, fireWeapon,
     });
     director = new StoryDirector({
       nano, getState: () => state, getHeists: () => heists,
@@ -719,6 +735,37 @@ async function boot() {
     await Promise.all([traffic.init().catch(e => console.warn('traffic', e)), peds.init().catch(e => console.warn('peds', e))]);
     playerVehicles = new PlayerVehicles(scene, loader); await playerVehicles.init();
     setupGameplaySystems();
+    venues = new Interiors({city:scene,camera,session,loader,canvas:renderer.domElement,
+      allowed: () => started && !session.blocked && !session.panel && !vehicleSystem.driving && !heists.active() && Math.abs(camera.position.y-GROUND-EYE)<0.06,
+      use({door,key}) {
+        switch (door.file) {
+          case 'Neon_Bank': return 'Balance: '+CUR+state.money;
+          case 'Police_Station': return 'Heat: '+Math.round(combat.heat);
+          case 'Astrocode_HQ': return world.tileCount+' city tiles loaded';
+          case 'After_Dark_Nightclub':
+            key.color.setHex(key.color.getHex()===door.color ? 0x20ffff : door.color);
+            return key.color.getHex()===door.color ? 'Rose lights' : 'Ice lights';
+          case 'Nexus_Cafe':
+            if (state.health >= 100) return 'Already at full health';
+            if (state.money < 5) return 'Not enough cash';
+            state.money -= 5; state.health = Math.min(100,state.health+10); break;
+          case 'Player_Apartment': advanceTime(480); state.health = Math.min(100,state.health+40); break;
+          default: return door.note;
+        }
+        updateHUD(); saveGame(); return door.note;
+      },
+    });
+    for (const button of document.querySelectorAll('[data-walk]')) {
+      const code = button.dataset.walk;
+      button.onpointerdown = e => {
+        if (!started || session.panel || session.blocked) return;
+        button.setPointerCapture(e.pointerId); session.held.add(code);
+      };
+      button.onlostpointercapture = () => session.held.delete(code);
+      button.onclick = e => { if (!e.detail && !session.blocked && !session.panel) {
+        session.held.add(code); setTimeout(() => session.held.delete(code),180);
+      }};
+    }
     setP(100, 'Ready');
   } catch (err) {
     console.error(err);
@@ -747,7 +794,7 @@ async function boot() {
     }
   });
   if (/[?&]debug\b/.test(location.search)) {
-    Object.assign(window.__nc, { heists, director, nano, heistUI, saveGame, loadGame, story, openHeists, closeHeists, session, controls, interact, keys, doAction, vehicleSystem, combat, playerVehicles, player, camera, renderer, world, peds, traffic });
+    Object.assign(window.__nc, { venues, heists, director, nano, heistUI, saveGame, loadGame, story, openHeists, closeHeists, session, controls, interact, keys, doAction, vehicleSystem, combat, playerVehicles, player, camera, renderer, world, peds, traffic });
   }
   frame();
 }
