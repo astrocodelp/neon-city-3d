@@ -67,7 +67,7 @@ let vy = 0, bobT = 0, stepT = 0;
 function setupScene() {
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.1, 400);
-  camera.position.set(0, GROUND + 1.7, 30);
+  camera.position.set(PLAYER_SPAWN.x, GROUND + EYE, PLAYER_SPAWN.z);
   camera.rotation.order = 'YXZ';
   renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -113,14 +113,21 @@ async function loadNpcs() {
 }
 
 // ---- movement ----
-let colliders = []; // { x, z, r } round colliders around each building
+// Start on the street just south of the central junction. The old spawn
+// at (0, 30) was inside solid building colliders and could trap the player.
+const PLAYER_SPAWN = { x: 0, z: 26 };
+let colliders = []; // { x, z, r } around solid building pieces only
 function buildColliders(manifest) {
   colliders = [];
   for (const p of manifest.pieces) {
     if (!/^NC\d+_Block/.test(p.n)) continue;
     const half = p.r;
     if (half < 1.5) continue;
-    colliders.push({ x: p.c[0], z: p.c[2], r: half });
+    // Manifest y is the piece's highest point. Flat roads and sidewalks
+    // top out at 4.2 m; treating those as walls gave them huge collision
+    // circles that pushed every WASD step straight back.
+    if (p.y <= 5) continue;
+    colliders.push({ x: p.c[0], z: p.c[2], r: half, y: p.y, name: p.n });
   }
 }
 function collide(px, pz) {
