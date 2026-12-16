@@ -20,8 +20,9 @@ import { createHeistSystem, heistById } from './heists.js';
 import { HeistMarkers, objectiveDistance } from './heist-view.js';
 import { createHeistUI } from './heist-ui.js';
 import { prepareCharacter } from './material-fix.js';
+import { vehicleAt, safeExit, takeTraffic } from './vehicle-access.js';
 import { PlayerVehicles } from './player-vehicles.js';
-import { createVehicleSystem, blockedPose } from './vehicle-system.js';
+import { createVehicleSystem, blockedPose, exitOffsets } from './vehicle-system.js';
 import { createCombatSystem } from './combat-system.js';
 import { pixelRatioForWidth } from './render-budget.js';
 
@@ -79,7 +80,7 @@ const DIALOGUE = {
 // ---- game state ----
 const state = { money: 500, health: 100, day: 1, minutes: 8 * 60, rep: { trust: 0, prestige: 0, notoriety: 0, influence: 0, community: 0 } };
 let scene, camera, renderer, controls, world, traffic, peds, heistMarkers, heistUI, director, session, playerVehicles;
-let combat, vehicleSystem, nearbyVehicle = null, policeCooldown = 0, pedestrianAccumulator = 0;
+let combat, vehicleSystem, policeCooldown = 0, pedestrianAccumulator = 0;
 const nano = new GeminiNano({ onStatus: updateNanoStatus });
 const heists = createHeistSystem({ onChange: onHeistChange });
 let saveTimer = 0, noticeT = 0;
@@ -448,13 +449,20 @@ function talk() {
   const target = nearestSpeaker(npcList, camera.position);
   if (target) story.openDialogue(target);
 }
+function carAccess() {
+  return vehicleAt(camera.position, playerVehicles.list, traffic.sim?.cars || []);
+}
 function interact() {
   if (venues?.near && !vehicleSystem?.driving) return venues.interact();
-  if (!started || session?.blocked || heists.isBusy()) return;
+  if (!started || session?.blocked || session?.panel || heists.isBusy()) return;
   if (heists.canInteract(player.x, player.z, { inVehicle: !!vehicleSystem?.driving })) { const result = heists.begin(player.x, player.z, { inVehicle: !!vehicleSystem?.driving }); if (result?.type) handleHeistResult(result); }
   else if (vehicleSystem?.driving) exitVehicle();
-  else if (nearbyVehicle) enterVehicle(nearbyVehicle);
-  else if (nearby) talk();
+  else {
+    const {target, reason} = carAccess();
+    if (target) enterVehicle(target);
+    else if (nearestSpeaker(npcList, camera.position)) talk();
+    else if (reason) story.showNarrative(reason);
+  }
 }
 function jump() {
   if (venues?.current || venues?.loading) return;
@@ -509,36 +517,45 @@ function setupGameplaySystems() {
   }
   window.__ncGameplay = { vehicleSystem, combat, playerVehicles, heists, peds, player, state, enterVehicle, exitVehicle, updateVehicle, updateCombat, fireWeapon, toggleWeapon };
 }
+function resetMotion() {
+  session.held.clear();
+  for (const key of Object.keys(keys)) keys[key] = false;
+  vel.set(0,0,0); vy = 0;
+}
 function enterVehicle(vehicle) {
+  if (vehicleSystem.driving || carAccess().target !== vehicle) return;
+  if (!playerVehicles.list.includes(vehicle)) {
+    vehicle = takeTraffic(traffic, vehicle, playerVehicles.list);
+    if (!vehicle) return;
+    playerVehicles.sync();
+  }
   const result = vehicleSystem.enter(vehicle, { x: camera.position.x, z: camera.position.z });
   if (!result.ok) { story.showNarrative(result.reason); return; }
-  keys.f = keys.b = keys.l = keys.r = false; vy = 0;
+  resetMotion();
   camera.position.set(vehicle.x-7*Math.sin(vehicle.heading),4.2,vehicle.z-7*Math.cos(vehicle.heading));
   camera.lookAt(vehicle.x,1.1,vehicle.z);
   player.x = vehicle.x; player.z = vehicle.z;
-  story.showNarrative((result.stolen ? 'Vehicle stolen. ' : 'Driver seat. ') + 'W/S accelerate/reverse · A/D steer · Space brake · E exit.');
+  vehicle.occupied = false; // The original driver is gone, including on re-entry.
+  story.showNarrative((result.stolen ? 'Vehicle stolen. ' : 'Driver seat. ') +
+    (matchMedia('(pointer: coarse)').matches ? '↑ / ↓ drive · ↶ / ↷ steer · ■ brake · Use / Car to exit.' : 'W/S accelerate/reverse · A/D steer · Space brake · E exit.'));
 }
-function exitVehicle() {
+function exitPoint(v) {
+  const people = [...npcList, ...peds.list].filter(n => !n.incapacitated).map(n => (n.holder || n.obj).position);
+  return safeExit(v, exitOffsets(v), colliders, playerVehicles.list, traffic.sim?.cars || [], people);
+}
+function exitVehicle(respawn = false) {
   const v = vehicleSystem.driving?.vehicle; if (!v) return;
-  if (Math.abs(v.speed)>1) return story.showNarrative("Brake to a stop before exiting");
-  const result = vehicleSystem.exit(v, player, (vehicle, offsets) => {
-    for (const [dx,dz] of offsets) {
-      const x = vehicle.x + dx, z = vehicle.z + dz;
-      const [cx,cz] = collide(x,z);
-      if (Math.hypot(cx-x,cz-z) < .05 && !playerVehicles.list.some(other => other !== vehicle && Math.hypot(other.x-x,other.z-z)<2)) return {x,z};
-    }
-    return null;
-  });
+  if (Math.abs(v.speed)>1) return story.showNarrative('Brake to a stop before exiting');
+  const result = vehicleSystem.exit(v, player, () => respawn ? PLAYER_SPAWN : exitPoint(v));
   if (!result.ok) { story.showNarrative(result.reason); return; }
+  resetMotion();
   camera.position.set(result.position.x, GROUND + EYE, result.position.z);
   camera.lookAt(v.x,GROUND + EYE,v.z);
   player.x = result.position.x; player.z = result.position.z;
-  keys.f = keys.b = keys.l = keys.r = false;
   story.showNarrative('Exited safely. On-foot controls restored.');
 }
 function updateVehicle(dt) {
-  nearbyVehicle = vehicleSystem.driving ? null : playerVehicles?.nearest(player.x, player.z) || null;
-  if (!vehicleSystem?.driving) return;
+  if (!vehicleSystem?.driving || session.blocked || session.panel) return;
   const v = vehicleSystem.driving.vehicle;
   const input={forward:keys.f,back:keys.b,left:keys.l||session.held.has('ArrowLeft'),right:keys.r||session.held.has('ArrowRight'),brake:session.held.has('Space')};
   for(let time=dt; time>1e-6; time-=1/60){
@@ -599,7 +616,7 @@ function updateCombat(dt) {
       if (state.health<=0) {
         if (heists.activeId) handleHeistResult(heists.fail('Incapacitated by police'));
         state.health=50; state.money=Math.max(0,state.money-100); combat.setHeat(0);
-        if (vehicleSystem.driving) { vehicleSystem.driving.vehicle.speed=0; exitVehicle(); }
+        if (vehicleSystem.driving) { vehicleSystem.driving.vehicle.speed=0; exitVehicle(true); }
         camera.position.set(PLAYER_SPAWN.x,GROUND+EYE,PLAYER_SPAWN.z);
         story.showNarrative('You wake in a clinic. Medical fee $100. Active contract reset.');
       }
@@ -672,7 +689,7 @@ function frame() {
     handleHeistResult(heists.tick(dt, { x: player.x, z: player.z, inVehicle: !!vehicleSystem?.driving, playerHealth: state.health, incapacitated: state.health <= 0 }));
     onHeistChange();
   }
-  traffic.update(dt, vehicleSystem.driving ? player : camera.position);
+  traffic.update(dt, vehicleSystem.driving ? null : camera.position, playerVehicles.list);
   pedestrianAccumulator += dt;
   if (pedestrianAccumulator >= 1/20) { peds.update(pedestrianAccumulator, camera.position); pedestrianAccumulator = 0; }
   nearby = nearestSpeaker(npcList, camera.position);
@@ -683,27 +700,36 @@ function frame() {
 
   }
   const prompt = $('interact-prompt');
-  if (started && !dialogueOpen && !heistUI.isOpen()) {
+  if (started && !session.blocked && !session.panel && !dialogueOpen && !heistUI.isOpen()) {
+    const { target, reason } = vehicleSystem.driving ? {} : carAccess();
+    const use = matchMedia('(pointer: coarse)').matches ? 'Tap Use / Car' : 'Press E';
     const hs = heists.stage();
     if (heists.isBusy()) {
-      // The heist HUD owns the progress prompt.
+      prompt.hidden = true; // The heist HUD owns the progress prompt.
     } else if (hs && heists.canInteract(player.x, player.z, { inVehicle: !!vehicleSystem?.driving })) {
       prompt.hidden = false;
-      prompt.textContent = 'Press E to ' + hs.action.toLowerCase();
+      prompt.textContent = use+' to ' + hs.action.toLowerCase();
     } else if (vehicleSystem?.driving) {
-      prompt.hidden = false; prompt.textContent = 'Press E to exit · '+Math.round(Math.abs(vehicleSystem.driving.vehicle.speed)*3.6)+' km/h';
-    } else if (nearbyVehicle) {
-      prompt.hidden = false; prompt.textContent = 'Press E to '+(nearbyVehicle.occupied?'steal occupied vehicle':'enter parked vehicle');
+      const v = vehicleSystem.driving.vehicle;
+      prompt.hidden = false;
+      prompt.textContent = Math.abs(v.speed)>1 ? 'Brake before exiting' :
+        exitPoint(v) ? use+' to exit' : 'Move to a clear spot to exit';
+    } else if (target) {
+      prompt.hidden = false;
+      prompt.textContent = use+(target.occupied?' to steal occupied vehicle':' to enter parked vehicle');
     } else if (nearby) {
       prompt.hidden = false;
-      prompt.textContent = 'Press E to talk to ' + nearby.def.name;
+      prompt.textContent = use+' to talk to ' + nearby.def.name;
+    } else if (reason) {
+      prompt.hidden = false;
+      prompt.textContent = reason;
     } else {
       prompt.hidden = true;
     }
-  } else if (!dialogueOpen) {
+  } else {
     prompt.hidden = true;
   }
-  venues.refresh(player, nearby?.def.name);
+  venues.refresh(player, vehicleSystem.driving ? null : nearby?.def.name);
   if (venues.near && !vehicleSystem.driving) prompt.hidden = true;
   tileT += dt;
   if (tileT > 0.5) { tileT = 0; world.update(player.x, player.z); }

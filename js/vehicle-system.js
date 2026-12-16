@@ -1,3 +1,12 @@
+export function exitOffsets(vehicle) {
+  return [
+      [-Math.cos(vehicle.heading) * 2.7, Math.sin(vehicle.heading) * 2.7],
+      [Math.cos(vehicle.heading) * 2.7, -Math.sin(vehicle.heading) * 2.7],
+      [-Math.sin(vehicle.heading) * 4, -Math.cos(vehicle.heading) * 4],
+      [Math.sin(vehicle.heading) * 4, Math.cos(vehicle.heading) * 4],
+    ];
+}
+
 // Player-controlled vehicle rules, independent from rendering.
 export function createVehicleSystem({ onCrime = () => {}, onCollision = () => {} } = {}) {
   let driving = null;
@@ -44,12 +53,7 @@ export function createVehicleSystem({ onCrime = () => {}, onCollision = () => {}
   }
   function exit(vehicle, player, findSafePosition) {
     if (!driving || driving.vehicle !== vehicle) return { ok: false, reason: 'Not driving' };
-    const candidates = [
-      [-Math.cos(vehicle.heading) * 2.7, Math.sin(vehicle.heading) * 2.7],
-      [Math.cos(vehicle.heading) * 2.7, -Math.sin(vehicle.heading) * 2.7],
-      [-Math.sin(vehicle.heading) * 4, -Math.cos(vehicle.heading) * 4],
-      [Math.sin(vehicle.heading) * 4, Math.cos(vehicle.heading) * 4],
-    ];
+    const candidates = exitOffsets(vehicle);
     const position = findSafePosition(vehicle, candidates);
     if (!position) return { ok: false, reason: 'Stop somewhere with room to open the door' };
     player.x = position.x; player.z = position.z;
