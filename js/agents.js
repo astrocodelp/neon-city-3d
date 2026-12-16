@@ -6,6 +6,7 @@ import { GLTFLoader } from './GLTFLoader.js';
 import { clone as skClone } from '../utils/SkeletonUtils.js';
 import { TrafficSim, PedSim, WALK_CLIP_SPEED, signalLayout } from './traffic-sim.js';
 import { PED_LOOPS } from './ped-paths.js';
+import { syncAccessory } from './street-effects.js';
 import { prepareCharacter } from './material-fix.js';
 
 const loader = new GLTFLoader();
@@ -158,7 +159,7 @@ export class Pedestrians {
       let dy = target - v.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
       v.yaw += dy * Math.min(1, dt * 8 || 1);
       if (v.incapacitated) { v.holder.visible = true; return; }
-      if (v.intent) { v.holder.visible=true; v.mixer.update(dt); return; }
+      if (v.intent) { v.holder.visible=true; v.mixer.update(dt); syncAccessory(v); return; }
       v.holder.position.set(p.x, SIDEWALK_Y, p.z);
       v.holder.rotation.y = v.yaw;
       v.blend += (Math.min(1, p.v / 0.55) - v.blend) * (1 - Math.exp(-12 * dt));
@@ -167,7 +168,7 @@ export class Pedestrians {
       v.holder.visible = near;
       if (v.walk) { v.walk.timeScale = Math.max(p.v, 0.05) / WALK_CLIP_SPEED; v.walk.setEffectiveWeight(v.idle ? moving : 1); }
       if (v.idle) v.idle.setEffectiveWeight(1 - moving);
-      if (near) v.mixer.update(dt);
+      if (near) { v.mixer.update(dt); syncAccessory(v); }
     });
   }
 }

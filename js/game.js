@@ -1,6 +1,6 @@
 import { readVenueState, checkIn, nearestSpeaker } from './venue-state.js';
 import {dress,pose} from './street-effects.js';
-import { moveActor } from './street-life.js';
+import { moveActor, onStreet } from './street-life.js';
 import { createGear } from './arcade-gear.js';
 let gear;
 import { Interiors } from './interiors.js';
@@ -42,11 +42,11 @@ const DISTRICTS = [
 ];
 // The story characters and where they stand (in front of their shop).
 const NPCS = [
-  { name: 'Mara Chen', model: 'NC7_BusinessOwner_19_001.glb', district: 'Neon Strip', x: -10, z: 29, color: 0xff2d7b, personality: 'ambitious nightclub owner, power broker, strategic and ruthless' },
-  { name: 'Dex Holloway', model: 'NC7_BusinessOwner_20_001.glb', district: 'Eastside', x: 20, z: 20, color: 0xffe156, personality: 'smooth-talking fixer and information broker, cunning and opportunistic' },
-  { name: 'Victor Sato', model: 'NC7_BusinessOwner_21_001.glb', district: 'Downtown Core', x: 0, z: 22, color: 0x00d4ff, personality: 'corporate executive, cold and calculating but principled, mentor figure' },
-  { name: 'Luna Reyes', model: 'NC7_BusinessOwner_22_001.glb', district: 'Old Town', x: -34, z: 62, color: 0xb829dd, personality: 'street artist and community leader, creative and rebellious, warm spirit' },
-  { name: 'Patch', model: 'NC7_BusinessOwner_23_001.glb', district: 'The Harbor', x: 62, z: -66, color: 0xff6b35, personality: 'gruff mechanic with a heart of gold, indebted to the wrong people, honest' },
+  { name: 'Mara Chen', model: 'NC7_BusinessOwner_19_001.glb', district: 'Neon Strip', x: -10, z: 35, color: 0xff2d7b, personality: 'ambitious nightclub owner, power broker, strategic and ruthless' },
+  { name: 'Dex Holloway', model: 'NC7_BusinessOwner_20_001.glb', district: 'Eastside', x: 18, z: 21.6, color: 0xffe156, personality: 'smooth-talking fixer and information broker, cunning and opportunistic' },
+  { name: 'Victor Sato', model: 'NC7_BusinessOwner_21_001.glb', district: 'Downtown Core', x: -4, z: 21.6, color: 0x00d4ff, personality: 'corporate executive, cold and calculating but principled, mentor figure' },
+  { name: 'Luna Reyes', model: 'NC7_BusinessOwner_22_001.glb', district: 'Old Town', x: -35, z: 62, color: 0xb829dd, personality: 'street artist and community leader, creative and rebellious, warm spirit' },
+  { name: 'Patch', model: 'NC7_BusinessOwner_23_001.glb', district: 'The Harbor', x: 75.4, z: -62.5, color: 0xff6b35, personality: 'gruff mechanic with a heart of gold, indebted to the wrong people, honest' },
 ];
 const DIALOGUE = {
   'Mara Chen': { text: "Welcome to my club, darling. You look like someone with... potential. What do you want?", choices: [
@@ -590,7 +590,9 @@ function updateCombat(dt) {
   for (const view of [...peds.list,...npcList]) {
     pose(view,dt,scene);
     if(view.incapacitated) continue;
-    const attacking=moveActor(view,view.def || view.route,player,combat.heat,dt,collide);
+    const attacking=moveActor(view,view.def || view.route,player,combat.heat,dt,collide,traffic.sim?.cars);
+    const pos=(view.holder || view.obj).position;
+    pos.y=onStreet(pos) ? 0 : GROUND;
     if (view.ring) view.ring.visible=!view.intent;
     if (attacking && policeCooldown<=0 && !session.blocked) {
       const cost=view.police ? 8 : 5;
