@@ -1,13 +1,13 @@
 // Post-merge verification of main: does the game actually boot and draw?
 // Usage: BASE_URL=http://127.0.0.1:8193 node tests/main-verify.cjs
-const { chromium } = require('/vercel/sandbox/qa-live/node_modules/playwright');
+const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 
 const BASE = process.env.BASE_URL || 'http://127.0.0.1:8193';
 
 (async () => {
   const browser = await chromium.launch({
-    executablePath: process.env.CHROME_PATH || '/usr/bin/chromium-browser',
+    executablePath: process.env.CHROME_PATH || undefined,
     args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--use-gl=swiftshader'],
   });
   try {

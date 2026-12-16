@@ -1,2 +1,182 @@
-# neon-city-3d
-3D Three.js cyberpunk sandbox game - WASD movement, interactive NPCs, neon-lit city
+# Neon City
+
+[![CI](https://github.com/astrocodelp/neon-city-3d/actions/workflows/ci.yml/badge.svg)](https://github.com/astrocodelp/neon-city-3d/actions/workflows/ci.yml)
+
+**An open-world neon city in a browser tab, with an AI story director.**
+
+Someone bought your debt, and five people know where the money went. Neon City is a 3D
+open-world crime story that runs in a browser with nothing to install. You walk and drive
+through seven districts, talk to the people who run them, take on five heist contracts, and
+decide who you rob and who you protect. The streets stream in around you as you move. Cars
+follow an intelligent-driver traffic model through signalled junctions, and pedestrians walk
+the sidewalks. Eight interiors open onto the street. A story director writes the city's
+headlines, replies and heist briefs from what you have done. It uses Chrome's on-device
+Gemini Nano when the browser has it and pre-written story content when it doesn't, so the game
+always plays. Everything is plain JavaScript modules on three.js, with no build step.
+
+### ▶ Play: **https://neon-city-3d-khaki.vercel.app/**
+
+Best in desktop Chrome or Edge with hardware acceleration on. Phones and tablets get touch
+controls.
+
+---
+
+## Controls
+
+| Action | Keyboard / mouse | Touch |
+|---|---|---|
+| Walk | <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> | Arrow pad |
+| Sprint / jump | <kbd>Shift</kbd> / <kbd>Space</kbd> | — |
+| Look around | Mouse (pointer lock) or <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> | ↶ ↷ buttons |
+| Talk, enter or exit a door or car, do the objective | <kbd>E</kbd> | **Use / Car** |
+| Talk to someone near a doorway | <kbd>T</kbd> | **Talk** |
+| Drive | <kbd>W</kbd> / <kbd>S</kbd> accelerate and reverse, <kbd>A</kbd> / <kbd>D</kbd> steer, <kbd>Space</kbd> brake | Arrow pad, ■ brake |
+| Sidearm | <kbd>Q</kbd> equip or holster, <kbd>F</kbd> or left click fire, <kbd>R</kbd> reload | **Equip**, **Fire**, **Reload** |
+| Use a room's service (work a shift, heal at the cafe, change the club lights) | <kbd>R</kbd> inside a venue | **Use** |
+| Heist contracts | <kbd>H</kbd> open or close | **Heists** |
+| Work / Hustle / Scavenge / Rest | <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> | Action buttons |
+| Save | <kbd>M</kbd> (also saves automatically) | **Save** |
+| Menus | <kbd>↑</kbd> <kbd>↓</kbd> move, <kbd>1</kbd>–<kbd>5</kbd> pick, <kbd>Enter</kbd> select | Tap |
+| Help | <kbd>F1</kbd> or <kbd>?</kbd> | **Help** |
+| Pause, close a panel, release the mouse | <kbd>Esc</kbd> | Close button |
+| Start or resume | <kbd>Enter</kbd> | **Enter Neon City** |
+
+If the browser declines mouse capture, the game keeps working with the keyboard alone: WASD to
+move and the arrow keys to look.
+
+## Features
+
+- **A streamed 3D city.** 37 glTF city tiles across seven districts load and unload around the
+  player, so the whole city is never in memory at once.
+- **Five story heists.** Each contract has a fixer, a brief, objectives in the street and inside
+  buildings, a getaway and a handover. Contracts move your Trust, Prestige, Notoriety, Influence
+  and Community.
+- **Route guidance.** The minimap and markers lead you to the next objective, door, car or
+  handover on the street grid.
+- **Living streets.** Cars run on an intelligent-driver model with traffic signals and stop lines.
+  Pedestrians follow baked sidewalk paths and react to what happens around them.
+- **Driving.** Enter parked cars or take one from traffic. Driving has chassis collision, braking,
+  safe-exit checks and a chase camera.
+- **Eight interiors** with their own services: work a shift at BEK Studios, heal at the Nexus
+  Cafe, rest at your apartment, change the lights at After Dark. Venue state is saved.
+- **Arcade sidearm and heat.** Non-graphic combat with range, cooldown and police attention.
+- **An AI story director.** News, replies and heist briefs come from the current game state. See
+  [How we used AI](#how-we-used-ai).
+- **Saves and accessibility.** Progress saves in the browser. The game can be played with the
+  keyboard only, has 44 px touch targets, labelled controls, focus management in every dialog,
+  and a 320 px layout.
+
+## Run locally
+
+There is nothing to build. The game is static files, but it must be served over HTTP because
+ES modules and GLB fetches need an origin.
+
+```bash
+git clone https://github.com/astrocodelp/neon-city-3d.git
+cd neon-city-3d
+npm start                    # node tools/serve.mjs, http://127.0.0.1:8123/
+# or, without Node:
+python3 -m http.server 8123  # http://localhost:8123/
+```
+
+`npm start` needs only Node 22. It serves the same security headers as production
+(`vercel.json`). The Python server works too but sends no headers.
+
+Useful URL flags: `?debug` exposes `window.__nc` for inspection, and `?nogl` runs the full
+simulation without drawing, which is useful on software-only WebGL.
+
+## Tests
+
+```bash
+npm ci                 # dev tools only (ESLint); the game has no runtime dependencies
+npm run check          # node --check on every first-party JS file
+npm run lint           # ESLint (vendored three.js code is excluded)
+npm test               # node --test unit and integration suites
+npm run test:e2e       # serves the repo and runs the Playwright boot smoke test
+npm run test:e2e -- all                       # every browser harness in tests/*.cjs
+npm run test:e2e -- browser-keyboard-check    # one harness
+```
+
+The browser tests need Playwright and Chromium: `npm i --no-save playwright && npx playwright
+install chromium`. Set `CHROME_PATH` to use another Chromium binary. CI runs check, lint, the
+unit tests, the boot smoke test and a gitleaks secret scan on every push
+([.github/workflows/ci.yml](.github/workflows/ci.yml)).
+
+## Architecture
+
+Native ES modules, no bundler. `index.html` loads `js/game.js`, which wires together:
+
+- **Session and UI**: input, focus, pointer lock and the contract journal.
+- **Rules**: heists, routing, traffic, vehicles, combat and venues. These modules don't import
+  three.js, so they run and are tested in Node.
+- **Story and AI**: the director, Gemini Nano access and dialogue memory.
+- **Rendering and world**: tile streaming, traffic and pedestrian views, interiors and markers.
+
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the module layer map, the boot and frame
+sequence diagrams, the AI fallback chain and the hosting headers.
+
+## How we used AI
+
+### AI in the pipeline (how the game was built)
+
+| Stage | Tool / model | What it produced | Evidence |
+|---|---|---|---|
+| Coding agents | [StellarFirm.ai](https://stellarfirm.ai) coding agents running open models: Amazon Ergo 1.0, Qwen 4, Kimi | Most of the game code and tests, delivered as pull requests | Commit authors in `git shortlog -sn` (for example "Gamer Coder" and "StellarFirm Coder"), and the `stellarfirm/coder/*` pull request branches |
+| Coding assistance | Astra 6.3 | Code changes reviewed and merged by the team | [docs/AI_PIPELINE.md](docs/AI_PIPELINE.md) |
+| Planning, audits and implementation | Claude Opus 5.5 via Claude Code | The audit of gameplay, AI, performance, architecture and compliance; the win plan; implementation lanes (navigation data, routing, performance, tooling, docs) | Commits with the Claude Code trailer; [docs/AI_PIPELINE.md](docs/AI_PIPELINE.md) |
+| Voices, sound effects and music | ElevenLabs | Character voices, dispatch and radio lines, sound effects and music, generated offline by scripts in `tools/` | [docs/AI_PIPELINE.md](docs/AI_PIPELINE.md) |
+| Key art and cinematics | fal.ai | Title key art and story cinematics | [docs/AI_PIPELINE.md](docs/AI_PIPELINE.md) |
+
+Every AI result is reviewed by a person and has to pass the automated tests before it is merged.
+API keys for the generators are used only on the developer's machine. They are never committed or
+shipped to the browser.
+
+### AI in the game (what players see and hear)
+
+| Feature | Model / tool | How it works | Fallback |
+|---|---|---|---|
+| Story director: city news, NPC replies, heist briefs | Chrome built-in **Gemini Nano** (Prompt API), on the player's device | `js/director.js` sends the current game state with a JSON schema. `js/gemini.js` validates every field and caps its length, and the text is rendered as text, never HTML. The source label on the news panel says **GEMINI NANO** or **SCRIPTED** | Pre-written story content for every moment, so the game plays the same without the model |
+| Voiced characters, police dispatch and Neon Radio | **ElevenLabs** voices, pre-generated as static audio | Lines are generated offline and shipped as audio files, so every player hears them without a key ([docs/AI_PIPELINE.md](docs/AI_PIPELINE.md)) | Text on screen |
+
+The model only writes words. Rewards, prices, dialogue choices and heist steps are decided by
+deterministic game rules (`js/heists.js`, `js/conversation-system.js`), so AI output can't break
+progress or hand out money.
+
+**Built with ElevenLabs.** Neon City's character voices, dispatch calls, radio, sound effects and
+music are made with ElevenLabs. See [docs/AI_PIPELINE.md](docs/AI_PIPELINE.md) for the voices,
+prompts and generation logs.
+
+## Performance
+
+Measured frame times by GPU, draw calls and the quality presets are in
+[docs/PERFORMANCE.md](docs/PERFORMANCE.md).
+
+## Reuse declaration
+
+The hackathon window opened on 30 Nov 2026. The first commit in this repository is from
+5 Dec 2026. These parts were brought in rather than written in the window, and are declared here:
+
+- **three.js r160**, with its GLTFLoader, PointerLockControls, SkeletonUtils and
+  BufferGeometryUtils addons (MIT). They are vendored unchanged, except for a small
+  `js/PointerLockControls.js` wrapper. See [THIRD_PARTY.md](THIRD_PARTY.md).
+- **A starting `index.html`** taken from an earlier `stellarfirm/coder/game-files` branch (commit
+  `3e5cd49`, 5 Dec 2026).
+- **The "neon-city-gl" 3D city**: 41 GLB models merged in commit `76b86a5` on 7 Dec 2026. The city
+  tiles were exported by the team's "neon-split" V2.1 tile exporter.
+- **Character and vehicle GLB models.** They may come from third-party CC0 packs. Their licences
+  are still being checked; see [CREDITS.md](CREDITS.md).
+
+Everything else was built in the window: the traffic simulation, street life, heists and
+routing, the story director, interiors, vehicles, combat, tests, tooling and docs. The full
+history is in `git log`.
+
+## Credits
+
+Made by **BEK Studios / Astrocode**. Asset sources and their status are in
+[CREDITS.md](CREDITS.md), and third-party code is in [THIRD_PARTY.md](THIRD_PARTY.md). Older
+process notes (handover guide, roadmap, changelog) are in [docs/](docs/).
+
+## License
+
+The code is under the [MIT License](LICENSE). Third-party code keeps its own license
+([THIRD_PARTY.md](THIRD_PARTY.md)). Asset licenses are listed in [CREDITS.md](CREDITS.md).
