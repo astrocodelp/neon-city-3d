@@ -2,9 +2,11 @@
 
 **Project:** Neon City (BEK Studios) — an open-world cyberpunk sandbox that runs in a browser
 **Live URL:** https://neon-city-3d-khaki.vercel.app/
-**Repository:** https://github.com/astrocodelp/neon-city-3d (private)
+**Repository:** https://github.com/astrocodelp/neon-city-3d (public)
 **Production revision:** `b5476b4` · deployment `dpl_HXuXsXrEYFjMFz3SSimDMnMwUKbg` (READY, PROMOTED)
 **Document written:** 16 December 2026
+
+> Historical handover note from 16 Dec 2026. For the current overview see the [README](../README.md) and [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ---
 
@@ -168,15 +170,12 @@ The repo contains no hackathon-specific metadata, and I have no confirmed record
 or which submission form you are entering. So this section is the checklist to complete, with the
 blanks marked, rather than invented facts.
 
-### 6.1 Fill these in before you submit
+### 6.1 Submission facts
 | Field | Value |
 |---|---|
-| Hackathon name | [CEO to confirm] |
-| Submission deadline | [CEO to confirm] |
-| Submission form / portal URL | [CEO to confirm] |
-| Track or category | [CEO to confirm] — the obvious fit is a games / interactive-3D / creative-web track |
-| Team members and roles | [CEO to confirm] |
-| Contact email | [CEO to confirm] |
+| Hackathon name | Ultimate AI Game Hackathon |
+| Submission deadline | 31 January 2027 |
+| Team | BEK Studios / Astrocode |
 
 ### 6.2 What every hackathon form will ask for, and where it is
 | Usually asked | What to give them |
@@ -184,20 +183,18 @@ blanks marked, rather than invented facts.
 | Project name | Neon City (BEK Studios) |
 | One-line description | A playable open-world cyberpunk city that runs in a browser tab — walk, talk, enter venues, drive, take heists. |
 | Live demo URL | https://neon-city-3d-khaki.vercel.app/ |
-| Source repository | https://github.com/astrocodelp/neon-city-3d — **currently private; make it public or invite the judges before submitting** |
+| Source repository | https://github.com/astrocodelp/neon-city-3d (public) |
 | Tech stack | Three.js r160, native ES modules, plain HTML/CSS, static hosting on Vercel |
 | Video demo | Not recorded yet — see 6.3 |
 | Screenshots | Capture from the live URL; a frame is 1280×720 at default viewport |
 | What is new / why it is hard | A real streaming 3D city in a browser with no bundler and no engine: 77 hand-integrated GLB models, tile streaming, collision, interiors with persistent state, vehicles, heists and combat — plus an on-device story director that runs Gemini Nano in the browser to generate news, dialogue and heist briefs from live game state, with a scripted fallback when no model is present. |
-| What was learned | [CEO to confirm in your own words] |
 
 ### 6.3 Two things worth doing before the deadline
 1. **Record a 60–90 second demo clip** from the live URL on a machine with a real GPU. Walk out of the
    spawn, talk to a pedestrian, enter BEK, work a shift, buy something, drive a vehicle. This is the
    single highest-value item, because the frame rate on real hardware is the one thing the test record
    cannot yet speak to.
-2. **Decide the repository visibility.** Judges generally need to read the code. If it stays private,
-   invite the judging accounts as collaborators instead of flipping the repo public wholesale.
+2. **Repository visibility.** The repository is public, so judges can read the code directly.
 
 ### 6.4 Rules that commonly trip people up
 - Many hackathons require work created **within the event window**. This project's git history is
@@ -217,9 +214,8 @@ blanks marked, rather than invented facts.
 1. **Profile on a real GPU.** Load the live URL on hardware, open the browser profiler, and record
    frame times for street travel, an interior, and a heist. This closes the biggest gap in section 5.
 2. **Record the demo clip** (section 6.3) while profiling, so one session produces both artifacts.
-3. **Confirm the hackathon details** and fill in section 6.1.
-4. **Settle repository visibility and asset licensing** (section 6.4).
-5. Then, and only then, pick up what is genuinely still deferred: the open-source voice pipeline,
+3. **Settle asset licensing** (section 6.4, CREDITS.md).
+4. Then, and only then, pick up what is genuinely still deferred: the open-source voice pipeline,
    which was explicitly postponed. The NPC AI is **not** deferred — it already ships (section 5);
    what it needs is one run on hardware where Gemini Nano is actually available, so its live
    output can be captured for the demo clip alongside the frame-time profile.
