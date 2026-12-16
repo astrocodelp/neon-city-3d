@@ -36,9 +36,10 @@ export class HeistMarkers {
     if (visible) this.group.position.set(s.x, 0, s.z);
   }
 
-  update(t) {
+  update(t,target) {
     this.sync();
     if (!this.group.visible) return;
+    if (target) this.group.position.set(target.x,0,target.z);
     this.core.rotation.y = t * 1.8;
     this.core.position.y = this.ground + 2.2 + Math.sin(t * 2.4) * 0.25;
     this.ring.scale.setScalar(1 + Math.sin(t * 3) * 0.08);

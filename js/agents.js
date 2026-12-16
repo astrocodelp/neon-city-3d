@@ -6,6 +6,7 @@ import { GLTFLoader } from './GLTFLoader.js';
 import { clone as skClone } from '../utils/SkeletonUtils.js';
 import { TrafficSim, PedSim, WALK_CLIP_SPEED, signalLayout } from './traffic-sim.js';
 import { PED_LOOPS } from './ped-paths.js';
+import { syncAccessory } from './street-effects.js';
 import { prepareCharacter } from './material-fix.js';
 
 const loader = new GLTFLoader();
@@ -31,6 +32,8 @@ export class Traffic {
     const scenes = await Promise.all(names.map(n => loader.loadAsync('assets/models/Vehicles/' + n).then(g => { prepareCharacter(g.scene); return g.scene; })));
     this.sim = new TrafficSim({ seed: this.seed, count: this.count });
     this.sim.cars.forEach((c, i) => {
+      c.model = names[i % names.length].slice(0, -4);
+      c.occupied = true;
       const body = scenes[i % scenes.length].clone(true);   // model nose points along +x
       const holder = new THREE.Group();
       holder.add(body);
@@ -82,11 +85,11 @@ export class Traffic {
       this.lamps.push({ g, lenses, n: s.node, d: s.d, lit: null });
     }
   }
-  update(dt, player) {
+  update(dt, player, vehicles = []) {
     if (!this.ready) return;
     dt = Math.min(dt, MAX_DT);
     const p = playerXZ(player);
-    for (let left = dt; left > 1e-6; left -= SUBSTEP) this.sim.update(Math.min(SUBSTEP, left), p);
+    for (let left = dt; left > 1e-6; left -= SUBSTEP) this.sim.update(Math.min(SUBSTEP, left), p, vehicles);
     this.draw(dt);
   }
   draw(dt) {
@@ -158,7 +161,7 @@ export class Pedestrians {
       let dy = target - v.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
       v.yaw += dy * Math.min(1, dt * 8 || 1);
       if (v.incapacitated) { v.holder.visible = true; return; }
-      if (v.intent) { v.holder.visible=true; v.mixer.update(dt); return; }
+      if (v.intent) { v.holder.visible=true; v.mixer.update(dt); syncAccessory(v); return; }
       v.holder.position.set(p.x, SIDEWALK_Y, p.z);
       v.holder.rotation.y = v.yaw;
       v.blend += (Math.min(1, p.v / 0.55) - v.blend) * (1 - Math.exp(-12 * dt));
@@ -167,7 +170,7 @@ export class Pedestrians {
       v.holder.visible = near;
       if (v.walk) { v.walk.timeScale = Math.max(p.v, 0.05) / WALK_CLIP_SPEED; v.walk.setEffectiveWeight(v.idle ? moving : 1); }
       if (v.idle) v.idle.setEffectiveWeight(1 - moving);
-      if (near) v.mixer.update(dt);
+      if (near) { v.mixer.update(dt); syncAccessory(v); }
     });
   }
 }

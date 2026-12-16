@@ -3,30 +3,31 @@ const plans = [
   ['after-hours-ledger', 'The After-Hours Ledger', 'Mara Chen', 'Neon Strip', 2500, { notoriety: 4, influence: 2 },
     'Mara has sold the same private ledger to three buyers. Lift it before the club closes, then let the city argue over who was robbed.',
     ['Photograph the guest list', 'Plant the camera loop', 'Crack the private ledger'],
-    [[-10,29],[-84,-10],[-84,-28]],[-66,-28]],
+    [[-22.6,10],[-84,-10],[-84,-28]],[-10,35]],
   ['harbor-ghost', 'Harbor Ghost', 'Patch', 'The Harbor', 3000, { notoriety: 5, trust: 2 },
     'A ghost container is carrying seized community drives. Patch needs the original hardware returned before the harbor manifest is wiped.',
     ['Copy the manifest', 'Open the ghost container', 'Secure the community drives'],
-    [[66.5,-39.4],[84,-48],[75,-72]],[0,28]],
+    [[66,-37],[84,-48],[77,-72]],[75.4,-62.5]],
   ['dead-drop-frequency', 'Dead Drop Frequency', 'Dex Holloway', 'Downtown Core', 3500, { notoriety: 4, influence: 3 },
     'Dex found a pirate transmitter broadcasting names and debts. Take its core before the next scheduled transmission.',
     ['Tune the relay', 'Clone the access codes', 'Pull the transmitter core'],
-    [[12,22],[13.5,-40.2],[-84,-28]],[0,22]],
+    [[0,22],[14,-38],[-84,-28]],[18,21.6]],
   ['heights-ransom', 'The Heights Ransom', 'Victor Sato', 'The Heights', 4200, { prestige: 3, notoriety: 5, influence: 2 },
     'Victor calls it an audit. Someone in The Heights has been buying debts and people. Take the archive before the next payment clears.',
     ['Clone the executive key', 'Blind the mansion grid', 'Copy the blackmail archive'],
-    [[0,22],[-56,-74],[-84,-74]],[-56,-28]],
+    [[0,22],[-56,-74],[-84,-74]],[-4,21.6]],
   ['eastside-dawn', 'Eastside Dawn', 'Luna Reyes', 'Eastside', 1600, { community: 6, trust: 3 },
     'Luna’s community fund was stolen and laundered through a market ledger. Steal it back quietly, then restore the neighborhood record.',
     ['Collect the paint and plans', 'Recover the community fund', 'Replace the market ledger'],
-    [[-34,62],[66,-28],[64.8,-20.2]],[-34,62]],
+    [[-34,62],[10,35],[65,-22]],[-35,62]],
 ];
+const rooms = { 'after-hours-ledger': ['After_Dark_Nightclub'], 'dead-drop-frequency': ['BEK_Studios'], 'eastside-dawn': [null,'Neon_Bank'] };
 export const HEISTS = plans.map(([id,title,fixer,district,reward,rep,brief,actions,points,drop], hi) => ({
-  id,title,fixer,district,reward,rep,brief, getaway: hi % 2 === 0 ? [76,66] : [76,-16],
+  id,title,fixer,district,reward,rep,brief, getaway: hi % 2 === 0 ? [84,66] : [84,-16],
   stages: [
     { kind:'prepare', title:'Meet the fixer', action:'Review the plan with '+fixer, text:brief, x:drop[0], z:drop[1], radius:6 },
-    ...actions.map((action,i)=>({ kind:i===1?'entry':'objective', title:action, action, text:i===1?'Reach the access point and hold E to enter. Leaving the area interrupts the action.':'Hold E at the objective. Prepare, act, then move to the next marker.', x:points[i][0],z:points[i][1],radius:5,duration:1.5+i*.35 })),
-    { kind:'getaway', title:'Lose the pursuit', action:'Drive to the getaway marker', text:'Take a vehicle to the marked safe route. Heat must fall below 45 before handover.', x:hi%2===0?76:76,z:hi%2===0?66:-16,radius:8 },
+    ...actions.map((action,i)=>({ room:rooms[id]?.[i], kind:i===1?'entry':'objective', title:action, action, text:rooms[id]?.[i]?'Enter the marked venue and use the Task button or R.':'Press E or tap Use / Car once, then stay in the ring.', x:points[i][0],z:points[i][1],radius:5,duration:1.5+i*.35 })),
+    { kind:'getaway', title:'Lose the pursuit', action:'Drive to the getaway marker', text:'Take a vehicle to the marked safe route. Heat must fall below 45 before handover.', x:84,z:hi%2===0?66:-16,radius:8 },
     { kind:'handover', title:'Complete the handover', action:'Return to '+fixer, text:'Bring the objective back to the fixer. The contract pays only on handover.',x:drop[0],z:drop[1],radius:6 },
   ],
 }));
@@ -44,13 +45,13 @@ export function createHeistSystem({ onChange = () => {} } = {}) {
     activeId=id;busy=null;changed();return true;
   }
   function reset(id=activeId) {
-    if(!id||!progress[id])return false;
+    if(!id||id!==activeId||!progress[id])return false;
     progress[id]={status:'available',stage:0,attempt:progress[id].attempt,rewarded:progress[id].rewarded,failures:progress[id].failures};
     if(activeId===id)activeId=null;busy=null;heat=Math.max(0,heat-15);changed();return true;
   }
   function canInteract(x,z,context={}) {
     const s=stage();if(!s||busy||progress[activeId]?.status!=='active')return false;
-    if(Math.hypot(x-s.x,z-s.z)>(s.radius||5))return false;
+    if(!Number.isFinite(x)||!Number.isFinite(z)||Math.hypot(x-s.x,z-s.z)>(s.radius||5))return false;
     if(s.kind==='getaway'&&!context.inVehicle)return false;
     if(s.kind==='handover'&&heat>=45)return false;
     return true;
@@ -58,7 +59,7 @@ export function createHeistSystem({ onChange = () => {} } = {}) {
   function begin(x,z,context={}) {
     if(!canInteract(x,z,context))return null;
     const h=active(),s=stage();
-    if(s.kind==='prepare'||s.kind==='handover'){return completeStage(s);}
+    if(s.kind==='prepare'||s.kind==='handover'||s.kind==='getaway'){return completeStage(s);}
     busy={id:h.id,index:progress[h.id].stage,remaining:s.duration||1,total:s.duration||1};heat=Math.min(100,heat+5);changed();
     return {heist:h,stage:s,index:busy.index};
   }
@@ -66,9 +67,9 @@ export function createHeistSystem({ onChange = () => {} } = {}) {
     const h=active(),p=progress[h.id],index=p.stage;busy=null;
     if(index+1>=h.stages.length){
       p.status='complete';p.stage=h.stages.length;activeId=null;
-      if(p.rewarded===0)p.rewarded=h.reward;
+      const reward=p.rewarded?0:h.reward;p.rewarded=h.reward;
       heat=Math.max(0,heat-12);changed();
-      return {type:'heist-complete',heist:h,stage:s,reward:p.rewarded};
+      return {type:'heist-complete',heist:h,stage:s,reward};
     }
     p.stage=index+1;changed();return {type:'stage-complete',heist:h,stage:s,next:h.stages[p.stage]};
   }
@@ -89,8 +90,18 @@ export function createHeistSystem({ onChange = () => {} } = {}) {
   function serialize(){return {activeId,heat,progress:Object.fromEntries(Object.entries(progress).map(([id,p])=>[id,{...p}]))}}
   function restore(data){
     if(!data||typeof data!=='object')return false;
-    for(const h of HEISTS){const p=data.progress?.[h.id];if(!p)continue;progress[h.id]={status:['available','active','complete'].includes(p.status)?p.status:'available',stage:Math.max(0,Math.min(h.stages.length,Number(p.stage)||0)),attempt:Number(p.attempt)||0,rewarded:Number(p.rewarded)||0,failures:Number(p.failures)||0};if(progress[h.id].status==='complete')progress[h.id].stage=h.stages.length;}
-    activeId=HEISTS.some(h=>h.id===data.activeId&&progress[h.id].status==='active')?data.activeId:null;busy=null;heat=Math.max(0,Math.min(100,Number(data.heat)||0));changed();return true;
+    activeId=null;
+    for(const h of HEISTS){
+      const p=data.progress?.[h.id];if(!p)continue;
+      const paid=p.status==='complete'||Number(p.rewarded)>0;
+      const running=!paid&&p.status==='active'&&(!data.activeId||data.activeId===h.id)&&!activeId;
+      const index=Math.max(0,Math.floor(Number(p.stage)||0));
+      progress[h.id]={status:paid?'complete':running?'active':'available',
+        stage:paid?h.stages.length:Math.min(h.stages.length-Number(running),index),
+        attempt:Number(p.attempt)||0,rewarded:paid?h.reward:0,failures:Number(p.failures)||0};
+      if(running)activeId=h.id;
+    }
+    busy=null;heat=Math.max(0,Math.min(100,Number(data.heat)||0));changed();return true;
   }
   return {HEISTS,get,active,stage,accept,abandon:reset,fail,canInteract,begin,tick,addHeat,serialize,restore,isBusy:()=>!!busy,
     get activeId(){return activeId},get busy(){return busy},get heat(){return heat},get revision(){return revision}};

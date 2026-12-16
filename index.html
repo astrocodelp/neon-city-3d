@@ -17,12 +17,19 @@
 <div id="start">
   <h1>NEON CITY</h1>
   <p class="tag">Seven districts. Five people. Your city. Your decisions. Your story.</p>
+  <section class="case-file" id="prologue" aria-labelledby="case-title">
+    <h2 id="case-title">The fourth signature</h2>
+    <p>Someone bought your debt. Five people know where the money went.</p>
+    <p id="lead"></p>
+    <button type="button" id="story-start" disabled>Open story heists</button>
+    <button type="button" id="watch">Watch prologue · 8s</button>
+  </section>
   <div class="controls">
     <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · D toward the first car</p>
     <p><kbd>E</kbd> enter / exit · W/S drive · A/D steer · Space brake</p>
     <p><kbd>Q</kbd> equip · <kbd>F</kbd> fire · <kbd>R</kbd> reload</p>
     <p><kbd>Shift</kbd> sprint &nbsp; <kbd>Space</kbd> jump</p>
-    <p><kbd>Mouse</kbd> look &nbsp; <kbd>E</kbd> talk / work objective &nbsp; <kbd>Esc</kbd> pause</p>
+    <p><kbd>Mouse</kbd> look &nbsp; <kbd>E</kbd> use / car / objective &nbsp; <kbd>Esc</kbd> pause</p>
     <p><kbd>H</kbd> heists &nbsp; <kbd>1</kbd>–<kbd>4</kbd> actions &nbsp; <kbd>M</kbd> save &nbsp; <kbd>F1</kbd> help</p>
     <p><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> camera without mouse &nbsp; <kbd>Enter</kbd> start / resume</p>
   </div>
@@ -72,19 +79,20 @@
     <button id="nano-enable" class="nano-btn" type="button" hidden>Enable on-device AI</button>
   </div>
 </aside>
-<section id="heist-hud" aria-label="Active heist objective" aria-live="polite" hidden>
+<section id="heist-hud" aria-label="Active heist objective" hidden>
   <span class="heist-kicker">ACTIVE CONTRACT</span>
   <h2 id="heist-hud-title"></h2>
-  <p id="heist-stage"></p>
+  <p id="heist-stage" aria-live="polite"></p>
   <p id="heist-distance"></p>
   <div id="heist-progress" role="progressbar" aria-label="Heist objective progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden><div></div></div>
 </section>
 <div id="actions" hidden>
+  <button type="button" class="action-btn" id="heist-open" aria-haspopup="dialog" aria-controls="heist-journal" aria-keyshortcuts="H"><kbd>H</kbd> Heists</button>
   <button type="button" class="action-btn" data-act="work" aria-keyshortcuts="1"><kbd>1</kbd> Work</button>
   <button type="button" class="action-btn" data-act="hustle" aria-keyshortcuts="2"><kbd>2</kbd> Hustle</button>
   <button type="button" class="action-btn" data-act="scavenge" aria-keyshortcuts="3"><kbd>3</kbd> Scavenge</button>
   <button type="button" class="action-btn" data-act="rest" aria-keyshortcuts="4"><kbd>4</kbd> Rest</button>
-  <button type="button" class="action-btn" id="heist-open" aria-haspopup="dialog" aria-controls="heist-journal" aria-keyshortcuts="H"><kbd>H</kbd> Heists</button>
+
   <button type="button" class="action-btn" id="save-game" aria-keyshortcuts="M"><kbd>M</kbd> Save</button>
 </div>
 <div id="narrative" role="status" aria-live="polite" hidden></div>
@@ -108,10 +116,10 @@
 <div id="walking" role="group" aria-label="Walking controls">
   <div class="street-buttons"><button id="interact">Use / Car</button> <button id="toggleWeapon">Equip</button> <button id="fireWeapon">Fire</button> <button id="reload">Reload</button></div>
   <button data-walk="KeyD" aria-label="Step right">→</button>
-  <button data-walk="ArrowLeft" aria-label="Turn left">↶</button>
-  <button data-walk="KeyW" aria-label="Walk forward">↑</button>
-  <button data-walk="KeyS" aria-label="Walk back">↓</button>
-  <button data-walk="ArrowRight" aria-label="Turn right">↷</button>
+  <button data-walk="ArrowLeft" aria-label="Turn or steer left">↶</button>
+  <button data-walk="KeyW" aria-label="Walk forward or accelerate">↑</button>
+  <button data-walk="KeyS" aria-label="Walk back or reverse">↓</button>
+  <button data-walk="ArrowRight" aria-label="Turn or steer right">↷</button>
   <button data-walk="Space" aria-label="Brake">■</button>
 </div>
 <aside id="keyboard-help" hidden>
