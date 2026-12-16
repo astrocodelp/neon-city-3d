@@ -1,6 +1,6 @@
 import { readVenueState, checkIn, nearestSpeaker } from './venue-state.js';
 import {dress,pose} from './street-effects.js';
-import { moveActor } from './street-life.js';
+import { moveActor, onStreet } from './street-life.js';
 import { createGear } from './arcade-gear.js';
 let gear;
 import { Interiors } from './interiors.js';
@@ -591,6 +591,8 @@ function updateCombat(dt) {
     pose(view,dt,scene);
     if(view.incapacitated) continue;
     const attacking=moveActor(view,view.def || view.route,player,combat.heat,dt,collide,traffic.sim?.cars);
+    const pos=(view.holder || view.obj).position;
+    pos.y=onStreet(pos) ? 0 : GROUND;
     if (view.ring) view.ring.visible=!view.intent;
     if (attacking && policeCooldown<=0 && !session.blocked) {
       const cost=view.police ? 8 : 5;

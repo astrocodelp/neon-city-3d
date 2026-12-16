@@ -7,12 +7,24 @@ function prop(parent,geometry,color,position,size,opacity=1){
   const m=new T.Mesh(geometry,new T.MeshBasicMaterial({color,transparent:opacity<1,opacity,depthWrite:opacity===1}));
   m.position.set(...position); m.scale.set(...size); parent.add(m);return m;
 }
+// Keep the accessory upright in character space, following the animated palm.
+export function syncAccessory(v){
+  if (!v.accessory) return;
+  const {mesh,palm}=v.accessory;
+  if (!palm) { mesh.visible=false; return; }
+  palm.getWorldPosition(mesh.position);
+  v.holder.worldToLocal(mesh.position);
+  mesh.position.x=Math.max(.39,mesh.position.x+.14);
+  mesh.position.y-=.035;
+}
 export function dress(v,i){
   v.activity=['guard','smoke','phone','stroll','look','stroll'][i%6];
   v.phase=i*2.71;
   const root=v.holder;
   if(v.activity==='guard'){
-    const side=model('pulse'); side.name='Patrol prop';side.position.set(.31,.91,.06);side.rotation.x=-1.15;root.add(side);
+    const side=model('pulse'); side.name='Patrol prop';side.rotation.x=-1.15;root.add(side);
+    v.accessory={mesh:side,palm:root.getObjectByName('PalmL')};
+    syncAccessory(v);
   }else if(v.activity==='smoke'){
     prop(root,box,0xf4e8cf,[.04,1.56,.19],[.022,.023,.16]);
     prop(root,bead,0xff6734,[.04,1.56,.28],[.019,.019,.02]);
