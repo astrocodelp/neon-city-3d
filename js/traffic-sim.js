@@ -136,7 +136,7 @@ export class TrafficSim {
   }
   route(car) { return car.piece.kind === 'edge' ? [car.piece, car.turn, car.next] : [car.piece, car.next]; }
   // distance from car to the rear-relevant centre of the nearest thing ahead on its route
-  leaderGap(car, player) {
+  leaderGap(car, player, vehicles = []) {
     const route = this.route(car); let best = Infinity, bestV = 0;
     for (const o of this.cars) {
       if (o === car) continue;
@@ -146,6 +146,23 @@ export class TrafficSim {
         // a car still turning into my exit lane counts as already at that lane's start
         if (p.kind === 'edge' && p !== car.piece && o.piece.kind === 'turn' && o.next.id === p.id && o.piece.id !== route[route.indexOf(p) - 1]?.id) {
           const g = acc - (o.piece.len - o.s); if (g > -CAR_LEN && g < best) { best = Math.max(g, 0.01); bestV = o.v; } break;
+        }
+        acc += p.len;
+      }
+    }
+    // Player cars no longer have a route. Keep following traffic behind them
+    // even after the player steps out and walks away.
+    for (const vehicle of vehicles) {
+      if (Math.hypot(car.x-vehicle.x, car.z-vehicle.z) > 32) continue;
+      let acc = -car.s;
+      ahead: for (const p of route) {
+        for (let s = p === car.piece ? car.s : 0; s <= p.len; s++) {
+          const gap = acc+s;
+          if (gap > 30 || gap >= best) break ahead;
+          const q = p.at(s);
+          if (Math.hypot(q.x-vehicle.x, q.z-vehicle.z) < CAR_WID) {
+            best = gap; bestV = 0; break ahead;
+          }
         }
         acc += p.len;
       }
@@ -177,7 +194,7 @@ export class TrafficSim {
     const ss = S0 + Math.max(0, v * T_HEAD + v * dv / (2 * Math.sqrt(A_MAX * B_COMF)));
     return A_MAX * (1 - Math.pow(v / v0, 4) - Math.pow(ss / Math.max(gap, 0.1), 2));
   }
-  update(dt, player = null) {
+  update(dt, player = null, vehicles = []) {
     this.t += dt;
     const acc = this.cars.map(car => {
       let v0 = car.vPref;
@@ -185,7 +202,7 @@ export class TrafficSim {
       else v0 = Math.min(v0, car.piece.vmax);
       v0 = Math.max(v0, 0.5);
       let a = A_MAX * (1 - Math.pow(car.v / v0, 4));
-      const L = this.leaderGap(car, player); if (L.gap < 80) a = Math.min(a, this.idm(car.v, v0, L.gap, car.v - L.v));
+      const L = this.leaderGap(car, player, vehicles); if (L.gap < 80) a = Math.min(a, this.idm(car.v, v0, L.gap, car.v - L.v));
       const sl = this.stopLineGap(car); if (sl < 80) a = Math.min(a, this.idm(car.v, v0, sl + S0 - STOP_GAP, car.v));
       return Math.max(-B_MAX, Math.min(A_MAX, a));
     });
