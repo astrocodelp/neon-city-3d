@@ -8,13 +8,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 let chromium;
-try { ({ chromium } = require('playwright')); }
-catch { ({ chromium } = require('/vercel/sandbox/qa-live/node_modules/playwright')); }
+({ chromium } = require('playwright'));
 
 const base = process.env.BASE_URL || 'http://127.0.0.1:8099';
-const executablePath = process.env.CHROMIUM_PATH ||
-  (fs.existsSync('/vercel/.cache/ms-playwright/chromium-1247/chrome-linux64/chrome')
-    ? '/vercel/.cache/ms-playwright/chromium-1247/chrome-linux64/chrome' : undefined);
+const executablePath = process.env.CHROMIUM_PATH || process.env.CHROME_PATH || undefined;
 const output = path.join(__dirname, 'browser-check');
 fs.mkdirSync(output, { recursive: true });
 const checks = [];

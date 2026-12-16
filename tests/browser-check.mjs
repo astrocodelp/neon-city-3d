@@ -11,7 +11,7 @@ import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { extname, join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
-const require = createRequire('/tmp/pw/package.json');
+const require = createRequire(import.meta.url);
 
 const only = process.argv[3];
 const { chromium } = require('playwright');
@@ -28,9 +28,9 @@ const server = createServer(async (q, r) => {
 // A malformed request URL must not kill the whole visual check.
 process.on('uncaughtException', error => { report.errors.push(`server: ${error.message}`); });
 const url = `http://127.0.0.1:${server.address().port}/?debug`;
-const exe = process.env.NC_BROWSER_EXE || (require('node:fs').existsSync('/tmp/chromium') ? '/tmp/chromium' : '/vercel/.cache/ms-playwright/chromium-1247/chrome-linux64/chrome');
-const libs = process.env.NC_BROWSER_LIBS || '/usr/lib/x86_64-linux-gnu';
-const launch = () => chromium.launch({ executablePath: exe, env: { ...process.env, LD_LIBRARY_PATH: libs, HOME: '/tmp/pw-home' }, args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-dev-shm-usage', '--disable-gpu-sandbox'] });
+const exe = process.env.NC_BROWSER_EXE || process.env.CHROME_PATH || undefined;
+const libs = process.env.NC_BROWSER_LIBS;
+const launch = () => chromium.launch({ executablePath: exe, env: { ...process.env, ...(libs ? { LD_LIBRARY_PATH: libs } : {}) }, args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-dev-shm-usage', '--disable-gpu-sandbox'] });
 let report = { errors: [], views: {} };
 try { const prev = JSON.parse(require('node:fs').readFileSync(`${out}/report.json`, 'utf8')); report = prev && prev.views ? prev : report; } catch {}
 try {
