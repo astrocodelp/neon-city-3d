@@ -10,6 +10,8 @@
 //   weapon:fire         result      combat.fire() result ({ ok, hit, incapacitated })
 //   weapon:reload
 //   vehicle:collision
+//   job:start           job         a street job began (js/jobs-ui.js)
+//   job:end             result      a street job finished, failed or was abandoned
 export function createGameEvents() {
   const listeners = new Map();
   return {

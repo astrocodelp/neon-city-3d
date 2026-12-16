@@ -135,6 +135,23 @@ Two things the map shows that are worth knowing:
 - `game.js` imports almost every module. That is why it is the main merge point between work
   lanes, and why the split into smaller modules is planned.
 
+## Street jobs and the economy
+
+`js/jobs.js` generates repeatable street jobs from a seed (courier, car theft, hold the ring,
+getaway, tail) and runs them in a pure state machine. Targets are drawn only from points the
+game already validates: sidewalk loops (`ped-paths.js`), door approach points (`interiors.js`),
+contract stage points (`heists.js`), the road lattice (`traffic-sim.js` `LINES`) and the parked-car
+spawns (`car-spawns.js`). Score is time plus damage minus stars evaded; medal thresholds, reward
+tiers and best times (`localStorage` key `neon-city-jobs-v1`) follow from it. Pitch text comes from
+the pool in `jobs-content.js`; `refineJobText()` may replace title and pitch with Gemini Nano text
+and falls back to the pool. `js/garage.js` holds the car upgrades (top speed, grip, armor, three
+tiers each) and the $25,000 debt. Both modules are node-tested (`tests/jobs.test.mjs`,
+`tests/garage.test.mjs`). `js/jobs-ui.js` connects them to the page: the debt HUD, the job HUD,
+the "Street jobs" board and results screen inside the contracts panel (H), and the garage and bank
+menus inside `#venue`. `game.js` only creates it (`setupJobs()`), ticks it (`jobTick()`) and saves
+`jobs.serialize()` in the existing save. The wanted-star count is injected as `getStars` (0 until
+`wanted-system.js` is wired in).
+
 ## Boot sequence
 
 `boot()` in `js/game.js` runs once:

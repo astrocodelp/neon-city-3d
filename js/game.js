@@ -34,6 +34,10 @@ import { createPerf, benchSeconds, BENCH_SEED } from './perf-hud.js';
 import { createColliderGrid } from './collider-grid.js';
 import { createGameEvents } from './game-events.js';
 import { attachAiMedia } from './ai-media.js';
+// jobs-economy: street jobs, garage upgrades and the debt goal (js/jobs.js, js/garage.js, js/jobs-ui.js)
+import { createJobsGame } from './jobs-ui.js';
+import { JobMarker } from './job-marker.js';
+import { DISTRICTS } from './districts.js';
 const BENCH = benchSeconds(location.search) != null;
 const NOGL = /[?&]nogl\b/.test(location.search);
 const DEBUG = /[?&]debug\b/.test(location.search);
@@ -53,15 +57,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const GROUND = 0.4; // sidewalk height in the city model
 
 // Where the story happens in the real city (metres).
-const DISTRICTS = [
-  { name: 'Old Town', x: -50, z: 60, r: 50, danger: 1, theme: 'Residential, community', color: 0x4a4a6a },
-  { name: 'Neon Strip', x: -10, z: 38, r: 26, danger: 2, theme: 'Entertainment, nightlife', color: 0xff2d7b },
-  { name: 'The Harbor', x: 66, z: -72, r: 46, danger: 2, theme: 'Industrial, docks', color: 0x3a5a7a },
-  { name: 'Downtown Core', x: 0, z: 0, r: 34, danger: 1, theme: 'Corporate, finance', color: 0x00d4ff },
-  { name: 'The Heights', x: -56, z: -74, r: 40, danger: 1, theme: 'Elite, mansions', color: 0xb829dd },
-  { name: 'Eastside', x: 56, z: 10, r: 44, danger: 3, theme: 'Working-class, markets', color: 0xffe156 },
-  { name: 'The Void', x: -84, z: -84, r: 40, danger: 4, theme: 'Abandoned, black market', color: 0x2a0a2a },
-];
+// DISTRICTS moved to js/districts.js (shared with the job generator).
 // The story characters and where they stand (in front of their shop).
 const NPCS = [
   { name: 'Mara Chen', model: 'NC7_BusinessOwner_19_001.glb', district: 'Neon Strip', x: -10, z: 35, color: 0xff2d7b, personality: 'ambitious nightclub owner, power broker, strategic and ruthless' },
@@ -102,6 +98,7 @@ const DIALOGUE = {
 const state = { money: 500, health: 100, day: 1, minutes: 8 * 60, rep: { trust: 0, prestige: 0, notoriety: 0, influence: 0, community: 0 } };
 let scene, camera, renderer, controls, world, traffic, peds, heistMarkers, heistUI, director, session, playerVehicles;
 let combat, vehicleSystem, policeCooldown = 0, pedestrianAccumulator = 0;
+let jobs, jobMarker; // jobs-economy
 const nano = new GeminiNano({ onStatus: updateNanoStatus });
 const heists = createHeistSystem({ onChange: onHeistChange });
 let saveTimer = 0, noticeT = 0;
@@ -301,7 +298,7 @@ function drawMinimap() {
   }
   // active heist objective
   const hs = guide?.target;
-  if (hs && heists.active()) {
+  if (hs && (heists.active() || jobs?.active)) { // jobs-economy: jobs draw their route too
     drawRoute(g, T, gps?.ahead(player) || []);
     const [hx, hy] = T(hs.x, hs.z);
     if (hx > 0 && hx < W && hy > 0 && hy < H) {
@@ -370,6 +367,7 @@ function updateHUD() {
   setText('time', 'Day ' + state.day + ' - ' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0'));
   const here = districtAt(camera.position.x, camera.position.z);
   setText('location', here ? here.name : 'Neon City');
+  jobs?.updateHud(); // jobs-economy: debt goal and job HUD
 }
 function advanceTime(min) {
   state.minutes += min;
@@ -386,6 +384,7 @@ function saveGame(showNotice = false) {
       savedAt: new Date().toISOString(),
       state: { money: state.money, health: state.health, day: state.day, minutes: state.minutes, rep: { ...state.rep } },
       heists: heists.serialize(),
+      jobs: jobs?.serialize(), // jobs-economy: upgrades and debt
       vehicle: vehicleSystem?.driving ? { id: vehicleSystem.driving.vehicle.id, stolen: vehicleSystem.driving.stolen } : null,
       weaponEquipped: !!combat?.equipped,
       playerHealth: state.health,
@@ -411,6 +410,7 @@ function loadGame() {
     for (const k of Object.keys(state.rep)) if (Number.isFinite(s.rep && s.rep[k])) state.rep[k] = clamp(s.rep[k], 0, 99);
     Object.assign(venueState, readVenueState(data.venueState, state.day));
     heists.restore(data.heists);
+    jobs?.restore(data.jobs); // jobs-economy
     if (director && Array.isArray(data.memory)) director.memory = data.memory.filter(m => m && typeof m.text === 'string').slice(0, 8);
     return true;
   } catch (e) {
@@ -439,6 +439,7 @@ function onNanoClick() {
   run.then(ok => { if (ok && director) director.pushNews('Gemini Nano came online', { force: true }); });
 }
 function onHeistChange() {
+  if (jobs?.active && heists.active()) jobs.abandon(); // jobs-economy: a contract replaces a running street job
   if (!$('heist-hud')) return;
   const h = heists.active(), s = heists.stage();
   if (!started || !$('start').hidden) $('lead').textContent = brief(heists);
@@ -544,6 +545,61 @@ function syncPlayerInput(dt) {
   }
 }
 
+// ---- jobs-economy: street jobs, garage upgrades and the debt goal ----
+function setupJobs() {
+  let storage = null;
+  try { storage = localStorage; } catch (e) { /* storage is optional */ }
+  jobs = createJobsGame({
+    state, storage,
+    // Hook point for js/wanted-system.js: pass `() => wanted.stars` when it merges. 0 works now,
+    // and getaway jobs also wait for the heat meter (combat.heat) to cool below 45.
+    getStars: () => 0,
+    getPlayer: () => player,
+    getContext: () => {
+      const v = vehicleSystem?.driving?.vehicle;
+      return { inVehicle: !!v, vehicleModel: v?.model || null, health: state.health, heat: combat?.heat || 0 };
+    },
+    getTraffic: () => traffic?.sim?.cars || [],
+    canStart: () => heists.active() ? 'Finish or abandon your active contract first.'
+      : venues?.current || venues?.loading ? 'Step outside to start a job.' : null,
+    hooks: {
+      notify: text => story.showNarrative(text),
+      cash: () => sfx.money(), fail: () => sfx.hurt(),
+      save: () => saveGame(), refreshHud: () => { updateHUD(); },
+      rerender: () => { if (heistUI?.isOpen()) heistUI.render(); },
+      venueStatus: text => { if (venues?.status) venues.status.textContent = text; },
+      applyUpgrades: () => { for (const v of playerVehicles?.list || []) jobs.applyUpgrades(v); },
+      onStart: job => {
+        if (job.startHeat && combat) combat.setHeat(Math.max(combat.heat, job.startHeat)); // getaway: start hot
+        gameEvents.emit('job:start', job);
+        director?.remember('job', 'Started street job: ' + job.title);
+      },
+      onEnd: result => { gameEvents.emit('job:end', result); if (result.status === 'complete') director?.remember('job', `Finished ${result.title}${result.medal ? ' with a ' + result.medal + ' medal' : ''}.`); },
+      summary: () => [`Contracts completed: ${heists.HEISTS.filter(h => heists.get(h.id).status === 'complete').length} of ${heists.HEISTS.length}`],
+      get nano() { return nano; },
+    },
+  });
+}
+function jobTick(dt) {
+  if (!jobs) return;
+  jobs.tick(dt);
+  // GPS route for the active job; a running contract owns `guide`.
+  if (jobs.active && !heists.active()) {
+    guide = jobs.guide();
+    if (guide) { if (gps?.update(player, guide, !!vehicleSystem?.driving, performance.now() / 1000) === 'reroute') sfx.reroute(); }
+    else gps?.clear();
+  }
+  jobMarker?.update(performance.now() / 1000, jobs.markerTarget());
+  // A finished job (or the debt ending) opens its screen as soon as the game allows it.
+  if (jobs.wantsPanel() && !heistUI?.isOpen() && started && !session?.blocked) openHeists();
+}
+function jobCollision(impact = 0) {
+  const v = vehicleSystem?.driving?.vehicle;
+  const hit = jobs ? jobs.absorb(Math.max(0, impact - 3)) : 0; // armor soaks part of every crash
+  if (v && hit > 0) v.health = Math.max(0, (v.health ?? 100) - hit);
+  jobs?.addDamage(hit);
+  if (impact > 12 && jobs) state.health = Math.max(1, state.health - jobs.absorb((impact - 12) * 0.5));
+}
 // ---- driving and non-graphic combat ----
 function setupGameplaySystems() {
   vehicleSystem = createVehicleSystem({
@@ -555,7 +611,7 @@ function setupGameplaySystems() {
       if (director) director.remember('crime', 'Stole an occupied vehicle.');
       story.updateRep();
     },
-    onCollision: () => { story.showNarrative('Collision. Slow down and leave room to exit.'); gameEvents.emit('vehicle:collision'); },
+    onCollision: ({ impact } = {}) => { story.showNarrative('Collision. Slow down and leave room to exit.'); gameEvents.emit('vehicle:collision'); jobCollision(impact); },
   });
   gear = createGear(scene,camera);
   combat = createCombatSystem({
@@ -597,6 +653,7 @@ function enterVehicle(vehicle) {
   }
   const result = vehicleSystem.enter(vehicle, { x: camera.position.x, z: camera.position.z });
   if (!result.ok) { story.showNarrative(result.reason); return; }
+  jobs?.applyUpgrades(vehicle); // jobs-economy: garage upgrades follow the player into any car
   resetMotion();
   camera.position.set(vehicle.x-7*Math.sin(vehicle.heading),4.2,vehicle.z-7*Math.cos(vehicle.heading));
   camera.lookAt(vehicle.x,1.1,vehicle.z);
@@ -746,6 +803,7 @@ function frame(now) {
   if (venues.loading) return;
   syncPlayerInput(dt);
   updatePlayer(dt);
+  jobs?.syncVenue(venues.current?.door.file ?? null); // jobs-economy: garage and bank menus
   // ?bench drives the camera along a fixed route (js/perf-hud.js); streaming follows it.
   if (perf.driveBench(camera, now, world.pending.size === 0)) { player.x = camera.position.x; player.z = camera.position.z; }
   if (venues.current) {
@@ -764,7 +822,7 @@ function frame(now) {
     return;
   }
   if (heistMarkers) heistMarkers.update(performance.now() / 1000, guide?.target);
-  if (chevrons) chevrons.update(heists.active() && !guide?.inside && gps ? gps.ahead(player) : [], performance.now() / 1000);
+  if (chevrons) chevrons.update((heists.active() || jobs?.active) && !guide?.inside && gps ? gps.ahead(player) : [], performance.now() / 1000);
   if (started) {
     player.x = vehicleSystem?.driving ? vehicleSystem.driving.vehicle.x : camera.position.x;
     player.z = vehicleSystem?.driving ? vehicleSystem.driving.vehicle.z : camera.position.z;
@@ -772,6 +830,7 @@ function frame(now) {
     updateCombat(dt);
     handleHeistResult(heists.tick(dt, { x: player.x, z: player.z, inVehicle: !!vehicleSystem?.driving, playerHealth: state.health, incapacitated: state.health <= 0 }));
     onHeistChange();
+    jobTick(dt); // jobs-economy
   }
   traffic.update(dt, vehicleSystem.driving ? null : camera.position, playerVehicles.list);
   pedestrianAccumulator += dt;
@@ -847,9 +906,11 @@ async function boot() {
     setupScene();
     controls = new PointerLockControls(camera, renderer.domElement);
     heistMarkers = new HeistMarkers(scene, heists, GROUND);
+    jobMarker = new JobMarker(scene, GROUND); // jobs-economy
+    setupJobs();
     chevrons = new RouteChevrons(scene);
     heistUI = createHeistUI({
-      root: $('heist-journal'), system: heists,
+      root: $('heist-journal'), system: heists, extra: jobs.panel, // jobs-economy
       onAccept: h => {
         story.showNarrative('Contract accepted: ' + h.title + '. Follow the gold marker.');
         gameEvents.emit('heist:accept', h);
@@ -915,7 +976,8 @@ async function boot() {
             updateHUD();
             return saveGame() ? message : message+' · Not saved';
           }
-          case 'Neon_Bank': return 'Balance: '+CUR+state.money;
+          case 'Neon_Bank': return 'Balance: '+CUR+state.money+' · Debt: '+CUR+jobs.economy.debt.toLocaleString('en-US'); // jobs-economy
+          case 'Neon_Motors_Garage': return 'Upgrades and debt payments are in the menu above. Keys 1-6.'; // jobs-economy
           case 'Police_Station': return 'Heat: '+Math.round(combat.heat);
           case 'Astrocode_HQ': return world.tileCount+' city tiles loaded';
           case 'After_Dark_Nightclub':
@@ -989,6 +1051,7 @@ async function boot() {
     }
   }
   if (/[?&]debug\b/.test(location.search)) {
+    window.__nc.jobs = jobs; // jobs-economy
     Object.assign(window.__nc, { venues, heists, director, nano, heistUI, saveGame, loadGame, story, openHeists, closeHeists, session, controls, interact, keys, doAction, vehicleSystem, combat, playerVehicles, player, camera, renderer, world, peds, traffic });
   }
   frame();

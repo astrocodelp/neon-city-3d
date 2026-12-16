@@ -1,0 +1,53 @@
+/* Street jobs, results screen, debt goal and garage menu. Loaded by js/jobs-ui.js. */
+.hud-stat.debt { color: var(--yellow); font-size: 13px; }
+.hud-stat.debt.paid { color: var(--green); }
+.hud-stat.debt::before { content: "DEBT "; font-size: 11px; color: var(--muted); }
+.hud-stat.debt.paid::before { content: ""; }
+
+#job-hud {
+  position: fixed; left: 14px; bottom: 82px; z-index: 100; width: min(340px, calc(100vw - 28px));
+  padding: 12px 14px; background: var(--card); border: 1px solid var(--blue); border-radius: 8px;
+}
+#job-hud .job-kicker { color: var(--blue); font-size: 10px; font-weight: 800; letter-spacing: 0.14em; }
+#job-hud h2 { font-size: 16px; margin: 4px 0; }
+#job-hud .job-objective { font-size: 13px; line-height: 1.4; }
+#job-hud .job-meta { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 12px; margin-top: 4px; }
+#job-hud .job-meta .medal-gold { color: var(--yellow); }
+#job-hud .job-meta .medal-silver { color: #d8dde8; }
+#job-hud .job-meta .medal-bronze { color: #d89a62; }
+#job-hud .job-bar { height: 7px; margin-top: 8px; background: rgba(255,255,255,0.14); border-radius: 4px; overflow: hidden; }
+#job-hud .job-bar > div { height: 100%; width: 0; background: linear-gradient(90deg, var(--blue), var(--green)); }
+
+.job-section { max-width: 880px; margin: 14px auto; padding: 14px; background: #10182d; border: 1px solid #52627c; border-radius: 10px; }
+.job-section > h3 { font-size: 18px; letter-spacing: 0.08em; }
+.job-section .job-sub { color: var(--muted); font-size: 13px; margin: 4px 0 10px; }
+.job-card { margin: 10px 0; padding: 12px; background: rgba(18,18,38,0.92); border: 1px solid var(--line); border-radius: 8px; }
+.job-card-top { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+.job-card h4 { font-size: 16px; }
+.job-card .job-pay { color: var(--green); font-weight: 700; }
+.job-card p { margin: 6px 0; font-size: 14px; line-height: 1.4; }
+.job-card .job-facts { color: var(--muted); font-size: 12px; }
+.job-results { border-color: var(--yellow); text-align: center; }
+.job-results .job-medal { font-size: 28px; font-weight: 900; letter-spacing: 0.14em; margin: 6px 0; }
+.job-results .job-medal.gold { color: var(--yellow); }
+.job-results .job-medal.silver { color: #d8dde8; }
+.job-results .job-medal.bronze { color: #d89a62; }
+.job-results .job-medal.none, .job-results .job-medal.failed { color: var(--muted); }
+.job-results dl { display: grid; grid-template-columns: auto auto; justify-content: center; gap: 4px 18px; margin: 10px 0; text-align: left; }
+.job-results dt { color: var(--muted); }
+.job-results dd { font-weight: 700; }
+.job-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 10px; }
+.job-actions button, .job-card button, .garage-menu button {
+  min-height: 44px; padding: 8px 14px; background: #102741; color: white; border: 1px solid #75eaff; border-radius: 8px; font-weight: 700;
+}
+.job-actions button:focus-visible, .job-card button:focus-visible, .garage-menu button:focus-visible { outline: 3px solid #ffe678; outline-offset: 2px; }
+.job-congrats { border-color: var(--green); text-align: center; }
+.job-congrats h3 { color: var(--green); font-size: 26px; }
+.job-congrats p { margin: 10px 0; line-height: 1.5; }
+
+.garage-menu { display: grid; gap: 6px; margin: 6px; text-align: left; }
+.garage-menu[hidden] { display: none; }
+.garage-menu .garage-debt { color: var(--yellow); font-weight: 700; text-align: center; }
+.garage-menu button { text-align: left; }
+@media (max-width: 640px) { #job-hud { bottom: 120px; } }
+.garage-menu { max-height: 58vh; overflow-y: auto; }
