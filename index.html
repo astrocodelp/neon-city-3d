@@ -17,6 +17,13 @@
 <div id="start">
   <h1>NEON CITY</h1>
   <p class="tag">Seven districts. Five people. Your city. Your decisions. Your story.</p>
+  <section class="case-file" id="prologue" aria-labelledby="case-title">
+    <h2 id="case-title">The fourth signature</h2>
+    <p>Someone bought your debt. Five people know where the money went.</p>
+    <p id="lead"></p>
+    <button type="button" id="story-start" disabled>Open story heists</button>
+    <button type="button" id="watch">Watch prologue · 8s</button>
+  </section>
   <div class="controls">
     <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · D toward the first car</p>
     <p><kbd>E</kbd> enter / exit · W/S drive · A/D steer · Space brake</p>
@@ -80,11 +87,12 @@
   <div id="heist-progress" role="progressbar" aria-label="Heist objective progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden><div></div></div>
 </section>
 <div id="actions" hidden>
+  <button type="button" class="action-btn" id="heist-open" aria-haspopup="dialog" aria-controls="heist-journal" aria-keyshortcuts="H"><kbd>H</kbd> Heists</button>
   <button type="button" class="action-btn" data-act="work" aria-keyshortcuts="1"><kbd>1</kbd> Work</button>
   <button type="button" class="action-btn" data-act="hustle" aria-keyshortcuts="2"><kbd>2</kbd> Hustle</button>
   <button type="button" class="action-btn" data-act="scavenge" aria-keyshortcuts="3"><kbd>3</kbd> Scavenge</button>
   <button type="button" class="action-btn" data-act="rest" aria-keyshortcuts="4"><kbd>4</kbd> Rest</button>
-  <button type="button" class="action-btn" id="heist-open" aria-haspopup="dialog" aria-controls="heist-journal" aria-keyshortcuts="H"><kbd>H</kbd> Heists</button>
+
   <button type="button" class="action-btn" id="save-game" aria-keyshortcuts="M"><kbd>M</kbd> Save</button>
 </div>
 <div id="narrative" role="status" aria-live="polite" hidden></div>

@@ -1,3 +1,4 @@
+import { brief, film, bearing } from './case-file.js';
 import { readVenueState, checkIn, nearestSpeaker } from './venue-state.js';
 import {dress,pose} from './street-effects.js';
 import { moveActor } from './street-life.js';
@@ -386,6 +387,7 @@ function onNanoClick() {
 function onHeistChange() {
   if (!$('heist-hud')) return;
   const h = heists.active(), s = heists.stage();
+  if (!started || !$('start').hidden) $('lead').textContent = brief(heists);
   const box = $('heist-hud');
   box.hidden = !(h && s);
   box.classList.toggle('active-phone', !!(h && s));
@@ -393,7 +395,7 @@ function onHeistChange() {
   $('heist-hud-title').textContent = h.title;
   $('heist-stage').textContent = (heists.get(h.id).stage + 1) + '/' + h.stages.length + ' · ' + s.title;
   const distance = objectiveDistance(heists, player.x, player.z);
-  $('heist-distance').textContent = distance + ' m to objective · ' + h.fixer + ' · $' + h.reward.toLocaleString('en-US') + ' payout';
+  $('heist-distance').textContent = distance + ' m · ' + (distance <= s.radius ? 'Here' : bearing(camera,s)) + ' · ' + h.fixer + ' · $' + h.reward.toLocaleString('en-US') + ' payout';
   if (heists.isBusy()) {
     const b = heists.busy;
     const pct = Math.round((1 - b.remaining / b.total) * 100);
@@ -421,14 +423,14 @@ function handleHeistResult(result) {
   if (result.type === 'heist-complete') {
     state.money += result.reward;
     awardRep(result.heist.rep);
-    story.showNarrative('HEIST COMPLETE: ' + result.heist.title + ' +' + CUR + result.reward.toLocaleString('en-US'));
+    story.showNarrative('HEIST COMPLETE: ' + result.heist.title + ' +' + CUR + result.reward.toLocaleString('en-US') + ' · ' + brief(heists));
     sfx.money();
     if (director) {
       director.remember('heist', 'Completed ' + result.heist.title + '.');
       director.pushNews('Completed heist: ' + result.heist.title);
     }
   } else if (result.type === 'stage-complete') {
-    story.showNarrative('Objective complete: ' + result.next.title);
+    story.showNarrative(result.heist.fixer + ': ' + result.next.title + ' · ' + result.next.text);
     if (director) director.remember('objective', result.stage.title + ' · ' + result.heist.title);
   } else if (result.type === 'failed') {
     story.showNarrative('Heist failed: ' + (result.reason || 'Contract interrupted') + '. Retry from the journal when ready.');
@@ -453,10 +455,10 @@ function carAccess() {
   return vehicleAt(camera.position, playerVehicles.list, traffic.sim?.cars || []);
 }
 function interact() {
-  if (venues?.near && !vehicleSystem?.driving) return venues.interact();
   if (!started || session?.blocked || session?.panel || heists.isBusy()) return;
   if (heists.canInteract(player.x, player.z, { inVehicle: !!vehicleSystem?.driving })) { const result = heists.begin(player.x, player.z, { inVehicle: !!vehicleSystem?.driving }); if (result?.type) handleHeistResult(result); }
   else if (vehicleSystem?.driving) exitVehicle();
+  else if (venues?.near) return venues.interact();
   else {
     const {target, reason} = carAccess();
     if (target) enterVehicle(target);
@@ -730,7 +732,7 @@ function frame() {
     prompt.hidden = true;
   }
   venues.refresh(player, vehicleSystem.driving ? null : nearby?.def.name);
-  if (venues.near && !vehicleSystem.driving) prompt.hidden = true;
+  if (venues.near && !vehicleSystem.driving && !heists.canInteract(player.x, player.z)) prompt.hidden = true;
   tileT += dt;
   if (tileT > 0.5) { tileT = 0; world.update(player.x, player.z); }
   if (started && !dialogueOpen) { timeAcc += dt; if (timeAcc > 1) { timeAcc = 0; advanceTime(1); } }
@@ -849,7 +851,18 @@ async function boot() {
   $('loading').hidden = true;
   const btn = $('startBtn');
   btn.disabled = false; btn.textContent = 'ENTER NEON CITY';
-  btn.addEventListener('click', () => {
+  const prologue = film($('prologue'), 0, 'Silent aerial over Neon City descending to the club district.');
+  prologue.hidden = true;
+  $('watch').onclick = () => {
+    prologue.hidden = false;
+    prologue.play().catch(() => {});
+    prologue.scrollIntoView({block:'nearest'});
+  };
+  $('story-start').disabled = false;
+  $('story-start').onclick = () => enter(true);
+  btn.addEventListener('click', () => enter(false));
+  function enter(journal) {
+    prologue.pause();
     try { sfx.unlock(); } catch (e) { /* sound is optional */ }
     const first = !started;
     started = true;
@@ -858,11 +871,12 @@ async function boot() {
     for (const id of ['hud', 'reputation', 'story-panel', 'actions', 'minimap', 'crosshair']) $(id).hidden = false;
     onHeistChange();
     session.resume();
+    if (journal) session.openHeists();
     if (first) {
-      story.showNarrative('You have ' + CUR + state.money.toLocaleString('en-US') + ', a basic car and a small apartment. Your city. Your decisions. Your story.');
+      if (!journal) story.showNarrative(brief(heists) + ' · H / Heists');
       director.pushNews('The player arrived in Neon City with $500 and a small apartment.', { force: true });
     }
-  });
+  }
   if (/[?&]debug\b/.test(location.search)) {
     Object.assign(window.__nc, { venues, heists, director, nano, heistUI, saveGame, loadGame, story, openHeists, closeHeists, session, controls, interact, keys, doAction, vehicleSystem, combat, playerVehicles, player, camera, renderer, world, peds, traffic });
   }

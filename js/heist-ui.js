@@ -1,3 +1,4 @@
+import { brief as message, nextLead, film } from './case-file.js';
 import { HEISTS } from './heists.js';
 import { cycleFocus, focusFirst } from './input.js';
 
@@ -56,6 +57,19 @@ export function createHeistUI({ root, system, onAccept, onOpen, onClose }) {
     root.replaceChildren();
     dialog = header();
     const active = system.active();
+    const lead = nextLead(system);
+    const intro = document.createElement('section');
+    intro.className = 'case-file';
+    const note = document.createElement('p');
+    note.textContent = message(system);
+    intro.appendChild(note);
+    const play = button('Watch street footage · 8s','choice',()=>{
+      const clip = intro.querySelector('video') || film(intro,2,'Silent street view followed by an aerial of the city.');
+      clip.play().catch(()=>{});
+      clip.scrollIntoView({block:'nearest'});
+    });
+    intro.appendChild(play);
+    dialog.appendChild(intro);
     for (const [index, h] of HEISTS.entries()) {
       const p = system.get(h.id);
       const card = document.createElement('article');
@@ -92,7 +106,7 @@ export function createHeistUI({ root, system, onAccept, onOpen, onClose }) {
         const done = document.createElement('span'); done.className = 'heist-done'; done.textContent = 'Contract complete'; row.appendChild(done);
       }
       card.appendChild(row);
-      dialog.appendChild(card);
+      if (lead === h) intro.after(card); else dialog.appendChild(card);
     }
     dialog.scrollTop = scroll;
     if (focused !== undefined) dialog.querySelector(`[data-choice-index="${focused}"]:not([disabled])`)?.focus({ preventScroll: true });
@@ -117,6 +131,7 @@ export function createHeistUI({ root, system, onAccept, onOpen, onClose }) {
   function hide(notify = true) {
     if (!open) return;
     open = false;
+    root.querySelector('video')?.pause();
     root.hidden = true;
     if (notify) onClose();
   }
