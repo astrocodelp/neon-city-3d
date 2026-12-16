@@ -3,7 +3,7 @@
 .vercel/
 browser-check.log
 browser-check/
-node_modules/
+node_modules
 # Secrets never belong in the repo: keys live in Vercel env vars or the local shell.
 .env
 .env.*
