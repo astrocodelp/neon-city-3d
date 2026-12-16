@@ -131,6 +131,53 @@ Medium cuts draw calls by 35% at the spawn. Programs rise by five because front-
 double-sided variants of a material compile separately (a one-time cost). The texture count is
 lower mostly because culled people have not been drawn yet, so their textures are not uploaded.
 
-The remaining draw calls are mostly the city tiles themselves (about 1,100 meshes across the
-manifest, 275 textures). Getting under 300 needs the asset pipeline in plan P0-3 (merge by
-material, meshopt, shared textures), which is a separate lane.
+The remaining draw calls were mostly the city tiles themselves. The asset pipeline below addresses that.
+
+## Asset pipeline (lane asset-pipeline)
+
+`node tools/optimize-assets.mjs` rewrites `assets/city`, `assets/models/characters|vehicles|interiors|environment`
+in place (idempotent: optimized files carry `asset.extras.ncOptimized` and are skipped; pass
+`--from-git <rev>` to rebuild from the originals in history, `--dry` to preview, `--no-bake` to
+skip the vertex-colour merge). Per tile: remove baked signal meshes the game hides anyway, dedup,
+merge equivalent materials, bake flat base colours into `COLOR_0` so one shared material can be
+joined, flatten + join by material (BLEND meshes are left alone), weld, meshopt (16-bit
+positions, about 1 mm), textures to WebP with content-hash names (`assets/city/tex/<hash>.webp`, 91 references
+collapse to 16 files). Materials whose triangles lie within 7.5 mm of another material's surface are
+never merged: those coplanar decals depend on three's draw order. Characters keep only the Idle and Walk
+clips (the game plays nothing else), constant animation tracks are baked into the nodes and
+all skinned parts are merged into body + hair cards.
+
+The game reads meshopt through the MeshoptDecoder registered in `js/GLTFLoader.js`.
+This needs `'wasm-unsafe-eval'` in the CSP `script-src` (`vercel.json`); it allows WebAssembly
+only, not `eval`.
+
+`World.ready()` resolves when the spawn ring of tiles is loaded; the loading screen awaits it with a
+byte counter, so Start is only enabled when no tile is missing.
+
+### Measured before and after
+
+Measured in headless Chromium with software WebGL (SwiftShader), Medium, 1280x720, cache disabled
+(`node tools/measure-draws.mjs`). Draw calls, triangles and transferred bytes are
+GPU-independent; fps was not measured. CI check: `tests/draw-calls.cjs` (`npm run test:e2e -- draw-calls`)
+asserts `renderer.info.render.calls < 350` at the spawn.
+
+| | Before (base `7ec3c8b`) | After |
+| --- | --- | --- |
+| Draw calls at spawn, Medium | 720 | 321 in the measured run; 307 to 369 across 9 runs, because live pedestrians and cars vary. Tile-only: 407 before, 179 after (deterministic) |
+| Meshes in scene | 1,802 | 879 |
+| Triangles at spawn | 255,992 | 285,944 (joined meshes cull coarser) |
+| Bytes fetched before Start enabled | 28.6 MB (tiles still streaming in) | 8.4 MB (spawn ring complete) |
+| Bytes after all 9 spawn tiles loaded | 35.7 to 37.4 MB | 8.8 MB |
+| `assets/city` | 42.2 MB | 7.5 MB (+ 16 shared textures, 1.2 MB) |
+| `assets/models` | 16 MB | 2.6 MB (characters 11.1 to 1.2 MB, vehicles 1.27 to 0.32, interiors 2.1 to 0.46) |
+
+Visual check (fixed cameras at the spawn, a west street and an aerial, tile geometry only,
+deviceScaleFactor 1): 0.3 to 0.6% of pixels differ by more than 2/255 and about 0.1 to 0.3% by more than 24/255,
+all at sub-pixel edges.
+
+Colliders: `tools/gen_colliders.py` and `city_geom.py` read float32 accessors, so regenerating
+colliders needs the original tiles: `git archive 7ec3c8b assets/city | tar -x -C /tmp/orig` and pass
+`/tmp/orig/assets/city` as the city directory. `colliders.json` and `footprints-truth.json` are unchanged.
+
+Not done: mesh simplification (nothing was visually safe to drop), sharing one rig across the
+23 characters (about 50 KB each), the remaining non-tile draw calls (peds, cars, props) that keep Medium above 300.

@@ -66,6 +66,7 @@ import {
 	InstancedBufferAttribute
 } from './three.module.js';
 import { toTrianglesDrawMode } from '../utils/BufferGeometryUtils.js';
+import { MeshoptDecoder } from './meshopt_decoder.module.js'; // asset-pipeline: tools/optimize-assets.mjs writes EXT_meshopt_compression
 
 class GLTFLoader extends Loader {
 
@@ -75,7 +76,7 @@ class GLTFLoader extends Loader {
 
 		this.dracoLoader = null;
 		this.ktx2Loader = null;
-		this.meshoptDecoder = null;
+		this.meshoptDecoder = MeshoptDecoder; // asset-pipeline: every loader in the game reads meshopt-compressed GLBs
 
 		this.pluginCallbacks = [];
 

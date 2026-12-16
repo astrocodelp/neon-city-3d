@@ -888,6 +888,8 @@ async function boot() {
     mapLayer = footprintLayer(colliders, $('minimap').width / 240);
     setP(25, 'Building the streets...');
     world.update(player.x, player.z);
+    // asset-pipeline: hold the loading screen until the spawn ring of tiles is in, with byte progress
+    await world.ready((got, all) => setP(25 + 20 * (all ? got / all : 0), 'Building the streets... ' + (got / 1048576).toFixed(1) + ' MB'));
     setP(45, 'Meeting the locals...');
     await loadNpcs();
     setP(70, 'Starting the traffic...');

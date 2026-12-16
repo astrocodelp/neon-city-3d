@@ -37,6 +37,25 @@ export class World {
     this.warm = new Map();
     this.want = new Set();
     this.failed = new Map();
+    this.bytes = new Map(); // asset-pipeline: key -> {loaded,total} for tiles still downloading
+    this.loadedBytes = 0;
+  }
+  // asset-pipeline: resolves once every tile in the current spawn ring has loaded (or failed once),
+  // so the loading screen never reveals missing tiles. onProgress(loadedBytes, totalBytes).
+  ready(onProgress, timeoutMs = 45000) {
+    const t0 = performance.now();
+    return new Promise(resolve => {
+      const tick = () => {
+        let loaded = this.loadedBytes, total = this.loadedBytes;
+        for (const b of this.bytes.values()) { loaded += b.loaded; total += Math.max(b.total, b.loaded); }
+        const waiting = [...this.want].filter(k => !this.tiles.has(k) && !(this.failed.get(k) > performance.now()));
+        onProgress?.(loaded, total, waiting.length);
+        if (!waiting.length || performance.now() - t0 > timeoutMs) return resolve();
+        setTimeout(tick, 100);
+      };
+      this.pump();
+      tick();
+    });
   }
   update(x, z) {
     const tx = Math.floor(x / manifest.tile), tz = Math.floor(z / manifest.tile);
@@ -77,7 +96,8 @@ export class World {
   async load(key) {
     let owner;
     try {
-      const {scene: group} = await loader.loadAsync('assets/city/tile_' + key + '.glb');
+      const {scene: group} = await new Promise((res, rej) => loader.load('assets/city/tile_' + key + '.glb', res,
+        e => this.bytes.set(key, {loaded: e.loaded, total: e.total || 0}), rej)); // asset-pipeline: byte progress
       owner = registerWorldTile(this.registry,key,group);
       owner.releaseOwned();
       if (!this.want.has(key)) return owner.release();
@@ -106,6 +126,8 @@ export class World {
       this.failed.set(key,performance.now()+5000);
       console.warn('Tile failed',key,err);
     } finally {
+      const b = this.bytes.get(key); if (b) this.loadedBytes += b.loaded;
+      this.bytes.delete(key);
       this.pending.delete(key);
       requestAnimationFrame(() => this.pump());
     }
