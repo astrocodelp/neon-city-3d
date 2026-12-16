@@ -2,11 +2,18 @@
 // routes come from js/heist-route.js.
 //
 // The route is recomputed when the goal changes, when the player strays more than
-// REROUTE_OFF metres from it, and otherwise every REROUTE_EVERY seconds (not on every metre
-// moved). If the router finds nothing, the last route to the same goal is kept and `lost`
+// REROUTE_OFF metres from it on foot (REROUTE_OFF_DRIVE in a car: driving routes follow the road
+// centre line while the car keeps to a lane LANE = 3 m off it), and otherwise every
+// REROUTE_EVERY seconds (not on every metre moved). Off-route recomputes are also limited to one
+// per REROUTE_EVERY, and only one per REROUTE_CHIME_EVERY is reported as 'reroute' (the chime);
+// the others count as a 'refresh'. If the router finds nothing, the last route to the same goal is kept and `lost`
 // is set so the HUD can say "Return to the street" instead of pointing through buildings.
+import { ROAD_HALF } from './traffic-sim.js';
+
 export const REROUTE_OFF = 3;
+export const REROUTE_OFF_DRIVE = ROAD_HALF + 1;
 export const REROUTE_EVERY = 0.5;
+export const REROUTE_CHIME_EVERY = 4;
 const TURN_AHEAD = 3;
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -34,13 +41,13 @@ export function ahead(path, p) {
 export const polylineLength = pts => pts.reduce((s, q, i) => (i ? s + dist(pts[i - 1], q) : 0), 0);
 
 export function createGps({ walk, drive }) {
-  let path = [], goalKey = null, last = -Infinity, lost = false, revision = 0, target = null;
+  let path = [], goalKey = null, last = -Infinity, lastChime = -Infinity, lost = false, revision = 0, target = null;
   return {
     get path() { return path; },
     get lost() { return lost; },
     /** Changes whenever a new route is laid (for the chevrons and minimap). */
     get key() { return goalKey ? `${goalKey}#${revision}` : null; },
-    clear() { path = []; goalKey = null; lost = false; target = null; },
+    clear() { path = []; goalKey = null; lost = false; target = null; lastChime = -Infinity; },
     /**
      * Update for this frame (`now` in seconds). Returns 'new' for a new goal, 'reroute' when the player left the
      * line, 'refresh' for the periodic refresh and '' when nothing was recomputed.
@@ -51,9 +58,13 @@ export function createGps({ walk, drive }) {
       const goal = target.approach || target;
       const key = `${driving ? 'car' : 'foot'}:${goal.x}:${goal.z}`;
       const off = path.length > 1 ? project(path, player).dist : Infinity;
-      const why = key !== goalKey ? 'new' : off > REROUTE_OFF ? 'reroute' : now - last >= REROUTE_EVERY ? 'refresh' : '';
-      // While lost, keep retrying at the refresh rate rather than every frame.
-      if (!why || (why === 'reroute' && lost && now - last < REROUTE_EVERY)) return '';
+      const due = now - last >= REROUTE_EVERY;
+      let why = key !== goalKey ? 'new' : off > (driving ? REROUTE_OFF_DRIVE : REROUTE_OFF) ? 'reroute' : due ? 'refresh' : '';
+      // Off the line: recompute at once only when the last recompute was a while ago or this is the
+      // first stray, so a car hugging the edge of the tolerance (or lost) is not rerouted every frame.
+      if (why === 'reroute' && (lost || now - lastChime < REROUTE_CHIME_EVERY) && !due) return '';
+      if (!why) return '';
+      if (why === 'reroute') { if (now - lastChime < REROUTE_CHIME_EVERY) why = 'refresh'; else lastChime = now; }
       last = now;
       const route = (driving ? drive : walk)({ x: player.x, z: player.z }, { x: goal.x, z: goal.z }, key);
       goalKey = key;

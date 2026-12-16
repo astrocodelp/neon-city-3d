@@ -113,7 +113,7 @@ node tools/gen-ai-assets.mjs manifest        # rebuild manifest and cast from di
 | `js/voice-lines.js` | Maps on-screen dialogue and narrative text, heist stages, voicemails, crimes and heat to clip ids | yes |
 | `js/audio.js` | Web Audio mixer with master, music, sfx, ambience, voice and radio buses. Volumes persist. Clips load and decode lazily. A voice queue handles priorities and ducks the music. A police-radio FX chain (400–3000 Hz band-pass plus saturation) | queue, volumes, manifest helpers |
 | `js/radio.js` | NEON 88.7: music alternates with DJ, news, ad and traffic breaks. Game events unlock reactive segments, such as news of the heist you just pulled. The station keeps time while you are on foot | scheduler |
-| `js/ai-media.js` | Browser glue: start-screen key art and looping cinematic, voiced intro with Skip, briefing card with voicemail, subtitles, mixer, dispatch, barks, engine, siren | headless Chromium check |
+| `js/ai-media.js` | Browser glue: start-screen key art and looping cinematic, voiced intro with Skip, briefing card with voicemail, subtitles, mixer, dispatch, barks, engine, siren | headless Chromium check: `tests/ai-media-browser.cjs` (`npm run test:e2e -- ai-media-browser`) plays the intro, opens and skips a briefing and runs the radio, with and without `manifest.json`, and fails if the main thread stops answering |
 | `js/game-events.js` | Tiny event bus. A listener that throws cannot break gameplay | yes |
 
 **Hook API.** `game.js` creates `gameEvents` and calls `attachAiMedia({ events, sfx, getState })`

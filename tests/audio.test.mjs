@@ -4,7 +4,7 @@ import { readFileSync, existsSync, statSync } from 'node:fs';
 import { buildVoiceScript, splitAttribution, SPEAKERS } from '../js/voice-script.js';
 import { createVoiceIndex, missingClips, heatBand } from '../js/voice-lines.js';
 import { createVoiceQueue, readVolumes, writeVolumes, DEFAULT_VOLUMES, STORE_KEY, assetEntry, assetsOfType, createAudio } from '../js/audio.js';
-import { createRadioSchedule } from '../js/radio.js';
+import { createRadioSchedule, createRadio, RADIO_MAX_FAILS } from '../js/radio.js';
 import { createGameEvents } from '../js/game-events.js';
 import { createConversationSystem } from '../js/conversation-system.js';
 import { HEISTS } from '../js/heists.js';
@@ -232,6 +232,59 @@ test('radio: repeatable heat chatter and works with no music', () => {
   const ids = Array.from({ length: 4 }, () => r.next().id);
   assert.ok(ids.some(id => id === 'radio.dj-6' || id === 'radio.traffic-2'));
   assert.ok(ids.every(id => id.startsWith('radio.')));
+});
+
+// A minimal Web Audio stand-in: enough graph for createAudio(); every decode fails.
+class StubAudioContext {
+  constructor() { this.state = 'running'; this.currentTime = 0; this.destination = {}; }
+  node() { const param = () => ({ value: 1, setTargetAtTime() {}, cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime() {} }); return { gain: param(), frequency: param(), connect: n => n, disconnect() {} }; }
+  createGain() { return this.node(); }
+  createBiquadFilter() { return this.node(); }
+  createWaveShaper() { return this.node(); }
+  resume() { return Promise.resolve(); }
+  decodeAudioData(_d, _ok, fail) { fail(new Error('stub')); }
+}
+
+for (const [label, fetchImpl] of [
+  ['manifest 404', async () => ({ ok: false, status: 404, json: async () => ({}) })],
+  ['network error', async () => { throw new Error('offline'); }],
+  ['clips 404', async url => (String(url).endsWith('manifest.json') ? { ok: true, json: async () => manifest } : { ok: false, status: 404 })],
+]) {
+  test(`radio with unplayable audio (${label}) never starves the event loop and switches itself off`, async () => {
+    const audio = createAudio({ Ctx: StubAudioContext, fetchImpl, storage: null });
+    assert.equal(audio.unlock(), true);
+    await audio.loadManifest();
+    const radio = createRadio({ audio, schedule: createRadioSchedule({ tracks: ['music.radio-1', 'music.radio-2'] }), retryMs: 20 });
+    let ticks = 0;
+    const iv = setInterval(() => ticks++, 10);
+    radio.start();
+    await new Promise(r => setTimeout(r, 900));
+    clearInterval(iv);
+    assert.ok(ticks >= 20, `timers kept firing (${ticks} ticks)`);
+    assert.equal(radio.on, false, `gave up after ${RADIO_MAX_FAILS} failures in a row`);
+    radio.start();
+    assert.equal(radio.on, true, 'getting back in the car tries again');
+    radio.stop();
+  });
+}
+
+test('radio skips ids the manifest lacks without playing them and keeps going when clips play', async () => {
+  const played = [];
+  const audio = {
+    has: id => id !== 'radio.dj-1',
+    entry: () => ({ dur: 1 }),
+    play(id) { played.push(id); return { done: new Promise(r => setTimeout(() => r(true), 1)), stop() {} }; },
+  };
+  const items = [{ type: 'segment', id: 'radio.dj-1', segment: {} }, { type: 'track', id: 'music.radio-1' }];
+  let i = 0;
+  const schedule = { next: () => items[i++ % 2], notify: () => true };
+  const radio = createRadio({ audio, schedule, onSubtitle: () => {} });
+  radio.start();
+  await new Promise(r => setTimeout(r, 650));
+  assert.equal(radio.on, true, 'one missing id per cycle is not a reason to stop');
+  assert.ok(!played.includes('radio.dj-1'));
+  assert.ok(played.filter(id => id === 'music.radio-1').length >= 3);
+  radio.stop();
 });
 
 test('game events isolate failing listeners', () => {

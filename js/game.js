@@ -32,6 +32,8 @@ import { createCombatSystem } from './combat-system.js';
 import { createGraphics } from './graphics.js';
 import { createPerf, benchSeconds, BENCH_SEED } from './perf-hud.js';
 import { createColliderGrid } from './collider-grid.js';
+import { createGameEvents } from './game-events.js';
+import { attachAiMedia } from './ai-media.js';
 const BENCH = benchSeconds(location.search) != null;
 const NOGL = /[?&]nogl\b/.test(location.search);
 const DEBUG = /[?&]debug\b/.test(location.search);
@@ -264,7 +266,8 @@ function updateRoute() {
   const driving = !!vehicleSystem?.driving;
   guide = guidance(heists, player, driving, playerVehicles.list.filter(c=>!restriction(c)),
     venues.current, doors, matchMedia('(pointer: coarse)').matches);
-  // Reroutes on a new goal, >3 m off the line, or every 0.5 s; clears itself inside venues.
+  // Reroutes on a new goal, off the line (3 m on foot, 7 m in a car), or every 0.5 s; the chime
+  // plays at most once every few seconds (js/gps.js). Clears itself inside venues.
   if (gps?.update(player, guide, driving, performance.now() / 1000) === 'reroute') sfx.reroute();
 }
 function drawMinimap() {
@@ -341,8 +344,6 @@ const sfx = (() => {
 // ---- AI media hook-in (lane E1): ElevenLabs voices, radio, dispatch, fal.ai cinematics ----
 // js/ai-media.js observes the dialogue/narrative DOM and polls this state; game.js only emits
 // the events listed in js/game-events.js. See docs/AI_PIPELINE.md.
-import { createGameEvents } from './game-events.js';
-import { attachAiMedia } from './ai-media.js';
 const gameEvents = createGameEvents();
 attachAiMedia({ events: gameEvents, sfx, getState: () => ({
   started, paused: !!session?.blocked, driving: !!vehicleSystem?.driving,

@@ -99,10 +99,49 @@ test('dynamic resolution recovers on fast frames and holds steady in the dead ba
   for (let now = 0; now < 20000; now += 40) d.update(40, now);
   assert.equal(d.scale, 0.6);
   let changes = 0;
-  for (let now = 20000; now < 40000; now += 15) if (d.update(15, now) != null) changes++;
-  assert.equal(changes, 0, '15 ms is inside the 12-18 ms dead band: no hunting');
+  for (let now = 20000; now < 40000; now += 17.5) if (d.update(17.5, now) != null) changes++;
+  assert.equal(changes, 0, '17.5 ms is above the up threshold (17) and below high (18): no hunting');
   for (let now = 40000; now < 60000; now += 8) d.update(8, now);
   assert.equal(d.scale, 1);
+});
+
+test('dynamic resolution scales back up on a vsync-capped 60 Hz display', () => {
+  const frame = 1000 / 60;
+  // The finding: one clamped stall after 10 s of perfect 60 fps must not cost resolution for good.
+  const d = createDynamicResolution();
+  let now = 0;
+  for (let i = 0; i < 600; i++, now += frame) d.update(frame, now);
+  d.update(100, now); now += 100;
+  for (let i = 0; i < 7200; i++, now += frame) d.update(frame, now);
+  assert.equal(d.scale, 1, 'a single hitch does not move the scale');
+  // Ten 60 ms hitches 2 s apart do not ratchet it down either.
+  for (let h = 0; h < 10; h++) {
+    d.update(60, now); now += 60;
+    for (let i = 0; i < 120; i++, now += frame) d.update(frame, now);
+  }
+  assert.equal(d.scale, 1);
+  // Real sustained load drops it; back at 60 fps it climbs all the way up again.
+  for (let i = 0; i < 300; i++, now += 40) d.update(40, now);
+  assert.equal(d.scale, 0.6);
+  for (let i = 0; i < 60 * 20; i++, now += frame) d.update(frame, now);
+  assert.equal(d.scale, 1, 'steady 16.7 ms frames recover full resolution');
+  assert.ok(Math.abs(d.refreshMs - frame) < 0.01);
+});
+
+test('dynamic resolution backs off when a step up immediately misses vsync', () => {
+  const d = createDynamicResolution();
+  let now = 0, ups = 0;
+  for (let i = 0; i < 300; i++, now += 40) d.update(40, now);
+  for (let i = 0; i < 240; i++, now += 1000 / 60) d.update(1000 / 60, now);
+  // From here: full resolution misses vsync (33 ms), anything less makes 60 fps.
+  for (let t = 0; t < 30000; t += 1) {
+    const ms = d.scale >= 0.99 ? 1000 / 30 : 1000 / 60;
+    const prev = d.scale;
+    d.update(ms, now); now += ms;
+    if (d.scale > prev) ups++;
+    if (now > 1e6) break;
+  }
+  assert.ok(ups <= 7, `stepped up ${ups} times instead of hunting`);
 });
 
 test('dynamic resolution waits a second between changes and ignores stalls', () => {

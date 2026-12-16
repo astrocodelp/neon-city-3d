@@ -57,6 +57,29 @@ flowchart TB
     gear["arcade-gear.js"]
   end
 
+  subgraph media["AI media (ElevenLabs / fal.ai assets, see AI_PIPELINE.md)"]
+    gev["game-events.js<br/>event bus, isolates listeners"]
+    aim["ai-media.js<br/>browser glue: subtitles, briefing,<br/>intro, mixer, dispatch, engine"]
+    audio["audio.js<br/>Web Audio buses, voice queue"]
+    radio["radio.js<br/>NEON 88.7 schedule + player"]
+    vlines["voice-lines.js<br/>line index, barks, dispatch"]
+    vscript["voice-script.js<br/>every spoken line"]
+    aicontent["ai-content.js<br/>dispatch, radio, barks text"]
+  end
+
+  subgraph nav["GPS"]
+    gps["gps.js<br/>route state, minimap layer"]
+    chev["route-chevrons.js<br/>ground arrows"]
+  end
+
+  subgraph perf["Graphics and performance"]
+    graphics["graphics.js<br/>quality presets, dynamic resolution"]
+    settings["settings.js<br/>presets, saved settings"]
+    perfhud["perf-hud.js<br/>HUD, ?bench"]
+    perfstats["perf-stats.js<br/>percentiles, GPU timer"]
+    cgrid["collider-grid.js<br/>collision buckets"]
+  end
+
   subgraph vendor["Vendored (MIT, not edited)"]
     three["js/three.module.js<br/>three.js r160"]
     gltf["js/GLTFLoader.js"]
@@ -65,7 +88,8 @@ flowchart TB
 
   subgraph data["Baked data"]
     manifest["assets/city/city-manifest.json<br/>+ 37 tile GLBs"]
-    colliders["assets/city/colliders.json"]
+    colliders["assets/city/colliders.json<br/>tools/gen_colliders.py"]
+    aiassets["assets/ai/manifest.json<br/>+ 232 clips, images, videos"]
     peds["js/ped-paths.js<br/>tools/gen_ped_paths.py"]
   end
 
@@ -74,6 +98,9 @@ flowchart TB
   game --> heists & route & combat & vsys & vacc & venue & slife & budget & mfix
   game --> world & agents & pveh & interiors & hview & sfx & gear
   game --> three & gltf
+  game --> gev & aim
+  game --> gps & chev
+  game --> graphics & perfhud & cgrid
   game -. fetch .-> colliders
 
   gs --> input
@@ -99,6 +126,12 @@ Two things the map shows that are worth knowing:
 
 - Every module, `PointerLockControls.js` included, imports the single `js/three.module.js`. (An
   older copy under `vendor/` used to be loaded as well; the render-performance lane removed it.)
+- `game.js` talks to the AI media layer through one call, `attachAiMedia({ events, sfx,
+  getState })`, plus `emit()` calls on the `game-events.js` bus. `ai-media.js` observes
+  everything else (dialogue DOM, a 4 Hz state poll), so a missing `assets/ai/` or a throwing
+  listener cannot break gameplay. Every module in the media, GPS and graphics/performance groups
+  except `ai-media.js`, `graphics.js`, `perf-hud.js` and `route-chevrons.js` is pure logic and is
+  covered by the `node --test` suites.
 - `game.js` imports almost every module. That is why it is the main merge point between work
   lanes, and why the split into smaller modules is planned.
 
@@ -106,13 +139,18 @@ Two things the map shows that are worth knowing:
 
 `boot()` in `js/game.js` runs once:
 
-1. `setupScene()` creates the renderer, camera, sky and fog, and the `World`, `Traffic` and
+0. At module load, before `boot()`, `game.js` creates the `gameEvents` bus and calls
+   `attachAiMedia()`. It fetches `assets/ai/manifest.json`, decorates the start screen (key art,
+   intro cinematic, audio mixer) and waits for the first user gesture to unlock Web Audio.
+1. `setupScene()` creates the renderer through `createGraphics()` (quality preset, pixel ratio,
+   dynamic resolution) and the perf HUD (`createPerf`), then the camera, sky and fog, and the `World`, `Traffic` and
    `Pedestrians` objects. `PointerLockControls` is then attached to the camera.
 2. It creates the heist markers, the heist journal (`createHeistUI`), the input session
    (`createGameSession`) and the `StoryDirector`. `nano.init()` checks whether Chrome's
    Gemini Nano is available and never blocks the boot.
-3. It loads the city manifest, builds colliders from `assets/city/colliders.json` and creates
-   the walking and driving routers (`heist-route.js`).
+3. It loads the city manifest, builds colliders from `assets/city/colliders.json`, buckets them
+   in a `createColliderGrid()` for collision queries, and creates the walking and driving
+   routers (`heist-route.js`), the GPS (`createGps`) and the ground chevrons (`RouteChevrons`).
 4. It streams the first city tiles (`World.update`), loads the story characters, starts
    traffic and pedestrians, and places the player vehicles.
 5. It wires the gameplay systems (vehicles, combat, gear) and the interiors.
@@ -187,15 +225,17 @@ The rules for this chain:
 - No API key and no network call: Gemini Nano runs on the player's device. Without it, the game
   plays the same with scripted content.
 
-The AI layer lane is adding a cloud fallback and ElevenLabs voice assets. Their design and
-evidence are recorded in [AI_PIPELINE.md](AI_PIPELINE.md).
+The ElevenLabs voices, sound and music and the fal.ai art and cinematics that sit on top of this
+chain (the AI media group in the layer map) are described, with their
+generation evidence, in [AI_PIPELINE.md](AI_PIPELINE.md).
 
 ## Data and tools
 
 | Data | Made by | Read by |
 |---|---|---|
 | `assets/city/tile_*.glb`, `city-manifest.json` | The neon-split V2.1 tile exporter (outside this repo). Repaired by `tools/fix_city_tiles.py` | `world.js` |
-| `assets/city/colliders.json` | Baked with the tiles. The generator is not in the repo yet; see the nav-data lane | `game.js` (`buildColliders`), `heist-route.js` |
+| `assets/city/colliders.json`, `footprints-truth.json` | `tools/gen_colliders.py` (with `tools/city_geom.py`) from the tile GLBs | `game.js` (`buildColliders`), `heist-route.js`, `tests/colliders.test.mjs` |
+| `assets/ai/**`, `manifest.json`, `provenance.json` | `tools/gen-ai-assets.mjs` (ElevenLabs, fal.ai; see [AI_PIPELINE.md](AI_PIPELINE.md)) | `audio.js`, `ai-media.js` |
 | `js/ped-paths.js` | `tools/gen_ped_paths.py` | `agents.js` |
 | `assets/models/**` | Characters, vehicles, interiors and environment GLBs. See [CREDITS.md](../CREDITS.md) | `agents.js`, `player-vehicles.js`, `interiors.js`, `game.js` |
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGps, project, ahead, polylineLength, REROUTE_OFF } from '../js/gps.js';
+import { createGps, project, ahead, polylineLength, REROUTE_OFF, REROUTE_OFF_DRIVE, REROUTE_CHIME_EVERY } from '../js/gps.js';
 import { layChevrons } from '../js/route-chevrons.js';
 import { router } from '../js/heist-route.js';
 import { gameColliders } from './lib/footprints.mjs';
@@ -31,6 +31,30 @@ test('reroutes on a new goal, when >3 m off the line and every 0.5 s, not every 
   assert.equal(gps.update({ x: 5, z: 1 + REROUTE_OFF + 0.5 }, guide, false, 0.8), 'reroute');
   assert.equal(walk.calls.length, 3);
   assert.equal(gps.update({ x: 5, z: 5 }, { target: { x: -20, z: 0 } }, false, 0.85), 'new');
+});
+
+test('driving in a lane does not reroute; straying chimes at most once every few seconds', () => {
+  const walls = gameColliders();
+  const drive = (lat) => {
+    const gps = createGps({ walk: router(walls), drive: router(walls, true) });
+    const counts = {}, chimes = [];
+    // 140 m down road x=28 at 15 m/s, 60 fps, `lat` metres off the centre line.
+    for (let f = 0, z = 56; z > -84; f++, z -= 15 / 60) {
+      const r = gps.update({ x: 28 + lat, z }, { target: { x: 28, z: -84 } }, true, f / 60);
+      if (r) counts[r] = (counts[r] || 0) + 1;
+      if (r === 'reroute') chimes.push(f / 60);
+    }
+    return { counts, chimes };
+  };
+  for (const lat of [3, 3.3, 4, 5]) {
+    const { counts } = drive(lat);
+    assert.equal(counts.reroute, undefined, `${lat} m off the centre line is still in a lane`);
+    assert.ok(counts.refresh <= 20, `${lat} m: ${counts.refresh} refreshes in 9.3 s`);
+  }
+  assert.ok(REROUTE_OFF_DRIVE > 6);
+  const { chimes } = drive(REROUTE_OFF_DRIVE + 2);
+  for (let i = 1; i < chimes.length; i++) assert.ok(chimes[i] - chimes[i - 1] >= REROUTE_CHIME_EVERY - 1e-9);
+  assert.ok(chimes.length <= 3, `${chimes.length} chimes in 9.3 s`);
 });
 
 test('an empty route keeps the last one and flags lost; inside a venue clears the route', () => {

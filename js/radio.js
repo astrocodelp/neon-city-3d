@@ -83,40 +83,64 @@ export function createRadioSchedule({ tracks = [], segments = RADIO.map(r => ({ 
   };
 }
 
-export function createRadio({ audio, schedule, onSubtitle = () => {}, onNowPlaying = () => {}, now = () => performance.now() / 1000 }) {
-  let on = false, handle = null, airing = null, token = 0;
+// After this many items in a row fail to play (missing from the manifest, 404, decode error) the
+// station switches itself off instead of spinning; the next start() tries again.
+export const RADIO_MAX_FAILS = 6;
+export const RADIO_RETRY_MS = 1500;
+
+export function createRadio({ audio, schedule, onSubtitle = () => {}, onNowPlaying = () => {}, now = () => performance.now() / 1000,
+  setTimer = (fn, ms) => setTimeout(fn, ms), clearTimer = id => clearTimeout(id), maxFails = RADIO_MAX_FAILS, retryMs = RADIO_RETRY_MS }) {
+  let on = false, handle = null, airing = null, token = 0, timer = null, fails = 0;
+  const playable = id => (typeof audio.has === 'function' ? audio.has(id) : true);
+  // Always go back to the event loop between items: a clip that fails inside already-resolved
+  // promises must never let playNext() call itself in the same microtask burst.
+  function queueNext(t, ms) {
+    clearTimer(timer);
+    timer = setTimer(() => { timer = null; if (on && t === token) playNext(); }, ms);
+  }
   async function playNext(resume = null) {
     const t = ++token;
     const item = resume?.item || schedule.next();
     if (!item) return;
-    const entry = audio.entry(item.id);
-    const offset = resume ? resume.offset : 0;
-    airing = { item, startedAt: now() - offset, dur: entry?.dur || 0 };
-    handle = audio.play(item.id, { bus: 'radio', offset, fadeIn: offset ? 0.4 : 0 });
-    if (item.type === 'segment') onSubtitle(item.segment);
-    else onNowPlaying(entry?.title || 'NEON 88.7');
-    await handle.done;
-    if (item.type === 'segment') onSubtitle(null);
-    if (on && t === token) playNext();
+    let ok = false;
+    if (playable(item.id)) {
+      const entry = audio.entry(item.id);
+      const offset = resume ? resume.offset : 0;
+      airing = { item, startedAt: now() - offset, dur: entry?.dur || 0 };
+      handle = audio.play(item.id, { bus: 'radio', offset, fadeIn: offset ? 0.4 : 0 });
+      if (item.type === 'segment') onSubtitle(item.segment);
+      else onNowPlaying(entry?.title || 'NEON 88.7');
+      ok = (await handle.done) !== false;
+      if (item.type === 'segment') onSubtitle(null);
+    }
+    if (!on || t !== token) return;
+    fails = ok ? 0 : fails + 1;
+    if (fails >= maxFails) { api.stop(); return; }
+    // A missing id is skipped at once (next tick); a clip that failed to load waits before retrying.
+    queueNext(t, ok || !playable(item.id) ? 0 : retryMs);
   }
-  return {
+  const api = {
     get on() { return on; },
     start() {
       if (on) return;
-      on = true;
-      audio.play('sfx.radio-tune', { bus: 'radio', gain: 0.6 });
+      on = true; fails = 0;
+      if (playable('sfx.radio-tune')) audio.play('sfx.radio-tune', { bus: 'radio', gain: 0.6 });
       // Resume a track that would still be airing; segments restart cleanly at the next item.
       const elapsed = airing ? now() - airing.startedAt : Infinity;
       const resume = airing && airing.item.type === 'track' && elapsed < airing.dur - 2 ? { item: airing.item, offset: elapsed } : null;
-      setTimeout(() => { if (on) playNext(resume); }, 500);
+      const t = token;
+      clearTimer(timer);
+      timer = setTimer(() => { timer = null; if (on && t === token) playNext(resume); }, 500);
     },
     stop() {
       if (!on) return;
       on = false; token++;
+      clearTimer(timer); timer = null;
       handle?.stop(0.25); handle = null;
       onSubtitle(null);
     },
-    toggle() { return on ? (this.stop(), false) : (this.start(), true); },
+    toggle() { return on ? (api.stop(), false) : (api.start(), true); },
     notify: tag => schedule.notify(tag),
   };
+  return api;
 }

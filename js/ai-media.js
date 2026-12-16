@@ -11,7 +11,7 @@
 import { createAudio, assetEntry } from './audio.js';
 import { createRadioSchedule, createRadio } from './radio.js';
 import { createVoiceIndex, heatBand } from './voice-lines.js';
-import { STATION } from './ai-content.js';
+import { STATION, RADIO } from './ai-content.js';
 
 // Dialogue, leads and stage calls already show their text on screen; these kinds get subtitles.
 const SUBTITLE_KINDS = new Set(['voicemail', 'brief', 'dispatch', 'bark', 'radio', 'intro', 'news']);
@@ -206,15 +206,20 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
   // ---------- radio ----------
   const tracks = () => Object.keys(manifest.assets).filter(id => id.startsWith('music.radio-'));
   let radio = null;
+  // Only ids the manifest can actually play reach the schedule; with none (no assets/ai, a bad
+  // manifest) there is no station at all rather than one that skips through silence.
   const radioReady = ready.then(() => {
+    const segments = RADIO.map(r => ({ ...r, id: 'radio.' + r.id })).filter(s => has(s.id));
+    const music = tracks().filter(has);
+    if (!segments.length && !music.length) return null;
     radio = createRadio({
-      audio, schedule: createRadioSchedule({ tracks: tracks().length ? tracks() : [] }),
+      audio, schedule: createRadioSchedule({ tracks: music, segments }),
       onSubtitle: seg => (seg ? subtitle.show(cast[seg.speaker]?.name || STATION.name, seg.text, STATION.name) : subtitle.hide()),
       onNowPlaying: title => subtitle.flash(`${STATION.name} · ${STATION.show}`, `Now playing: ${title}`),
     });
     return radio;
   });
-  const notify = tag => radioReady.then(r => r.notify(tag));
+  const notify = tag => radioReady.then(r => r?.notify(tag));
 
   // ---------- one-shot sound effects: upgrade the procedural blips when samples exist ----------
   if (sfx) {
@@ -284,7 +289,7 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
       audio.play('sfx.car-door', { gain: 0.6 });
       if (driving) {
         engine = { idle: audio.loop('sfx.engine-idle', { bus: 'sfx', gain: 0.35, fadeIn: 0.5 }), rev: audio.loop('sfx.engine-rev', { bus: 'sfx', gain: 0, fadeIn: 0 }) };
-        radioReady.then(r => { if (driving && !radioOff) r.start(); });
+        radioReady.then(r => { if (r && driving && !radioOff) r.start(); });
       } else {
         engine?.idle.stop(0.3); engine?.rev.stop(0.3); engine = null;
         radio?.stop();

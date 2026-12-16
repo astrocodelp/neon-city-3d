@@ -1,0 +1,72 @@
+// AI media glue (js/ai-media.js) in a real browser, through the ?debug handle window.__ncAiMedia:
+// unlock audio with a click, play the voiced intro, show a briefing card, start and stop the car
+// radio, and check that the main thread stays responsive throughout. Then the same with
+// assets/ai/manifest.json answering 404 (a deploy without assets/ai): every feature must fall
+// back quietly, and starting the radio must not hang the tab.
+// Usage: BASE_URL=http://127.0.0.1:8123 [CHROME_PATH=...] node tests/ai-media-browser.cjs
+// (`npm run test:e2e -- ai-media-browser` starts tools/serve.mjs and sets BASE_URL for you.)
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+
+const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8123').replace(/\/$/, '');
+const HEIST = { id: 'harbor-ghost', fixer: 'Test fixer', title: 'Test contract', brief: 'Test brief.' };
+
+// page.evaluate with a deadline: a hung main thread fails the check instead of the whole run.
+async function responsive(page, label, ms = 3000) {
+  const t0 = Date.now();
+  const ok = await Promise.race([
+    page.evaluate(() => new Promise(r => setTimeout(() => r(true), 50))),
+    new Promise(r => setTimeout(() => r(false), ms)),
+  ]);
+  assert.ok(ok, `${label}: main thread did not answer within ${ms} ms`);
+  return Date.now() - t0;
+}
+
+async function run(browser, { missingManifest }) {
+  const tag = missingManifest ? '[no manifest]' : '[manifest]';
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const errors = [];
+  page.on('pageerror', e => errors.push('pageerror: ' + e.message));
+  if (missingManifest) await page.route('**/assets/ai/manifest.json', r => r.fulfill({ status: 404, body: 'not found' }));
+  await page.goto(BASE + '/?debug&nogl');
+  await page.waitForFunction(() => window.__ncAiMedia, null, { timeout: 60000 });
+  await page.evaluate(() => window.__ncAiMedia.ready);
+  await page.mouse.click(5, 5);                       // first gesture: unlocks Web Audio
+  await page.waitForFunction(() => window.__ncAiMedia.audio.unlocked, null, { timeout: 10000 });
+
+  await page.evaluate(() => window.__ncAiMedia.playIntro());
+  assert.equal(await page.locator('.ai-cine-full').count(), 1, `${tag} intro overlay opens`);
+  await page.locator('.ai-cine-full .ai-skip').click();
+  assert.equal(await page.locator('.ai-cine-full').count(), 0, `${tag} Skip closes the intro`);
+
+  await page.evaluate(h => window.__ncAiMedia.showBriefing(h), HEIST);
+  assert.equal(await page.locator('.ai-brief').count(), 1, `${tag} briefing card shows`);
+  await page.keyboard.press('KeyX');
+  await page.waitForTimeout(500);
+  assert.equal(await page.locator('.ai-brief').count(), 0, `${tag} X dismisses the briefing`);
+
+  const hasRadio = await page.evaluate(async () => !!(await window.__ncAiMedia.ready, window.__ncAiMedia.radio));
+  if (missingManifest) assert.equal(hasRadio, false, `${tag} no station without playable clips`);
+  // The radio is created right after the manifest resolves; give the promise chain a moment.
+  await page.waitForTimeout(200);
+  await page.evaluate(() => window.__ncAiMedia.radio?.start());
+  for (let i = 0; i < 4; i++) { await page.waitForTimeout(500); await responsive(page, `${tag} radio on, ${i * 0.5 + 0.5} s`); }
+  const on = await page.evaluate(() => window.__ncAiMedia.radio?.on ?? null);
+  if (!missingManifest) assert.equal(on, true, `${tag} radio plays`);
+  await page.evaluate(() => window.__ncAiMedia.radio?.stop());
+  await responsive(page, `${tag} radio stopped`);
+  assert.deepEqual(errors, [], `${tag} page errors:\n` + errors.join('\n'));
+  console.log(`ok ${tag} intro, briefing, radio (${on == null ? 'no station' : 'on'}), main thread responsive`);
+  await page.close();
+}
+
+(async () => {
+  const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
+  try {
+    await run(browser, { missingManifest: false });
+    await run(browser, { missingManifest: true });
+    console.log('PASS ai-media browser check');
+  } finally {
+    await browser.close();
+  }
+})().catch(error => { console.error('FAIL ai-media browser check:', error.message); process.exit(1); });

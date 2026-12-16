@@ -98,28 +98,54 @@ export function bootPreset(settings, gpu, opts) {
   return settings.autoPreset || guessPreset(gpu, opts);
 }
 
-// Dynamic resolution. An exponential moving average of frame time above `high` ms steps the
-// scale down by `step` (floor `min`), below `low` ms steps it back up (ceiling 1). A cooldown
-// between changes stops it hunting, and every resize reallocates the drawing buffer.
-export function createDynamicResolution({ min = 0.6, max = 1, step = 0.1, high = 18, low = 12, alpha = 0.1, cooldownMs = 1000 } = {}) {
+// Dynamic resolution. Decisions use the median frame time of the last `window` frames, so a
+// single hitch (tile load, GC, tab switch) cannot move the scale. Above `high` ms the scale steps
+// down by `step` (floor `min`). It steps back up (ceiling 1) when the median is below the
+// up-threshold: `low` ms, or, on a vsync-capped display where frames can never be shorter than
+// the refresh interval, just above that interval (estimated as a low percentile of a longer
+// window), always kept under `high`. Without that, a 60 Hz display (16.7 ms frames) would never
+// scale back up after a drop. A cooldown separates changes (longer for steps up), and a step up
+// that is undone within `huntMs` blocks further steps up for `holdMs` (doubling each time, up to
+// `maxHoldMs`), so it does not hunt.
+export function createDynamicResolution({
+  min = 0.6, max = 1, step = 0.1, high = 18, low = 12, alpha = 0.1, cooldownMs = 1000,
+  upCooldownMs = 2000, window = 30, refreshWindow = 240, huntMs = 4000, holdMs = 20000, maxHoldMs = 300000,
+} = {}) {
+  const recent = [], long = [];
+  let lastUp = -Infinity, holdUntil = -Infinity, hold = holdMs;
+  const quantile = (arr, q) => { const s = arr.slice().sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(q * s.length))]; };
   const ctl = {
     scale: max, ema: null, lastChange: -Infinity, enabled: true,
+    /** Median frame time of the recent window (ms), or null before the first frame. */
+    get typical() { return recent.length ? quantile(recent, 0.5) : null; },
+    /** Estimated display refresh interval (ms): a low percentile of the long window. */
+    get refreshMs() { return long.length ? quantile(long, 0.1) : null; },
+    /** Median frame time below which the scale may step up. */
+    get upThreshold() { const r = ctl.refreshMs; return r == null ? low : Math.max(low, Math.min(high - 1, r * 1.1)); },
     // Returns the new scale when it changed, otherwise null.
     update(frameMs, now) {
       if (!Number.isFinite(frameMs) || frameMs <= 0) return null;
       // A tab switch or a stall is not a rendering cost; do not let it drag the average.
       const ms = Math.min(frameMs, 100);
       ctl.ema = ctl.ema == null ? ms : ctl.ema + alpha * (ms - ctl.ema);
+      recent.push(ms); if (recent.length > window) recent.shift();
+      long.push(ms); if (long.length > refreshWindow) long.shift();
       if (!ctl.enabled || now - ctl.lastChange < cooldownMs) return null;
+      const typical = ctl.typical;
       let next = ctl.scale;
-      if (ctl.ema > high && ctl.scale > min + 1e-9) next = Math.max(min, ctl.scale - step);
-      else if (ctl.ema < low && ctl.scale < max - 1e-9) next = Math.min(max, ctl.scale + step);
+      if (typical > high && ctl.scale > min + 1e-9) {
+        next = Math.max(min, ctl.scale - step);
+        if (now - lastUp < huntMs) { holdUntil = now + hold; hold = Math.min(maxHoldMs, hold * 2); }   // that step up did not fit
+      } else if (typical < ctl.upThreshold && ctl.scale < max - 1e-9 && now - ctl.lastChange >= upCooldownMs && now >= holdUntil) {
+        next = Math.min(max, ctl.scale + step);
+      }
       next = Math.round(next * 100) / 100;
       if (next === ctl.scale) return null;
+      if (next > ctl.scale) lastUp = now;
       ctl.scale = next; ctl.lastChange = now;
       return next;
     },
-    reset() { ctl.scale = max; ctl.ema = null; ctl.lastChange = -Infinity; },
+    reset() { ctl.scale = max; ctl.ema = null; ctl.lastChange = -Infinity; recent.length = 0; long.length = 0; lastUp = -Infinity; holdUntil = -Infinity; hold = holdMs; },
   };
   return ctl;
 }
