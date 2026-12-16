@@ -75,7 +75,7 @@ export function createHeistUI({ root, system, onAccept, onOpen, onClose }) {
       const card = document.createElement('article');
       card.className = 'heist-card' + (active?.id === h.id ? ' active' : '');
       const top = document.createElement('div'); top.className = 'heist-card-top';
-      const title = document.createElement('h3'); title.textContent = h.title; top.appendChild(title);
+      const title = document.createElement('h3'); title.textContent = (lead === h ? (active ? 'Tracking · ' : 'Start here · ') : '') + h.title; top.appendChild(title);
       const reward = document.createElement('strong'); reward.className = 'heist-reward'; reward.textContent = '$' + h.reward.toLocaleString('en-US'); top.appendChild(reward);
       card.appendChild(top);
       const meta = document.createElement('p'); meta.className = 'heist-meta';

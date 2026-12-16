@@ -694,10 +694,22 @@ function frame() {
   traffic.update(dt, vehicleSystem.driving ? null : camera.position, playerVehicles.list);
   pedestrianAccumulator += dt;
   if (pedestrianAccumulator >= 1/20) { peds.update(pedestrianAccumulator, camera.position); pedestrianAccumulator = 0; }
+  const previousSpeaker = nearby;
   nearby = nearestSpeaker(npcList, camera.position);
+  if (nearby && nearby !== previousSpeaker && started && !session.blocked && !session.panel && !vehicleSystem.driving && !venues.near) {
+    const contact = heists.HEISTS.find(h => h.fixer === nearby.def.name);
+    if (contact && heists.get(contact.id).status === 'available' && !heists.active()) {
+      story.showNarrative(nearby.def.name + ': “I have a lead on your signature. Check Heists for ' + contact.title + '.”');
+    }
+  }
   for (const n of npcList) {
     n.mixer.update(dt);
     if (n.incapacitated || n.intent) continue;
+    if (nearby === n && !vehicleSystem.driving && !session.blocked) {
+      const angle = Math.atan2(camera.position.x-n.obj.position.x,camera.position.z-n.obj.position.z);
+      const delta = angle-n.obj.rotation.y;
+      n.obj.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta))*Math.min(1,dt*6);
+    }
     n.ring.material.opacity = 0.5 + 0.35 * Math.sin(performance.now() / 300);
 
   }
@@ -870,7 +882,7 @@ async function boot() {
     session.begin();
     for (const id of ['hud', 'reputation', 'story-panel', 'actions', 'minimap', 'crosshair']) $(id).hidden = false;
     onHeistChange();
-    session.resume();
+    session.resume(!journal);
     if (journal) session.openHeists();
     if (first) {
       if (!journal) story.showNarrative(brief(heists) + ' · H / Heists');

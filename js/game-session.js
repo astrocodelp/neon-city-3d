@@ -42,7 +42,7 @@ export function createGameSession({ controls, canvas, story, heists, start, help
     if (visible(start) && started) startButton().textContent = keyboardOnly ? 'Continue without mouse' : 'Resume game';
   }
 
-  function resume() {
+  function resume(capture = true) {
     cancelUnlockPrompt();
     held.clear();
     fireGuard = true;
@@ -55,7 +55,7 @@ export function createGameSession({ controls, canvas, story, heists, start, help
       canvas.focus({ preventScroll: true });
       // Keep the explicit keyboard-only choice for the whole play session.
       // The player can still opt into mouse capture by clicking the canvas.
-      if (!keyboardOnly && !globalThis.matchMedia?.('(pointer: coarse)').matches) controls.lock();
+      if (capture && !keyboardOnly && !globalThis.matchMedia?.('(pointer: coarse)').matches) controls.lock();
     }
     sync();
   }
