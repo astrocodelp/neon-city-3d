@@ -27,6 +27,7 @@ export function router(walls, driving=false){
   }
   return (start,end)=>{
     const target=nearest(end);
+    if(target<0)return [];
     if(target!==goal){
       goal=target;next.fill(-1);next[goal]=goal;queue[0]=goal;
       let count=1;
@@ -40,6 +41,7 @@ export function router(walls, driving=false){
       }
     }
     let i=nearest(start,true), previous=0;
+    if(i<0||distance(point(i),start)>4)return [];
     const path=[start];
     while(i>=0&&i!==goal){
       const delta=next[i]-i;
@@ -50,7 +52,7 @@ export function router(walls, driving=false){
   };
 }
 
-export function guidance(h,player,car,cars,room,doors,touch,available){
+export function guidance(h,player,car,cars,room,doors,touch){
   const s=h.stage();if(!s)return null;
   const door=doors.find(d=>d.file===s.room);
   const use=touch?'Use / Car':'E';
@@ -58,7 +60,7 @@ export function guidance(h,player,car,cars,room,doors,touch,available){
     const task=room.door===door;
     return {target:room.spawn, action:task?s.action:'Exit '+room.door.name,key:task?(touch?'Task':'R'):(touch?'Exit':'E'),inside:true};
   }
-  if(door&&!available){return {target:door,action:car?'Park and exit':'Enter '+door.name,key:touch&&!car?'Enter':use};}
+  if(door){return {target:door,action:car?'Park and exit':'Enter '+door.name,key:touch&&!car?'Enter':use};}
   if(s.kind==='getaway'&&!car){
     const target=cars.reduce((best,c)=>!best||distance(c,player)<distance(best,player)?c:best,null);
     return {target:target||s,action:target?'Get in the marked car':'Find a stopped car',key:use};

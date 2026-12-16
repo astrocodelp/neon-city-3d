@@ -45,8 +45,8 @@ function obstacles(root) {
 }
 
 export class Interiors {
-  constructor({city,loader,camera,session,canvas,use,allowed,talk,venueState}) {
-    Object.assign(this,{city,loader,camera,session,canvas,use,allowed,talk,venueState});
+  constructor({city,loader,camera,session,canvas,use,allowed,talk,venueState,permitted,task,busy}) {
+    Object.assign(this,{city,loader,camera,session,canvas,use,allowed,talk,venueState,permitted,task,busy});
     this.registry = createWorldRegistry();
     this.panel = document.querySelector('#venue');
     this.toggle = document.querySelector('#door');
@@ -60,7 +60,7 @@ export class Interiors {
   }
   refresh(player, speaker) {
     if (this.current || this.loading) return;
-    const next = this.allowed() && doors.find(d => Math.hypot(d.x-player.x,d.z-player.z)<2.4);
+    const next = this.allowed() && doors.find(d => this.permitted(d) && Math.hypot(d.x-player.x,d.z-player.z)<2.4);
     const label = speaker ? `T · Talk to ${speaker}` : '';
     if (label !== this.speakerLabel) {
       this.speakerLabel = label;
@@ -76,7 +76,7 @@ export class Interiors {
   }
   async interact() {
     if (this.session.blocked || this.session.panel || this.loading) return;
-    if (this.current) return this.exit();
+    if (this.current) return this.busy() ? undefined : this.exit();
     const door = this.near;
     if (!door || !this.allowed()) return;
     this.loading = true;
@@ -107,16 +107,17 @@ export class Interiors {
       }
       this.saved = {position:this.camera.position.clone(),rotation:this.camera.rotation.clone(),focus:document.activeElement};
       this.camera.position.copy(spawn); this.camera.rotation.set(0,0,0,'YXZ');
-      this.current = {door,room,key};
+      this.current = {door,room,key,spawn};
       document.body.classList.add('inside');
       this.toggle.textContent = 'E · Exit '+door.name;
-      this.service.hidden = false; this.service.textContent = 'R · '+door.action;
+      this.service.hidden = false; this.service.textContent = 'R · '+(this.task() ? 'Task: '+this.task() : door.action);
       this.status.textContent = door.name;
       if (door.file === 'After_Dark_Nightclub') {
         if (this.venueState.ice) key.color.setHex(0x20ffff);
         this.status.textContent = this.venueState.ice ? 'Ice lights' : 'Rose lights';
       }
       if (door.file === 'BEK_Studios') this.status.textContent = 'Studio desk · One shift per day';
+      if (this.task()) this.status.textContent = 'Contract task ready';
       this.session.held.clear(); this.canvas.focus({preventScroll:true});
     } catch (err) {
       this.owner?.release(); this.status.textContent = 'Room unavailable. Try again.';
@@ -135,7 +136,7 @@ export class Interiors {
     }
   }
   activate() {
-    if (this.current && !this.session.blocked && !this.session.panel) this.status.textContent = this.use(this.current);
+    if (this.current && !this.service.hidden && !this.busy() && !this.session.blocked && !this.session.panel) this.status.textContent = this.use(this.current);
   }
   exit() {
     this.camera.position.copy(this.saved.position); this.camera.rotation.copy(this.saved.rotation);
