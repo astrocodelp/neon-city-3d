@@ -148,9 +148,14 @@ CHROME_PATH=/path/to/chromium BASE_URL=http://127.0.0.1:8123 node tests/interior
 - **The live page was not fetched from inside the build sandbox** (no DNS egress there). Production
   was confirmed through the Vercel API: deployment READY, PROMOTED, alias assigned. The site is not
   behind Vercel Authentication (`ssoProtection` is null), so it opens without a login.
-- **NPC AI is not in this build.** Chrome's Gemini Nano / WebLLM was prototyped on a branch that was
-  never merged. There is a debug handle at `window.__nc.nano` but no backend is wired. Do not claim
-  AI-driven dialogue for the current revision.
+- **The NPC AI is in this build, but it is browser-dependent and falls back to scripted text.**
+  `js/gemini.js` drives Chrome's built-in Gemini Nano through the `LanguageModel` API (with the older
+  `window.ai.languageModel` path as a second attempt), and `js/director.js` turns game state into
+  news, dialogue, NPC replies and heist briefs, validating every generated field and rendering it as
+  text, never HTML. When Nano is unavailable the director silently serves curated scripted content
+  instead, so the game always plays. Claim "on-device AI with a scripted fallback", not "AI
+  dialogue always on": it needs desktop Chrome with the model downloaded, and it is untested on
+  hardware here (see the performance limitation above). No cloud API and no key are involved.
 - **The accessibility work is partial.** Real buttons, 44 px targets, a visible focus rule, labelled
   controls and a 320 px layout are in place and tested. This is not a full WCAG 2.2 AA audit: contrast
   was checked on the new control only, and reduced-motion and screen-reader passes are not done.
@@ -183,7 +188,7 @@ blanks marked, rather than invented facts.
 | Tech stack | Three.js r160, native ES modules, plain HTML/CSS, static hosting on Vercel |
 | Video demo | Not recorded yet — see 6.3 |
 | Screenshots | Capture from the live URL; a frame is 1280×720 at default viewport |
-| What is new / why it is hard | A real streaming 3D city in a browser with no bundler and no engine: 77 hand-integrated GLB models, tile streaming, collision, interiors with persistent state, vehicles and combat, all in ~1 MB of JavaScript. |
+| What is new / why it is hard | A real streaming 3D city in a browser with no bundler and no engine: 77 hand-integrated GLB models, tile streaming, collision, interiors with persistent state, vehicles, heists and combat — plus an on-device story director that runs Gemini Nano in the browser to generate news, dialogue and heist briefs from live game state, with a scripted fallback when no model is present. |
 | What was learned | [CEO to confirm in your own words] |
 
 ### 6.3 Two things worth doing before the deadline
