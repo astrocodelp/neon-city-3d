@@ -60,11 +60,12 @@ export function createCombatSystem({ onCrime = () => {}, onDefeated = () => {}, 
   function damage(id, amount, source = {}) {
     const npc = npcs.get(id);
     if (!npc || npc.incapacitated) return { ok: false, reason: 'Target is already incapacitated' };
+    const repeat = npc.nonLethal && npc.health <= 1 && npc.hostile > 0; // a fixer already at 1 HP is running or hostile: more hits are no new crime
     npc.health = Math.max(npc.nonLethal ? 1 : 0, npc.health - Math.max(0, amount));
     react(npc); npc.flinch=.28;
     if (npc.nonLethal) { npc.intent = 'run'; npc.remaining = 6; npc.hostile = HOSTILE_SECONDS; }
-    onCrime({ type: npc.police ? 'assault-officer' : 'assault', x: source.x ?? npc.x, z: source.z ?? npc.z, target: npc });
-    if (!wanted) localHeat = Math.min(100, localHeat + (npc.police ? 24 : 14));
+    if (!repeat) onCrime({ type: npc.police ? 'assault-officer' : 'assault', x: source.x ?? npc.x, z: source.z ?? npc.z, target: npc });
+    if (!wanted && !repeat) localHeat = Math.min(100, localHeat + (npc.police ? 24 : 14));
     alertTimer = 35;
     if (npc.health === 0) {
       npc.dead=true; npc.incapacitated = true; npc.fleeing = false;

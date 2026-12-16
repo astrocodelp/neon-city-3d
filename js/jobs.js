@@ -20,14 +20,13 @@ import { CAR_SPAWNS, carModel } from './car-spawns.js';
 import { nearestDistrict } from './districts.js';
 import { JOB_TEXT } from './jobs-content.js';
 import { shortText } from './gemini.js';
+import { isWantedReset } from './wanted-system.js';
 
 export const TEMPLATES = ['courier', 'steal', 'hold', 'getaway', 'tail'];
 export const MEDALS = ['gold', 'silver', 'bronze'];
 export const DAMAGE_PENALTY = 0.5;   // seconds of score per point of vehicle damage
 export const EVADE_BONUS = 4;        // seconds of score per wanted star shaken off
-/** wanted:change reasons that wipe the sheet (arrest, death, load): dropped stars are not "evaded". */
-export const WANTED_RESET_REASONS = ['detained', 'flatlined', 'load', 'reset'];
-export const isWantedReset = reason => WANTED_RESET_REASONS.includes(reason);
+export { isWantedReset };
 
 // Per template: gold / silver / bronze as multiples of the par time, the fixed pay and the car/foot pace.
 export const TEMPLATE_RULES = {

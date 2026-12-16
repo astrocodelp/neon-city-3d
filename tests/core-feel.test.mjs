@@ -21,7 +21,7 @@ test('story fixers survive any number of hits, flee, then turn hostile for three
   assert.equal(mara.health, 1, 'health floors at 1 instead of 0');
   assert.ok(!mara.incapacitated && !mara.dead);
   assert.deepEqual(defeated, [], 'no death callback');
-  assert.equal(crimes.length, 6);
+  assert.equal(crimes.length, 3, 'only the hits that wounded it count; once at 1 HP and hostile, more hits add no crime');
   assert.ok(crimes.every(x => x.type === 'assault'), 'a hit is an assault crime, not a kill');
   assert.equal(mara.intent, 'run', 'flees first');
   assert.equal(mara.hostile, HOSTILE_SECONDS);

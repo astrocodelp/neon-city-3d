@@ -1,7 +1,8 @@
 import { brief, film, bearing } from './case-file.js';
 import { readVenueState, checkIn, nearestSpeaker } from './venue-state.js';
 import {dress,pose} from './street-effects.js';
-import { moveActor, onStreet } from './street-life.js';
+import { moveActor, onStreet, calmNpcs } from './street-life.js';
+import { simulationPaused, venueOpen, FREE_VENUES } from './world-gates.js';
 import { createGear } from './arcade-gear.js';
 let gear;
 import { guidance, router } from './heist-route.js';
@@ -602,6 +603,9 @@ function setupJobs() {
     canStart: () => heists.active() ? 'Finish or abandon your active contract first.'
       : venues?.current || venues?.loading ? 'Step outside to start a job.' : null,
     hooks: {
+      inputBlocked: () => !!(session?.blocked || session?.panel || dialogueOpen),
+      contractActive: () => !!heists.active(),
+      abandonContract: () => { const h = heists.active(); if (h && heists.abandon(h.id)) { onHeistChange(); story.showNarrative('Contract abandoned. Street jobs are open.'); } },
       notify: text => story.showNarrative(text),
       cash: () => sfx.money(), fail: () => sfx.hurt(),
       save: () => saveGame(), refreshHud: () => { updateHUD(); },
@@ -782,7 +786,7 @@ function detain() {
   const fine = detainedFine(state.money); state.money -= fine;
   if (heists.activeId) handleHeistResult(heists.fail('Detained by police'));
   jobs?.fail('detained'); // a running street job ends as a failure before the sheet is wiped
-  wanted.reset('detained'); police.clear();
+  wanted.reset('detained'); police.clear(); calmNpcs(npcList);
   if (vehicleSystem.driving) { vehicleSystem.driving.vehicle.speed = 0; exitVehicle(true); }
   const door = doors.find(d => d.file === 'Police_Station');
   camera.position.set(door.x, GROUND + EYE, door.z); player.x = door.x; player.z = door.z; vy = 0;
@@ -807,7 +811,7 @@ function updateCombat(dt) {
       story.showNarrative((view.police?'Patrol stun pulse':'Counterattack')+' · −'+cost+' HP'); sfx.hurt();
       if (state.health<=0) {
         if (heists.activeId) handleHeistResult(heists.fail('Incapacitated by police'));
-        state.health=50; state.money=Math.max(0,state.money-100); jobs?.fail('flatlined'); wanted.reset('flatlined'); police?.clear();
+        state.health=50; state.money=Math.max(0,state.money-100); jobs?.fail('flatlined'); wanted.reset('flatlined'); police?.clear(); calmNpcs(npcList);
         wantedUI.showScreen('flatlined','Medical fee $100 · you wake in a clinic'); gameEvents.emit('police:flatlined'); // wanted-police
         if (vehicleSystem.driving) { vehicleSystem.driving.vehicle.speed=0; exitVehicle(true); }
         camera.position.set(PLAYER_SPAWN.x,GROUND+EYE,PLAYER_SPAWN.z);
@@ -827,7 +831,7 @@ const story = createStory({
   setDialogueOpen: v => { dialogueOpen = v; }, isDialogueOpen: () => dialogueOpen,
   getStoryDirector: () => director,
   getHeistStatus: id => heists.get(id)?.status,
-  onHeist: id => { heists.accept(id); const h = heistById(id); if (h) { director?.remember('contract','Accepted '+h.title); showHeistBrief(h); story.showNarrative('Contract accepted: '+h.title+'. Follow the gold marker.','objective'); gameEvents.emit('heist:accept', h); } },
+  onHeist: id => { if (!heists.accept(id)) { story.showNarrative('Finish or abandon your active contract first.'); return; } const h = heistById(id); if (h) { director?.remember('contract','Accepted '+h.title); showHeistBrief(h); story.showNarrative('Contract accepted: '+h.title+'. Follow the gold marker.','objective'); gameEvents.emit('heist:accept', h); } },
   onBeforeOpen: () => session?.beforeDialogue(),
   onAfterClose: () => { if (started && !heistUI.isOpen()) session?.resume(); },
   onChoice: (npc, text) => { if (director) director.remember('dialogue', npc + ': ' + text); },
@@ -875,10 +879,12 @@ function frame(now) {
     player.z = vehicleSystem?.driving ? vehicleSystem.driving.vehicle.z : camera.position.z;
     updateVehicle(dt);
     updateCombat(dt);
-    updatePolice(dt); // wanted-police
-    handleHeistResult(heists.tick(dt, { x: player.x, z: player.z, inVehicle: !!vehicleSystem?.driving, playerHealth: state.health, incapacitated: state.health <= 0 }));
-    onHeistChange();
-    jobTick(dt); // jobs-economy
+    if (!simulationPaused({ blocked: session?.blocked, panel: session?.panel, dialogueOpen })) { // paused or in a panel: police, wanted, contracts and jobs hold still
+      updatePolice(dt); // wanted-police
+      handleHeistResult(heists.tick(dt, { x: player.x, z: player.z, inVehicle: !!vehicleSystem?.driving, playerHealth: state.health, incapacitated: state.health <= 0 }));
+      onHeistChange();
+      jobTick(dt); // jobs-economy
+    }
   }
   traffic.update(dt, vehicleSystem.driving ? null : camera.position, playerVehicles.list);
   pedestrianAccumulator += dt;
@@ -1012,13 +1018,13 @@ async function boot() {
     setupGameplaySystems();
     await police.init().catch(e => console.warn('police', e)); // wanted-police
     venues = new Interiors({city:scene,camera,session,loader,canvas:renderer.domElement,
-      allowed: () => started && !session.blocked && !session.panel && !vehicleSystem.driving && (!heists.active() || !!heists.stage()?.room) && Math.abs(camera.position.y-GROUND-EYE)<0.06,
+      allowed: () => started && !session.blocked && !session.panel && !vehicleSystem.driving && Math.abs(camera.position.y-GROUND-EYE)<0.06,
       talk, venueState,
-      permitted: door => !heists.active() || heists.stage()?.room === door.file,
+      permitted: door => venueOpen(door.file, { contractActive: !!heists.active(), stageRoom: heists.stage()?.room }),
       task: () => heists.stage()?.room ? heists.stage().action : null,
       busy: () => heists.isBusy(),
       use({door,key}) {
-        if (heists.active()) {
+        if (heists.active() && !FREE_VENUES.includes(door.file)) {
           if (door.file !== heists.stage()?.room) return 'Task complete · Exit to continue';
           heists.begin(door.x,door.z);
           return 'Working…';

@@ -7,7 +7,7 @@
 //   target    the player while seen in the last SEARCH_AFTER s, otherwise the last known position (search)
 //   seen      a cruiser within SEE_DIST (45 m) and not blocked by `losBlocked` -> result.seen
 //   PIT       a moving player within PIT_DIST (2.5 m) of a cruiser loses speed and HP (1.2 s cooldown)
-//   busted    >= 3 stars and (stopped within 6 m of a cruiser for 2 s, or on foot within 4 m at low HP)
+//   busted    >= 2 stars and stopped within 6 m of a cruiser for 2 s, or >= 3 stars and on foot within 4 m at low HP
 //   leave     at 0 stars (or surplus) cruisers drive away and despawn
 import { LINES } from './traffic-sim.js';
 import { roadRoute as defaultRoadRoute } from './heist-route.js';
@@ -170,10 +170,10 @@ export function createPolice({
     }
 
     // Busted.
-    if (stars >= 3) {
+    if (stars >= 2) { // 2 stars on foot would otherwise never end: a parked cruiser keeps the player seen forever
       const nearest = Math.min(Infinity, ...cruisers.filter(c => c.mode === 'chase').map(c => dist(c, player)));
       if (playerSpeed < BUST_STOP_SPEED && nearest <= BUST_STOP_DIST) stoppedFor += dt; else stoppedFor = 0;
-      const onFootLowHp = !player.driving && nearest <= BUST_FOOT_DIST && (player.health ?? 100) <= BUST_LOW_HP;
+      const onFootLowHp = stars >= 3 && !player.driving && nearest <= BUST_FOOT_DIST && (player.health ?? 100) <= BUST_LOW_HP;
       if (stoppedFor >= BUST_STOP_TIME || onFootLowHp) result.busted = true;
     } else stoppedFor = 0;
 

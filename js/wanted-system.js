@@ -15,6 +15,10 @@ export const SEARCH_AFTER = 6;   // s unseen before pursuit becomes search
 export const CLEAR_AFTER = 15;   // s unseen before the stars clear
 export const DECAY_PER_SEC = 2;  // heat lost per unseen second
 
+/** wanted:change reasons that wipe the sheet (arrest, death, load): the stars did not fade because the player escaped. */
+export const WANTED_RESET_REASONS = ['detained', 'flatlined', 'load', 'reset'];
+export const isWantedReset = reason => WANTED_RESET_REASONS.includes(reason);
+
 export const CRIMES = {
   'vehicle-theft': 40,
   assault: 15,

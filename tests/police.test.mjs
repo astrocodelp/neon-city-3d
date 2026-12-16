@@ -95,16 +95,20 @@ test('PIT contact slows the player and hurts, once per cooldown; parked players 
   assert.equal(farAway.update(0.05, { stars: 2, player: player(28, 0, { speed: 12 }) }).pit.length, 0, '4 m is not contact');
 });
 
-test('busted: >= 3 stars, stopped within 6 m of a cruiser for 2 s', () => {
+test('busted: >= 2 stars, stopped within 6 m of a cruiser for 2 s', () => {
   const police = make();
   police.add(28, 5);
   const stopped = player(28, 0, { speed: 0.2 });
   const r = step(police, 1.9, { stars: 3, player: stopped });
   assert.equal(r.busted, false);
   assert.equal(step(police, 0.3, { stars: 3, player: stopped }).busted, true);
-  // two stars: never busted by standing still
+  // two stars: standing still near the cruiser also ends the chase (it used to be stuck forever)
   const two = make(); two.add(28, 5);
-  assert.equal(step(two, 5, { stars: 2, player: stopped }).busted, false);
+  assert.equal(step(two, 1.9, { stars: 2, player: stopped }).busted, false);
+  assert.equal(step(two, 0.3, { stars: 2, player: stopped }).busted, true);
+  // one star has no cruisers and no arrest
+  const one = make(); one.add(28, 5);
+  assert.equal(step(one, 5, { stars: 1, player: stopped }).busted, false);
   // moving resets the timer
   const moving = make(); moving.add(28, 5);
   step(moving, 1.5, { stars: 3, player: stopped });
@@ -127,6 +131,15 @@ test('busted on foot: within 4 m at low HP, only at >= 3 stars', () => {
   assert.equal(lowTwo.update(0.05, { stars: 2, player: foot({ health: 20 }) }).busted, false);
   const distant = make(); distant.add(28, 5.5);
   assert.equal(distant.update(0.05, { stars: 3, player: foot({ health: 20 }) }).busted, false);
+});
+
+test('sim: a stationary player on foot at 2 stars is eventually busted, never stuck', () => {
+  const police = make();
+  const still = player(28, 0, { driving: false, speed: 0, health: 100 });
+  let bustedAt = null;
+  for (let t = 0; t < 120 && bustedAt === null; t += 0.05) if (police.update(0.05, { stars: 2, player: still }).busted) bustedAt = t;
+  assert.notEqual(bustedAt, null, 'a parked cruiser must not keep a standing player "seen" forever');
+  assert.ok(police.count >= 1);
 });
 
 test('cruisers drop out and despawn at 0 stars, and extra cruisers leave when stars fall', () => {

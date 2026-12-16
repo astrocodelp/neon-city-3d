@@ -36,6 +36,11 @@ const passed = text => console.log('PASS', text);
     await page.waitForFunction(() => !document.querySelector('#heist-journal').hidden);
     assert.equal(await page.locator('#heist-journal .job-card').count(), 3);
     assert.match(await page.textContent('#heist-journal'), /STREET JOBS/);
+    assert.deepEqual(await page.evaluate(() => {
+      const seen = new Map();
+      for (const b of document.querySelectorAll('#heist-journal [data-choice-index]')) seen.set(b.dataset.choiceIndex, (seen.get(b.dataset.choiceIndex) || 0) + 1);
+      return [...seen].filter(([, n]) => n > 1).map(([k]) => k);
+    }), [], 'board: no two buttons share a digit');
     assert.equal(await page.locator('#heist-journal [data-choice-index="0"]').count(), 1, 'contracts keep keys 1-5');
     await page.keyboard.press('6');
     await page.waitForFunction(() => __nc.jobs.active && document.querySelector('#heist-journal').hidden);
@@ -80,6 +85,16 @@ const passed = text => console.log('PASS', text);
     assert.match(results.text, /Payout/);
     assert.equal(results.auto, true, 'Next job holds focus');
     assert.match(results.focus, /Next job/);
+    const dupes = () => page.evaluate(() => {
+      const seen = new Map();
+      for (const b of document.querySelectorAll('#heist-journal [data-choice-index]')) {
+        if (!b.offsetParent) continue;
+        seen.set(b.dataset.choiceIndex, (seen.get(b.dataset.choiceIndex) || 0) + 1);
+      }
+      return [...seen].filter(([, n]) => n > 1).map(([k]) => k);
+    });
+    assert.deepEqual(await dupes(), [], 'results screen: each digit maps to exactly one button');
+    assert.equal(await page.locator('#heist-journal .job-card').count(), 0, 'the board is hidden while results show');
     assert.ok(results.money >= 500 + job.rewards.none, 'payout was added');
     passed('finishing a job opens the results screen with the medal, time and payout; "Next job" has focus');
     await page.keyboard.press('Enter');

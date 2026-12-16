@@ -12,6 +12,7 @@ import { createAudio, assetEntry } from './audio.js';
 import { createRadioSchedule, createRadio } from './radio.js';
 import { createVoiceIndex, heatBand } from './voice-lines.js';
 import { STATION, RADIO } from './ai-content.js';
+import { isWantedReset } from './wanted-system.js';
 
 // Dialogue, leads and stage calls already show their text on screen; these kinds get subtitles.
 const SUBTITLE_KINDS = new Set(['voicemail', 'brief', 'dispatch', 'bark', 'radio', 'intro', 'news']);
@@ -240,6 +241,8 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
   });
   let ambience = null;
   events?.on('heist:accept', h => showBriefing(h));
+  // An arrest, death or load wipes the heat: that is not an escape, so no "all clear" dispatch for it.
+  events?.on('wanted:change', c => { if (isWantedReset(c?.reason)) peakHeat = 0; });
   events?.on('heist:stage-complete', r => {
     const i = r.heist.stages.indexOf(r.next);
     const id = index.stage(r.heist.id, i);

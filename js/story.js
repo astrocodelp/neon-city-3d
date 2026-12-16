@@ -39,7 +39,7 @@ export function createStory(ctx) {
      getStoryDirector()?.hear?.(name,r.text,{intent:r.intent,injection:r.injection});
      lastSay=r;renderSay(name,r.text,r);showChip();
      if(input)input.value='';
-     if(r.choiceIndex!==null){const turn=tk.commit(r,i=>{sfx.click();const res=conversation.choose(i);updateHUD();return res});
+     if(r.choiceIndex!==null){const turn=tk.commit(r,i=>{sfx.click();const picked=currentTurn?.choices?.[i];const res=conversation.choose(i);if(res&&picked)onChoice(name,picked.text);updateHUD();return res});
        if(turn){if(turn.close){closeDialogue();return true}renderTurn(turn);renderSay(name,r.text,r)}}
      else if(r.close){sayCloseTimer=setTimeout(()=>{if(t===token&&isDialogueOpen())closeDialogue()},1600)}
      return true;

@@ -102,7 +102,7 @@
    ],
    "ask_getaway": [
     "After you have the book, you leave by car and let the heat cool. Not a minute sooner. Ask me for the plan and I will walk you through it.",
-    "The getaway is the quiet part. A car, a cool head, and heat below forty-five."
+    "The getaway is the quiet part. A car, a cool head, and no police on you."
    ],
    "ask_failure": [
     {
@@ -175,7 +175,7 @@
     {
      "node": "getaway"
     },
-    "Any vehicle works at the marker. Mind the heat and stay under forty-five."
+    "Any vehicle works at the marker. Mind the heat and finish with zero stars."
    ],
    "ask_failure": [
     "If it goes bad, you retry. Same contract, no double pay. Just do not get yourself killed.",
@@ -246,7 +246,7 @@
     {
      "node": "getaway"
     },
-    "After the core, a vehicle and a route. Heat below forty-five and nobody on your tail."
+    "After the core, a vehicle and a route. Zero stars and nobody on your tail."
    ],
    "ask_failure": [
     "If the run fails, abandon it, retry it from H. The story does not reset, only the objectives.",
@@ -318,7 +318,7 @@
     {
      "node": "getaway"
     },
-    "Reach the gold marker with heat below forty-five. Anything else is untidy."
+    "Reach the gold marker with zero stars. Anything else is untidy."
    ],
    "ask_failure": [
     "A failed attempt resets the objectives, not your reputation. Try again.",
@@ -390,7 +390,7 @@
     {
      "node": "getaway"
     },
-    "A vehicle to the marked route, heat below forty-five, then bring the ledger home."
+    "A vehicle to the marked route, zero stars, then bring the ledger home."
    ],
    "ask_failure": [
     "If it fails, the neighbors regroup. Nobody takes a pointless risk, and neither should you.",

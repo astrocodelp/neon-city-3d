@@ -86,3 +86,8 @@ export function moveActor(actor, home, player, heat, dt, collide, cars = []) {
   actor.idle?.setEffectiveWeight(moving ? 0 : 1);
   return !back && !flee && distance <= reach;
 }
+
+/** Calm every NPC after an arrest or a death: hostile fixers stop hunting and nobody keeps fighting or fleeing. */
+export function calmNpcs(list) {
+  for (const npc of list || []) { npc.hostile = 0; npc.intent = null; npc.remaining = 0; }
+}

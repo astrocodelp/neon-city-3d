@@ -5,6 +5,7 @@
 import { createJobRunner, createJobStore, offerJobs, generateJob, refineJobText, TEMPLATES, modelLabel } from './jobs.js';
 import { createEconomy, UPGRADES, UPGRADE_IDS, DEBT_GOAL, PAYMENTS, describeUpgrade } from './garage.js';
 import { rng } from './traffic-sim.js';
+import { isTypingTarget } from './input.js';
 
 export const money = n => '$' + Math.round(n).toLocaleString('en-US');
 const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -130,7 +131,8 @@ export function createJobsGame({
   }
   // Keys 1-9 press the menu buttons: game-session.js ignores digits indoors, and the pointer is usually locked.
   doc.addEventListener('keydown', e => {
-    if (menu.hidden || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (menu.hidden || e.repeat || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (isTypingTarget(e.target) || hooks.inputBlocked?.()) return; // paused, help or a panel owns the digits
     const m = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
     const button = m && menu.querySelectorAll('button')[Number(m[1]) - 1];
     if (button && !button.disabled) { e.preventDefault(); button.click(); }
@@ -324,6 +326,11 @@ export function createJobsGame({
       card.append(row); s.append(card);
     } else if (why) {
       s.append(make('p', '', why));
+      if (hooks.contractActive?.()) { // a running contract locks street jobs: offer the way out
+        const row = make('div', 'job-actions');
+        row.append(h.button('Abandon contract to take street jobs', 'choice danger', () => { hooks.abandonContract?.(); h.rerender(); }, FIRST_JOB_KEY));
+        s.append(row);
+      }
     } else {
       refreshBoard().forEach((job, i) => s.append(jobCard(h, job, i)));
     }
@@ -335,7 +342,8 @@ export function createJobsGame({
       if (economy.congratsPending) dialog.append(congratsSection(h));
       if (pending) dialog.append(resultsSection(h));
     },
-    bottom(dialog, h) { dialog.append(boardSection(h)); },
+    // While results or the debt ending show, their buttons own keys 6-7: the board would repeat those digits.
+    bottom(dialog, h) { if (!pending && !economy.congratsPending) dialog.append(boardSection(h)); },
     opened() { boardKey = ''; },
     closed() {
       if (shownResults) pending = null;
