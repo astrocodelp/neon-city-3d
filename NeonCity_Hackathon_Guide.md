@@ -219,8 +219,10 @@ blanks marked, rather than invented facts.
 2. **Record the demo clip** (section 6.3) while profiling, so one session produces both artifacts.
 3. **Confirm the hackathon details** and fill in section 6.1.
 4. **Settle repository visibility and asset licensing** (section 6.4).
-5. Then, and only then, pick up the deferred work: the NPC AI backend (Gemini Nano / WebLLM) and the
-   open-source voice pipeline, both of which were explicitly postponed.
+5. Then, and only then, pick up what is genuinely still deferred: the open-source voice pipeline,
+   which was explicitly postponed. The NPC AI is **not** deferred — it already ships (section 5);
+   what it needs is one run on hardware where Gemini Nano is actually available, so its live
+   output can be captured for the demo clip alongside the frame-time profile.
 
 ---
 
