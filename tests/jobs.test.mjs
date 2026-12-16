@@ -3,9 +3,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  TEMPLATES, TEMPLATE_RULES, TIER_MULTIPLIER, CALM_HEAT, generateJob, offerJobs, validateJob, targetPools, scoreRun, medalFor,
+  TEMPLATES, TEMPLATE_RULES, TIER_MULTIPLIER, isWantedReset, generateJob, offerJobs, validateJob, targetPools, scoreRun, medalFor,
   rewardFor, createJobRunner, createJobStore, refineJobText,
 } from '../js/jobs.js';
+import { starsForHeat, SEARCH_AFTER, CLEAR_AFTER } from '../js/wanted-system.js';
 import { DISTRICTS } from '../js/districts.js';
 import { CAR_SPAWNS, carModel } from '../js/car-spawns.js';
 import { router } from '../js/heist-route.js';
@@ -216,21 +217,64 @@ test('hold: progress needs the ring, leaving drains it half as fast', () => {
 test('getaway: wanted stars and heat must be gone; stars shaken off count as evaded', () => {
   const job = generateJob(1, { template: 'getaway' });
   assert.equal(job.template, 'getaway');
-  assert.ok(job.startHeat >= CALM_HEAT);
+  assert.ok(starsForHeat(job.startHeat) >= 3, 'getaways start hot');
   const drop = job.stages[0];
   let stars = 3;
   const r = createJobRunner({ getStars: () => stars }); r.start(job);
-  assert.equal(r.update(0.1, at(drop, { inVehicle: true, heat: 0 })), null, 'stars still on');
+  assert.equal(r.update(0.1, at(drop, { inVehicle: true, })), null, 'stars still on');
   stars = 0;
-  assert.equal(r.update(0.1, at(drop, { inVehicle: false, heat: 0 })), null, 'on foot');
-  assert.equal(r.update(0.1, at(drop, { inVehicle: true, heat: CALM_HEAT + 1 })), null, 'heat too high');
-  const done = r.update(0.1, at(drop, { inVehicle: true, heat: 10 }));
+  assert.equal(r.update(0.1, at(drop, { inVehicle: false })), null, 'on foot');
+  const done = r.update(0.1, at(drop, { inVehicle: true }));
   assert.equal(done.type, 'complete');
   assert.equal(done.result.evaded, 3); assert.equal(done.result.peakStars, 3);
   assert.equal(done.result.score, scoreRun({ time: done.result.time, evaded: 3 }));
   // the default hook is "no stars", so a getaway never blocks before the wanted system exists
   const d = createJobRunner(); d.start(job);
   assert.equal(d.update(0.1, at(drop, { inVehicle: true })).type, 'complete');
+});
+
+test('getaway par is drive time plus about 20 s (stars clear after CLEAR_AFTER unseen seconds)', () => {
+  assert.ok(CLEAR_AFTER > SEARCH_AFTER);
+  for (let seed = 1; seed <= 60; seed++) {
+    const origin = originFor(seed), job = generateJob(seed, { template: 'getaway', origin });
+    const drop = job.stages[0], drive = 1.3 * Math.hypot(drop.x - origin.x, drop.z - origin.z) / 14;
+    assert.equal(job.par, Math.round(6 + drive + 20), `${job.id}: par is the drive plus about 20 s`);
+  }
+});
+
+test('fail(): an outside failure (arrest, death) pays nothing, records why and gives no evasion credit', () => {
+  const job = generateJob(1, { template: 'getaway' });
+  let stars = 3;
+  const r = createJobRunner({ getStars: () => stars }); r.start(job);
+  r.update(0.1, at(job.stages[0], { inVehicle: true }));
+  const event = r.fail('detained', 'You were arrested.');
+  assert.equal(event.type, 'fail'); assert.equal(event.reason, 'You were arrested.');
+  assert.equal(event.result.status, 'failed'); assert.equal(event.result.reason, 'detained');
+  assert.equal(event.result.reward, 0); assert.equal(event.result.score, null); assert.equal(event.result.medal, null);
+  assert.equal(event.result.evaded, 0);
+  assert.equal(r.status, 'failed'); assert.equal(r.fail('detained'), null, 'only an active job can fail');
+  stars = 0; // the wipe after the arrest must not be counted afterwards either
+  assert.equal(r.update(0.1, at(job.stages[0], { inVehicle: true })), null);
+  assert.equal(r.result.evaded, 0);
+});
+
+test('a wanted reset (detained, flatlined, load) drops stars without crediting evasion; decay does', () => {
+  for (const reason of ['detained', 'flatlined', 'load']) assert.ok(isWantedReset(reason));
+  assert.ok(!isWantedReset('update'));
+  const job = generateJob(1, { template: 'getaway' }), drop = job.stages[0];
+  let stars = 3;
+  const reset = createJobRunner({ getStars: () => stars }); reset.start(job);
+  reset.update(0.1, at(job.stages[0], { inVehicle: false }));
+  stars = 0; reset.wantedChanged({ stars: 0, prev: 3, reason: 'load' });
+  const done = reset.update(0.1, at(drop, { inVehicle: true }));
+  assert.equal(done.type, 'complete');
+  assert.equal(done.result.evaded, 0, 'reset is not an evasion');
+  stars = 2;
+  const decay = createJobRunner({ getStars: () => stars }); decay.start(job);
+  decay.update(0.1, at(job.stages[0], { inVehicle: false }));
+  stars = 0; decay.wantedChanged({ stars: 0, prev: 2, reason: 'update' });
+  const ok = decay.update(0.1, at(drop, { inVehicle: true }));
+  assert.equal(ok.result.evaded, 2);
 });
 
 test('tail: time within range accumulates, losing the car for 10 s fails', () => {

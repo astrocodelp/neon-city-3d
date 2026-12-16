@@ -618,6 +618,7 @@ function setupJobs() {
       get nano() { return nano; },
     },
   });
+  gameEvents.on('wanted:change', c => jobs?.wantedChanged(c)); // a reset (arrest, death, load) is not an evasion
 }
 function jobTick(dt) {
   if (!jobs) return;
@@ -780,6 +781,7 @@ function updatePolice(dt) {
 function detain() {
   const fine = detainedFine(state.money); state.money -= fine;
   if (heists.activeId) handleHeistResult(heists.fail('Detained by police'));
+  jobs?.fail('detained'); // a running street job ends as a failure before the sheet is wiped
   wanted.reset('detained'); police.clear();
   if (vehicleSystem.driving) { vehicleSystem.driving.vehicle.speed = 0; exitVehicle(true); }
   const door = doors.find(d => d.file === 'Police_Station');
@@ -805,7 +807,7 @@ function updateCombat(dt) {
       story.showNarrative((view.police?'Patrol stun pulse':'Counterattack')+' · −'+cost+' HP'); sfx.hurt();
       if (state.health<=0) {
         if (heists.activeId) handleHeistResult(heists.fail('Incapacitated by police'));
-        state.health=50; state.money=Math.max(0,state.money-100); wanted.reset('flatlined'); police?.clear();
+        state.health=50; state.money=Math.max(0,state.money-100); jobs?.fail('flatlined'); wanted.reset('flatlined'); police?.clear();
         wantedUI.showScreen('flatlined','Medical fee $100 · you wake in a clinic'); gameEvents.emit('police:flatlined'); // wanted-police
         if (vehicleSystem.driving) { vehicleSystem.driving.vehicle.speed=0; exitVehicle(true); }
         camera.position.set(PLAYER_SPAWN.x,GROUND+EYE,PLAYER_SPAWN.z);

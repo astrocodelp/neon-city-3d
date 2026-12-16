@@ -25,7 +25,9 @@ export const TEMPLATES = ['courier', 'steal', 'hold', 'getaway', 'tail'];
 export const MEDALS = ['gold', 'silver', 'bronze'];
 export const DAMAGE_PENALTY = 0.5;   // seconds of score per point of vehicle damage
 export const EVADE_BONUS = 4;        // seconds of score per wanted star shaken off
-export const CALM_HEAT = 45;         // heat must be below this to finish a getaway (same bar as heist handovers)
+/** wanted:change reasons that wipe the sheet (arrest, death, load): dropped stars are not "evaded". */
+export const WANTED_RESET_REASONS = ['detained', 'flatlined', 'load', 'reset'];
+export const isWantedReset = reason => WANTED_RESET_REASONS.includes(reason);
 
 // Per template: gold / silver / bronze as multiples of the par time, the fixed pay and the car/foot pace.
 export const TEMPLATE_RULES = {
@@ -128,8 +130,8 @@ export function generateJob(seed, { origin = { x: 0, z: 26 }, template, estimate
     const drop = chooseFar(rand, P.road, origin, 90, 240);
     startHeat = 60;
     stages.push({ kind: 'reach', x: drop.x, z: drop.z, radius: rules.radius, needVehicle: true, needCalm: true, label: 'Reach the safehouse with the heat off' });
-    // heat stays up for the 35 s alert window (decay 0.04/s), then falls 0.55/s: see combat-system.js
-    par = 6 + Math.max(route(origin, drop) / CAR_SPEED + 12, 35 + (startHeat - 1.4 - (CALM_HEAT - 1)) / 0.55);
+    // wanted-system.js: stars hold for 6 s unseen, then clear after 15 s unseen in total; par = drive + ~20 s
+    par = 6 + route(origin, drop) / CAR_SPEED + 20;
     anchor = drop; place = drop.place;
   } else {
     const seconds = 25 + Math.floor(rand() * 4) * 5, radius = 30;
@@ -267,7 +269,7 @@ export function createJobRunner({ getStars = () => 0 } = {}) {
     const s = job.stages[stage];
     const inside = Number.isFinite(ctx.x) && s.kind !== 'tail' && dist(ctx, s) <= s.radius;
     if (s.kind === 'reach') {
-      const calm = stars === 0 && !(ctx.heat >= CALM_HEAT);
+      const calm = stars === 0;
       if (inside && (!s.needVehicle || ctx.inVehicle) && (!s.needModel || ctx.vehicleModel === s.needModel) && (!s.needCalm || calm)) return advance();
     } else if (s.kind === 'steal') {
       if (ctx.inVehicle && ctx.vehicleModel === s.model) return advance();
@@ -288,6 +290,15 @@ export function createJobRunner({ getStars = () => 0 } = {}) {
     /** Vehicle damage in points (collisions); each point costs DAMAGE_PENALTY seconds of score. */
     addDamage(points) { if (status === 'active' && points > 0) damage += points; },
     abandon() { if (status !== 'active') return null; return finish('failed', 'abandoned'); },
+    /** End the run as a failure from outside (arrest, death): no reward, no evasion credit. Returns a 'fail' event. */
+    fail(code, text) {
+      if (status !== 'active') return null;
+      return { type: 'fail', reason: text || code, result: finish('failed', code) };
+    },
+    /** Feed wanted:change. A reset (arrest, death, load) drops the stars without crediting an evasion. */
+    wantedChanged(change) {
+      if (status === 'active' && isWantedReset(change?.reason)) { prevStars = 0; stars = 0; }
+    },
     /** Forget a finished run (after the results screen is dismissed). */
     clear() { if (status !== 'active') { status = 'idle'; job = null; result = null; } },
     get status() { return status; },

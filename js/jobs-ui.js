@@ -197,6 +197,14 @@ export function createJobsGame({
     hooks.onEnd?.(r); updateHud();
     return true;
   }
+  const FAIL_TEXT = { detained: 'You were arrested.', flatlined: 'You were flatlined.' };
+  /** End the running job as a failure (arrest, death). Call before wanted.reset. */
+  function fail(code) {
+    const event = runner.fail(code, FAIL_TEXT[code]);
+    if (!event) return false;
+    finish(event); updateHud();
+    return true;
+  }
   function addDamage(points) { runner.addDamage(points); }
 
   function tailDistance() {
@@ -247,7 +255,7 @@ export function createJobsGame({
     const s = make('section', 'job-section job-results');
     s.setAttribute('aria-label', 'Job results');
     s.append(make('h3', '', done ? 'JOB COMPLETE' : 'JOB FAILED'));
-    s.append(make('div', 'job-medal ' + (done ? r.medal || 'none' : 'failed'), done ? (r.medal ? MEDAL_TEXT[r.medal] + ' MEDAL' : 'NO MEDAL') : (r.reason === 'time' ? 'OUT OF TIME' : r.reason === 'abandoned' ? 'ABANDONED' : 'FAILED')));
+    s.append(make('div', 'job-medal ' + (done ? r.medal || 'none' : 'failed'), done ? (r.medal ? MEDAL_TEXT[r.medal] + ' MEDAL' : 'NO MEDAL') : (r.reason === 'time' ? 'OUT OF TIME' : r.reason === 'abandoned' ? 'ABANDONED' : r.reason === 'detained' ? 'ARRESTED' : r.reason === 'flatlined' ? 'FLATLINED' : 'FAILED')));
     s.append(make('p', 'job-sub', `${r.title} · ${r.district}`));
     const dl = make('dl');
     const row = (k, v) => { dl.append(make('dt', '', k), make('dd', '', v)); };
@@ -342,7 +350,7 @@ export function createJobsGame({
     get active() { return runner.active; },
     /** True while a finished job or the debt ending is waiting for its screen. */
     wantsPanel: () => Boolean(pending || economy.congratsPending),
-    start, nextJob, retry, abandon, addDamage, tick, guide, markerTarget, syncVenue, updateHud,
+    start, nextJob, retry, abandon, fail, addDamage, wantedChanged: c => runner.wantedChanged(c), tick, guide, markerTarget, syncVenue, updateHud,
     /** Stats the player's car should carry; game.js calls this on every vehicle entry. */
     applyUpgrades: vehicle => economy.applyTo(vehicle),
     /** Armor-adjusted damage points for a collision. */
