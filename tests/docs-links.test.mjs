@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 // Docs written by other work lanes. Remove an entry once its file is committed.
-const PENDING = new Set(['docs/AI_PIPELINE.md']);
+const PENDING = new Set();
 
 const files = [
   ...readdirSync(root).filter(f => f.endsWith('.md')),

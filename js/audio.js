@@ -20,7 +20,7 @@ export const PRIORITY = { dialogue: 4, brief: 3, narrative: 2, dispatch: 2, bark
 const clamp01 = v => Math.max(0, Math.min(1, Number(v)));
 
 export function readVolumes(storage) {
-  let saved = {};
+  let saved;
   try { saved = JSON.parse(storage?.getItem(STORE_KEY) || '{}') || {}; } catch { saved = {}; }
   const out = { ...DEFAULT_VOLUMES };
   for (const bus of BUSES) if (Number.isFinite(Number(saved[bus])) && saved[bus] !== null) out[bus] = clamp01(saved[bus]);
