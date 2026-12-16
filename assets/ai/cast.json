@@ -1,0 +1,155 @@
+{
+ "mara": {
+  "name": "Mara Chen",
+  "role": "Club owner, Neon Strip",
+  "voice": "Lily",
+  "voiceId": "pFZP5JQG7iQjIQuC4Bku",
+  "why": "velvety, controlled, a power broker who never raises her voice",
+  "model": "eleven_v4",
+  "lines": 18
+ },
+ "patch": {
+  "name": "Patch",
+  "role": "Harbor mechanic",
+  "voice": "Callum",
+  "voiceId": "N2lVS1w4EtoT3dr4eOWO",
+  "why": "husky and practical, sounds like engine grease",
+  "model": "eleven_v4",
+  "lines": 14
+ },
+ "dex": {
+  "name": "Dex Holloway",
+  "role": "Pirate broadcaster",
+  "voice": "Roger",
+  "voiceId": "CwhRBWXzGAHq8TQ4Fs17",
+  "why": "laid-back resonant radio voice",
+  "model": "eleven_v4",
+  "lines": 14
+ },
+ "victor": {
+  "name": "Victor Sato",
+  "role": "Executive fixer, The Heights",
+  "voice": "Brian",
+  "voiceId": "nPczCjzI2devNBz1zQrb",
+  "why": "deep, classy and cold",
+  "model": "eleven_v4",
+  "lines": 13
+ },
+ "luna": {
+  "name": "Luna Reyes",
+  "role": "Community organizer, Eastside",
+  "voice": "Jessica",
+  "voiceId": "cgSgspJ2msm6clMCkdW9",
+  "why": "bright and warm, the heart of the neighborhood",
+  "model": "eleven_v4",
+  "lines": 17
+ },
+ "rook": {
+  "name": "Rook",
+  "role": "Street mechanic, Old Town",
+  "voice": "Chris",
+  "voiceId": "iP95p4xoKVk53GoZ742B",
+  "why": "down-to-earth tutor voice",
+  "model": "eleven_v4",
+  "lines": 4
+ },
+ "narrator": {
+  "name": "Narrator",
+  "role": "Case file and briefs",
+  "voice": "George",
+  "voiceId": "JBFqnCBsd6RMkjVDRZzb",
+  "why": "warm noir storyteller",
+  "model": "eleven_v4",
+  "lines": 8
+ },
+ "anchor": {
+  "name": "Ada Quill",
+  "role": "Neon City Wire news anchor",
+  "voice": "Alice",
+  "voiceId": "Xb7hH8MSUJpSbSDYk0k2",
+  "why": "clear broadcast diction",
+  "model": "eleven_v4",
+  "lines": 16
+ },
+ "dj": {
+  "name": "Vesper",
+  "role": "NEON 88.7 night DJ",
+  "voice": "Laura",
+  "voiceId": "FGY2WhTYpPnrIDTdsKH5",
+  "why": "quirky late-night attitude",
+  "model": "eleven_v4",
+  "lines": 14
+ },
+ "announcer": {
+  "name": "Ad announcer",
+  "role": "Radio commercials",
+  "voice": "Eric",
+  "voiceId": "cjVigY5qzO86Huf0OWal",
+  "why": "smooth commercial read",
+  "model": "eleven_v4",
+  "lines": 6
+ },
+ "dispatch": {
+  "name": "Central Dispatch",
+  "role": "Police radio",
+  "voice": "Bella",
+  "voiceId": "hpp4J3VqNfWAUOO0d1Us",
+  "why": "crisp, professional, unflappable",
+  "model": "eleven_v4",
+  "lines": 41
+ },
+ "ped1": {
+  "name": "Pedestrian 1",
+  "role": "Street voice",
+  "voice": "Will",
+  "voiceId": "bIHbv24MWmeRgasZH58o",
+  "why": "young, relaxed",
+  "model": "eleven_v4",
+  "lines": 5
+ },
+ "ped2": {
+  "name": "Pedestrian 2",
+  "role": "Street voice",
+  "voice": "Sarah",
+  "voiceId": "EXAVITQu4vr4xnSDxMaL",
+  "why": "young woman, confident",
+  "model": "eleven_v4",
+  "lines": 5
+ },
+ "ped3": {
+  "name": "Pedestrian 3",
+  "role": "Street voice",
+  "voice": "Bill",
+  "voiceId": "pqHfZKP75CvOlQylNhV4",
+  "why": "older man",
+  "model": "eleven_v4",
+  "lines": 5
+ },
+ "ped4": {
+  "name": "Pedestrian 4",
+  "role": "Street voice",
+  "voice": "Harry",
+  "voiceId": "SOYHLrjzK2X1ezoPC6cr",
+  "why": "rough, loud",
+  "model": "eleven_v4",
+  "lines": 5
+ },
+ "ped5": {
+  "name": "Pedestrian 5",
+  "role": "Street voice",
+  "voice": "Matilda",
+  "voiceId": "XrExE9yKIg1WjnnlVkGX",
+  "why": "middle-aged woman",
+  "model": "eleven_v4",
+  "lines": 5
+ },
+ "ped6": {
+  "name": "Pedestrian 6",
+  "role": "Street voice",
+  "voice": "Charlie",
+  "voiceId": "IKne3meq5aSn9XLyUdCD",
+  "why": "energetic, Australian",
+  "model": "eleven_v4",
+  "lines": 5
+ }
+}

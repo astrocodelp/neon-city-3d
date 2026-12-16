@@ -1,0 +1,29 @@
+// Minimal synchronous event bus. game.js emits gameplay moments; optional systems
+// (audio, radio, cinematics) subscribe without game.js knowing about them.
+// A listener that throws is isolated so presentation can never break gameplay.
+//
+// Events emitted by game.js:
+//   game:start                      the player entered the city (first gesture already happened)
+//   heist:accept        heist       a contract was accepted (journal or dialogue)
+//   heist:<type>        result      heists.js result: stage-complete | heist-complete | failed | interrupted
+//   crime               { type }    vehicle-theft | assault | assault-officer | death
+//   weapon:fire         result      combat.fire() result ({ ok, hit, incapacitated })
+//   weapon:reload
+//   vehicle:collision
+export function createGameEvents() {
+  const listeners = new Map();
+  return {
+    on(name, fn) {
+      if (!listeners.has(name)) listeners.set(name, new Set());
+      listeners.get(name).add(fn);
+      return () => listeners.get(name)?.delete(fn);
+    },
+    emit(name, payload) {
+      for (const key of [name, '*']) {
+        for (const fn of listeners.get(key) || []) {
+          try { fn(payload, name); } catch (e) { console.warn('event listener failed', name, e); }
+        }
+      }
+    },
+  };
+}

@@ -1,0 +1,386 @@
+// Browser glue for the pre-generated AI media in assets/ai (see docs/AI_PIPELINE.md):
+// ElevenLabs voices, police dispatch, NEON 88.7 radio, sound effects and music, and fal.ai
+// key art and cinematics. game.js calls attachAiMedia() once and emits a few events
+// (js/game-events.js). Everything else is observed: the dialogue and narrative text the game
+// already renders, and a 4 Hz poll of getState(). If assets/ai is missing, every feature
+// silently falls back to the game as it was.
+//
+// Keys: N toggles the car radio, X skips a voicemail briefing.
+// Audio starts on the first user gesture (autoplay policy). prefers-reduced-motion swaps every
+// video for its still poster.
+import { createAudio, assetEntry } from './audio.js';
+import { createRadioSchedule, createRadio } from './radio.js';
+import { createVoiceIndex, heatBand } from './voice-lines.js';
+import { STATION } from './ai-content.js';
+
+// Dialogue, leads and stage calls already show their text on screen; these kinds get subtitles.
+const SUBTITLE_KINDS = new Set(['voicemail', 'brief', 'dispatch', 'bark', 'radio', 'intro', 'news']);
+const ROOT = 'assets/ai/';
+
+export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc = document, win = window } = {}) {
+  const $ = id => doc.getElementById(id);
+  const reducedMotion = win.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const index = createVoiceIndex();
+  let cast = {};
+  const subtitle = makeSubtitle();
+  const audio = createAudio({
+    onLine: (id, item) => {
+      const line = index.get(id);
+      if (line && SUBTITLE_KINDS.has(line.kind)) subtitle.show(cast[line.speaker]?.name || line.speaker, line.say, item.radio ? 'POLICE RADIO' : 'AI VOICE');
+    },
+    onIdle: () => subtitle.hide(),
+  });
+  let manifest = { assets: {} };
+  const ready = audio.loadManifest().then(m => { manifest = m; decorate(); return m; });
+  fetch(ROOT + 'cast.json').then(r => (r.ok ? r.json() : {})).then(c => { cast = c || {}; }).catch(() => {});
+  const has = id => !!assetEntry(manifest, id);
+  const file = id => assetEntry(manifest, id)?.file;
+
+  addStylesheet();
+
+  // ---------- first gesture: unlock audio, title music on the start screen ----------
+  let titleMusic = null, unlocked = false;
+  function unlock() {
+    if (unlocked) return;
+    unlocked = audio.unlock();
+    if (!unlocked) return;
+    ready.then(() => {
+      if (!getState().started && has('music.title') && !titleMusic) titleMusic = audio.loop('music.title', { bus: 'music', fadeIn: 2 });
+      audio.preload(['sfx.ui-click', 'sfx.cash', 'sfx.hurt', 'sfx.pulse-shot', 'sfx.impact', 'sfx.reload', 'sfx.radio-static']);
+    });
+  }
+  for (const type of ['pointerdown', 'keydown', 'touchend']) win.addEventListener(type, unlock, { capture: true, passive: true });
+
+  // ---------- key art and the loading-screen cinematic ----------
+  function decorate() {
+    const loading = $('loading'), start = $('start');
+    if (start && has('art.title')) { start.classList.add('ai-art'); start.style.setProperty('--ai-art', `url("${file('art.title')}")`); }
+    if (loading && has('video.intro') && !loading.hidden) mountLoadingCinematic(loading);
+    if (start && has('video.intro')) { mountIntroButton(start); mountStartLoop(start); }
+    if (start) mountMixer(start);
+  }
+  function videoEl(id, { loop = true } = {}) {
+    const entry = assetEntry(manifest, id);
+    if (reducedMotion || !entry) {
+      const img = doc.createElement('img');
+      img.src = entry?.poster || file('art.keyart') || '';
+      img.alt = '';
+      return img;
+    }
+    const v = doc.createElement('video');
+    Object.assign(v, { muted: true, loop, playsInline: true, autoplay: true, preload: 'auto' });
+    v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
+    if (entry.poster) v.poster = entry.poster;
+    v.src = entry.file;
+    v.setAttribute('aria-hidden', 'true');
+    v.play?.().catch(() => {});
+    return v;
+  }
+  function mountLoadingCinematic(loading) {
+    const layer = doc.createElement('div');
+    layer.className = 'ai-cine';
+    layer.append(videoEl('video.intro'));
+    const caption = doc.createElement('p');
+    caption.className = 'ai-cine-caption';
+    const lines = ['intro.1', 'intro.2'].map(id => index.get(id)?.say).filter(Boolean);
+    let i = 0;
+    caption.textContent = lines[0] || '';
+    const timer = setInterval(() => { i = (i + 1) % Math.max(1, lines.length); caption.textContent = lines[i] || ''; }, 4500);
+    const skip = doc.createElement('button');
+    skip.type = 'button'; skip.className = 'ai-skip'; skip.textContent = 'Skip intro';
+    const stop = () => { clearInterval(timer); layer.remove(); skip.remove(); };
+    skip.onclick = stop;
+    loading.prepend(layer); loading.append(caption, skip);
+    new MutationObserver(() => { if (loading.hidden) { stop(); caption.remove(); } }).observe(loading, { attributes: true, attributeFilter: ['hidden'] });
+  }
+  // The start / pause screen keeps the cinematic looping behind its menu; paused while hidden.
+  function mountStartLoop(start) {
+    const layer = doc.createElement('div');
+    layer.className = 'ai-cine ai-cine-start';
+    const media = videoEl('video.intro');
+    layer.append(media);
+    start.prepend(layer);
+    const sync = () => { if (media.pause) { if (start.hidden) media.pause(); else media.play?.().catch(() => {}); } };
+    new MutationObserver(sync).observe(start, { attributes: true, attributeFilter: ['hidden'] });
+    sync();
+  }
+  // Full-screen voiced intro: fal.ai clip + ElevenLabs narration + title theme.
+  function mountIntroButton(start) {
+    const watch = $('watch');
+    const b = doc.createElement('button');
+    b.type = 'button'; b.id = 'ai-intro'; b.textContent = 'Play voiced intro';
+    b.onclick = () => playIntro();
+    (watch?.parentElement || start).insertBefore(b, watch?.nextSibling || null);
+  }
+  function playIntro() {
+    unlock();
+    const overlay = doc.createElement('div');
+    overlay.className = 'ai-cine ai-cine-full';
+    overlay.setAttribute('role', 'dialog'); overlay.setAttribute('aria-label', 'Intro cinematic');
+    overlay.append(videoEl('video.intro', { loop: true }));
+    const skip = doc.createElement('button');
+    skip.type = 'button'; skip.className = 'ai-skip'; skip.textContent = 'Skip';
+    overlay.append(skip);
+    doc.body.append(overlay);
+    skip.focus();
+    const close = () => { overlay.remove(); audio.stopVoice('brief'); win.removeEventListener('keydown', onKey, true); };
+    const onKey = e => { if (e.key === 'Escape' || e.key === 'Enter' || e.code === 'KeyX') { e.preventDefault(); e.stopPropagation(); close(); } };
+    win.addEventListener('keydown', onKey, true);
+    skip.onclick = close;
+    audio.say(['intro.1', 'intro.2'], { priority: 'brief', onEnd: () => setTimeout(close, 1200) });
+  }
+
+  // ---------- mixer (start / pause screen) ----------
+  function mountMixer(start) {
+    if ($('ai-mixer')) return;
+    const box = doc.createElement('details');
+    box.id = 'ai-mixer'; box.className = 'ai-mixer';
+    const summary = doc.createElement('summary'); summary.textContent = 'Audio mix';
+    box.append(summary);
+    const labels = { master: 'Master', music: 'Music', voice: 'Voices', sfx: 'Effects', ambience: 'Ambience', radio: 'Car radio' };
+    const vols = audio.volumes();
+    for (const [busName, label] of Object.entries(labels)) {
+      const row = doc.createElement('label');
+      const input = doc.createElement('input');
+      Object.assign(input, { type: 'range', min: 0, max: 100, value: Math.round(vols[busName] * 100) });
+      input.setAttribute('aria-label', label + ' volume');
+      input.oninput = () => audio.setVolume(busName, input.value / 100);
+      row.append(doc.createTextNode(label), input);
+      box.append(row);
+    }
+    const credit = doc.createElement('p');
+    credit.className = 'ai-credit';
+    credit.textContent = `Voices, sound and music generated with ElevenLabs. Key art and cinematics generated with fal.ai. ${STATION.name} plays while you drive (N toggles it).`;
+    box.append(credit);
+    start.append(box);
+  }
+
+  // ---------- dialogue and narrative: voice the line that is on screen ----------
+  const dialog = $('dialogue'), dialogText = $('dialogue-text'), speaker = $('dialogue-speaker');
+  if (dialog && dialogText) {
+    let shown = '';
+    new MutationObserver(() => {
+      if (dialog.hidden) { if (shown) audio.stopVoice('dialogue'); shown = ''; return; }
+      const text = dialogText.textContent;
+      if (text === shown) return;
+      shown = text;
+      const ids = index.matchDialogue(speaker?.textContent, text);
+      // An on-device Nano rewrite has no clip: keep the scripted read already playing.
+      if (ids.length) audio.say(ids, { priority: 'dialogue' });
+    }).observe(dialog, { attributes: true, attributeFilter: ['hidden'], childList: true, subtree: true, characterData: true });
+  }
+  const narrative = $('narrative');
+  if (narrative) {
+    let last = '';
+    new MutationObserver(() => {
+      const text = narrative.hidden ? '' : narrative.textContent;
+      if (!text || text === last) { last = text; return; }
+      last = text;
+      const ids = index.matchNarrative(text);
+      if (ids.length) audio.say(ids, { priority: 'narrative' });
+    }).observe(narrative, { attributes: true, childList: true, characterData: true, subtree: true });
+  }
+
+  // ---------- police dispatch and barks ----------
+  const recentDispatch = [], recentBarks = [];
+  let lastDispatch = -1e9;
+  const nowS = () => performance.now() / 1000;
+  function dispatch(crime, { heist = null, force = false } = {}) {
+    if (!force && nowS() - lastDispatch < 10) return false;
+    const st = getState();
+    const id = index.dispatch({ crime, heat: st.heat || 0, district: st.district || null, heist }, recentDispatch);
+    if (!id || !has(id)) return false;
+    lastDispatch = nowS();
+    recentDispatch.push(id); if (recentDispatch.length > 12) recentDispatch.shift();
+    audio.play('sfx.radio-static', { bus: 'voice', gain: 0.5 });
+    setTimeout(() => audio.say([id], { priority: 'dispatch', radio: true, gain: 0.9 }), 350);
+    return true;
+  }
+  function bark(ctx, delay = 0) {
+    const id = index.bark(ctx, recentBarks);
+    if (!id || !has(id)) return;
+    recentBarks.push(id); if (recentBarks.length > 10) recentBarks.shift();
+    setTimeout(() => audio.say([id], { priority: 'bark', gain: 0.85 }), delay);
+  }
+
+  // ---------- radio ----------
+  const tracks = () => Object.keys(manifest.assets).filter(id => id.startsWith('music.radio-'));
+  let radio = null;
+  const radioReady = ready.then(() => {
+    radio = createRadio({
+      audio, schedule: createRadioSchedule({ tracks: tracks().length ? tracks() : [] }),
+      onSubtitle: seg => (seg ? subtitle.show(cast[seg.speaker]?.name || STATION.name, seg.text, STATION.name) : subtitle.hide()),
+      onNowPlaying: title => subtitle.flash(`${STATION.name} · ${STATION.show}`, `Now playing: ${title}`),
+    });
+    return radio;
+  });
+  const notify = tag => radioReady.then(r => r.notify(tag));
+
+  // ---------- one-shot sound effects: upgrade the procedural blips when samples exist ----------
+  if (sfx) {
+    const orig = { ...sfx };
+    const sample = (id, fallback, opts) => () => (audio.unlocked && has(id) ? audio.play(id, opts) : fallback?.());
+    sfx.click = sample('sfx.ui-click', orig.click, { gain: 0.5 });
+    sfx.money = sample('sfx.cash', orig.money, { gain: 0.7 });
+    sfx.hurt = sample('sfx.hurt', orig.hurt, { gain: 0.8 });
+    sfx.unlock = () => { orig.unlock?.(); unlock(); };
+  }
+
+  // ---------- game events ----------
+  events?.on('game:start', () => {
+    unlock();
+    titleMusic?.stop(1.5); titleMusic = null;
+    ready.then(() => { if (has('sfx.rain-city')) ambience ||= audio.loop('sfx.rain-city', { bus: 'ambience', gain: 1, fadeIn: 3 }); });
+    scheduleIdleBark();
+  });
+  let ambience = null;
+  events?.on('heist:accept', h => showBriefing(h));
+  events?.on('heist:stage-complete', r => {
+    const i = r.heist.stages.indexOf(r.next);
+    const id = index.stage(r.heist.id, i);
+    if (id && has(id)) audio.say([id], { priority: 'narrative' });
+    if (r.stage.kind === 'entry') setTimeout(() => dispatch('heist', { heist: r.heist.id, force: true }), 2500);
+  });
+  events?.on('heist:heist-complete', r => {
+    audio.play('sfx.heist-sting', { gain: 0.9 });
+    notify(`heist:${r.heist.id}:complete`);
+  });
+  events?.on('heist:failed', () => audio.play('sfx.ui-error', { gain: 0.6 }));
+  events?.on('crime', crime => {
+    const type = crime?.type || 'assault';
+    notify('crime:' + type);
+    dispatch(type, { force: type === 'death' });
+    bark(type === 'vehicle-theft' ? 'theft' : 'flee', 600);
+  });
+  events?.on('weapon:fire', res => {
+    if (!res?.ok) return;
+    audio.play('sfx.pulse-shot', { gain: 0.7, rate: 0.95 + Math.random() * 0.1 });
+    if (res.hit) setTimeout(() => audio.play('sfx.impact', { gain: 0.8 }), 70);
+    else if (Math.random() < 0.15) bark('weapon', 500);
+  });
+  events?.on('weapon:reload', () => audio.play('sfx.reload', { gain: 0.6 }));
+  events?.on('vehicle:collision', () => {
+    audio.play('sfx.crash', { gain: 0.8 });
+    if (Math.random() < 0.5) bark('car', 400);
+  });
+
+  let idleTimer = null;
+  function scheduleIdleBark() {
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => {
+      const st = getState();
+      if (st.started && !st.driving && !st.paused && !audio.speaking && Math.random() < 0.45) bark(Math.random() < 0.3 ? 'rain' : 'idle');
+      scheduleIdleBark();
+    }, 35000 + Math.random() * 40000);
+  }
+
+  // ---------- 4 Hz state poll: radio, engine, siren, heat-driven dispatch ----------
+  let driving = false, engine = null, siren = null, lastHeat = 0, peakHeat = 0, lastHeatNote = -1e9;
+  setInterval(() => {
+    const st = getState();
+    if (!st.started || !audio.unlocked) return;
+    if (!!st.driving !== driving) {
+      driving = !!st.driving;
+      audio.play('sfx.car-door', { gain: 0.6 });
+      if (driving) {
+        engine = { idle: audio.loop('sfx.engine-idle', { bus: 'sfx', gain: 0.35, fadeIn: 0.5 }), rev: audio.loop('sfx.engine-rev', { bus: 'sfx', gain: 0, fadeIn: 0 }) };
+        radioReady.then(r => { if (driving && !radioOff) r.start(); });
+      } else {
+        engine?.idle.stop(0.3); engine?.rev.stop(0.3); engine = null;
+        radio?.stop();
+      }
+    }
+    if (engine) {
+      const s = Math.min(1, Math.abs(st.speed || 0) / 22);
+      engine.idle.setGain(0.35 * (1 - s) + 0.05);
+      engine.rev.setGain(0.4 * s);
+      engine.rev.setRate(0.75 + 0.5 * s);
+      engine.idle.setRate(0.9 + 0.3 * s);
+    }
+    const heat = st.heat || 0;
+    const sirenGain = heat >= 40 ? Math.min(0.55, 0.2 + (heat - 40) / 100) : 0;
+    if (sirenGain > 0 && !siren) siren = audio.loop('sfx.siren', { bus: 'ambience', gain: sirenGain, fadeIn: 1.5 });
+    else if (siren && sirenGain === 0 && heat < 30) { siren.stop(2); siren = null; }
+    else siren?.setGain(sirenGain);
+    if (heatBand(heat) > heatBand(lastHeat) && heat >= 40) dispatch('pursuit');
+    if (heat >= 40 && nowS() - lastHeatNote > 90) { lastHeatNote = nowS(); notify('heat'); }
+    peakHeat = Math.max(peakHeat, heat);
+    if (heat === 0 && lastHeat > 0 && peakHeat >= 20) { dispatch('clear', { force: true }); notify('crime:clear'); peakHeat = 0; }
+    lastHeat = heat;
+  }, 250);
+
+  let radioOff = false;
+  win.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '')) return;
+    if (e.code === 'KeyN' && driving && radio) { radioOff = !radio.toggle(); subtitle.flash(STATION.name, radioOff ? 'Radio off' : 'Radio on'); }
+    if (e.code === 'KeyX' && briefing) briefing.close();
+  });
+
+  // ---------- heist briefing card: fal.ai clip + narrated brief + fixer voicemail ----------
+  let briefing = null;
+  function showBriefing(h) {
+    briefing?.close();
+    const card = doc.createElement('aside');
+    card.className = 'ai-brief';
+    card.setAttribute('role', 'status');
+    const media = has('video.brief-' + h.id) ? videoEl('video.brief-' + h.id) : (() => {
+      const img = doc.createElement('img'); img.src = file('art.card-' + h.id) || ''; img.alt = ''; return img;
+    })();
+    const body = doc.createElement('div');
+    const tag = doc.createElement('p'); tag.className = 'ai-brief-tag'; tag.textContent = 'Incoming voicemail · ' + h.fixer;
+    const title = doc.createElement('h3'); title.textContent = h.title;
+    const text = doc.createElement('p'); text.textContent = h.brief;
+    const skip = doc.createElement('button'); skip.type = 'button'; skip.className = 'ai-skip'; skip.textContent = 'Skip · X';
+    body.append(tag, title, text, skip);
+    card.append(media, body);
+    doc.body.append(card);
+    let closed = false;
+    const close = () => {
+      if (closed) return; closed = true;
+      card.classList.add('leaving'); setTimeout(() => card.remove(), 400);
+      audio.stopVoice('brief');
+      if (briefing === handle) briefing = null;
+    };
+    const handle = { close };
+    briefing = handle;
+    skip.onclick = close;
+    audio.play('sfx.phone', { gain: 0.6 });
+    const ids = [index.brief(h.id), index.voicemail(h.id)].filter(id => id && has(id));
+    // Stay up long enough to read even when audio is muted, locked or missing.
+    const opened = Date.now();
+    const closeSoon = () => setTimeout(close, Math.max(800, 9000 - (Date.now() - opened)));
+    setTimeout(() => {
+      if (closed) return;
+      if (ids.length && audio.unlocked) audio.say(ids, { priority: 'brief', onEnd: closeSoon });
+      else closeSoon();
+    }, 1100);
+    setTimeout(close, 60000);
+  }
+
+  // ---------- subtitles ----------
+  function makeSubtitle() {
+    const el = doc.createElement('div');
+    el.id = 'ai-subtitle'; el.hidden = true;
+    el.setAttribute('aria-live', 'polite');
+    const who = doc.createElement('b'), line = doc.createElement('span'), badge = doc.createElement('i');
+    el.append(badge, who, line);
+    doc.body.append(el);
+    let t = null;
+    const show = (name, text, label = 'AI VOICE') => { clearTimeout(t); badge.textContent = label; who.textContent = name; line.textContent = text; el.hidden = false; };
+    return {
+      show,
+      hide: () => { clearTimeout(t); t = setTimeout(() => { el.hidden = true; }, 600); },
+      flash(name, text) { show(name, text, 'RADIO'); t = setTimeout(() => { el.hidden = true; }, 3500); },
+    };
+  }
+  function addStylesheet() {
+    if (doc.querySelector('link[data-ai-media]')) return;
+    const link = doc.createElement('link');
+    link.rel = 'stylesheet'; link.href = 'ai-media.css'; link.dataset.aiMedia = '';
+    doc.head.append(link);
+  }
+
+  const api = { audio, ready, index, dispatch, bark, playIntro, showBriefing, get radio() { return radio; } };
+  if (/[?&]debug\b/.test(win.location?.search || '')) win.__ncAiMedia = api;
+  return api;
+}

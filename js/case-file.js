@@ -1,18 +1,24 @@
 import { HEISTS } from './heists.js';
 
-const leads = [
+// Exported so the voice pipeline (js/voice-script.js) voices exactly these lines.
+export const LEADS = [
   'Mara: “I sold the ledger three times. Someone added a fourth signature. Yours.”',
   'Patch: “Your signature was copied from the community drives. The originals never left the harbor.”',
   'Dex: “Every midnight the same transmitter reads out another street of debts. Tonight it’s yours.”',
   'Victor: “Find the archive. Compare the buyers to the names on Mara’s guest list.”',
   'Luna: “That missing money paid for half the neighborhood. Help me put it back.”',
 ];
+export const FINAL_LEAD = 'Luna: “Your name is off the ledger. Come by the market. The lights are back on.”';
+export const FILM_LINES = [
+  ['Someone bought your debt.', 'Mara: “Three buyers. Four signatures. The last one is yours.”'],
+  ['Luna: “They put a price on every door on our street.”', '“Follow the money. Bring it home.”'],
+];
 export function nextLead(system) {
   return system.active() || HEISTS.find(h => system.get(h.id).status !== 'complete');
 }
 export function brief(system) {
   const h = nextLead(system);
-  return h ? leads[HEISTS.indexOf(h)] : 'Luna: “Your name is off the ledger. Come by the market. The lights are back on.”';
+  return h ? LEADS[HEISTS.indexOf(h)] : FINAL_LEAD;
 }
 export function film(parent, number, description) {
   const clip = document.createElement('video');
@@ -20,7 +26,7 @@ export function film(parent, number, description) {
   clip.preload = 'none';
   clip.src = `assets/films/reel${number}.mp4`;
   clip.setAttribute('aria-label', description);
-  const lines = number === 0 ? ['Someone bought your debt.', 'Mara: “Three buyers. Four signatures. The last one is yours.”'] : ['Luna: “They put a price on every door on our street.”','“Follow the money. Bring it home.”'];
+  const lines = FILM_LINES[number === 0 ? 0 : 1];
   const caption = document.createElement('p');
   caption.hidden = true;
   const sync = () => {
