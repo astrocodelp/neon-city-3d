@@ -318,6 +318,19 @@ const sfx = (() => {
   };
 })();
 
+// ---- AI media hook-in (lane E1): ElevenLabs voices, radio, dispatch, fal.ai cinematics ----
+// js/ai-media.js observes the dialogue/narrative DOM and polls this state; game.js only emits
+// the events listed in js/game-events.js. See docs/AI_PIPELINE.md.
+import { createGameEvents } from './game-events.js';
+import { attachAiMedia } from './ai-media.js';
+const gameEvents = createGameEvents();
+attachAiMedia({ events: gameEvents, sfx, getState: () => ({
+  started, paused: !!session?.blocked, driving: !!vehicleSystem?.driving,
+  speed: vehicleSystem?.driving?.vehicle?.speed || 0, heat: combat?.heat || 0,
+  district: districtAt(player.x, player.z)?.name || null,
+}) });
+// ---- end AI media hook-in ----
+
 // ---- HUD ----
 function districtAt(x, z) {
   let best = null, bestD = Infinity;
@@ -444,6 +457,7 @@ function awardRep(rep) {
 }
 function handleHeistResult(result) {
   if (!result) return;
+  gameEvents.emit('heist:' + result.type, result);
   if (result.type === 'interrupted') { story.showNarrative('Action interrupted. Stay at the marker and hold position.'); return; }
   if (result.type === 'heist-complete') {
     state.money += result.reward;
@@ -515,19 +529,21 @@ function setupGameplaySystems() {
       combat.setHeat(combat.heat + 20); heists.addHeat(12);
       state.rep.notoriety = clamp(state.rep.notoriety + 3, 0, 99);
       story.showNarrative('VEHICLE THEFT · the driver reported you. Heat and notoriety increased.');
+      gameEvents.emit('crime', { ...crime, type: 'vehicle-theft' });
       if (director) director.remember('crime', 'Stole an occupied vehicle.');
       story.updateRep();
     },
-    onCollision: () => { story.showNarrative('Collision. Slow down and leave room to exit.'); },
+    onCollision: () => { story.showNarrative('Collision. Slow down and leave room to exit.'); gameEvents.emit('vehicle:collision'); },
   });
   gear = createGear(scene,camera);
   combat = createCombatSystem({
-    onCrime: crime => { heists.addHeat(crime.type === 'assault-officer' ? 18 : 10); },
+    onCrime: crime => { heists.addHeat(crime.type === 'assault-officer' ? 18 : 10); gameEvents.emit('crime', crime); },
     onDefeated: ({ npc }) => {
       npc.fleeing = false;
       state.rep.notoriety = clamp(state.rep.notoriety + 5, 0, 99);
       state.rep.trust = clamp(state.rep.trust - 3, 0, 99);
       story.showNarrative(npc.name + ' died. Civilians are fleeing; police are responding.');
+      gameEvents.emit('crime', { type: 'death' });
       if (director) director.remember('crime', 'Death of ' + npc.name + '.');
       story.updateRep();
     },
@@ -612,7 +628,7 @@ function toggleWeapon() {
   story.showNarrative(equipped ? combat.weapons[combat.active].label+' equipped. Aim with the camera; F or click fires. R reloads.' : 'Weapon holstered.');
   updateHUD();
 }
-function reload(){if(!vehicleSystem.driving && !session.blocked) combat.reload();}
+function reload(){if(!vehicleSystem.driving && !session.blocked && combat.reload()) gameEvents.emit('weapon:reload');}
 function fireWeapon() {
   if (venues?.current || venues?.loading) return;
   if (!started || session?.blocked || dialogueOpen || heistUI.isOpen()) return;
@@ -623,6 +639,7 @@ function fireWeapon() {
     return n;
   });
   const result = combat.fire({ x: player.x, z: player.z, yaw: camera.rotation.y, targets, blocked: session.blocked });
+  gameEvents.emit('weapon:fire', result);
   if (result.hit) {
     $('crosshair').classList.add('combat-hit'); setTimeout(()=>$('crosshair').classList.remove('combat-hit'),130);
     story.showNarrative(result.incapacitated ? 'Target down. Police response increased.' : 'Hit confirmed · target health '+result.health);
@@ -662,7 +679,7 @@ const story = createStory({
   setDialogueOpen: v => { dialogueOpen = v; }, isDialogueOpen: () => dialogueOpen,
   getStoryDirector: () => director,
   getHeistStatus: id => heists.get(id)?.status,
-  onHeist: id => { heists.accept(id); const h = heistById(id); if (h) { director?.remember('contract','Accepted '+h.title); story.showNarrative('Contract accepted: '+h.title+'. Follow the gold marker.'); } },
+  onHeist: id => { heists.accept(id); const h = heistById(id); if (h) { director?.remember('contract','Accepted '+h.title); story.showNarrative('Contract accepted: '+h.title+'. Follow the gold marker.'); gameEvents.emit('heist:accept', h); } },
   onBeforeOpen: () => session?.beforeDialogue(),
   onAfterClose: () => { if (started && !heistUI.isOpen()) session?.resume(); },
   onChoice: (npc, text) => { if (director) director.remember('dialogue', npc + ': ' + text); },
@@ -807,6 +824,7 @@ async function boot() {
       root: $('heist-journal'), system: heists,
       onAccept: h => {
         story.showNarrative('Contract accepted: ' + h.title + '. Follow the gold marker.');
+        gameEvents.emit('heist:accept', h);
         if (director) { director.remember('contract', 'Accepted ' + h.title); director.heistHook(h); director.pushNews('New contract: ' + h.title, { force: true }); }
         onHeistChange(); saveGame();
       },
@@ -926,6 +944,7 @@ async function boot() {
     try { sfx.unlock(); } catch (e) { /* sound is optional */ }
     const first = !started;
     started = true;
+    gameEvents.emit('game:start');
     $('start').hidden = true;
     session.begin();
     for (const id of ['hud', 'reputation', 'story-panel', 'actions', 'minimap', 'crosshair']) $(id).hidden = false;
