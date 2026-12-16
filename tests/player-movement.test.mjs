@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { createColliderGrid } from '../js/collider-grid.js';
 
 const source = readFileSync(new URL('../js/game.js', import.meta.url), 'utf8');
 const footprints = JSON.parse(readFileSync(new URL('../assets/city/colliders.json', import.meta.url), 'utf8')).cells;
@@ -15,6 +16,7 @@ function movementHarness() {
     fetch: async () => ({ ok: true, json: async () => ({ cells: footprints }) }),
     console: { warn() {} },
     window: {},
+    createColliderGrid,
   };
   vm.createContext(context);
   vm.runInContext(

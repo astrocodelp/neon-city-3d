@@ -80,7 +80,8 @@ high, with a visible focus rule and white-on-`#102741` text.
 
 - **No build step.** `index.html` loads `js/game.js` as an ES module. `vercel.json` sets
   `"buildCommand": null`, `"outputDirectory": "."` and clean URLs, with immutable caching on
-  `/vendor/`.
+  binary `/assets/` (GLB, textures, films) and `js/three.module.js`; asset JSON (manifest,
+  colliders) always revalidates.
 - **Native modules, clear seams.** `game-session.js` owns input, pointer lock and modal focus;
   `game.js` owns the renderer, camera, movement and the frame loop; `interiors.js` owns room
   registration and proximity; `venue-state.js` holds the pure eligibility and state rules so they can

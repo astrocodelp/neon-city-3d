@@ -26,7 +26,22 @@ import { restriction, vehicleAt, safeExit, takeTraffic } from './vehicle-access.
 import { PlayerVehicles } from './player-vehicles.js';
 import { createVehicleSystem, blockedPose, exitOffsets } from './vehicle-system.js';
 import { createCombatSystem } from './combat-system.js';
-import { pixelRatioForWidth } from './render-budget.js';
+// ---- perf lane: graphics quality, perf HUD / ?bench, collision buckets ----
+import { createGraphics } from './graphics.js';
+import { createPerf, benchSeconds, BENCH_SEED } from './perf-hud.js';
+import { createColliderGrid } from './collider-grid.js';
+const BENCH = benchSeconds(location.search) != null;
+const NOGL = /[?&]nogl\b/.test(location.search);
+const DEBUG = /[?&]debug\b/.test(location.search);
+const COARSE = matchMedia('(pointer: coarse)');
+let gfx, perf, mapT = 0;
+// HUD text is written only when it changes: every write is a DOM mutation and a style pass,
+// and a repeated write to a live region can be announced again.
+function setText(el, text) {
+  if (typeof el === 'string') el = $(el);
+  if (el && el.textContent !== text) el.textContent = text;
+}
+// ---- end perf lane ----
 
 const loader = new GLTFLoader();
 const $ = id => document.getElementById(id);
@@ -100,9 +115,8 @@ function setupScene() {
   camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.1, 400);
   camera.position.set(PLAYER_SPAWN.x, GROUND + EYE, PLAYER_SPAWN.z);
   camera.rotation.order = 'YXZ';
-  renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(pixelRatioForWidth(innerWidth, devicePixelRatio));
-  renderer.setSize(innerWidth, innerHeight);
+  gfx = createGraphics({ fixed: BENCH });
+  renderer = new THREE.WebGLRenderer({ antialias: gfx.antialias, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.4;
@@ -111,16 +125,19 @@ function setupScene() {
   renderer.domElement.tabIndex = 0;
   renderer.domElement.setAttribute('aria-label', 'Neon City game view. W A S D moves, arrow keys look, E interacts, H opens contracts, F1 opens help.');
   addSkyAndFog(scene, renderer);
+  gfx.attach(renderer, camera, scene); // preset: pixel ratio, size, far plane, fog
+  perf = createPerf({ renderer, graphics: gfx, onBenchEnd: () => { $('start').hidden = false; },
+    extra: () => ({ tiles: world.tileCount, cars: traffic.cars.length, peds: peds.list.length }) });
   document.body.prepend(renderer.domElement);
   addEventListener('resize', () => {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio(pixelRatioForWidth(innerWidth, devicePixelRatio));
-    renderer.setSize(innerWidth, innerHeight);
+    gfx.resize();
   });
   world = new World(scene);
-  traffic = new Traffic(scene);
-  peds = new Pedestrians(scene);
+  traffic = new Traffic(scene, gfx.trafficOptions(BENCH ? BENCH_SEED.traffic : null));
+  peds = new Pedestrians(scene, gfx.pedOptions(BENCH ? BENCH_SEED.peds : null, camera));
+  gfx.attachPeds(peds);
   // ?debug exposes the scene for automated screenshots and checks
   if (/[?&]debug\b/.test(location.search)) window.__nc = { THREE, renderer, scene, camera, traffic, peds, state, npcs: npcList, freeze: false };
 }
@@ -165,6 +182,7 @@ const PLAYER_SPAWN = { x: 0, z: 26 };
 // Real footprints leave 78% of the map walkable instead of 36%.
 const PLAYER_RADIUS = 0.45;
 let colliders = []; // { x, z, hx, hz, top }
+let colliderGrid = null; // 16 m buckets of colliders (js/collider-grid.js)
 async function buildColliders() {
   colliders = [];
   try {
@@ -177,6 +195,7 @@ async function buildColliders() {
     colliders = [];
   }
   if (window.__nc) window.__nc.colliders = colliders;
+  colliderGrid = createColliderGrid(colliders);
   return colliders;
 }
 // Push the player out along the shallowest axis of every footprint it overlaps,
@@ -184,7 +203,7 @@ async function buildColliders() {
 function collide(px, pz) {
   for (let pass = 0; pass < 2; pass++) {
     let moved = false;
-    for (const c of colliders) {
+    for (const c of colliderGrid ? colliderGrid.near(px, pz) : colliders) {
       const dx = px - c.x, dz = pz - c.z;
       const ox = c.hx + PLAYER_RADIUS - Math.abs(dx);
       const oz = c.hz + PLAYER_RADIUS - Math.abs(dz);
@@ -328,14 +347,14 @@ function districtAt(x, z) {
   return best;
 }
 function updateHUD() {
-  $('money').textContent = '$' + state.money;
-  $('health').textContent = Math.round(state.health);
-  if ($('weapon')) $('weapon').textContent = combat?.equipped ? combat.active.toUpperCase()+' · '+(combat.remaining?'Reloading…':combat.ammo+'/8 · R reload') : 'Q · Equip';
-  if (combat) $('heat').textContent = Math.round(combat.heat);
+  setText('money', '$' + state.money);
+  setText('health', String(Math.round(state.health)));
+  setText('weapon', combat?.equipped ? combat.active.toUpperCase()+' · '+(combat.remaining?'Reloading…':combat.ammo+'/8 · R reload') : 'Q · Equip');
+  if (combat) setText('heat', String(Math.round(combat.heat)));
   const h = Math.floor(state.minutes / 60) % 24, m = Math.floor(state.minutes % 60);
-  $('time').textContent = 'Day ' + state.day + ' - ' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+  setText('time', 'Day ' + state.day + ' - ' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0'));
   const here = districtAt(camera.position.x, camera.position.z);
-  $('location').textContent = here ? here.name : 'Neon City';
+  setText('location', here ? here.name : 'Neon City');
 }
 function advanceTime(min) {
   state.minutes += min;
@@ -543,7 +562,7 @@ function setupGameplaySystems() {
     if (view.police) view.name = 'Patrol officer';
     dress(view,i); combat.register(view.id, view);
   }
-  window.__ncGameplay = { vehicleSystem, combat, playerVehicles, heists, peds, player, state, enterVehicle, exitVehicle, updateVehicle, updateCombat, fireWeapon, toggleWeapon };
+  if (DEBUG) window.__ncGameplay = { vehicleSystem, combat, playerVehicles, heists, peds, player, state, enterVehicle, exitVehicle, updateVehicle, updateCombat, fireWeapon, toggleWeapon };
 }
 function resetMotion() {
   session.held.clear();
@@ -697,15 +716,18 @@ document.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click',
 // ---- main loop ----
 const clock = new THREE.Clock();
 let tileT = 0, timeAcc = 0;
-function frame() {
+function frame(now) {
   requestAnimationFrame(frame);
+  perf.beginFrame(now);
   const dt = Math.min(clock.getDelta(), 0.1);
   // ?nogl: run every update but skip the WebGL draw (software-GL test machines).
-  const draw = !/[?&]nogl\b/.test(location.search);
+  const draw = !NOGL;
   // Debug freeze applies only to the 3D world draw; the real player loop still runs.
   if (venues.loading) return;
   syncPlayerInput(dt);
   updatePlayer(dt);
+  // ?bench drives the camera along a fixed route (js/perf-hud.js); streaming follows it.
+  if (perf.driveBench(camera, now, world.pending.size === 0)) { player.x = camera.position.x; player.z = camera.position.z; }
   if (venues.current) {
     if (heists.active() && !session.blocked && !session.panel) {
       const {door} = venues.current;
@@ -718,7 +740,7 @@ function frame() {
       }
       onHeistChange();
     }
-    if (draw) renderer.render(venues.current.room,camera);
+    if (draw) perf.render(venues.current.room,camera);
     return;
   }
   if (heistMarkers) heistMarkers.update(performance.now() / 1000, guide?.target);
@@ -755,27 +777,27 @@ function frame() {
   const prompt = $('interact-prompt');
   if (started && !session.blocked && !session.panel && !dialogueOpen && !heistUI.isOpen()) {
     const { target, reason } = vehicleSystem.driving ? {} : carAccess();
-    const use = matchMedia('(pointer: coarse)').matches ? 'Tap Use / Car' : 'Press E';
+    const use = COARSE.matches ? 'Tap Use / Car' : 'Press E';
     const hs = heists.stage();
     if (heists.isBusy()) {
       prompt.hidden = true; // The heist HUD owns the progress prompt.
     } else if (hs && streetTask()) {
       prompt.hidden = false;
-      prompt.textContent = use+' to ' + hs.action.toLowerCase();
+      setText(prompt, use+' to ' + hs.action.toLowerCase());
     } else if (vehicleSystem?.driving) {
       const v = vehicleSystem.driving.vehicle;
       prompt.hidden = false;
-      prompt.textContent = Math.abs(v.speed)>1 ? 'Brake before exiting' :
-        exitPoint(v) ? use+' to exit' : 'Move to a clear spot to exit';
+      setText(prompt, Math.abs(v.speed)>1 ? 'Brake before exiting' :
+        exitPoint(v) ? use+' to exit' : 'Move to a clear spot to exit');
     } else if (target) {
       prompt.hidden = false;
-      prompt.textContent = use+(target.occupied?' to steal occupied vehicle':' to enter parked vehicle');
+      setText(prompt, use+(target.occupied?' to steal occupied vehicle':' to enter parked vehicle'));
     } else if (nearby) {
       prompt.hidden = false;
-      prompt.textContent = use+' to talk to ' + nearby.def.name;
+      setText(prompt, use+' to talk to ' + nearby.def.name);
     } else if (reason) {
       prompt.hidden = false;
-      prompt.textContent = reason;
+      setText(prompt, reason);
     } else {
       prompt.hidden = true;
     }
@@ -788,12 +810,13 @@ function frame() {
   if (tileT > 0.5) { tileT = 0; world.update(player.x, player.z); }
   if (started && !dialogueOpen) { timeAcc += dt; if (timeAcc > 1) { timeAcc = 0; advanceTime(1); } }
   if (started) {
-    updateHUD(); drawMinimap();
+    updateHUD();
+    mapT += dt; if (mapT >= 1 / 15) { mapT = 0; drawMinimap(); } // minimap at 15 Hz
     saveTimer += dt;
     if (saveTimer > 8) { saveTimer = 0; saveGame(); }
     if (director && started && !dialogueOpen && Math.random() < dt / 35) director.pushNews('ambient city update');
   }
-  if (draw) renderer.render(scene, camera);
+  if (draw) perf.render(scene, camera);
 }
 
 async function boot() {
@@ -815,6 +838,7 @@ async function boot() {
     session = createGameSession({
       controls, canvas: renderer.domElement, story, heists: heistUI,
       start: $('start'), help: $('keyboard-help'),
+      stats: () => perf.toggle(),
       interact, talk, indoor: () => venues?.current || venues?.loading, service: () => venues.activate(), jump, save: () => saveGame(true), toggleWeapon, fireWeapon, reload,
     });
     director = new StoryDirector({
@@ -826,7 +850,7 @@ async function boot() {
         story.showNarrative(item.headline);
       },
     });
-    window.__ncDirector = director;
+    if (DEBUG) window.__ncDirector = director;
     nano.init().catch(e => { console.warn('Gemini Nano check failed', e); nano.markUnavailable(); });
     for (const id of ['nano-enable', 'nano-enable-start']) { const b = $(id); if (b) b.addEventListener('click', onNanoClick); }
     $('heist-open').addEventListener('click', openHeists);
@@ -898,6 +922,7 @@ async function boot() {
     for(const [name,action] of Object.entries({interact,toggleWeapon,fireWeapon,reload})){
       $(name).onclick=()=>{if(started&&!session.blocked&&!session.panel&&!venues.current)action()};
     }
+    gfx.bindUI($('gfx-box'));
     setP(100, 'Ready');
   } catch (err) {
     console.error(err);
@@ -909,6 +934,7 @@ async function boot() {
   // Route dialogue through the director without rebuilding the story module.
   story.updateRep(); updateHUD(); onHeistChange();
   $('loading').hidden = true;
+  if (BENCH) $('start').hidden = true; // the benchmark measures the city, not the menu
   const btn = $('startBtn');
   btn.disabled = false; btn.textContent = 'ENTER NEON CITY';
   const prologue = film($('prologue'), 0, 'Silent aerial over Neon City descending to the club district.');

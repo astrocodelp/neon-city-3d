@@ -35,13 +35,26 @@ export function fixInvisibleMaterial(mat) {
   return true;
 }
 
-// Walk a loaded model: solid materials, and skinned meshes never culled by their bind-pose box
-// (an animated limb can leave it, and the box is computed before the holder is moved).
+// three.js side constants (FrontSide = 0, DoubleSide = 2), kept here so this file needs no import.
+export const FRONT_SIDE = 0, DOUBLE_SIDE = 2;
+// Every character and vehicle material was exported double-sided. Closed bodies and car shells
+// only need their front faces; hair cards, brows and glass stay double-sided.
+export function characterSide(name) {
+  return /hair|eyebrow|lash|glass|window/i.test(name || '') ? DOUBLE_SIDE : FRONT_SIDE;
+}
+
+// Walk a loaded model: solid materials, front faces only where that is safe, and skinned meshes
+// never culled by their bind-pose box (an animated limb can leave it, and the box is computed
+// before the holder is moved). agents.js gives pedestrians a fixed body sphere instead.
 export function prepareCharacter(root) {
   let fixed = 0;
   root.traverse(o => {
     if (!o.isMesh) return;
-    for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (fixInvisibleMaterial(m)) fixed++;
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+      if (!m) continue;
+      if (fixInvisibleMaterial(m)) fixed++;
+      if (m.side !== undefined) m.side = characterSide(m.name);
+    }
     if (o.isSkinnedMesh) o.frustumCulled = false;
     o.castShadow = o.receiveShadow = false;
   });

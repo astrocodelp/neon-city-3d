@@ -20,6 +20,12 @@ export function isBakedSignal(name) {
   return /^Traffic[ _]Signal[ _]Lamp(\.?_?\d+)?$|_Signal_-?\d+_-?\d+_Lenses(\.?_?\d+)?$/.test(name || '');
 }
 
+// Every city material was exported double-sided (Blender's default), which draws the back of
+// every closed box too. Only open, card-like surfaces need it: glass panes, neon tubes, signs and
+// displays, foliage cards and the skyline backdrop. Everything else renders front faces only.
+export const DOUBLE_SIDED = /glass|neon|display|sign|logo|foliage|skyline|window|shelter|light|road markings|road paint/i;
+export function isDoubleSided(name) { return DOUBLE_SIDED.test(name || ''); }
+
 function tileKey(tx, tz) { return tx + '_' + tz; }
 
 export class World {
@@ -83,7 +89,7 @@ export class World {
         for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
           if (seen.has(m)) continue;
           seen.add(m);
-          m.side = THREE.DoubleSide;
+          m.side = isDoubleSided(m.name) ? THREE.DoubleSide : THREE.FrontSide;
           if (/asphalt|concrete/i.test(m.name)) { m.roughness = 0.78; m.metalness = 0.04; }
           if (/glass/i.test(m.name)) { m.roughness = 0.28; m.metalness = 0.22; }
           if (m.emissive && /neon|warm window|cool window/i.test(m.name)) {
