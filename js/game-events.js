@@ -15,6 +15,8 @@
 //   police:busted      { stars }          arrest rule met (then police:detained)
 //   police:detained    { fine }           DETAINED: fined, released at the Police Station
 //   police:flatlined   (none)             FLATLINED: player HP hit 0, woke in the clinic
+//   job:start           job         a street job began (js/jobs-ui.js)
+//   job:end             result      a street job finished, failed or was abandoned
 //
 // core-feel (js/fx/juice.js) subscribes to weapon:fire and vehicle:collision for camera shake and the
 // hitmarker, and polls state for damage, money and driving speed, so it needs no extra events.

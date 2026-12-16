@@ -40,7 +40,7 @@ export function createVehicleSystem({ onCrime = () => {}, onCollision = () => {}
     const steer = (input.left ? 1 : 0) - (input.right ? 1 : 0);
     const turn = Math.min(1, Math.abs(v.speed) / 2.5) * Math.sign(v.speed || 1);
     v.steering = (v.steering||0)+(steer-(v.steering||0))*(1-Math.exp(-10*dt));
-    v.heading += v.steering * turn * 1.65 * dt / (1+Math.abs(v.speed)*.035);
+    v.heading += v.steering * turn * 1.65 * (v.grip || 1) * dt / (1+Math.abs(v.speed)*.035); // jobs-economy: tyre upgrades set v.grip
     const dx = Math.sin(v.heading) * v.speed * dt;
     const dz = Math.cos(v.heading) * v.speed * dt;
     return { dx, dz, speed: v.speed, heading: v.heading };

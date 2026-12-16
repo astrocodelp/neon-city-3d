@@ -3,7 +3,8 @@ import { HEISTS } from './heists.js';
 import { cycleFocus, focusFirst } from './input.js';
 
 // Contract journal. Pointer-lock and gameplay focus are owned by game-session.js.
-export function createHeistUI({ root, system, onAccept, onOpen, onClose }) {
+// jobs-economy: `extra` ({ top, bottom, opened, closed }) adds the street-jobs sections to the panel.
+export function createHeistUI({ root, system, onAccept, onOpen, onClose, extra }) {
   let open = false;
   function button(label, className, handler, index) {
     const b = document.createElement('button');
@@ -36,7 +37,7 @@ export function createHeistUI({ root, system, onAccept, onOpen, onClose }) {
     const guide = document.createElement('p');
     guide.id = 'heist-keyboard-help';
     guide.className = 'panel-guide';
-    guide.textContent = '↑ ↓ navigate · 1–5 accept · Enter select · Esc close';
+    guide.textContent = extra ? '↑ ↓ navigate · 1–5 accept contract · 6–8 street jobs · Enter select · Esc close' : '↑ ↓ navigate · 1–5 accept · Enter select · Esc close';
     root.appendChild(guide);
     const role = document.createElement('div');
     role.setAttribute('role', 'dialog');
@@ -56,6 +57,8 @@ export function createHeistUI({ root, system, onAccept, onOpen, onClose }) {
     const scroll = dialog?.scrollTop || 0;
     root.replaceChildren();
     dialog = header();
+    const hooks = { button, hide: () => hide(), rerender: () => render() };
+    extra?.top?.(dialog, hooks); // jobs-economy: results screen and debt ending come first
     const active = system.active();
     const lead = nextLead(system);
     const intro = document.createElement('section');
@@ -108,6 +111,7 @@ export function createHeistUI({ root, system, onAccept, onOpen, onClose }) {
       card.appendChild(row);
       if (lead === h) intro.after(card); else dialog.appendChild(card);
     }
+    extra?.bottom?.(dialog, hooks); // jobs-economy: street job board
     dialog.scrollTop = scroll;
     if (focused !== undefined) dialog.querySelector(`[data-choice-index="${focused}"]:not([disabled])`)?.focus({ preventScroll: true });
   }
@@ -124,8 +128,10 @@ export function createHeistUI({ root, system, onAccept, onOpen, onClose }) {
   function show() {
     open = true;
     root.hidden = false;
+    extra?.opened?.();
     render();
     focusFirst(dialog);
+    dialog.querySelector('[data-autofocus]')?.focus({ preventScroll: true }); // jobs-economy: Next job takes Enter
     onOpen?.();
   }
   function hide(notify = true) {
@@ -133,6 +139,7 @@ export function createHeistUI({ root, system, onAccept, onOpen, onClose }) {
     open = false;
     root.querySelector('video')?.pause();
     root.hidden = true;
+    extra?.closed?.();
     if (notify) onClose();
   }
   function choose(index) {
