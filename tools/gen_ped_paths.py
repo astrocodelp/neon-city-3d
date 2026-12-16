@@ -11,11 +11,14 @@ segment again. Usage:
 Needs numpy. Tiles must have valid bufferView offsets (see tools/fix_city_tiles.py);
 broken tiles are read with the repaired offsets in memory, the files are not changed.
 """
-import glob, json, struct, sys
+import json, os, sys
 import numpy as np
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import city_geom  # noqa: E402  (shared tile rasteriser)
+
 RES, ORG, N = 0.25, -100.0, 800
-CT = {5121: np.uint8, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
+
 BLOCKS = [-56, 0, 56]
 HALF = 22.0          # block half size (kerb line), metres
 STEP = 0.5           # sample spacing along the kerb
@@ -23,61 +26,8 @@ INSETS = np.round(np.arange(0.3, 3.21, 0.1), 2)
 CLEAR = 0.4          # body radius kept free of obstacles
 
 
-def quat(q):
-    x, y, z, w = q
-    return np.array([[1-2*(y*y+z*z), 2*(x*y-z*w), 2*(x*z+y*w)], [2*(x*y+z*w), 1-2*(x*x+z*z), 2*(y*z-x*w)], [2*(x*z-y*w), 2*(y*z+x*w), 1-2*(x*x+y*y)]])
-
-
-def local(n):
-    if 'matrix' in n:
-        return np.array(n['matrix']).reshape(4, 4).T
-    T = np.eye(4); T[:3, 3] = n.get('translation', [0, 0, 0])
-    R = np.eye(4); R[:3, :3] = quat(n.get('rotation', [0, 0, 0, 1]))
-    return T @ R @ np.diag(list(n.get('scale', [1, 1, 1])) + [1])
-
-
 def occupancy(city):
-    g = np.zeros((N, N), bool)
-    for fn in glob.glob(city + '/tile_*.glb'):
-        b = open(fn, 'rb').read()
-        jl = struct.unpack('<I', b[12:16])[0]
-        j = json.loads(b[20:20 + jl]); B = b[20 + jl + 8:]
-        views = j['bufferViews']
-        if 'buffers' not in j:  # neon-split tiles: views packed back to back
-            off = 0
-            for v in views:
-                v['byteOffset'] = off; off += (v['byteLength'] + 3) // 4 * 4
-
-        def acc(i):
-            a = j['accessors'][i]; v = views[a['bufferView']]
-            n = {'SCALAR': 1, 'VEC3': 3}[a['type']]
-            arr = np.frombuffer(B, CT[a['componentType']], a['count'] * n, v.get('byteOffset', 0) + a.get('byteOffset', 0))
-            return arr.reshape(-1, n) if n > 1 else arr
-
-        def walk(i, P):
-            n = j['nodes'][i]; M = P @ local(n)
-            if 'mesh' in n:
-                for pr in j['meshes'][n['mesh']]['primitives']:
-                    w = (M[:3, :3] @ acc(pr['attributes']['POSITION']).astype(float).T).T + M[:3, 3]
-                    idx = acc(pr['indices']).astype(int).reshape(-1, 3) if 'indices' in pr else np.arange(len(w)).reshape(-1, 3)
-                    tri = w[idx]
-                    keep = (tri[:, :, 1].max(1) > 0.55) & (tri[:, :, 1].min(1) < 2.2)
-                    for t in tri[keep]:
-                        a, b2, c = t[:, [0, 2]]
-                        L = max(np.linalg.norm(b2 - a), np.linalg.norm(c - a), np.linalg.norm(c - b2))
-                        if L > 60:
-                            continue
-                        k = int(L / (RES * 0.5)) + 1
-                        u, v = np.meshgrid(np.linspace(0, 1, k + 1), np.linspace(0, 1, k + 1)); m = (u + v) <= 1
-                        p = a + np.outer(u[m], b2 - a) + np.outer(v[m], c - a)
-                        ix = ((p[:, 0] - ORG) / RES).astype(int); iz = ((p[:, 1] - ORG) / RES).astype(int)
-                        ok = (ix >= 0) & (ix < N) & (iz >= 0) & (iz < N)
-                        g[ix[ok], iz[ok]] = True
-            for c in n.get('children', []):
-                walk(c, M)
-        for r in j['scenes'][j.get('scene', 0)]['nodes']:
-            walk(r, np.eye(4))
-    return g
+    return city_geom.occupancy(city, ORG, N, RES)
 
 
 def blocked(g, x, z, r=CLEAR):

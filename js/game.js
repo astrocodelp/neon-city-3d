@@ -159,7 +159,8 @@ async function loadNpcs() {
 // at (0, 30) was inside solid building colliders and could trap the player.
 const PLAYER_SPAWN = { x: 0, z: 26 };
 // Axis-aligned building footprints, generated from the tile geometry by
-// tools/gen_colliders.py. The manifest only carries a bounding-sphere radius,
+// tools/gen_colliders.py (colliders.json v2: {version, generator, sourceTiles,
+// cells:[{x,z,hx,hz,top}]}; v1 files were a bare {cells}). The manifest only carries a bounding-sphere radius,
 // which for a 28 m block reports ~19.7 m: as a collision circle that swallowed
 // the street and left 11 of 17 contract objectives physically unreachable.
 // Real footprints leave 78% of the map walkable instead of 36%.
@@ -171,7 +172,8 @@ async function buildColliders() {
     const res = await fetch('assets/city/colliders.json');
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
-    colliders = (data.cells || []).filter(c => c.top >= 2.5 && c.hx >= 0.4 && c.hz >= 0.4);
+    const cells = Array.isArray(data) ? data : data.cells || [];
+    colliders = cells.filter(c => c.top >= 2.5 && c.hx >= 0.4 && c.hz >= 0.4);
   } catch (err) {
     console.warn('collision data failed to load; buildings will not block movement', err);
     colliders = [];
