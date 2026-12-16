@@ -32,6 +32,8 @@ export class Traffic {
     const scenes = await Promise.all(names.map(n => loader.loadAsync('assets/models/Vehicles/' + n).then(g => { prepareCharacter(g.scene); return g.scene; })));
     this.sim = new TrafficSim({ seed: this.seed, count: this.count });
     this.sim.cars.forEach((c, i) => {
+      c.model = names[i % names.length].slice(0, -4);
+      c.occupied = true;
       const body = scenes[i % scenes.length].clone(true);   // model nose points along +x
       const holder = new THREE.Group();
       holder.add(body);
@@ -83,11 +85,11 @@ export class Traffic {
       this.lamps.push({ g, lenses, n: s.node, d: s.d, lit: null });
     }
   }
-  update(dt, player) {
+  update(dt, player, vehicles = []) {
     if (!this.ready) return;
     dt = Math.min(dt, MAX_DT);
     const p = playerXZ(player);
-    for (let left = dt; left > 1e-6; left -= SUBSTEP) this.sim.update(Math.min(SUBSTEP, left), p);
+    for (let left = dt; left > 1e-6; left -= SUBSTEP) this.sim.update(Math.min(SUBSTEP, left), p, vehicles);
     this.draw(dt);
   }
   draw(dt) {
