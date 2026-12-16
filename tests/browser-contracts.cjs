@@ -6,7 +6,7 @@ const assert=require('node:assert/strict');
   const p=await b.newPage({viewport:{width:touch?320:1280,height:740},hasTouch:touch});
   const errors=[];p.on('pageerror',e=>{if(!errors.length)console.error(e);errors.push(e.message)});
   p.setDefaultTimeout(12000);
-  await p.goto((process.env.BASE_URL||'http://localhost:8241/')+'?debug'+(process.env.DRAW?'':'&nogl'));
+  await p.goto((process.env.BASE_URL||'http://localhost:8241/')+'?debug&nogl');
   await p.click('#startBtn',{timeout:45000});
   const use=sel=>touch?p.tap(sel):p.keyboard.press(sel==='#service'?'r':'e');
   const go=async()=>{
@@ -14,6 +14,17 @@ const assert=require('node:assert/strict');
    await p.waitForFunction(()=>{const s=__nc.heists.stage();return Math.hypot(s.x-__nc.player.x,s.z-__nc.player.z)<1});
   };
   await p.evaluate(()=>__nc.heists.accept('after-hours-ledger'));
+  // Sample an actual WebGL frame without timing gameplay against software rendering.
+  if(process.env.DRAW){
+   await p.evaluate(async()=>{
+    const frame=()=>new Promise(resolve=>requestAnimationFrame(()=>resolve()));
+    history.replaceState(null,'','?debug');await frame();history.replaceState(null,'','?debug&nogl');
+    const gl=document.querySelector('canvas[tabindex]').getContext('webgl2');
+    if(!gl||gl.isContextLost())throw Error('WebGL context unavailable');
+    gl.finish();
+   });
+   console.log('WebGL frame completed',touch?'320px':'desktop');
+  }
   await go();await use('#interact');await p.waitForFunction(()=>__nc.heists.stage()?.room);
   await go();await p.waitForSelector('#door');await use('#door');await p.waitForSelector('#service');
   assert.match(await p.textContent('#service'),/Photograph/);
