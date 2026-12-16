@@ -61,6 +61,19 @@ const passed = text => console.log('PASS', text);
     passed('accepting a contract abandons the street job');
     await page.evaluate(() => __nc.jobs.abandon());
 
+    // an active contract blocks street jobs, and the board offers a way out (key 6)
+    await page.evaluate(() => { __nc.heists.accept('after-hours-ledger'); __nc.openHeists(); });
+    await page.waitForFunction(() => !document.querySelector('#heist-journal').hidden);
+    const abandonBtn = page.locator('#heist-journal button[data-choice-index="5"]');
+    assert.match(await abandonBtn.textContent(), /Abandon contract to take street jobs/);
+    assert.equal(await page.locator('#heist-journal .job-card').count(), 0);
+    await page.keyboard.press('6');
+    await page.waitForFunction(() => !__nc.heists.active());
+    await page.waitForFunction(() => document.querySelectorAll('#heist-journal .job-card').length === 3);
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => document.querySelector('#heist-journal').hidden);
+    passed('an active contract shows "Abandon contract to take street jobs" (key 6); the board returns afterwards');
+
     // ---- a full courier loop: finish -> results -> Enter = next job ----
     const finishCourier = async seed => {
       const job = await page.evaluate(async seed => {
