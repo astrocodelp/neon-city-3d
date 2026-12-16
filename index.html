@@ -51,6 +51,21 @@
       <p>Without Gemini Nano the game still runs with a scripted story.</p>
     </details>
   </section>
+  <section class="gfx-box" id="gfx-box" aria-labelledby="gfx-title">
+    <h2 id="gfx-title">Graphics</h2>
+    <div class="gfx-row">
+      <label for="gfx-quality">Quality</label>
+      <select id="gfx-quality" aria-describedby="gfx-note">
+        <option value="auto">Auto (measured)</option>
+        <option value="low">Low</option>
+        <option value="medium">Medium</option>
+        <option value="high">High</option>
+      </select>
+      <label class="gfx-check"><input type="checkbox" id="gfx-dynres"> Dynamic resolution</label>
+    </div>
+    <p id="gfx-note" role="status" aria-live="polite"></p>
+    <p class="gfx-links"><kbd>F3</kbd> performance stats · <a href="?bench">Run the 60 s benchmark</a></p>
+  </section>
   <p class="hint" id="start-hint">The city loads the streets around you as you walk. Progress saves in this browser.</p>
 </div>
 <div id="hud" hidden>

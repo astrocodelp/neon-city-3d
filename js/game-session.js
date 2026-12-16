@@ -1,7 +1,7 @@
 import { cycleFocus, focusFirst, isTypingTarget, trapTab } from './input.js';
 
 // Single owner for gameplay keyboard input, modal focus and pointer-lock recovery.
-export function createGameSession({ controls, canvas, story, heists, start, help, interact, talk = () => {}, indoor = () => false, service = () => {}, jump, save, reload = () => {}, toggleWeapon = () => {}, fireWeapon = () => {} }) {
+export function createGameSession({ controls, canvas, story, heists, start, help, interact, talk = () => {}, indoor = () => false, service = () => {}, jump, save, reload = () => {}, toggleWeapon = () => {}, fireWeapon = () => {}, stats = () => {} }) {
   const held = new Set();
   let started = false;
   let blocked = false;
@@ -147,6 +147,11 @@ export function createGameSession({ controls, canvas, story, heists, start, help
     if (event.code === 'F1' || (event.key === '?' && !active)) {
       event.preventDefault();
       if (!event.repeat) openHelp();
+      return;
+    }
+    if (event.code === 'F3') {           // performance HUD (js/perf-hud.js)
+      event.preventDefault();
+      if (!event.repeat) stats();
       return;
     }
     if (event.key === 'Escape') {
