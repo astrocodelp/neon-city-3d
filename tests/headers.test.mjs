@@ -37,7 +37,8 @@ test('CSP allows only same-origin code and the blob:/data: URLs three.js needs',
   const rules = await loadHeaderRules();
   const csp = directives(headersFor(rules, '/')['content-security-policy']);
   assert.deepEqual(csp['default-src'], ["'self'"]);
-  assert.deepEqual(csp['script-src'], ["'self'"], 'no inline or eval script');
+  // 'wasm-unsafe-eval' only lets WebAssembly compile (the meshopt GLB decoder); it does not allow eval().
+  assert.deepEqual(csp['script-src'], ["'self'", "'wasm-unsafe-eval'"], 'no inline or eval script');
   assert.deepEqual(csp['object-src'], ["'none'"]);
   for (const d of ['img-src', 'media-src', 'connect-src']) {
     assert.ok(csp[d].includes("'self'") && csp[d].includes('blob:') && csp[d].includes('data:'), d);

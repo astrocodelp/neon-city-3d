@@ -12,6 +12,7 @@ export default [
       'utils/**',
       'js/three.module.js',
       'js/GLTFLoader.js',
+      'js/meshopt_decoder.module.js',
       'js/PointerLockControls.js',
       'js/ped-paths.js',
       'browser-check/**',

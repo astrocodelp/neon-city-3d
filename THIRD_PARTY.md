@@ -9,6 +9,7 @@ code listed below, which keeps its own license. Asset credits are in [CREDITS.md
 |---|---|---|---|---|
 | three.js | `js/three.module.js` (minified ES module) | r160 | MIT | [vendor/LICENSE.three.txt](vendor/LICENSE.three.txt) |
 | three.js GLTFLoader addon | `js/GLTFLoader.js` | r160 | MIT | [vendor/LICENSE.three.txt](vendor/LICENSE.three.txt) |
+| three.js MeshoptDecoder addon | `js/meshopt_decoder.module.js` (decodes meshopt-compressed GLBs; WebAssembly, needs `'wasm-unsafe-eval'` in the CSP) | r160 (meshoptimizer 0.18) | MIT | [vendor/LICENSE.three.txt](vendor/LICENSE.three.txt) |
 | three.js PointerLockControls addon | `js/PointerLockControls.js` (modified: pointer-lock refusal is handled as a recoverable UI event; imports `./three.module.js`) | r160 | MIT | [vendor/LICENSE.three.txt](vendor/LICENSE.three.txt) |
 | three.js SkeletonUtils and BufferGeometryUtils addons | `utils/SkeletonUtils.js`, `utils/BufferGeometryUtils.js` | r160 | MIT | [vendor/LICENSE.three.txt](vendor/LICENSE.three.txt) |
 
@@ -25,6 +26,7 @@ are loaded by the game.
 | ESLint, `@eslint/js` | `npm run lint` | MIT |
 | `globals` | ESLint global definitions | MIT |
 | Playwright (installed separately) | `npm run test:e2e` browser harnesses | Apache-2.0 |
+| `@gltf-transform/core`, `extensions`, `functions`, `meshoptimizer`, `sharp` | `tools/optimize-assets.mjs` (asset pipeline) | MIT / MIT / MIT / MIT / Apache-2.0 |
 | gitleaks (CI only) | Secret scanning | MIT |
 
 ## Browser platform APIs
