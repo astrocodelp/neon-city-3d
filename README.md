@@ -34,12 +34,11 @@ controls.
 | Sidearm | <kbd>Q</kbd> equip or holster, <kbd>F</kbd> or left click fire, <kbd>R</kbd> reload | **Equip**, **Fire**, **Reload** |
 | Use a room's service (work a shift, heal at the cafe, change the club lights) | <kbd>R</kbd> inside a venue | **Use** |
 | Heist contracts | <kbd>H</kbd> open or close | **Heists** |
-| Work / Hustle / Scavenge / Rest | <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> | Action buttons |
 | Save | <kbd>M</kbd> (also saves automatically) | **Save** |
-| Menus | <kbd>↑</kbd> <kbd>↓</kbd> move, <kbd>1</kbd>–<kbd>5</kbd> pick, <kbd>Enter</kbd> select | Tap |
+| Menus | <kbd>↑</kbd> <kbd>↓</kbd> move, <kbd>1</kbd>–<kbd>9</kbd> pick (dialogue and contracts), <kbd>Enter</kbd> select | Tap |
 | Help | <kbd>F1</kbd> or <kbd>?</kbd> | **Help** |
 | Pause, close a panel, release the mouse | <kbd>Esc</kbd> | Close button |
-| Start or resume | <kbd>Enter</kbd> | **Enter Neon City** |
+| Start or resume | <kbd>Enter</kbd> | **PLAY** (accepts the first contract and marks the route for a new player) |
 
 If the browser declines mouse capture, the game keeps working with the keyboard alone: WASD to
 move and the arrow keys to look.

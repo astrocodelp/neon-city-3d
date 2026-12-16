@@ -13,6 +13,11 @@ const assert = require('node:assert/strict');
  await page.locator('#startBtn')[touch?'tap':'click']();
  await page.waitForTimeout(250);
  if (await page.isVisible('#start')) await page.click('#startBtn');
+ // PLAY auto-accepts Mara's contract and opens the AI voicemail card; dismiss it (Skip) before tapping the HUD.
+ await page.evaluate(()=>document.querySelector('.ai-skip')?.click());
+ // While a contract is active only its task room is enterable, so release it to test every door.
+ await page.evaluate(()=>__nc.heists.abandon());
+ await page.waitForTimeout(450);
  const doors=await page.evaluate(async()=> (await import('/js/interiors.js')).doors);
  for (const d of doors) {
  await page.evaluate(({x,z})=>{__nc.camera.position.set(x,__nc.camera.position.y,z)},d);

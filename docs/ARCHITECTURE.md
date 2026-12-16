@@ -199,6 +199,20 @@ sequenceDiagram
 The director call is fire-and-forget. A headline arrives later through the `onNews` callback,
 so a slow or missing language model never stalls the frame.
 
+## Feedback, game feel and onboarding (core-feel)
+
+All logic is in small modules; `game.js` only wires them (look for `// core-feel`).
+
+| Module | Role |
+|---|---|
+| `js/ui/toasts.js` | Pure priority queue (objective > money > dialogue > news) with a minimum display time, dedupe and stale-drop, plus a DOM renderer. News has its own `#news-ticker`; the other kinds use `#narrative`. `story.showNarrative(text, kind)` routes through it. |
+| `js/fx/camera-shake.js`, `driving-feel.js`, `count-up.js` | Pure maths: trauma decay, FOV kick and speed lines above 18 m/s, the "+$X" count-up. |
+| `js/fx/juice.js` | Subscribes to `weapon:fire` and `vehicle:collision`, polls health, money and driving speed, owns the overlays (`fx.css`). Everything that moves is off under `prefers-reduced-motion`. |
+| `js/onboarding.js` | `autoAcceptTarget` (PLAY accepts Mara's contract for a new player only) and `hintFor` (the contextual hint line that replaces the long key list; F1 stays complete). |
+
+Story contacts are registered with `nonLethal`: damage floors health at 1, makes them flee, then hostile for 180 s
+(`combat-system.js`, `street-life.js`), and each hit reports an `assault` crime instead of a death.
+
 ## AI in the game: the story director chain
 
 ```mermaid

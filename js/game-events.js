@@ -9,12 +9,15 @@
 //   crime               { type }    vehicle-theft | assault | assault-officer | death
 //   weapon:fire         result      combat.fire() result ({ ok, hit, incapacitated })
 //   weapon:reload
-//   vehicle:collision
+//   vehicle:collision   { type, impact }   impact speed in m/s
 //   wanted:change      { stars, prev, state, prevState, heat, reason }  stars or pursuit/search/clear state moved
 //   police:pit         { slow, damage }   a cruiser PIT contact hurt the player's car
 //   police:busted      { stars }          arrest rule met (then police:detained)
 //   police:detained    { fine }           DETAINED: fined, released at the Police Station
 //   police:flatlined   (none)             FLATLINED: player HP hit 0, woke in the clinic
+//
+// core-feel (js/fx/juice.js) subscribes to weapon:fire and vehicle:collision for camera shake and the
+// hitmarker, and polls state for damage, money and driving speed, so it needs no extra events.
 export function createGameEvents() {
   const listeners = new Map();
   return {

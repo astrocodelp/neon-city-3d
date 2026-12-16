@@ -35,6 +35,12 @@ function fallbackFor(kind, context) {
   return { ...item, line: item.body, tag: 'Neon City Wire' };
 }
 
+// Text shown when a contract is accepted: the generated (or scripted) briefing, never discarded.
+export function heistBriefText(heist, result) {
+  const body = shortText(result && (result.body || result.line), 260, '') || heist.brief;
+  return shortText(heist.fixer + ': ' + body, 300);
+}
+
 export class StoryDirector {
   constructor({ nano, getState, getHeists, onNews = () => {} }) {
     this.nano = nano;
@@ -93,7 +99,6 @@ export class StoryDirector {
     if (this.pending && !force) return null;
     if (!force && Date.now() - this.lastNewsAt < 12000) return null;
     this.pending = true;
-    this.remember('news', reason);
     try {
       const item = await this.generate('news');
       const entry = { ...item, day: this.getState().day, reason };

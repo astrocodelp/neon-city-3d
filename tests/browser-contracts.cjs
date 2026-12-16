@@ -8,6 +8,8 @@ const assert=require('node:assert/strict');
   p.setDefaultTimeout(12000);
   await p.goto((process.env.BASE_URL||'http://localhost:8241/')+'?debug&nogl');
   await p.click('#startBtn',{timeout:45000});
+  // PLAY auto-accepts Mara's contract, which opens the AI voicemail card; dismiss it like a player would (X / Skip).
+  await p.evaluate(()=>document.querySelector('.ai-skip')?.click());
   const use=sel=>touch?p.tap(sel):p.keyboard.press(sel==='#service'?'r':'e');
   const go=async()=>{
    await p.evaluate(()=>{const s=__nc.heists.stage();__nc.camera.position.set(s.x,2.1,s.z)});

@@ -7,6 +7,7 @@
 <title>Neon City</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2307071a'/%3E%3Cpath d='M12 48V16l40 32V16' fill='none' stroke='%2300d4ff' stroke-width='7'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="game.css">
+<link rel="stylesheet" href="fx.css">
 </head>
 <body>
 <div id="loading">
@@ -24,16 +25,16 @@
     <button type="button" id="story-start" disabled>Open story heists</button>
     <button type="button" id="watch">Watch prologue · 8s</button>
   </section>
-  <div class="controls">
-    <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · D toward the first car</p>
-    <p><kbd>E</kbd> enter / exit · W/S drive · A/D steer · Space brake</p>
-    <p><kbd>Q</kbd> equip · <kbd>F</kbd> fire · <kbd>R</kbd> reload</p>
-    <p><kbd>Shift</kbd> sprint &nbsp; <kbd>Space</kbd> jump</p>
-    <p><kbd>Mouse</kbd> look &nbsp; <kbd>E</kbd> use / car / objective &nbsp; <kbd>Esc</kbd> pause</p>
-    <p><kbd>H</kbd> heists &nbsp; <kbd>1</kbd>–<kbd>4</kbd> actions &nbsp; <kbd>M</kbd> save &nbsp; <kbd>F1</kbd> help</p>
-    <p><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> camera without mouse &nbsp; <kbd>Enter</kbd> start / resume</p>
-  </div>
   <button id="startBtn" type="button" disabled>Loading the city...</button>
+  <p class="tip-line">Walk with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> · <kbd>E</kbd> to interact · <kbd>F1</kbd> shows every control. PLAY accepts Mara's contract and marks the route.</p>
+  <details class="controls">
+    <summary>All controls</summary>
+    <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>Shift</kbd> sprint · <kbd>Space</kbd> jump</p>
+    <p><kbd>Mouse</kbd> or <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> look</p>
+    <p><kbd>E</kbd> enter / exit a car, talk, do the objective · W/S drive · A/D steer · Space brake</p>
+    <p><kbd>Q</kbd> equip · <kbd>F</kbd> fire · <kbd>R</kbd> reload</p>
+    <p><kbd>H</kbd> contracts · <kbd>M</kbd> save · <kbd>F1</kbd> help · <kbd>Esc</kbd> pause · <kbd>Enter</kbd> start / resume</p>
+  </details>
   <section class="nano-box" aria-labelledby="nano-title">
     <h2 id="nano-title">AI story director</h2>
     <p id="nano-status-start" role="status" aria-live="polite">Gemini Nano: checking Chrome…</p>
@@ -104,20 +105,18 @@
 </section>
 <div id="actions" hidden>
   <button type="button" class="action-btn" id="heist-open" aria-haspopup="dialog" aria-controls="heist-journal" aria-keyshortcuts="H"><kbd>H</kbd> Heists</button>
-  <button type="button" class="action-btn" data-act="work" aria-keyshortcuts="1"><kbd>1</kbd> Work</button>
-  <button type="button" class="action-btn" data-act="hustle" aria-keyshortcuts="2"><kbd>2</kbd> Hustle</button>
-  <button type="button" class="action-btn" data-act="scavenge" aria-keyshortcuts="3"><kbd>3</kbd> Scavenge</button>
-  <button type="button" class="action-btn" data-act="rest" aria-keyshortcuts="4"><kbd>4</kbd> Rest</button>
 
   <button type="button" class="action-btn" id="save-game" aria-keyshortcuts="M"><kbd>M</kbd> Save</button>
 </div>
 <div id="narrative" role="status" aria-live="polite" hidden></div>
+<div id="news-ticker" aria-live="off" hidden></div>
+<div id="hint-line" role="status" aria-live="polite" hidden></div>
 <canvas id="minimap" width="180" height="180" role="img" aria-label="Minimap: the white arrow is you, coloured dots are contacts, gold is the active heist objective" hidden></canvas>
 <div id="crosshair" hidden></div>
 <div id="interact-prompt" role="status" aria-live="polite" hidden>Press E to talk</div>
 <div id="dialogue" role="dialog" aria-labelledby="dialogue-speaker" aria-describedby="dialogue-guide" aria-modal="true" tabindex="-1" hidden>
   <div class="dialogue-head"><div id="dialogue-speaker"></div><button id="dialogue-close" class="close-button" type="button" aria-label="Close conversation (Escape)">Close <kbd>Esc</kbd></button></div>
-  <p id="dialogue-guide" class="panel-guide">↑ ↓ navigate · 1–4 choose · Enter select · Esc close</p>
+  <p id="dialogue-guide" class="panel-guide">↑ ↓ navigate · number keys choose · Enter select · Esc close</p>
   <div id="dialogue-text"></div>
   <div id="dialogue-source"></div>
   <div id="dialogue-choices"></div>
@@ -151,9 +150,8 @@
       <div><dt>Drive</dt><dd><kbd>W</kbd><kbd>S</kbd> accelerate / reverse · <kbd>A</kbd><kbd>D</kbd> steer · <kbd>Space</kbd> brake</dd></div>
       <div><dt>Pulse sidearm</dt><dd><kbd>Q</kbd> equip / holster · <kbd>F</kbd> or click fire</dd></div>
       <div><dt>Heists</dt><dd><kbd>H</kbd> open / close</dd></div>
-      <div><dt>Work / Hustle / Scavenge / Rest</dt><dd><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd></dd></div>
       <div><dt>Save progress</dt><dd><kbd>M</kbd></dd></div>
-      <div><dt>Menus</dt><dd><kbd>↑</kbd><kbd>↓</kbd> navigate · <kbd>1</kbd>–<kbd>5</kbd> option · <kbd>Enter</kbd> select</dd></div>
+      <div><dt>Menus</dt><dd><kbd>↑</kbd><kbd>↓</kbd> navigate · <kbd>1</kbd>–<kbd>9</kbd> option · <kbd>Enter</kbd> select</dd></div>
       <div><dt>Close / release mouse</dt><dd><kbd>Esc</kbd></dd></div>
       <div><dt>This help</dt><dd><kbd>F1</kbd></dd></div>
     </dl>
