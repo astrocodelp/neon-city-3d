@@ -60,7 +60,6 @@ flowchart TB
   subgraph vendor["Vendored (MIT, not edited)"]
     three["js/three.module.js<br/>three.js r160"]
     gltf["js/GLTFLoader.js"]
-    vthree["vendor/three.module.js"]
     skel["utils/SkeletonUtils.js"]
   end
 
@@ -93,14 +92,13 @@ flowchart TB
   gear --> three
   hview --> three
   gltf --> three
-  plc --> vthree
+  plc --> three
 ```
 
 Two things the map shows that are worth knowing:
 
-- `PointerLockControls.js` imports `vendor/three.module.js`, while every other module imports
-  `js/three.module.js`. The browser therefore loads two copies of three.js. The render-performance
-  lane is fixing this.
+- Every module, `PointerLockControls.js` included, imports the single `js/three.module.js`. (An
+  older copy under `vendor/` used to be loaded as well; the render-performance lane removed it.)
 - `game.js` imports almost every module. That is why it is the main merge point between work
   lanes, and why the split into smaller modules is planned.
 
@@ -222,7 +220,8 @@ these headers:
   `eval`). `blob:` and `data:` are allowed only for images, media and `fetch`, which GLTFLoader
   needs for embedded textures. `object-src 'none'`.
 - `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin`.
-- `Cache-Control: immutable` on `vendor/`.
+- `Cache-Control: immutable` on binary assets under `assets/` (GLB, textures, video) and on
+  `js/three.module.js`; asset JSON (manifest, colliders) is revalidated on every load.
 
 `npm start` (`tools/serve.mjs`) serves the same headers locally. If you add a WebAssembly decoder
 (for example meshopt or Draco), add `'wasm-unsafe-eval'` to `script-src`. If you add a cross-origin

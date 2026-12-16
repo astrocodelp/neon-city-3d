@@ -72,7 +72,7 @@ export function pixelRatio(baseRatio, preset, scale = 1) {
 // that set their own pixel ratio and count cars and people see the same scene every run.
 export function readSettings({ search = '', storage = null, webdriver = false } = {}) {
   const q = new URLSearchParams(search);
-  let saved = null;
+  let saved;
   try { saved = JSON.parse(storage?.getItem(SETTINGS_KEY) || 'null'); } catch { saved = null; }
   const asked = q.get('quality');
   const choice = PRESETS[asked] || asked === 'auto' ? asked

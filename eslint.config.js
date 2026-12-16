@@ -7,6 +7,7 @@ export default [
   {
     ignores: [
       'node_modules/**',
+      '.claude/**',
       'vendor/**',
       'utils/**',
       'js/three.module.js',

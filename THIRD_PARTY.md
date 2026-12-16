@@ -7,9 +7,9 @@ code listed below, which keeps its own license. Asset credits are in [CREDITS.md
 
 | Component | Files in this repo | Version | License | License text |
 |---|---|---|---|---|
-| three.js | `js/three.module.js` (minified ES module), `vendor/three.module.js` (unminified ES module), `vendor/three.min.js` (UMD build, not loaded by the game) | r160 | MIT | [vendor/LICENSE.three.txt](vendor/LICENSE.three.txt) |
+| three.js | `js/three.module.js` (minified ES module) | r160 | MIT | [vendor/LICENSE.three.txt](vendor/LICENSE.three.txt) |
 | three.js GLTFLoader addon | `js/GLTFLoader.js` | r160 | MIT | [vendor/LICENSE.three.txt](vendor/LICENSE.three.txt) |
-| three.js PointerLockControls addon | `vendor/addons/controls/PointerLockControls.js` (upstream copy), `js/PointerLockControls.js` (modified: pointer-lock refusal is handled as a recoverable UI event) | r160 | MIT | [vendor/LICENSE.three.txt](vendor/LICENSE.three.txt) |
+| three.js PointerLockControls addon | `js/PointerLockControls.js` (modified: pointer-lock refusal is handled as a recoverable UI event; imports `./three.module.js`) | r160 | MIT | [vendor/LICENSE.three.txt](vendor/LICENSE.three.txt) |
 | three.js SkeletonUtils and BufferGeometryUtils addons | `utils/SkeletonUtils.js`, `utils/BufferGeometryUtils.js` | r160 | MIT | [vendor/LICENSE.three.txt](vendor/LICENSE.three.txt) |
 
 three.js is Copyright © 2010-2023 three.js authors. The vendored files are not edited, except

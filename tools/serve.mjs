@@ -22,10 +22,31 @@ const TYPES = {
   '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav',
 };
 
-/** Turn a Vercel `source` pattern such as "/vendor/(.*)" into a RegExp. */
+/**
+ * Turn a Vercel `source` pattern such as "/assets/(.*)\\.(glb|png)" into a RegExp.
+ * As in path-to-regexp, parenthesised groups are raw regular expressions and a
+ * backslash escapes the next character; everything else matches literally.
+ */
 export function sourceToRegExp(source) {
-  const escape = part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp('^' + source.split('(.*)').map(escape).join('(.*)') + '$');
+  const escape = ch => ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  let out = '';
+  for (let i = 0; i < source.length; i++) {
+    const ch = source[i];
+    if (ch === '\\' && i + 1 < source.length) { out += escape(source[++i]); continue; }
+    if (ch === '(') {
+      let depth = 0, j = i;
+      for (; j < source.length; j++) {
+        if (source[j] === '\\') { j++; continue; }
+        if (source[j] === '(') depth++;
+        else if (source[j] === ')' && --depth === 0) break;
+      }
+      out += source.slice(i, j + 1);
+      i = j;
+      continue;
+    }
+    out += escape(ch);
+  }
+  return new RegExp('^' + out + '$');
 }
 
 /** Read the header rules from vercel.json; later rules override earlier ones, as on Vercel. */

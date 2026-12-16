@@ -21,13 +21,15 @@ test('vercel.json stays a no-build static deployment', () => {
 
 test('every route gets CSP, nosniff and a referrer policy', async () => {
   const rules = await loadHeaderRules();
-  for (const path of ['/', '/index.html', '/js/game.js', '/assets/city/tile_0_0.glb', '/vendor/three.module.js']) {
+  for (const path of ['/', '/index.html', '/js/game.js', '/assets/city/tile_0_0.glb', '/js/three.module.js']) {
     const h = headersFor(rules, path);
     assert.ok(h['content-security-policy'], path);
     assert.equal(h['x-content-type-options'], 'nosniff', path);
     assert.equal(h['referrer-policy'], 'strict-origin-when-cross-origin', path);
   }
-  assert.match(headersFor(rules, '/vendor/three.module.js')['cache-control'], /immutable/);
+  assert.match(headersFor(rules, '/js/three.module.js')['cache-control'], /immutable/);
+  assert.match(headersFor(rules, '/assets/city/tile_0_0.glb')['cache-control'], /immutable/);
+  assert.match(headersFor(rules, '/assets/city/colliders.json')['cache-control'], /must-revalidate/);
   assert.equal(headersFor(rules, '/js/game.js')['cache-control'], undefined);
 });
 
@@ -50,6 +52,10 @@ test('source patterns translate like Vercel path patterns', () => {
   assert.ok(!sourceToRegExp('/vendor/(.*)').test('/js/vendor/x.js'));
   assert.ok(sourceToRegExp('/(.*)').test('/'));
   assert.ok(!sourceToRegExp('/a.b/(.*)').test('/aXb/c'));
+  const binary = sourceToRegExp('/assets/(.*)\\.(glb|png)');
+  assert.ok(binary.test('/assets/city/tile_0_0.glb'));
+  assert.ok(!binary.test('/assets/city/tile_0_0Xglb'));
+  assert.ok(!binary.test('/assets/city/colliders.json'));
 });
 
 test('local server applies the headers and refuses paths outside the repo', async () => {
@@ -60,8 +66,8 @@ test('local server applies the headers and refuses paths outside the repo', asyn
     assert.match(page.headers.get('content-type'), /text\/html/);
     assert.ok(page.headers.get('content-security-policy'));
     await page.arrayBuffer();
-    const vendor = await fetch(url + '/vendor/three.module.js', { method: 'HEAD' });
-    assert.match(vendor.headers.get('cache-control'), /immutable/);
+    const three = await fetch(url + '/js/three.module.js', { method: 'HEAD' });
+    assert.match(three.headers.get('cache-control'), /immutable/);
     for (const evil of ['/%2e%2e/%2e%2e/etc/passwd', '/..%2f..%2fetc%2fpasswd']) {
       const res = await fetch(url + evil);
       assert.equal(res.status, 404, evil);
