@@ -8,6 +8,8 @@ import { TrafficSim, PedSim, WALK_CLIP_SPEED, signalLayout } from './traffic-sim
 import { PED_LOOPS } from './ped-paths.js';
 import { syncAccessory } from './street-effects.js';
 import { prepareCharacter } from './material-fix.js';
+import { mergeGeometries } from '../utils/BufferGeometryUtils.js';
+import { updateSignalLamps } from './render-budget.js';
 
 const loader = new GLTFLoader();
 const ROAD_Y = 0.0;       // asphalt top
@@ -47,43 +49,76 @@ export class Traffic {
   // A real signal for every approach: a pole on the right-hand sidewalk corner, level with a
   // painted stop line, and a three-lens head facing the cars it controls. The positions come from
   // signalLayout() in traffic-sim.js, the same numbers the cars stop at (tested in node).
+  // All 40 signals draw as four instanced meshes (poles, heads with visors, lenses, stop lines)
+  // instead of 360 separate meshes; a lens changes colour only when its phase changes.
   addSignalLamps() {
+    const layout = signalLayout(), n = layout.length;
     const steel = new THREE.MeshStandardMaterial({ color: 0x2a2d33, metalness: 0.6, roughness: 0.5 });
     const paint = new THREE.MeshBasicMaterial({ color: 0xe8e8e8 });
-    const poleGeo = new THREE.CylinderGeometry(0.09, 0.11, SIGNAL_H, 10);
-    const headGeo = new THREE.BoxGeometry(0.42, 1.15, 0.3);
-    const visorGeo = new THREE.BoxGeometry(0.42, 0.05, 0.18);
+    const LENS_Y = [['R', 0.36], ['Y', 0], ['G', -0.36]];
+    const poleGeo = new THREE.CylinderGeometry(0.09, 0.11, SIGNAL_H, 10).translate(0, SIGNAL_H / 2, 0);
+    const housingGeo = mergeGeometries([
+      new THREE.BoxGeometry(0.42, 1.15, 0.3).translate(0, SIGNAL_H - 0.55, 0.2),
+      ...LENS_Y.map(([, y]) => new THREE.BoxGeometry(0.42, 0.05, 0.18).translate(0, SIGNAL_H - 0.55 + y + 0.15, 0.44)),
+    ]);
     const lensGeo = new THREE.CircleGeometry(0.13, 16);
     const lineGeo = new THREE.PlaneGeometry(1, 1);
     const off = { R: 0x3a0808, Y: 0x3a2c06, G: 0x06301a }, on = { R: 0xff2a2a, Y: 0xffcc22, G: 0x22ff66 };
+    // Colour tokens per lens: a lamp's lenses[k].color is always one of these two objects.
     this.lensMat = {};
-    for (const k of ['R', 'Y', 'G']) this.lensMat[k] = { on: new THREE.MeshBasicMaterial({ color: on[k] }), off: new THREE.MeshBasicMaterial({ color: off[k] }) };
-    for (const s of signalLayout()) {
+    for (const k of ['R', 'Y', 'G']) this.lensMat[k] = { on: new THREE.Color(on[k]), off: new THREE.Color(off[k]) };
+    const mesh = (geo, mat, count, name) => {
+      const m = new THREE.InstancedMesh(geo, mat, count);
+      m.name = name; m.matrixAutoUpdate = false;
+      this.scene.add(m);
+      return m;
+    };
+    const poles = mesh(poleGeo, steel, n, 'signal_poles');
+    const heads = mesh(housingGeo, steel, n, 'signal_heads');
+    const lenses = this.lensMesh = mesh(lensGeo, new THREE.MeshBasicMaterial({ color: 0xffffff }), n * 3, 'signal_lenses');
+    const lines = this.stopLines = mesh(lineGeo, paint, n, 'signal_stoplines');
+    const local = new THREE.Object3D(), m4 = new THREE.Matrix4();
+    layout.forEach((s, idx) => {
       const [dx, dz] = [[1, 0], [0, 1], [-1, 0], [0, -1]][s.d];
-      const g = new THREE.Group();
+      // A plain Object3D per signal (not in the scene) keeps the pose, the name and the place
+      // the browser checks read.
+      const g = new THREE.Object3D();
       g.position.set(s.x, SIDEWALK_Y, s.z);
       g.rotation.y = Math.atan2(-dx, -dz);       // local +z faces back down the approach, at the drivers
       g.name = `signal_${s.i}_${s.j}_${s.d}`;
-      const pole = new THREE.Mesh(poleGeo, steel); pole.position.y = SIGNAL_H / 2; g.add(pole);
       // Aim the head at the centre of the approaching lane 12 m back.
-      const face = new THREE.Group();
-      face.rotation.y = -Math.atan2(Math.hypot(s.x-s.line.x,s.z-s.line.z),12);
+      const face = new THREE.Object3D();
+      face.rotation.y = -Math.atan2(Math.hypot(s.x - s.line.x, s.z - s.line.z), 12);
       g.add(face);
-      const head = new THREE.Mesh(headGeo, steel); head.position.set(0, SIGNAL_H - 0.55, 0.2); face.add(head);
-      const lenses = {};
-      [['R', 0.36], ['Y', 0], ['G', -0.36]].forEach(([k, y]) => {
-        const m = new THREE.Mesh(lensGeo, this.lensMat[k].off); m.position.set(0, SIGNAL_H - 0.55 + y, 0.351); face.add(m); lenses[k] = m;
-        const v = new THREE.Mesh(visorGeo, steel); v.position.set(0, SIGNAL_H - 0.55 + y + 0.15, 0.44); face.add(v);
+      g.updateMatrixWorld(true);
+      poles.setMatrixAt(idx, g.matrixWorld);
+      heads.setMatrixAt(idx, face.matrixWorld);
+      const lamp = { g, lenses: {}, n: s.node, d: s.d, lit: null };
+      LENS_Y.forEach(([k, y], li) => {
+        const index = idx * 3 + li;
+        m4.makeTranslation(0, SIGNAL_H - 0.55 + y, 0.351).premultiply(face.matrixWorld);
+        lenses.setMatrixAt(index, m4);
+        lenses.setColorAt(index, this.lensMat[k].off);
+        lamp.lenses[k] = { index, color: this.lensMat[k].off };
       });
-      this.scene.add(g);
-      const L = s.line, line = new THREE.Mesh(lineGeo, paint);
-      line.rotation.x = -Math.PI / 2;
-      line.scale.set(L.along[0] ? L.length : L.width, L.along[0] ? L.width : L.length, 1);
-      line.position.set(L.x, ROAD_Y + 0.02, L.z);
-      line.name = g.name + '_stopline';
-      this.scene.add(line);
-      this.lamps.push({ g, lenses, n: s.node, d: s.d, lit: null });
-    }
+      lamp.setState = st => {
+        for (const k of ['R', 'Y', 'G']) {
+          const lens = lamp.lenses[k];
+          lens.color = this.lensMat[k][k === st ? 'on' : 'off'];
+          lenses.setColorAt(lens.index, lens.color);
+        }
+        this.lensDirty = true;
+      };
+      const L = s.line;
+      local.position.set(L.x, ROAD_Y + 0.02, L.z);
+      local.rotation.set(-Math.PI / 2, 0, 0);
+      local.scale.set(L.along[0] ? L.length : L.width, L.along[0] ? L.width : L.length, 1);
+      local.updateMatrix();
+      lines.setMatrixAt(idx, local.matrix);
+      this.lamps.push(lamp);
+    });
+    for (const m of [poles, heads, lenses, lines]) { m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere(); }
+    lenses.instanceColor.needsUpdate = true;
   }
   update(dt, player, vehicles = []) {
     if (!this.ready) return;
@@ -102,20 +137,20 @@ export class Traffic {
       view.holder.position.set(c.x, ROAD_Y, c.z);
       view.holder.rotation.y = view.yaw;
     });
-    for (const l of this.lamps) {
-      const st = this.sim.lights.state(l.n, l.d, this.sim.t);
-      if (st === l.lit) continue;
-      for (const k of ['R', 'Y', 'G']) l.lenses[k].material = this.lensMat[k][k === st ? 'on' : 'off'];
-      l.lit = st;
-    }
+    updateSignalLamps(this.lamps, this.sim.lights, this.sim.t);
+    if (this.lensDirty) { this.lensMesh.instanceColor.needsUpdate = true; this.lensDirty = false; }
   }
 }
 
 // Pedestrians walk baked loops around each block's sidewalk, with the walk clip matched to
 // their real ground speed so feet do not slide, and they stop for each other and the player.
 export class Pedestrians {
-  constructor(scene, { count = 40, seed = (Math.random() * 1e9) | 0 } = {}) {
+  // camera: optional; when given, off-screen people skip their animation update.
+  // hideDistance: people further away are hidden. fullRateDistance: beyond it the skeleton
+  // updates at about 10 Hz instead of every pedestrian step.
+  constructor(scene, { count = 40, seed = (Math.random() * 1e9) | 0, camera = null, hideDistance = 60, fullRateDistance = 25, contactShadows = true } = {}) {
     this.scene = scene; this.list = []; this.ready = false; this.count = count; this.seed = seed;
+    this.camera = camera; this.hideDistance = hideDistance; this.fullRateDistance = fullRateDistance; this.contactShadows = contactShadows;
   }
   async init() {
     const ids = [];
@@ -130,10 +165,11 @@ export class Pedestrians {
     this.sim.peds.forEach((p, i) => {
       const g = (i%6 === 0 && officers[(i/6)%officers.length]) || ok[i % ok.length];
       const obj = skClone(g.scene);                 // model faces +z
-      obj.traverse(o => { if (o.isSkinnedMesh) o.frustumCulled = false; });
+      characterBounds(obj);
       const holder = new THREE.Group();
       holder.position.set(p.x,SIDEWALK_Y,p.z);
-      holder.add(obj, contactShadow());
+      holder.add(obj);
+      if (this.contactShadows) holder.add(contactShadow());
       this.scene.add(holder);
       const mixer = new THREE.AnimationMixer(obj);
       const walkClip = g.animations.find(a => /^walk$/i.test(a.name)) || g.animations.find(a => /walk/i.test(a.name));
@@ -155,6 +191,8 @@ export class Pedestrians {
     this.draw(dt);
   }
   draw(dt) {
+    const frustum = this.camera ? cameraFrustum(this.camera) : null;
+    const hide = this.hideDistance, full = this.fullRateDistance;
     this.sim.peds.forEach((p, k) => {
       const v = this.list[k];
       const target = Math.atan2(p.hx, p.hz);
@@ -166,14 +204,43 @@ export class Pedestrians {
       v.holder.rotation.y = v.yaw;
       v.blend += (Math.min(1, p.v / 0.55) - v.blend) * (1 - Math.exp(-12 * dt));
       const moving = v.blend;
-      const near = Math.hypot(p.x-(this.playerX||0),p.z-(this.playerZ||0)) < 90;
+      const dist = Math.hypot(p.x-(this.playerX||0),p.z-(this.playerZ||0));
+      const near = dist < hide;
       v.holder.visible = near;
       if (v.walk) { v.walk.timeScale = Math.max(p.v, 0.05) / WALK_CLIP_SPEED; v.walk.setEffectiveWeight(v.idle ? moving : 1); }
       if (v.idle) v.idle.setEffectiveWeight(1 - moving);
-      if (near) { v.mixer.update(dt); syncAccessory(v); }
+      // Skeletons cost CPU every update: skip people off screen, and step distant ones at
+      // about 10 Hz. Skipped time is kept, so the walk cycle stays in phase when they return.
+      v.animDt = (v.animDt || 0) + dt;
+      if (!near || (frustum && !frustum.intersectsSphere(pedSphere(v.holder.position)))) return;
+      if (dist > full && v.animDt < 0.1) return;
+      v.mixer.update(v.animDt); v.animDt = 0; syncAccessory(v);
     });
   }
 }
+
+// A person's skinned meshes get one fixed bounding sphere around the body (centre 0.9 m above
+// the feet, 1.5 m radius, so a raised arm or a body lying on the ground stays inside), written
+// in each mesh's own space. three.js then frustum-culls them like any mesh without recomputing
+// skinned bounds, which needs every vertex.
+const BODY_CENTRE = new THREE.Vector3(0, 0.9, 0), BODY_RADIUS = 1.5;
+export function characterBounds(root) {
+  root.updateMatrixWorld(true);
+  const toRoot = new THREE.Matrix4().copy(root.matrixWorld).invert(), m = new THREE.Matrix4();
+  root.traverse(o => {
+    if (!o.isSkinnedMesh) return;
+    m.multiplyMatrices(toRoot, o.matrixWorld).invert();     // root space -> mesh space
+    const scale = new THREE.Vector3().setFromMatrixScale(m);
+    o.boundingSphere = new THREE.Sphere(BODY_CENTRE.clone().applyMatrix4(m), BODY_RADIUS * Math.max(scale.x, scale.y, scale.z));
+    o.frustumCulled = true;
+  });
+}
+const _frustum = new THREE.Frustum(), _viewProj = new THREE.Matrix4(), _sphere = new THREE.Sphere(new THREE.Vector3(), BODY_RADIUS);
+function cameraFrustum(camera) {
+  camera.updateMatrixWorld();
+  return _frustum.setFromProjectionMatrix(_viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+}
+function pedSphere(pos) { _sphere.center.set(pos.x, pos.y + BODY_CENTRE.y, pos.z); return _sphere; }
 
 // Shared soft contact decal; no second city-wide shadow render pass.
 let shadow;

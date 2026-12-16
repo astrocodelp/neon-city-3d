@@ -64,10 +64,10 @@ try {
         R.signals++;
         const ok = Math.abs(p.y - 0.4) < 0.01 && !(l.n.x === 0 && l.n.z === 0);
         if (!ok) R.badSignals.push(l.g.name);
-        const lensOn = Object.entries(l.lenses).filter(([k, m]) => m.material === traffic.lensMat[k].on).map(([k]) => k);
+        const lensOn = Object.entries(l.lenses).filter(([k, lens]) => lens.color === traffic.lensMat[k].on).map(([k]) => k);
         if (lensOn.length !== 1 || lensOn[0] !== l.lit) R.litMismatch.push(`${l.g.name}: lit=${l.lit} lens=${lensOn.join('')}`);
       }
-      R.stopLines = scene.children.filter(o => /_stopline$/.test(o.name)).length;
+      R.stopLines = traffic.stopLines ? traffic.stopLines.count : 0;
       R.bakedShown = []; R.bakedHidden = 0;
       scene.traverse(o => { if (/^Traffic[ _]Signal[ _]Lamp|_Signal_-?\d+_-?\d+_Lenses/.test(o.name)) o.visible ? R.bakedShown.push(o.name) : R.bakedHidden++; });
       return R;
