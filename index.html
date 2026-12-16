@@ -116,10 +116,18 @@
 <div id="interact-prompt" role="status" aria-live="polite" hidden>Press E to talk</div>
 <div id="dialogue" role="dialog" aria-labelledby="dialogue-speaker" aria-describedby="dialogue-guide" aria-modal="true" tabindex="-1" hidden>
   <div class="dialogue-head"><div id="dialogue-speaker"></div><button id="dialogue-close" class="close-button" type="button" aria-label="Close conversation (Escape)">Close <kbd>Esc</kbd></button></div>
-  <p id="dialogue-guide" class="panel-guide">↑ ↓ navigate · number keys choose · Enter select · Esc close</p>
+  <p id="dialogue-guide" class="panel-guide">↑ ↓ navigate · number keys choose · Enter select · Tab to type · Esc close</p>
   <div id="dialogue-text"></div>
   <div id="dialogue-source"></div>
+  <div id="dialogue-you" hidden></div>
+  <div id="dialogue-reply" role="status" aria-live="polite" hidden></div>
   <div id="dialogue-choices"></div>
+  <form id="dialogue-say" autocomplete="off">
+    <label for="dialogue-say-input" class="say-label">Say something</label>
+    <input id="dialogue-say-input" type="text" maxlength="160" placeholder="Say something…" enterkeyhint="send" spellcheck="false">
+    <button id="dialogue-say-send" type="submit">Say</button>
+  </form>
+  <div id="dialogue-ai-chip" role="status"></div>
 </div>
 <section id="heist-journal" role="dialog" aria-modal="true" aria-labelledby="heist-title" hidden></section>
 <section id="venue" aria-label="Venue" hidden>

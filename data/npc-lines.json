@@ -1,0 +1,497 @@
+{
+ "meta": {
+  "name": "neon-city-npc-lines",
+  "version": 1,
+  "provenance": "Written by an AI coding agent (Claude) in each character's voice for the on-device fallback. Entries are strings or {\"node\":\"id\"} references to a scripted conversation node: a reference replays that node's pre-voiced line, so the ElevenLabs clip plays when one exists. {quote} in callbacks is the player's own earlier line (HTML stripped, clamped). The AI never grants rewards: lines are speech only; rewards, money and reputation come from conversation.choose().",
+  "moods": [
+   "neutral",
+   "warm",
+   "wary",
+   "amused",
+   "angry"
+  ]
+ },
+ "mood": {
+  "small_talk": "neutral",
+  "threat": "wary",
+  "compliment": "amused",
+  "goodbye": "neutral",
+  "ask_job": "neutral",
+  "ask_getaway": "neutral",
+  "ask_failure": "neutral",
+  "ethics_protect": "warm",
+  "ask_payout": "neutral",
+  "ask_driving": "neutral",
+  "ask_details": "neutral",
+  "accept_job": "warm"
+ },
+ "generic": {
+  "small_talk": [
+   "Noted. Is there something specific you wanted?",
+   "Interesting. Go on, I am listening."
+  ],
+  "threat": [
+   "That will not help you. Try again."
+  ],
+  "compliment": [
+   "Thank you. Now, what do you need?"
+  ],
+  "goodbye": [
+   "Take care. We will talk when you return."
+  ],
+  "ask_job": [
+   "Work is out there. Ask the people with contracts."
+  ],
+  "ask_getaway": [
+   "Take a vehicle to the marked route and keep the heat low."
+  ],
+  "ask_failure": [
+   "If it goes wrong, you can retry the contract."
+  ],
+  "ethics_protect": [
+   "Noted. I will remember that."
+  ],
+  "ask_payout": [
+   "The pay comes with the handover."
+  ],
+  "ask_driving": [
+   "E to enter a vehicle, W and S for speed, A and D to steer."
+  ],
+  "ask_details": [
+   "I will tell you what you need to know."
+  ],
+  "accept_job": [
+   "Then open the contract from the choices."
+  ],
+  "callbacks": [
+   "Earlier you said “{quote}”."
+  ]
+ },
+ "npcs": {
+  "Mara Chen": {
+   "small_talk": [
+    "The rain keeps the cheap customers home and the interesting ones out. Which are you?",
+    "I run a club, not a confessional. But go on, I am listening.",
+    "Small talk is a luxury in After Dark. Spend it wisely.",
+    "Hm. Noted. Buy something or tell me something useful.",
+    "You talk like someone who wants to ask a question and has not found it yet."
+   ],
+   "threat": [
+    "That tone costs extra in my club. Try again, politely.",
+    "Careful. I have three bouncers and a very long memory.",
+    "You are not the first person to threaten me in this doorway. Ask them how it went.",
+    "Threats are cheap. My security staff are not."
+   ],
+   "compliment": [
+    "Flattery. How refreshing. It will not get you the ledger, but it might get you a drink.",
+    "I know. Now, what do you actually want?",
+    "Smooth. Save it for the dance floor.",
+    "Thank you. Compliments are fine, as long as they are not a plan."
+   ],
+   "goodbye": [
+    "Mind the rain. And mind who you tell about this.",
+    "Go on, then. The door is where you left it.",
+    "Leave through the staff entrance. Fewer questions."
+   ],
+   "ask_job": [
+    {
+     "node": "contract"
+    },
+    "I do have work, and it pays for discretion. Ask me about the ledger.",
+    "Work, yes. The ledger is the only thing that matters this week."
+   ],
+   "ask_getaway": [
+    "After you have the book, you leave by car and let the heat cool. Not a minute sooner. Ask me for the plan and I will walk you through it.",
+    "The getaway is the quiet part. A car, a cool head, and heat below forty-five."
+   ],
+   "ask_failure": [
+    {
+     "node": "failure"
+    },
+    "If it goes wrong, you walk away and start fresh. No double payment, no pretending."
+   ],
+   "ethics_protect": [
+    {
+     "node": "clean"
+    },
+    "I marked staff entrances, not crowd exits. That should tell you what I think of collateral damage."
+   ],
+   "ask_payout": [
+    "The payout is real, but the buyers pay for clean work. Talk to me about the ledger and we will get to money.",
+    "Money matters. Mistakes cost more. Hear the plan first."
+   ],
+   "ask_driving": [
+    "A car is a tool, like everything else here. Patch and Rook can teach you more than I can.",
+    "Ask Rook about cars. I only care that you bring one back to the right place."
+   ],
+   "ask_details": [
+    "The details live in the plan. Open it, read it, and ask me the short version.",
+    "Three buyers, one ledger, one night. That is the short version.",
+    "I tell people what they need, and not one word more. Ask me something specific."
+   ],
+   "accept_job": [
+    "Then say it clearly and take the contract. I do not run on handshakes.",
+    "Good. The ledger waits in my private office. Choose the plan from the contract options."
+   ],
+   "callbacks": [
+    "Earlier you said “{quote}”. I have not forgotten.",
+    "“{quote}”. That is what you told me. I keep things like that.",
+    "You said “{quote}” a moment ago. In After Dark, words get collected."
+   ]
+  },
+  "Patch": {
+   "small_talk": [
+    "Mm. Bearing is a bit loose, but the idle is fine. What do you need?",
+    "Rain is good for engines. Bad for everything else.",
+    "I talk to engines more than people. They lie less.",
+    "Heh. Pass me the wrench and say it again slower.",
+    "Salt air in the carburetor and a head full of noise. Normal Tuesday."
+   ],
+   "threat": [
+    "Easy. I have a torque wrench within reach and I know how to use it.",
+    "You can shout at the engine all day. It still will not start.",
+    "Harbor rule: you hurt a mechanic, nobody ever fixes your car again.",
+    "Big words for someone who needs me to keep their wheels turning."
+   ],
+   "compliment": [
+    "Flattery does not fix a cracked manifold. But thanks.",
+    "Heh. My mother said the same. She was lying too.",
+    "Keep that up and I will give you the good oil.",
+    "Appreciate it. Now hold this."
+   ],
+   "goodbye": [
+    "Drive safe. And if it makes a funny noise, you know where I am.",
+    "Go on, then. Mind the gaps in the dock.",
+    "See you around the harbor."
+   ],
+   "ask_job": [
+    {
+     "node": "contract"
+    },
+    "The ghost container is the only job worth my time. Ask me about it.",
+    "Work I have. Ghost container, tonight. Interested?"
+   ],
+   "ask_getaway": [
+    {
+     "node": "getaway"
+    },
+    "Any vehicle works at the marker. Mind the heat and stay under forty-five."
+   ],
+   "ask_failure": [
+    "If it goes bad, you retry. Same contract, no double pay. Just do not get yourself killed.",
+    "Failure is a fine teacher. You try again, I fix whatever you broke."
+   ],
+   "ethics_protect": [
+    "Those drives go back to the people whose names were taken. That part is not negotiable.",
+    "Good. I like a driver who thinks about who is standing in front of the bumper."
+   ],
+   "ask_payout": [
+    "You get paid. I need the hardware, not a story about how close you came.",
+    "Pay is fair. Wait for the handover and I will not haggle."
+   ],
+   "ask_driving": [
+    {
+     "node": "drive"
+    },
+    "Cars are simple. W and S for speed, A and D to steer, Space brakes. E to get in."
+   ],
+   "ask_details": [
+    {
+     "node": "drives"
+    },
+    "I explain engines better than I explain plans. Ask me about the container."
+   ],
+   "accept_job": [
+    "Then take the contract. Copy the manifest, crack the seal, get the drives out.",
+    "Good. Open it up and bring me the hardware."
+   ],
+   "callbacks": [
+    "You said “{quote}”. Heard it over the engine noise.",
+    "“{quote}”. I filed that next to the other rattles.",
+    "Earlier you told me “{quote}”. I remember what people tell me."
+   ]
+  },
+  "Dex Holloway": {
+   "small_talk": [
+    "Static on the line tonight. You can hear everything if you listen between the words.",
+    "You are hearing the city between stations. Most people never learn to listen.",
+    "Interesting frequency. Keep talking, I am recording nothing, honest.",
+    "Everything is a signal, friend. Even small talk. Especially small talk.",
+    "The dead band does not take requests, but you can try."
+   ],
+   "threat": [
+    "Go ahead. My signal is stronger than your temper.",
+    "You cannot shout over a pirate broadcast. I have tried.",
+    "Threats get replayed on air, you know. Sometimes with music.",
+    "Careful. I know exactly how loud you can be, and exactly how quiet you can become."
+   ],
+   "compliment": [
+    "Kind words on a dead frequency. That is rare. Thank you.",
+    "Flattery detected. Gain reduced.",
+    "You have good ears. That is the best compliment I get.",
+    "Ha. Keep that up and I will give you airtime."
+   ],
+   "goodbye": [
+    "Signing off. Keep your dial turned low.",
+    "Until the next broadcast. Stay off the main band.",
+    "Go quietly. The city is listening."
+   ],
+   "ask_job": [
+    {
+     "node": "contract"
+    },
+    "The transmitter is the job. Dead band, midnight, a core to pull. Ask me properly."
+   ],
+   "ask_getaway": [
+    {
+     "node": "getaway"
+    },
+    "After the core, a vehicle and a route. Heat below forty-five and nobody on your tail."
+   ],
+   "ask_failure": [
+    "If the run fails, abandon it, retry it from H. The story does not reset, only the objectives.",
+    "Failure is just dead air. You tune in again."
+   ],
+   "ethics_protect": [
+    {
+     "node": "privacy"
+    },
+    "The names on that frequency deserve privacy. Keep the recordings out of the news."
+   ],
+   "ask_payout": [
+    "The pay comes after the core, not before. Silence the broadcast first.",
+    "Money is noise. Evidence is signal. But yes, there is pay."
+   ],
+   "ask_driving": [
+    "A vehicle is required at the marked route. Beyond that, ask Rook, he knows the streets.",
+    "I broadcast. I do not drive. Rook will teach you that."
+   ],
+   "ask_details": [
+    {
+     "node": "evidence"
+    },
+    "A transmitter reads private debts on a dead band. I can silence it, but I need someone at the hardware."
+   ],
+   "accept_job": [
+    "Then tune the relay, clone the codes, pull the core. Open the contract and begin.",
+    "Good. Take the contract and keep the evidence."
+   ],
+   "callbacks": [
+    "You said “{quote}” on my frequency. I recorded it.",
+    "“{quote}”. I have that on tape. Not for broadcast.",
+    "Earlier you transmitted: “{quote}”. Still echoing."
+   ]
+  },
+  "Victor Sato": {
+   "small_talk": [
+    "Punctuality I respect. Idle conversation less so.",
+    "The Heights prefers silence. But a brief remark is tolerated.",
+    "I have a calendar. Unfortunately, so does everyone who asks me this.",
+    "Hm. A pleasantry. Noted, and filed under unimportant.",
+    "If you wish to chat, schedule it. If you wish to work, speak plainly."
+   ],
+   "threat": [
+    "I would reconsider. My security firm has a no-bid contract covering this block.",
+    "Threatening an executive is a poor investment. Rewrite that sentence.",
+    "You are speaking to someone who owns the corridor behind you. Think.",
+    "I deal in leverage. You just handed me some."
+   ],
+   "compliment": [
+    "Flattery is a currency I do not accept. Pleasant, however.",
+    "I appreciate observation. I appreciate results more.",
+    "Noted. Charm is not part of the contract.",
+    "Thank you. Now, to business."
+   ],
+   "goodbye": [
+    "Good day. Do not be late next time.",
+    "Discretion, if you please. Leave quietly.",
+    "We are done for now. The Heights does not wait."
+   ],
+   "ask_job": [
+    {
+     "node": "contract"
+    },
+    "I have a contract. Access or consequences: which would you like to hear?",
+    "A single contract, high rates, no charm required."
+   ],
+   "ask_getaway": [
+    {
+     "node": "getaway"
+    },
+    "Reach the gold marker with heat below forty-five. Anything else is untidy."
+   ],
+   "ask_failure": [
+    "A failed attempt resets the objectives, not your reputation. Try again.",
+    "Failure is an expense. It is not a catastrophe. Return when you are ready."
+   ],
+   "ethics_protect": [
+    {
+     "node": "ethics"
+    },
+    "Copy, do not erase. Destruction would make us thieves and them victims."
+   ],
+   "ask_payout": [
+    "Heights rates. You will find them acceptable. Complete the handover first.",
+    "Money is discussed after delivery. Never before."
+   ],
+   "ask_driving": [
+    "Use any car you can lawfully take, or accept the heat of stealing one. I do not teach driving.",
+    "I have a driver. You will have to ask the street mechanics."
+   ],
+   "ask_details": [
+    {
+     "node": "ethics"
+    },
+    "The archive holds debts purchased from people who prefer their names out of directories."
+   ],
+   "accept_job": [
+    "Then clone the key, blind the grid, copy the archive. Open the contract.",
+    "Good. Take it from the contract page."
+   ],
+   "callbacks": [
+    "You said “{quote}”. I keep a record of everything said in this office.",
+    "“{quote}”. Quoted accurately, I trust.",
+    "Earlier you stated: “{quote}”. I will remember it."
+   ]
+  },
+  "Luna Reyes": {
+   "small_talk": [
+    "Eastside runs on noodles, gossip and stubbornness. Pick any two.",
+    "It is a good night when the mural dries before the rain.",
+    "I like talking with people who stop long enough to say something. Go on.",
+    "Ha. You know, my abuela would have liked you. Eventually.",
+    "Tell me about your day. Really. People here need to be asked."
+   ],
+   "threat": [
+    "Eastside does not scare easy. We have survived worse than you.",
+    "You can shout, but the whole block is listening. They will not forget it.",
+    "That is not how you earn trust here. Walk it back.",
+    "I organize neighbors. One call and you will have thirty of them at your door. Politely."
+   ],
+   "compliment": [
+    "Aw, thank you. Flattery will get you a free paint roller.",
+    "That is kind. I will pass it on to the mural crew.",
+    "Careful, I might blush. And then I will put you to work.",
+    "You are sweet. Are you ready to help, though?"
+   ],
+   "goodbye": [
+    "Come back soon. The neighborhood remembers who shows up.",
+    "Take care out there. Eastside is watching out for you.",
+    "Go well. And thank you for stopping by."
+   ],
+   "ask_job": [
+    {
+     "node": "trust"
+    },
+    "There is work, the kind you do for the neighborhood. Ask me about the fund.",
+    "Eastside Dawn needs someone like you."
+   ],
+   "ask_getaway": [
+    {
+     "node": "getaway"
+    },
+    "A vehicle to the marked route, heat below forty-five, then bring the ledger home."
+   ],
+   "ask_failure": [
+    "If it fails, the neighbors regroup. Nobody takes a pointless risk, and neither should you.",
+    "A failure is not the end. Regroup and try again."
+   ],
+   "ethics_protect": [
+    "That is exactly what I hoped to hear. The fund goes back to the neighborhood.",
+    "Yes. The people come first. Always."
+   ],
+   "ask_payout": [
+    {
+     "node": "pay"
+    },
+    "Sixteen hundred, plus whatever your conscience is worth."
+   ],
+   "ask_driving": [
+    "Take any vehicle you can to the marked route. Rook, over in Old Town, will explain the controls.",
+    "I walk everywhere. Ask Rook how to drive."
+   ],
+   "ask_details": [
+    {
+     "node": "lookouts"
+    },
+    "The fund moved through a showroom account. I can prove it, but proof will not repaint the market."
+   ],
+   "accept_job": [
+    "Thank you. Collect the kit, recover the fund, replace the ledger. Open the contract.",
+    "Wonderful. Take the contract. The neighbors will be so relieved."
+   ],
+   "callbacks": [
+    "You said “{quote}”. I wrote that on the mural wall, in my heart anyway.",
+    "“{quote}”. I remember what you tell me.",
+    "Earlier you told me “{quote}”. Eastside remembers."
+   ]
+  },
+  "Rook": {
+   "small_talk": [
+    "Rain, engines, noise. That is Old Town.",
+    "Not much to say. Not much to hide either.",
+    "Heh. Talkative one. Fine.",
+    "I fix cars. I do not do small talk. But go on.",
+    "Quiet night. Suspiciously quiet."
+   ],
+   "threat": [
+    "Do not make me put the wrench down. You will not like what is under it.",
+    "Old Town takes care of its own. You are not its own.",
+    "Walk it back. Or walk away.",
+    "You want a fight, you will get a repair bill."
+   ],
+   "compliment": [
+    "Thanks. Do not get used to it.",
+    "Hm. I will take it.",
+    "Flattery. Costs extra at my shop.",
+    "Right. Appreciated. Now, do you need anything?"
+   ],
+   "goodbye": [
+    "Later. Watch the corners.",
+    "Go on, then. Mind the traffic.",
+    "See you around Old Town."
+   ],
+   "ask_job": [
+    {
+     "node": "work"
+    },
+    "Work is around. Mara, Patch, Dex, Victor, Luna. Ask any of them."
+   ],
+   "ask_getaway": [
+    "After the job, take any car you can drive, and keep the heat low. That is all there is to it.",
+    "A car and a plan. Anything else is luck."
+   ],
+   "ask_failure": [
+    "Fail, try again. That is how it works in Old Town.",
+    "If it goes wrong, you walk. Next time you are smarter."
+   ],
+   "ethics_protect": [
+    "Smart. Keep people out of it. The streets remember who hurt who.",
+    "Good rule. Not many follow it."
+   ],
+   "ask_payout": [
+    "Pay is whatever they offer. I just fix cars.",
+    "Ask the fixers about pay. I am just a mechanic."
+   ],
+   "ask_driving": [
+    {
+     "node": "drive"
+    },
+    "E enters and exits. W accelerates, S brakes, A and D steer. Space is the handbrake."
+   ],
+   "ask_details": [
+    "Ask me something specific. I do not do long stories.",
+    "Mara runs Neon Strip, Patch the Harbor, Dex the airwaves. The rest, they will tell you."
+   ],
+   "accept_job": [
+    "Then go find the fixer and open the contract. H opens the journal.",
+    "Good. Press H and take the job."
+   ],
+   "callbacks": [
+    "You said “{quote}”. Heard it.",
+    "“{quote}”. I do not forget a line like that.",
+    "Earlier you said “{quote}”. Fair enough."
+   ]
+  }
+ }
+}

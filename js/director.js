@@ -51,6 +51,24 @@ export class StoryDirector {
     this.newsFeed = [];
     this.pending = false;
     this.lastNewsAt = 0;
+    this.said = new Map(); // ai-talk: NPC name -> the player's last 3 typed lines
+    this.lastSayEventAt = 0;
+  }
+
+  // ai-talk: remembers what the player typed to an NPC. The last 3 lines per NPC are kept for
+  // callbacks. Only a meaningful line becomes a memory event (not small talk or injection
+  // attempts, at most one per 3 s, no repeats), so typing cannot flood the event log.
+  hear(npcName, text, { intent = 'small_talk', injection = false } = {}) {
+    const line = shortText(text, 80);
+    if (!line) return;
+    const list = this.said.get(npcName) || [];
+    list.push(line);
+    this.said.set(npcName, list.slice(-3));
+    const now = Date.now();
+    if (injection || intent === 'small_talk' || now - this.lastSayEventAt < 3000) return;
+    if (this.memory.some(m => m.type === 'say' && m.text === `${npcName} heard: ${line}`)) return;
+    this.lastSayEventAt = now;
+    this.remember('say', `${npcName} heard: ${line}`);
   }
 
   remember(type, text) {

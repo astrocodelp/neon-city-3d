@@ -1,6 +1,7 @@
 // Multi-turn story layer: validated state and choices are always deterministic.
 import { shortText } from './gemini.js';
-import { cycleFocus } from './input.js';
+import { cycleFocus, isTypingTarget, trapTab } from './input.js';
+import { aiChip, createNpcTalk, loadTalkResources } from './ai/npc-talk.js'; // ai-talk
 import { createConversationSystem } from './conversation-system.js';
 // nano.status() reports { mode, ready, ... }; the label table is keyed by mode (it used to read status.status, always undefined).
 export function sourceLabel(status){const mode=status&&typeof status==='object'?status.mode:status;return {unavailable:'Scripted dialogue · Gemini Nano unavailable',downloading:'Scripted choices · Gemini Nano downloading',downloadable:'Scripted choices · Gemini Nano can be enabled',disabled:'Scripted dialogue · Gemini Nano disabled',error:'Scripted dialogue · Gemini Nano error',ready:'Gemini Nano may embellish this scripted line',checking:'Scripted dialogue · Gemini Nano starting',initializing:'Scripted dialogue · Gemini Nano starting'}[mode]||'Scripted dialogue'}
@@ -8,10 +9,46 @@ export function createStory(ctx) {
  const { $,clamp,state,sfx,setDialogueOpen,isDialogueOpen,updateHUD,getStoryDirector=()=>null,onBeforeOpen=()=>{},onAfterClose=()=>{},onHeist=()=>{},onChoice=()=>{},toasts=null }=ctx;
  let token=0,currentNpc=null,currentTurn=null;
  const conversation=createConversationSystem({onReputation:rep=>{for(const[k,v]of Object.entries(rep))if(Number.isFinite(state.rep[k]))state.rep[k]=clamp(state.rep[k]+v,0,99);updateRep()},onHeist});
+ // ai-talk: free-text chat. Intent model and NPC line pools load on the first conversation.
+ // The reply is speech; any state change goes through choose() (conversation.choose(i)).
+ let talk=null,talkResources=null,talkLoading=null,lastSay=null,sayBusy=false,sayCloseTimer=0;
+ const sayEl=id=>$(id)||document.createElement('div');
+ function resetSay(clearInput=true){lastSay=null;for(const id of ['dialogue-you','dialogue-reply']){const e=sayEl(id);e.textContent='';e.hidden=true;delete e.dataset.mood}const i=$('dialogue-say-input');if(clearInput&&i)i.value=''}
+ function showChip(){const nano=getStoryDirector()?.nano;const c=aiChip({nanoReady:Boolean(nano?.status?.().ready),hasModel:talkResources?!!talkResources.model:true,result:lastSay});const e=sayEl('dialogue-ai-chip');e.textContent=c.text;e.dataset.tier=c.tier}
+ function ensureTalk(){
+   if(talk)return Promise.resolve(talk);
+   talkLoading=talkLoading||loadTalkResources().then(res=>{talkResources=res;talk=createNpcTalk({conversation,model:res.model,lines:res.lines,getNano:()=>getStoryDirector()?.nano||null,director:null});return talk}).catch(()=>null);
+   return talkLoading;
+ }
+ function renderSay(npcName,text,r){
+   const you=sayEl('dialogue-you'),reply=sayEl('dialogue-reply');
+   you.textContent='You: '+text;you.hidden=false;
+   if(r.lineNode){reply.textContent='';reply.hidden=true;token++;$('dialogue-text').textContent=r.line}
+   else if(r.line){reply.textContent=npcName.split(' ')[0]+': '+r.line;reply.dataset.mood=r.mood;reply.hidden=false}
+   else{reply.textContent='';reply.hidden=true}
+ }
+ async function say(raw){
+   const input=$('dialogue-say-input');const text=String(raw??'').trim();
+   if(!text||sayBusy||!currentNpc||!isDialogueOpen())return false;
+   sayBusy=true;const t=token,npc=currentNpc,name=npc.def.name;
+   try{
+     const tk=await ensureTalk();
+     if(!tk){sayEl('dialogue-reply').textContent='…';return false}
+     const r=await tk.interpret(name,text);
+     if(t!==token||!isDialogueOpen()||!r.ok)return false;
+     getStoryDirector()?.hear?.(name,r.text,{intent:r.intent,injection:r.injection});
+     lastSay=r;renderSay(name,r.text,r);showChip();
+     if(input)input.value='';
+     if(r.choiceIndex!==null){const turn=tk.commit(r,i=>{sfx.click();const res=conversation.choose(i);updateHUD();return res});
+       if(turn){if(turn.close){closeDialogue();return true}renderTurn(turn);renderSay(name,r.text,r)}}
+     else if(r.close){sayCloseTimer=setTimeout(()=>{if(t===token&&isDialogueOpen())closeDialogue()},1600)}
+     return true;
+   }finally{sayBusy=false}
+ }
  // core-feel: with a toast queue, kind ('objective'|'money'|'dialogue') sets priority; without one the legacy behaviour is kept.
  function showNarrative(text,kind='dialogue'){if(toasts){toasts.push(kind,shortText(text,300));return}const n=$('narrative');n.textContent=shortText(text,300);n.hidden=false;clearTimeout(showNarrative.t);showNarrative.t=setTimeout(()=>{n.hidden=true},4500)}
  function updateRep(){for(const k of Object.keys(state.rep)){const el=$('rep-'+k);if(el)el.style.width=clamp(state.rep[k]*4,0,100)+'%'}}
- function closeDialogue(){token++;currentTurn=null;$('dialogue').hidden=true;setDialogueOpen(false);onAfterClose()}
+ function closeDialogue(){token++;currentTurn=null;clearTimeout(sayCloseTimer);resetSay();$('dialogue').hidden=true;setDialogueOpen(false);onAfterClose()}
  function setSource(text){$('dialogue-source').textContent=text}
  function embellish(text){const d=getStoryDirector(),t=++token;if(!d||!currentNpc)return;const status=d.nano.status();
    if(!status.ready){setSource(sourceLabel(status));return}
@@ -28,13 +65,13 @@ export function createStory(ctx) {
    }).catch(()=>{if(t===token)setSource('Scripted dialogue · Gemini Nano error')});
  }
  function renderTurn(turn){
-   currentTurn=turn;$('dialogue-text').textContent=turn.text;setSource(sourceLabel(getStoryDirector()?.nano.status()));
+   currentTurn=turn;$('dialogue-text').textContent=turn.text;showChip();setSource(sourceLabel(getStoryDirector()?.nano.status()));
    const box=$('dialogue-choices');box.replaceChildren();
    for(const c of turn.choices){const b=document.createElement('button');b.className='choice';b.textContent=c.text;b.dataset.choiceIndex=String(c.index);b.setAttribute('aria-keyshortcuts',String(c.index+1));b.onclick=()=>choose(c.index);box.appendChild(b)}
    const leave=document.createElement('button');leave.className='choice';leave.textContent='End conversation';leave.dataset.choiceIndex=String(turn.choices.length);leave.onclick=closeDialogue;box.appendChild(leave);
    box.firstChild?.focus();embellish(turn.text);
  }
- function choose(index){sfx.click();const picked=currentTurn?.choices?.[index];const result=conversation.choose(index);if(result&&picked&&currentNpc)onChoice(currentNpc.def.name,picked.text);updateHUD();if(!result)return;if(result.close){closeDialogue();return}renderTurn(result)}
+ function choose(index){sfx.click();resetSay(false);const picked=currentTurn?.choices?.[index];const result=conversation.choose(index);if(result&&picked&&currentNpc)onChoice(currentNpc.def.name,picked.text);updateHUD();if(!result)return;if(result.close){closeDialogue();return}renderTurn(result)}
  function openDialogue(npc){
    currentNpc=npc;setDialogueOpen(true);onBeforeOpen();token++;
    const status=npc.def.heist?ctx.getHeistStatus?.(npc.def.heist):null;
@@ -42,6 +79,9 @@ export function createStory(ctx) {
    $('dialogue-speaker').textContent=turn.name+' — '+turn.role;$('dialogue').hidden=false;renderTurn(turn);
  }
  const root=$('dialogue');root.querySelector('#dialogue-close').addEventListener('click',closeDialogue);
- root.addEventListener('keydown',event=>{if(!isDialogueOpen()||event.ctrlKey||event.metaKey||event.altKey)return;const dirs={ArrowUp:'previous',ArrowLeft:'previous',ArrowDown:'next',ArrowRight:'next'};if(dirs[event.key]){event.preventDefault();cycleFocus(root,dirs[event.key])}});
- return {root,showNarrative,updateRep,openDialogue,closeDialogue,choose:index=>{const b=root.querySelector(`[data-choice-index="${index}"]:not([disabled])`);if(!b)return false;b.click();return true},active:isDialogueOpen,conversation};
+ root.addEventListener('keydown',event=>{if(!isDialogueOpen()||event.ctrlKey||event.metaKey||event.altKey||isTypingTarget(event.target))return;const dirs={ArrowUp:'previous',ArrowLeft:'previous',ArrowDown:'next',ArrowRight:'next'};if(dirs[event.key]){event.preventDefault();cycleFocus(root,dirs[event.key])}});
+ // ai-talk: the Say box. Enter submits (form submit), Escape closes, and no key reaches gameplay.
+ const sayForm=$('dialogue-say'),sayInput=$('dialogue-say-input');
+ if(sayForm&&sayInput){sayForm.addEventListener('submit',e=>{e.preventDefault();say(sayInput.value)});sayInput.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();closeDialogue()}else if(e.key==='Tab')trapTab(e,root)})}
+ return {root,say,showNarrative,updateRep,openDialogue,closeDialogue,choose:index=>{const b=root.querySelector(`[data-choice-index="${index}"]:not([disabled])`);if(!b)return false;b.click();return true},active:isDialogueOpen,conversation};
 }

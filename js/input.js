@@ -29,7 +29,7 @@ export function shortcut(event, { started = false, panel = null } = {}) {
 
 export function focusable(panel) {
   if (!panel) return [];
-  return [...panel.querySelectorAll('button:not([disabled]), a[href], summary, [tabindex]:not([tabindex="-1"])')]
+  return [...panel.querySelectorAll('button:not([disabled]), input:not([disabled]), a[href], summary, [tabindex]:not([tabindex="-1"])')]
     .filter(element => !element.hidden && !element.closest('[hidden]') && (!element.getClientRects || element.getClientRects().length));
 }
 
