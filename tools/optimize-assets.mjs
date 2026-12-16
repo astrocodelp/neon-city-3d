@@ -345,7 +345,7 @@ async function optimizeCharacter(doc, report) {
     resample({ tolerance: 1e-4 }),
     prune({ keepLeaves: true }),
   );
-  await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'high', quantizePosition: 14, quantizeColor: 8, quantizeWeight: 8 }));
+  await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'high', quantizePosition: 14, quantizeColor: 16, quantizeWeight: 8 }));
 }
 
 // A joint whose track never moves (scale 1, a fixed offset, ...) in every clip does not need a
@@ -395,6 +395,10 @@ function mergeSkinnedPrimitives(doc) {
       if (prims.length < 2) continue;
       const dst = prims[0], semantics = dst.listSemantics();
       let vertexCount = 0, indexCount = 0;
+      // Counts and index arrays are read up front: the loop below replaces dst's attributes with the
+      // merged ones, and a later read of dst's POSITION count would then offset every other primitive.
+      const counts = prims.map(p => p.getAttribute('POSITION').getCount());
+      const indexArrays = prims.map(p => p.getIndices().getArray());
       for (const p of prims) { vertexCount += p.getAttribute('POSITION').getCount(); indexCount += p.getIndices().getCount(); }
       const buffer = doc.getRoot().listBuffers()[0];
       for (const s of semantics) {
@@ -406,11 +410,11 @@ function mergeSkinnedPrimitives(doc) {
       }
       const idx = new Uint32Array(indexCount);
       let io = 0, base = 0;
-      for (const p of prims) {
-        const ia = p.getIndices().getArray();
+      prims.forEach((p, k) => {
+        const ia = indexArrays[k];
         for (let i = 0; i < ia.length; i++) idx[io + i] = ia[i] + base;
-        io += ia.length; base += p.getAttribute('POSITION').getCount();
-      }
+        io += ia.length; base += counts[k];
+      });
       dst.setIndices(doc.createAccessor().setType('SCALAR').setArray(vertexCount < 65535 ? new Uint16Array(idx) : idx).setBuffer(buffer));
       for (const p of prims.slice(1)) mesh.removePrimitive(p);
     }
@@ -422,7 +426,7 @@ async function optimizeVehicle(doc, report) {
   await doc.transform(flatten(), join({ keepNamed: false, filter: node => !node.getMesh()?.listPrimitives().some(p => p.getMaterial()?.getAlphaMode() === 'BLEND') }));
   await doc.transform(weld(), prune());
   await processTextures(doc, { external: false });
-  await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'high', quantizePosition: 16, quantizeColor: 8 }));
+  await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'high', quantizePosition: 16, quantizeColor: 16 }));
 }
 
 async function optimizeStatic(doc, report) {
