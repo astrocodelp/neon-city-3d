@@ -1,0 +1,2280 @@
+{
+ "version": 1,
+ "assets": {
+  "art.card-after-hours-ledger": {
+   "type": "image",
+   "file": "assets/ai/art/card-after-hours-ledger.webp",
+   "bytes": 52008,
+   "hash": "32a7bcc4803f7c04",
+   "w": 1280,
+   "h": 720
+  },
+  "art.card-dead-drop-frequency": {
+   "type": "image",
+   "file": "assets/ai/art/card-dead-drop-frequency.webp",
+   "bytes": 65918,
+   "hash": "01319644474999aa",
+   "w": 1280,
+   "h": 720
+  },
+  "art.card-eastside-dawn": {
+   "type": "image",
+   "file": "assets/ai/art/card-eastside-dawn.webp",
+   "bytes": 126020,
+   "hash": "7cc21dfcb1d43f45",
+   "w": 1280,
+   "h": 720
+  },
+  "art.card-harbor-ghost": {
+   "type": "image",
+   "file": "assets/ai/art/card-harbor-ghost.webp",
+   "bytes": 63218,
+   "hash": "9e5fa39bd5a9ac2b",
+   "w": 1280,
+   "h": 720
+  },
+  "art.card-heights-ransom": {
+   "type": "image",
+   "file": "assets/ai/art/card-heights-ransom.webp",
+   "bytes": 109814,
+   "hash": "fe02ea13ea08b4e9",
+   "w": 1280,
+   "h": 720
+  },
+  "art.keyart": {
+   "type": "image",
+   "file": "assets/ai/art/keyart.webp",
+   "bytes": 65174,
+   "hash": "ca289acd4fc1c3ea",
+   "w": 1280,
+   "h": 720
+  },
+  "art.title": {
+   "type": "image",
+   "file": "assets/ai/art/title.webp",
+   "bytes": 124128,
+   "hash": "6584a19f840070f2",
+   "w": 1280,
+   "h": 720
+  },
+  "bark.car-1": {
+   "type": "voice",
+   "file": "assets/ai/voice/bark/bark.car-1.mp3",
+   "bytes": 19687,
+   "dur": 2.43,
+   "hash": "d49690693887be2a",
+   "kind": "bark",
+   "speaker": "ped3",
+   "text": "Hey! Watch where you are driving!"
+  },
+  "bark.car-2": {
+   "type": "voice",
+   "file": "assets/ai/voice/bark/bark.car-2.mp3",
+   "bytes": 18433,
+   "dur": 2.27,
+   "hash": "0962f6776002a18a",
+   "kind": "bark",
+   "speaker": "ped4",
+   "text": "This is a sidewalk, genius!"
+  },
+  "bark.car-3": {
+   "type": "voice",
+   "file": "assets/ai/voice/bark/bark.car-3.mp3",
+   "bytes": 23657,
+   "dur": 2.93,
+   "hash": "d3055dd0e9a28878",
+   "kind": "bark",
+   "speaker": "ped2",
+   "text": "Slow down! There are kids around here!"
+  },
+  "bark.car-4": {
+   "type": "voice",
+   "file": "assets/ai/voice/bark/bark.car-4.mp3",
+   "bytes": 11536,
+   "dur": 1.41,
+   "hash": "408a40c45c4df14d",
+   "kind": "bark",
+   "speaker": "ped6",
+   "text": "Learn to drive!"
+  },
+  "bark.car-5": {
+   "type": "voice",
+   "file": "assets/ai/voice/bark/bark.car-5.mp3",
+   "bytes": 22403,
+   "dur": 2.77,
+   "hash": "68231c34874988a7",
+   "kind": "bark",
+   "speaker": "ped5",
+   "text": "Whoa! That was way too close!"
+  },
+  "bark.flee-1": {
+   "type": "voice",
+   "file": "assets/ai/voice/bark/bark.flee-1.mp3",
+   "bytes": 15925,
+   "dur": 1.96,
+   "hash": "adda7dd981db87d8",
+   "kind": "bark",
+   "speaker": "ped2",
+   "text": "He has a weapon! Run!"
+  },
+  "bark.flee-2": {
+   "type": "voice",
+   "file": "assets/ai/voice/bark/bark.flee-2.mp3",
+   "bytes": 19060,
+   "dur": 2.35,
+   "hash": "970141c82f0fe7f1",
+   "kind": "bark",
+   "speaker": "ped4",
+   "text": "Get down! Everybody get down!"
+  },
+  "bark.flee-3": {
+   "type": "voice",
+   "file": "assets/ai/voice/bark/bark.flee-3.mp3",
+   "bytes": 23657,
+   "dur": 2.93,
+   "hash": "37c316c0cfd8dcd7",
+   "kind": "bark",
+   "speaker": "ped5",
+   "text": "Not again. Not on this street."
+  },
+  "bark.flee-4": {
+   "type": "voice",
+   "file": "assets/ai/voice/bark/bark.flee-4.mp3",
+   "bytes": 15298,
+   "dur": 1.88,
+   "hash": "b88b197206bdba96",
+   "kind": "bark",
+   "speaker": "ped6",
+   "text": "Somebody call the police!"
+  },
+  "bark.flee-5": {
+   "type": "voice",
+   "file": "assets/ai/voice/bark/bark.flee-5.mp3",
+   "bytes": 22403,
+   "dur": 2.77,
+   "hash": "65cb8cdcb1fc769b",
+   "kind": "bark",
+   "speaker": "ped1",
+   "text": "I did not see anything, I swear!"
+  },
+  "bark.idle-1": {
+   "type": "voice",
+   "file": "assets/ai/voice/bark/bark.idle-1.mp3",
+   "bytes": 24284,
+   "dur": 3,
+   "hash": "281d009182daaed0",
+   "kind": "bark",
+   "speaker": "ped1",
+   "text": "Another night, another double shift."
+  },
+  "bark.idle-2": {
+   "type": "voice",
+   "file": "assets/ai/voice/bark/bark.idle-2.mp3",
+   "bytes": 20940,
+   "dur": 2.59,
+   "hash": "e936f229fbe16d49",
+   "kind": "bark",
+   "speaker": "ped2",
+   "text": "Have you seen the rent on the Strip lately?"
+  },
+  "bark.idle-3": {
+   "type": "voice",
+   "file": "assets/ai/voice/bark/bark.idle-3.mp3",
+   "bytes": 29927,
+   "dur": 3.71,
+   "hash": "3c990dad279bb369",
+   "kind": "bark",
+   "speaker": "ped3",
+   "text": "I swear this rain has been falling since I was born."
+  },
+  "bark.idle-4": {
+   "type": "voice",
+   "file": "assets/ai/voice/bark/bark.idle-4.mp3",
+   "bytes": 15925,
+   "dur": 1.96,
+   "hash": "404740aafa21b2eb",
+   "kind": "bark",
+   "speaker": "ped4",
+   "text": "Excuse me. Coming through."
+  },
+  "bark.idle-5": {
+   "type": "voice",
+   "file": "assets/ai/voice/bark/bark.idle-5.mp3",
+   "bytes": 24284,
+   "dur": 3,
+   "hash": "499af1a04d3ba122",
+   "kind": "bark",
+   "speaker": "ped5",
+   "text": "Nice night for a walk. If you like puddles."
+  },
+  "bark.idle-6": {
+   "type": "voice",
+   "file": "assets/ai/voice/bark/bark.idle-6.mp3",
+   "bytes": 26792,
+   "dur": 3.32,
+   "hash": "2a776c3f671e4805",
+   "kind": "bark",
+   "speaker": "ped6",
+   "text": "Do not look at me like that. I am late."
+  },
+  "bark.idle-7": {
+   "type": "voice",
+   "file": "assets/ai/voice/bark/bark.idle-7.mp3",
+   "bytes": 34524,
+   "dur": 4.28,
+   "hash": "c0e5d6e058c91c20",
+   "kind": "bark",
+   "speaker": "ped1",
+   "text": "The noodle place on Eastside is open again. Best news all week."
+  },
+  "bark.idle-8": {
+   "type": "voice",
+   "file": "assets/ai/voice/bark/bark.idle-8.mp3",
+   "bytes": 32016,
+   "dur": 3.97,
+   "hash": "82c2c9a4ede2eff1",
+   "kind": "bark",
+   "speaker": "ped3",
+   "text": "Somebody keeps reading names on the radio. Creepy."
+  },
+  "bark.rain-1": {
+   "type": "voice",
+   "file": "assets/ai/voice/bark/bark.rain-1.mp3",
+   "bytes": 22403,
+   "dur": 2.77,
+   "hash": "d00d53cfc07e685d",
+   "kind": "bark",
+   "speaker": "ped2",
+   "text": "Forgot my umbrella. Again."
+  },
+  "bark.rain-2": {
+   "type": "voice",
+   "file": "assets/ai/voice/bark/bark.rain-2.mp3",
+   "bytes": 18433,
+   "dur": 2.27,
+   "hash": "64f62703db270efd",
+   "kind": "bark",
+   "speaker": "ped6",
+   "text": "At least the rain makes the signs look pretty."
+  },
+  "bark.rain-3": {
+   "type": "voice",
+   "file": "assets/ai/voice/bark/bark.rain-3.mp3",
+   "bytes": 19687,
+   "dur": 2.43,
+   "hash": "69f00721a22420bb",
+   "kind": "bark",
+   "speaker": "ped3",
+   "text": "My shoes are never going to dry."
+  },
+  "bark.rain-4": {
+   "type": "voice",
+   "file": "assets/ai/voice/bark/bark.rain-4.mp3",
+   "bytes": 29927,
+   "dur": 3.71,
+   "hash": "bdf9c5c2d1024d9d",
+   "kind": "bark",
+   "speaker": "ped5",
+   "text": "Neon and rain. Story of this city."
+  },
+  "bark.theft-1": {
+   "type": "voice",
+   "file": "assets/ai/voice/bark/bark.theft-1.mp3",
+   "bytes": 16552,
+   "dur": 2.04,
+   "hash": "c37fc9d57c95ade9",
+   "kind": "bark",
+   "speaker": "ped1",
+   "text": "Hey! That is my car!"
+  },
+  "bark.theft-2": {
+   "type": "voice",
+   "file": "assets/ai/voice/bark/bark.theft-2.mp3",
+   "bytes": 23657,
+   "dur": 2.93,
+   "hash": "849f6e7053373fa4",
+   "kind": "bark",
+   "speaker": "ped4",
+   "text": "Stop! Thief! Somebody stop them!"
+  },
+  "bark.theft-3": {
+   "type": "voice",
+   "file": "assets/ai/voice/bark/bark.theft-3.mp3",
+   "bytes": 19687,
+   "dur": 2.43,
+   "hash": "126bf1530dd22dcd",
+   "kind": "bark",
+   "speaker": "ped2",
+   "text": "I just made the last payment on that!"
+  },
+  "bark.theft-4": {
+   "type": "voice",
+   "file": "assets/ai/voice/bark/bark.theft-4.mp3",
+   "bytes": 29300,
+   "dur": 3.63,
+   "hash": "587153c488e114cb",
+   "kind": "bark",
+   "speaker": "ped6",
+   "text": "Unbelievable. In broad neon light."
+  },
+  "bark.weapon-1": {
+   "type": "voice",
+   "file": "assets/ai/voice/bark/bark.weapon-1.mp3",
+   "bytes": 22403,
+   "dur": 2.77,
+   "hash": "1cc477b234bf14bc",
+   "kind": "bark",
+   "speaker": "ped5",
+   "text": "Is that thing real? Put it away."
+  },
+  "bark.weapon-2": {
+   "type": "voice",
+   "file": "assets/ai/voice/bark/bark.weapon-2.mp3",
+   "bytes": 33270,
+   "dur": 4.13,
+   "hash": "db47a3810af1f704",
+   "kind": "bark",
+   "speaker": "ped3",
+   "text": "Easy. Easy. I do not want any trouble."
+  },
+  "bark.weapon-3": {
+   "type": "voice",
+   "file": "assets/ai/voice/bark/bark.weapon-3.mp3",
+   "bytes": 20940,
+   "dur": 2.59,
+   "hash": "327ce1f62ef75b00",
+   "kind": "bark",
+   "speaker": "ped1",
+   "text": "You are going to get somebody hurt."
+  },
+  "bark.weapon-4": {
+   "type": "voice",
+   "file": "assets/ai/voice/bark/bark.weapon-4.mp3",
+   "bytes": 28046,
+   "dur": 3.47,
+   "hash": "c11515eec97db524",
+   "kind": "bark",
+   "speaker": "ped4",
+   "text": "Nope. Nope. I am going the other way."
+  },
+  "conv.dex-holloway.complete": {
+   "type": "voice",
+   "file": "assets/ai/voice/dialogue/conv.dex-holloway.complete.mp3",
+   "bytes": 46018,
+   "dur": 5.72,
+   "hash": "9326e9aeb6cb8fee",
+   "kind": "dialogue",
+   "speaker": "dex",
+   "text": "You finished the contract. The handover is logged, and I will not ask you to do it twice."
+  },
+  "conv.dex-holloway.contract": {
+   "type": "voice",
+   "file": "assets/ai/voice/dialogue/conv.dex-holloway.contract.mp3",
+   "bytes": 79246,
+   "dur": 9.87,
+   "hash": "7d595a982600be47",
+   "kind": "dialogue",
+   "speaker": "dex",
+   "text": "Tune the relay, clone the codes, then pull the core. Expect heat after the access point. Use a vehicle to reach the getaway route and bring the core here."
+  },
+  "conv.dex-holloway.evidence": {
+   "type": "voice",
+   "file": "assets/ai/voice/dialogue/conv.dex-holloway.evidence.mp3",
+   "bytes": 74230,
+   "dur": 9.25,
+   "hash": "1862c4544dd3ca58",
+   "kind": "dialogue",
+   "speaker": "dex",
+   "text": "Because silence without proof is just another powerful person getting away with something. I decide what goes on air—not you, not the police."
+  },
+  "conv.dex-holloway.getaway": {
+   "type": "voice",
+   "file": "assets/ai/voice/dialogue/conv.dex-holloway.getaway.mp3",
+   "bytes": 76738,
+   "dur": 9.56,
+   "hash": "5ee44577e1a9c2fb",
+   "kind": "dialogue",
+   "speaker": "dex",
+   "text": "A vehicle is required at the marked route. Heat must be below 45. You can abandon and retry from H without losing the story so far."
+  },
+  "conv.dex-holloway.opening": {
+   "type": "voice",
+   "file": "assets/ai/voice/dialogue/conv.dex-holloway.opening.mp3",
+   "bytes": 42256,
+   "dur": 5.25,
+   "hash": "d4cfd95daf4c2922",
+   "kind": "dialogue",
+   "speaker": "dex",
+   "text": "You are hearing the city between stations. Most people never learn to listen."
+  },
+  "conv.dex-holloway.privacy": {
+   "type": "voice",
+   "file": "assets/ai/voice/dialogue/conv.dex-holloway.privacy.mp3",
+   "bytes": 80500,
+   "dur": 10.03,
+   "hash": "9ade903242df6a0f",
+   "kind": "dialogue",
+   "speaker": "dex",
+   "text": "Good. Keep the recordings out of the news. Pull the core and return it; the broadcast stops, the evidence survives. That distinction matters."
+  },
+  "conv.dex-holloway.trust": {
+   "type": "voice",
+   "file": "assets/ai/voice/dialogue/conv.dex-holloway.trust.mp3",
+   "bytes": 76111,
+   "dur": 9.48,
+   "hash": "45c8394ecd62993e",
+   "kind": "dialogue",
+   "speaker": "dex",
+   "text": "A transmitter is reading private debts on a dead frequency. I can silence it, but I need someone at the hardware. Are you listening for the story or the signal?"
+  },
+  "conv.luna-reyes.community": {
+   "type": "voice",
+   "file": "assets/ai/voice/dialogue/conv.luna-reyes.community.mp3",
+   "bytes": 72140,
+   "dur": 8.99,
+   "hash": "6e32c8d3f310cfa8",
+   "kind": "dialogue",
+   "speaker": "luna",
+   "text": "That is the answer I hoped for. Collect the kit, recover the fund, replace the ledger. Bring it back here and we will light the mural together."
+  },
+  "conv.luna-reyes.complete": {
+   "type": "voice",
+   "file": "assets/ai/voice/dialogue/conv.luna-reyes.complete.mp3",
+   "bytes": 44764,
+   "dur": 5.56,
+   "hash": "0ffa5001a806fa81",
+   "kind": "dialogue",
+   "speaker": "luna",
+   "text": "You finished the contract. The handover is logged, and I will not ask you to do it twice."
+  },
+  "conv.luna-reyes.getaway": {
+   "type": "voice",
+   "file": "assets/ai/voice/dialogue/conv.luna-reyes.getaway.mp3",
+   "bytes": 81754,
+   "dur": 10.19,
+   "hash": "bfd2233866a9feeb",
+   "kind": "dialogue",
+   "speaker": "luna",
+   "text": "Take a vehicle to the marked route, let the heat cool below 45, then bring the ledger back here. The handover pays once and the neighbors regroup after failure."
+  },
+  "conv.luna-reyes.lookouts": {
+   "type": "voice",
+   "file": "assets/ai/voice/dialogue/conv.luna-reyes.lookouts.mp3",
+   "bytes": 63990,
+   "dur": 7.97,
+   "hash": "7d8dd9b3c49cd6ee",
+   "kind": "dialogue",
+   "speaker": "luna",
+   "text": "Three neighbors, each with a different route. If a run fails, they regroup instead of taking a pointless risk. So should you."
+  },
+  "conv.luna-reyes.opening": {
+   "type": "voice",
+   "file": "assets/ai/voice/dialogue/conv.luna-reyes.opening.mp3",
+   "bytes": 34524,
+   "dur": 4.28,
+   "hash": "952e91937d4a6107",
+   "kind": "dialogue",
+   "speaker": "luna",
+   "text": "Eastside remembers who shows up. It also remembers why."
+  },
+  "conv.luna-reyes.pay": {
+   "type": "voice",
+   "file": "assets/ai/voice/dialogue/conv.luna-reyes.pay.mp3",
+   "bytes": 68379,
+   "dur": 8.52,
+   "hash": "5c23688d840dc106",
+   "kind": "dialogue",
+   "speaker": "luna",
+   "text": "Sixteen hundred, plus whatever your conscience is worth. The money is real; so is the need. Decide which one brought you here."
+  },
+  "conv.luna-reyes.trust": {
+   "type": "voice",
+   "file": "assets/ai/voice/dialogue/conv.luna-reyes.trust.mp3",
+   "bytes": 68379,
+   "dur": 8.52,
+   "hash": "9c615132e36a4685",
+   "kind": "dialogue",
+   "speaker": "luna",
+   "text": "Our community fund was moved through a showroom account. I can prove it, but proof alone will not repaint the market. Will you help recover it?"
+  },
+  "conv.mara-chen.clean": {
+   "type": "voice",
+   "file": "assets/ai/voice/dialogue/conv.mara-chen.clean.mp3",
+   "bytes": 84470,
+   "dur": 10.53,
+   "hash": "b26e3bc0e2269747",
+   "kind": "dialogue",
+   "speaker": "mara",
+   "text": "Then we understand each other. I marked staff entrances, not crowd exits. Take the ledger, leave the people out of it. I will remember that condition."
+  },
+  "conv.mara-chen.complete": {
+   "type": "voice",
+   "file": "assets/ai/voice/dialogue/conv.mara-chen.complete.mp3",
+   "bytes": 44764,
+   "dur": 5.56,
+   "hash": "bb977d1d4a55aaf3",
+   "kind": "dialogue",
+   "speaker": "mara",
+   "text": "You finished the contract. The handover is logged, and I will not ask you to do it twice."
+  },
+  "conv.mara-chen.contract": {
+   "type": "voice",
+   "file": "assets/ai/voice/dialogue/conv.mara-chen.contract.mp3",
+   "bytes": 95337,
+   "dur": 11.89,
+   "hash": "290ff043e9caea97",
+   "kind": "dialogue",
+   "speaker": "mara",
+   "text": "First review the plan here. Then copy the guest list, loop the bank cameras and take the ledger. You will need a car for the getaway; bring it back to me only after the heat cools."
+  },
+  "conv.mara-chen.failure": {
+   "type": "voice",
+   "file": "assets/ai/voice/dialogue/conv.mara-chen.failure.mp3",
+   "bytes": 84470,
+   "dur": 10.53,
+   "hash": "20e482a0e9732988",
+   "kind": "dialogue",
+   "speaker": "mara",
+   "text": "You can abandon the contract and start fresh. No double payment, no pretending the first attempt did not happen. Get clear, change your route, and try again."
+  },
+  "conv.mara-chen.legacy": {
+   "type": "voice",
+   "file": "assets/ai/voice/dialogue/conv.mara-chen.legacy.mp3",
+   "bytes": 77365,
+   "dur": 9.64,
+   "hash": "e2251132f510a30d",
+   "kind": "dialogue",
+   "speaker": "mara",
+   "text": "Your choices are in my memory, your reputation has changed, and this contract cannot pay twice. Other fixers still have work."
+  },
+  "conv.mara-chen.opening": {
+   "type": "voice",
+   "file": "assets/ai/voice/dialogue/conv.mara-chen.opening.mp3",
+   "bytes": 58139,
+   "dur": 7.24,
+   "hash": "2f76fec824394879",
+   "kind": "dialogue",
+   "speaker": "mara",
+   "text": "You came back. In After Dark, that usually means you need something—or you found something."
+  },
+  "conv.mara-chen.outcome": {
+   "type": "voice",
+   "file": "assets/ai/voice/dialogue/conv.mara-chen.outcome.mp3",
+   "bytes": 68379,
+   "dur": 8.52,
+   "hash": "ce80702193a88bab",
+   "kind": "dialogue",
+   "speaker": "mara",
+   "text": "The contract is logged and paid. Before you go, do you want the outcome, the next opportunity, or just to return to the city?"
+  },
+  "conv.mara-chen.outcomeDetail": {
+   "type": "voice",
+   "file": "assets/ai/voice/dialogue/conv.mara-chen.outcomeDetail.mp3",
+   "bytes": 90740,
+   "dur": 11.31,
+   "hash": "9417cb9f5f0799df",
+   "kind": "dialogue",
+   "speaker": "mara",
+   "text": "The handover is final and your reputation reflects it. I remember our earlier choices too. Shall we talk about another contract or what happens when a run fails?"
+  },
+  "conv.mara-chen.payout": {
+   "type": "voice",
+   "file": "assets/ai/voice/dialogue/conv.mara-chen.payout.mp3",
+   "bytes": 76738,
+   "dur": 9.56,
+   "hash": "3b4f3acaf50fed0e",
+   "kind": "dialogue",
+   "speaker": "mara",
+   "text": "Direct. I can work with direct—but do not mistake speed for carelessness. The buyers remember sloppy work longer than successful work."
+  },
+  "conv.mara-chen.trust": {
+   "type": "voice",
+   "file": "assets/ai/voice/dialogue/conv.mara-chen.trust.mp3",
+   "bytes": 67125,
+   "dur": 8.36,
+   "hash": "e8a350ebe4ad155e",
+   "kind": "dialogue",
+   "speaker": "mara",
+   "text": "Three buyers want my ledger. Before I hand you their names, tell me what matters more: the payout, or who gets hurt?"
+  },
+  "conv.patch.complete": {
+   "type": "voice",
+   "file": "assets/ai/voice/dialogue/conv.patch.complete.mp3",
+   "bytes": 46018,
+   "dur": 5.72,
+   "hash": "1e840d14656675b6",
+   "kind": "dialogue",
+   "speaker": "patch",
+   "text": "You finished the contract. The handover is logged, and I will not ask you to do it twice."
+  },
+  "conv.patch.contract": {
+   "type": "voice",
+   "file": "assets/ai/voice/dialogue/conv.patch.contract.mp3",
+   "bytes": 87605,
+   "dur": 10.92,
+   "hash": "e0979096d854635b",
+   "kind": "dialogue",
+   "speaker": "patch",
+   "text": "Copy the manifest, open the container, secure the drives. A vehicle is required at the getaway marker. I need the hardware, not a story about how close you came."
+  },
+  "conv.patch.drive": {
+   "type": "voice",
+   "file": "assets/ai/voice/dialogue/conv.patch.drive.mp3",
+   "bytes": 135043,
+   "dur": 16.85,
+   "hash": "8caac4dd89c94002",
+   "kind": "dialogue",
+   "speaker": "patch",
+   "text": "E takes the driver seat. W and S control speed; A and D steer, Space brakes. Slow down before you leave, and E puts you beside the car—not inside a wall. Taking an occupied car creates heat."
+  },
+  "conv.patch.drives": {
+   "type": "voice",
+   "file": "assets/ai/voice/dialogue/conv.patch.drives.mp3",
+   "bytes": 75484,
+   "dur": 9.4,
+   "hash": "aa6c38836a4f5f92",
+   "kind": "dialogue",
+   "speaker": "patch",
+   "text": "They go back to the people whose names were taken. That part is not negotiable. You still get paid, and I will remember whether you asked."
+  },
+  "conv.patch.getaway": {
+   "type": "voice",
+   "file": "assets/ai/voice/dialogue/conv.patch.getaway.mp3",
+   "bytes": 85724,
+   "dur": 10.68,
+   "hash": "28e9235d37388416",
+   "kind": "dialogue",
+   "speaker": "patch",
+   "text": "Bring any vehicle to the getaway marker. If you steal an occupied one, expect heat. Wait below 45, then return here for the one-time handover."
+  },
+  "conv.patch.opening": {
+   "type": "voice",
+   "file": "assets/ai/voice/dialogue/conv.patch.opening.mp3",
+   "bytes": 48526,
+   "dur": 6.03,
+   "hash": "5cd5084b044d6c29",
+   "kind": "dialogue",
+   "speaker": "patch",
+   "text": "Engines tell the truth faster than people. Yours sounds like it has been idling too long."
+  },
+  "conv.patch.trust": {
+   "type": "voice",
+   "file": "assets/ai/voice/dialogue/conv.patch.trust.mp3",
+   "bytes": 63990,
+   "dur": 7.97,
+   "hash": "1d37f9cb57e3f3cd",
+   "kind": "dialogue",
+   "speaker": "patch",
+   "text": "The ghost container is not a myth, but the guards are very real. Do you want driving advice or the short version?"
+  },
+  "conv.rook.drive": {
+   "type": "voice",
+   "file": "assets/ai/voice/dialogue/conv.rook.drive.mp3",
+   "bytes": 90740,
+   "dur": 11.31,
+   "hash": "b58421686f5a74f3",
+   "kind": "dialogue",
+   "speaker": "rook",
+   "text": "E enters and exits. W accelerates, S brakes and reverses, A and D steer. Space is the handbrake. Keep it slow near people and buildings."
+  },
+  "conv.rook.opening": {
+   "type": "voice",
+   "file": "assets/ai/voice/dialogue/conv.rook.opening.mp3",
+   "bytes": 34524,
+   "dur": 4.28,
+   "hash": "018d5aed9d964ab1",
+   "kind": "dialogue",
+   "speaker": "rook",
+   "text": "Need wheels, directions, or someone who will not ask questions?"
+  },
+  "conv.rook.trust": {
+   "type": "voice",
+   "file": "assets/ai/voice/dialogue/conv.rook.trust.mp3",
+   "bytes": 68379,
+   "dur": 8.52,
+   "hash": "6fbdd7ba7c58be49",
+   "kind": "dialogue",
+   "speaker": "rook",
+   "text": "Around here you can borrow a parked car quietly or pull a driver out and announce yourself to the whole district. Which lesson are you after?"
+  },
+  "conv.rook.work": {
+   "type": "voice",
+   "file": "assets/ai/voice/dialogue/conv.rook.work.mp3",
+   "bytes": 85097,
+   "dur": 10.61,
+   "hash": "c8be63346d0c3614",
+   "kind": "dialogue",
+   "speaker": "rook",
+   "text": "Mara runs contracts from Neon Strip. Patch has harbor work, Dex knows the airwaves, Victor pays Heights rates, and Luna needs help in Eastside. H opens the journal."
+  },
+  "conv.victor-sato.complete": {
+   "type": "voice",
+   "file": "assets/ai/voice/dialogue/conv.victor-sato.complete.mp3",
+   "bytes": 43510,
+   "dur": 5.41,
+   "hash": "29f1b80e989b67bf",
+   "kind": "dialogue",
+   "speaker": "victor",
+   "text": "You finished the contract. The handover is logged, and I will not ask you to do it twice."
+  },
+  "conv.victor-sato.contract": {
+   "type": "voice",
+   "file": "assets/ai/voice/dialogue/conv.victor-sato.contract.mp3",
+   "bytes": 94710,
+   "dur": 11.81,
+   "hash": "fdfc299c74114d1f",
+   "kind": "dialogue",
+   "speaker": "victor",
+   "text": "Clone the key, blind the grid, copy the archive. Leave by car and cool the heat below 45 before returning. A failed attempt resets the objectives, not your reputation."
+  },
+  "conv.victor-sato.ethics": {
+   "type": "voice",
+   "file": "assets/ai/voice/dialogue/conv.victor-sato.ethics.mp3",
+   "bytes": 86351,
+   "dur": 10.76,
+   "hash": "000e3f8cdf12e2c4",
+   "kind": "dialogue",
+   "speaker": "victor",
+   "text": "People who prefer their names out of directories. Copy the archive; do not erase it. Destruction would make us thieves and them victims. I prefer leverage."
+  },
+  "conv.victor-sato.getaway": {
+   "type": "voice",
+   "file": "assets/ai/voice/dialogue/conv.victor-sato.getaway.mp3",
+   "bytes": 80500,
+   "dur": 10.03,
+   "hash": "38bd75c3d5174d70",
+   "kind": "dialogue",
+   "speaker": "victor",
+   "text": "Use any car you can lawfully take, or accept the heat of stealing one. Reach the gold marker below 45 heat, then return to me for the one-time handover."
+  },
+  "conv.victor-sato.opening": {
+   "type": "voice",
+   "file": "assets/ai/voice/dialogue/conv.victor-sato.opening.mp3",
+   "bytes": 35151,
+   "dur": 4.36,
+   "hash": "81aedd7758db08f1",
+   "kind": "dialogue",
+   "speaker": "victor",
+   "text": "Punctual enough. The Heights pays for discretion, not charm."
+  },
+  "conv.victor-sato.trust": {
+   "type": "voice",
+   "file": "assets/ai/voice/dialogue/conv.victor-sato.trust.mp3",
+   "bytes": 72140,
+   "dur": 8.99,
+   "hash": "32cbf6ec2a989443",
+   "kind": "dialogue",
+   "speaker": "victor",
+   "text": "An archive of purchased debts sits behind an executive key and a private power grid. Which do you want explained: access or consequences?"
+  },
+  "dispatch.clear-1": {
+   "type": "voice",
+   "file": "assets/ai/voice/dispatch/dispatch.clear-1.mp3",
+   "bytes": 35778,
+   "dur": 4.44,
+   "hash": "b369910a28d7a06e",
+   "kind": "dispatch",
+   "speaker": "dispatch",
+   "text": "Suspect lost. All units, return to patrol and stay alert."
+  },
+  "dispatch.clear-2": {
+   "type": "voice",
+   "file": "assets/ai/voice/dispatch/dispatch.clear-2.mp3",
+   "bytes": 40167,
+   "dur": 4.99,
+   "hash": "c34eef5ab327ab62",
+   "kind": "dispatch",
+   "speaker": "dispatch",
+   "text": "Search grid came up empty. Downgrading the call. Log it and move on."
+  },
+  "dispatch.clear-3": {
+   "type": "voice",
+   "file": "assets/ai/voice/dispatch/dispatch.clear-3.mp3",
+   "bytes": 40794,
+   "dur": 5.07,
+   "hash": "1ac5d6ee270c5ef8",
+   "kind": "dispatch",
+   "speaker": "dispatch",
+   "text": "No sign of the vehicle. Somebody in this city is very good at disappearing."
+  },
+  "dispatch.clear-4": {
+   "type": "voice",
+   "file": "assets/ai/voice/dispatch/dispatch.clear-4.mp3",
+   "bytes": 34524,
+   "dur": 4.28,
+   "hash": "fb3e9d61f8f3c1ba",
+   "kind": "dispatch",
+   "speaker": "dispatch",
+   "text": "Dispatch to all units, stand down. We will get them next time."
+  },
+  "dispatch.death-1": {
+   "type": "voice",
+   "file": "assets/ai/voice/dispatch/dispatch.death-1.mp3",
+   "bytes": 47272,
+   "dur": 5.88,
+   "hash": "ec56c44621de5d5e",
+   "kind": "dispatch",
+   "speaker": "dispatch",
+   "text": "Medical units requested. A civilian is not breathing. Suspect is still in the area."
+  },
+  "dispatch.death-2": {
+   "type": "voice",
+   "file": "assets/ai/voice/dispatch/dispatch.death-2.mp3",
+   "bytes": 43510,
+   "dur": 5.41,
+   "hash": "8c08ed729c189ed4",
+   "kind": "dispatch",
+   "speaker": "dispatch",
+   "text": "We have a fatality. This is now a homicide investigation. Lock the district down."
+  },
+  "dispatch.death-3": {
+   "type": "voice",
+   "file": "assets/ai/voice/dispatch/dispatch.death-3.mp3",
+   "bytes": 36405,
+   "dur": 4.52,
+   "hash": "4f02f79e1c4de869",
+   "kind": "dispatch",
+   "speaker": "dispatch",
+   "text": "Coroner is en route. Witnesses say the shooter walked away calmly."
+  },
+  "dispatch.death-4": {
+   "type": "voice",
+   "file": "assets/ai/voice/dispatch/dispatch.death-4.mp3",
+   "bytes": 36405,
+   "dur": 4.52,
+   "hash": "378c28ea770cb1c7",
+   "kind": "dispatch",
+   "speaker": "dispatch",
+   "text": "Body on the Neon Strip. The clubs are emptying. Keep the crowd back."
+  },
+  "dispatch.heist-after-hours-ledger": {
+   "type": "voice",
+   "file": "assets/ai/voice/dispatch/dispatch.heist-after-hours-ledger.mp3",
+   "bytes": 40794,
+   "dur": 5.07,
+   "hash": "d41e30931561ee5a",
+   "kind": "dispatch",
+   "speaker": "dispatch",
+   "text": "Silent alarm at the After Dark nightclub. Possible break-in at the office level."
+  },
+  "dispatch.heist-dead-drop-frequency": {
+   "type": "voice",
+   "file": "assets/ai/voice/dispatch/dispatch.heist-dead-drop-frequency.mp3",
+   "bytes": 41420,
+   "dur": 5.15,
+   "hash": "383afee0c0f7d2b8",
+   "kind": "dispatch",
+   "speaker": "dispatch",
+   "text": "Unauthorized access at a broadcast relay. The dead band just went quiet."
+  },
+  "dispatch.heist-eastside-dawn": {
+   "type": "voice",
+   "file": "assets/ai/voice/dispatch/dispatch.heist-eastside-dawn.mp3",
+   "bytes": 54377,
+   "dur": 6.77,
+   "hash": "a3f1ff894c77ca9c",
+   "kind": "dispatch",
+   "speaker": "dispatch",
+   "text": "Break-in reported at Neon Bank. Strange. The vault log shows money going in, not out."
+  },
+  "dispatch.heist-harbor-ghost": {
+   "type": "voice",
+   "file": "assets/ai/voice/dispatch/dispatch.heist-harbor-ghost.mp3",
+   "bytes": 49780,
+   "dur": 6.19,
+   "hash": "7b55965f2354af03",
+   "kind": "dispatch",
+   "speaker": "dispatch",
+   "text": "Harbor security reports a container seal broken. Nothing listed on the manifest. Odd."
+  },
+  "dispatch.heist-heights-ransom": {
+   "type": "voice",
+   "file": "assets/ai/voice/dispatch/dispatch.heist-heights-ransom.mp3",
+   "bytes": 47899,
+   "dur": 5.96,
+   "hash": "33ab7635548fe27d",
+   "kind": "dispatch",
+   "speaker": "dispatch",
+   "text": "Power failure on a private grid in The Heights. Alarm company says it was not an accident."
+  },
+  "dispatch.officer-1": {
+   "type": "voice",
+   "file": "assets/ai/voice/dispatch/dispatch.officer-1.mp3",
+   "bytes": 45391,
+   "dur": 5.64,
+   "hash": "6768568745a9c024",
+   "kind": "dispatch",
+   "speaker": "dispatch",
+   "text": "Officer down, officer down. Suspect fled the scene on foot. All units respond."
+  },
+  "dispatch.officer-2": {
+   "type": "voice",
+   "file": "assets/ai/voice/dispatch/dispatch.officer-2.mp3",
+   "bytes": 38286,
+   "dur": 4.75,
+   "hash": "38f996e88bfc9898",
+   "kind": "dispatch",
+   "speaker": "dispatch",
+   "text": "An officer took a stun pulse. Patrol, this is now a priority one."
+  },
+  "dispatch.officer-3": {
+   "type": "voice",
+   "file": "assets/ai/voice/dispatch/dispatch.officer-3.mp3",
+   "bytes": 44137,
+   "dur": 5.49,
+   "hash": "ef0fadb9746cc40e",
+   "kind": "dispatch",
+   "speaker": "dispatch",
+   "text": "Second officer assaulted tonight. Tactical is rolling. Nobody goes in alone."
+  },
+  "dispatch.officer-4": {
+   "type": "voice",
+   "file": "assets/ai/voice/dispatch/dispatch.officer-4.mp3",
+   "bytes": 43510,
+   "dur": 5.41,
+   "hash": "fceb3b14d3c7d67f",
+   "kind": "dispatch",
+   "speaker": "dispatch",
+   "text": "Downtown Core, attack on a patrol officer at the plaza. Seal the intersections."
+  },
+  "dispatch.officer-5": {
+   "type": "voice",
+   "file": "assets/ai/voice/dispatch/dispatch.officer-5.mp3",
+   "bytes": 37032,
+   "dur": 4.6,
+   "hash": "575cc0732d190940",
+   "kind": "dispatch",
+   "speaker": "dispatch",
+   "text": "Command authorizes full pursuit. Suspect is considered dangerous."
+  },
+  "dispatch.pursuit-1": {
+   "type": "voice",
+   "file": "assets/ai/voice/dispatch/dispatch.pursuit-1.mp3",
+   "bytes": 43510,
+   "dur": 5.41,
+   "hash": "b4b08242b7243a4e",
+   "kind": "dispatch",
+   "speaker": "dispatch",
+   "text": "Unit four, eyes on the suspect vehicle. Keep your distance and call the turns."
+  },
+  "dispatch.pursuit-2": {
+   "type": "voice",
+   "file": "assets/ai/voice/dispatch/dispatch.pursuit-2.mp3",
+   "bytes": 40794,
+   "dur": 5.07,
+   "hash": "1428cdacf4834d9f",
+   "kind": "dispatch",
+   "speaker": "dispatch",
+   "text": "Suspect is running red lights. Pursuit is authorized. Watch the pedestrians."
+  },
+  "dispatch.pursuit-3": {
+   "type": "voice",
+   "file": "assets/ai/voice/dispatch/dispatch.pursuit-3.mp3",
+   "bytes": 38913,
+   "dur": 4.83,
+   "hash": "553b4f061bdd6411",
+   "kind": "dispatch",
+   "speaker": "dispatch",
+   "text": "All units, suspect is heading for the harbor road. Block the bridge if you can."
+  },
+  "dispatch.pursuit-4": {
+   "type": "voice",
+   "file": "assets/ai/voice/dispatch/dispatch.pursuit-4.mp3",
+   "bytes": 40794,
+   "dur": 5.07,
+   "hash": "488ce02bcf8013c2",
+   "kind": "dispatch",
+   "speaker": "dispatch",
+   "text": "Air unit is up. We have a spotlight on the target. Do not lose this one."
+  },
+  "dispatch.pursuit-5": {
+   "type": "voice",
+   "file": "assets/ai/voice/dispatch/dispatch.pursuit-5.mp3",
+   "bytes": 37032,
+   "dur": 4.6,
+   "hash": "ca71337a83b16bd0",
+   "kind": "dispatch",
+   "speaker": "dispatch",
+   "text": "Every unit in the city is on this channel. Box them in at the next junction."
+  },
+  "dispatch.pursuit-6": {
+   "type": "voice",
+   "file": "assets/ai/voice/dispatch/dispatch.pursuit-6.mp3",
+   "bytes": 38286,
+   "dur": 4.75,
+   "hash": "244c1c898b6633eb",
+   "kind": "dispatch",
+   "speaker": "dispatch",
+   "text": "Suspect just cut through an alley. Visual lost for a moment. Keep looking."
+  },
+  "dispatch.routine-1": {
+   "type": "voice",
+   "file": "assets/ai/voice/dispatch/dispatch.routine-1.mp3",
+   "bytes": 58139,
+   "dur": 7.24,
+   "hash": "679beb8f53b50142",
+   "kind": "dispatch",
+   "speaker": "dispatch",
+   "text": "Unit nine, noise complaint at the night market. Somebody is playing the same song for the fourth hour."
+  },
+  "dispatch.routine-2": {
+   "type": "voice",
+   "file": "assets/ai/voice/dispatch/dispatch.routine-2.mp3",
+   "bytes": 55631,
+   "dur": 6.92,
+   "hash": "637ea49b228d338a",
+   "kind": "dispatch",
+   "speaker": "dispatch",
+   "text": "Traffic unit, a signal is stuck on red at the Downtown loop. Please direct traffic until repair arrives."
+  },
+  "dispatch.routine-3": {
+   "type": "voice",
+   "file": "assets/ai/voice/dispatch/dispatch.routine-3.mp3",
+   "bytes": 46018,
+   "dur": 5.72,
+   "hash": "7d5c6e23442b8076",
+   "kind": "dispatch",
+   "speaker": "dispatch",
+   "text": "Patrol, check on a parked car with its hazards on outside the Heights gate. Probably nothing."
+  },
+  "dispatch.shots-1": {
+   "type": "voice",
+   "file": "assets/ai/voice/dispatch/dispatch.shots-1.mp3",
+   "bytes": 44137,
+   "dur": 5.49,
+   "hash": "6f8e2d9b304fb0af",
+   "kind": "dispatch",
+   "speaker": "dispatch",
+   "text": "Reports of a pulse weapon discharged on a public street. Civilians are taking cover."
+  },
+  "dispatch.shots-2": {
+   "type": "voice",
+   "file": "assets/ai/voice/dispatch/dispatch.shots-2.mp3",
+   "bytes": 40794,
+   "dur": 5.07,
+   "hash": "528a6bafa67fb934",
+   "kind": "dispatch",
+   "speaker": "dispatch",
+   "text": "Caller reports an assault on the sidewalk. Suspect is armed with an energy sidearm."
+  },
+  "dispatch.shots-3": {
+   "type": "voice",
+   "file": "assets/ai/voice/dispatch/dispatch.shots-3.mp3",
+   "bytes": 44137,
+   "dur": 5.49,
+   "hash": "8dabbd5fc0f7753e",
+   "kind": "dispatch",
+   "speaker": "dispatch",
+   "text": "Old Town units, shots fired near the residential blocks. Lights and sirens."
+  },
+  "dispatch.shots-4": {
+   "type": "voice",
+   "file": "assets/ai/voice/dispatch/dispatch.shots-4.mp3",
+   "bytes": 52496,
+   "dur": 6.53,
+   "hash": "3e46d2bb63f2bfea",
+   "kind": "dispatch",
+   "speaker": "dispatch",
+   "text": "Multiple callers, same suspect, same weapon. All available units, converge on the signal."
+  },
+  "dispatch.shots-5": {
+   "type": "voice",
+   "file": "assets/ai/voice/dispatch/dispatch.shots-5.mp3",
+   "bytes": 42883,
+   "dur": 5.33,
+   "hash": "d53b50e8480608cf",
+   "kind": "dispatch",
+   "speaker": "dispatch",
+   "text": "Private security in The Heights reports a disturbance. They are requesting real police."
+  },
+  "dispatch.shots-6": {
+   "type": "voice",
+   "file": "assets/ai/voice/dispatch/dispatch.shots-6.mp3",
+   "bytes": 43510,
+   "dur": 5.41,
+   "hash": "c13104863c177018",
+   "kind": "dispatch",
+   "speaker": "dispatch",
+   "text": "This is escalating. Suspect is armed and moving. Clear the sidewalks, now."
+  },
+  "dispatch.theft-1": {
+   "type": "voice",
+   "file": "assets/ai/voice/dispatch/dispatch.theft-1.mp3",
+   "bytes": 48526,
+   "dur": 6.03,
+   "hash": "3a31ec9131380f2e",
+   "kind": "dispatch",
+   "speaker": "dispatch",
+   "text": "All units, carjacking in progress. Driver pulled from a sedan. Suspect is now mobile."
+  },
+  "dispatch.theft-2": {
+   "type": "voice",
+   "file": "assets/ai/voice/dispatch/dispatch.theft-2.mp3",
+   "bytes": 57512,
+   "dur": 7.16,
+   "hash": "fd01587f584c961e",
+   "kind": "dispatch",
+   "speaker": "dispatch",
+   "text": "Dispatch to patrol. Stolen vehicle report, owner on scene and very upset. Watch the cross streets."
+  },
+  "dispatch.theft-3": {
+   "type": "voice",
+   "file": "assets/ai/voice/dispatch/dispatch.theft-3.mp3",
+   "bytes": 47272,
+   "dur": 5.88,
+   "hash": "ce3f20634adbc8c0",
+   "kind": "dispatch",
+   "speaker": "dispatch",
+   "text": "Grand theft auto on the Neon Strip. Witnesses say the suspect waved before driving off."
+  },
+  "dispatch.theft-4": {
+   "type": "voice",
+   "file": "assets/ai/voice/dispatch/dispatch.theft-4.mp3",
+   "bytes": 42256,
+   "dur": 5.25,
+   "hash": "5f91b82b4bed108e",
+   "kind": "dispatch",
+   "speaker": "dispatch",
+   "text": "Harbor units, a vehicle was taken near the container yard. Check the service roads."
+  },
+  "dispatch.theft-5": {
+   "type": "voice",
+   "file": "assets/ai/voice/dispatch/dispatch.theft-5.mp3",
+   "bytes": 45391,
+   "dur": 5.64,
+   "hash": "a9668efe01d06e0c",
+   "kind": "dispatch",
+   "speaker": "dispatch",
+   "text": "Second vehicle theft in this sector tonight. Same description. Treat it as one suspect."
+  },
+  "dispatch.theft-6": {
+   "type": "voice",
+   "file": "assets/ai/voice/dispatch/dispatch.theft-6.mp3",
+   "bytes": 53750,
+   "dur": 6.69,
+   "hash": "54c4ea9a6e6022cf",
+   "kind": "dispatch",
+   "speaker": "dispatch",
+   "text": "Eastside patrol, a market van was just driven off with the keys still swinging. Respond code two."
+  },
+  "dispatch.theft-7": {
+   "type": "voice",
+   "file": "assets/ai/voice/dispatch/dispatch.theft-7.mp3",
+   "bytes": 49153,
+   "dur": 6.11,
+   "hash": "c676bbf2bfb8aedf",
+   "kind": "dispatch",
+   "speaker": "dispatch",
+   "text": "Downtown Core, stolen car heading toward the financial towers. Do not let it reach the tunnels."
+  },
+  "dispatch.theft-8": {
+   "type": "voice",
+   "file": "assets/ai/voice/dispatch/dispatch.theft-8.mp3",
+   "bytes": 42883,
+   "dur": 5.33,
+   "hash": "919ca4a917447932",
+   "kind": "dispatch",
+   "speaker": "dispatch",
+   "text": "Repeat offender behind the wheel again. Units, this one does not stop for lights."
+  },
+  "film.0.0": {
+   "type": "voice",
+   "file": "assets/ai/voice/film/film.0.0.mp3",
+   "bytes": 15298,
+   "dur": 1.88,
+   "hash": "5a9ce40888f415ed",
+   "kind": "film",
+   "speaker": "narrator",
+   "text": "Someone bought your debt."
+  },
+  "film.0.1": {
+   "type": "voice",
+   "file": "assets/ai/voice/film/film.0.1.mp3",
+   "bytes": 38286,
+   "dur": 4.75,
+   "hash": "d3e1a5b6cef8f578",
+   "kind": "film",
+   "speaker": "mara",
+   "text": "Three buyers. Four signatures. The last one is yours."
+  },
+  "film.1.0": {
+   "type": "voice",
+   "file": "assets/ai/voice/film/film.1.0.mp3",
+   "bytes": 24284,
+   "dur": 3,
+   "hash": "c3f117c0ce09628e",
+   "kind": "film",
+   "speaker": "luna",
+   "text": "They put a price on every door on our street."
+  },
+  "film.1.1": {
+   "type": "voice",
+   "file": "assets/ai/voice/film/film.1.1.mp3",
+   "bytes": 19687,
+   "dur": 2.43,
+   "hash": "451fab7918e10ce5",
+   "kind": "film",
+   "speaker": "luna",
+   "text": "Follow the money. Bring it home."
+  },
+  "heist.after-hours-ledger.brief": {
+   "type": "voice",
+   "file": "assets/ai/voice/brief/heist.after-hours-ledger.brief.mp3",
+   "bytes": 68379,
+   "dur": 8.52,
+   "hash": "1db36e86d4c96df9",
+   "kind": "brief",
+   "speaker": "narrator",
+   "text": "Mara has sold the same private ledger to three buyers. Lift it before the club closes, then let the city argue over who was robbed."
+  },
+  "heist.after-hours-ledger.stage.1": {
+   "type": "voice",
+   "file": "assets/ai/voice/stage/heist.after-hours-ledger.stage.1.mp3",
+   "bytes": 16552,
+   "dur": 2.04,
+   "hash": "2497e88051d9d669",
+   "kind": "stage",
+   "speaker": "mara",
+   "text": "Photograph the guest list."
+  },
+  "heist.after-hours-ledger.stage.2": {
+   "type": "voice",
+   "file": "assets/ai/voice/stage/heist.after-hours-ledger.stage.2.mp3",
+   "bytes": 13417,
+   "dur": 1.65,
+   "hash": "fc9cc3f5e49d4ea4",
+   "kind": "stage",
+   "speaker": "mara",
+   "text": "Plant the camera loop."
+  },
+  "heist.after-hours-ledger.stage.3": {
+   "type": "voice",
+   "file": "assets/ai/voice/stage/heist.after-hours-ledger.stage.3.mp3",
+   "bytes": 15925,
+   "dur": 1.96,
+   "hash": "7e466db539aca292",
+   "kind": "stage",
+   "speaker": "mara",
+   "text": "Crack the private ledger."
+  },
+  "heist.after-hours-ledger.stage.4": {
+   "type": "voice",
+   "file": "assets/ai/voice/stage/heist.after-hours-ledger.stage.4.mp3",
+   "bytes": 13417,
+   "dur": 1.65,
+   "hash": "8b0550af72e25850",
+   "kind": "stage",
+   "speaker": "mara",
+   "text": "Lose the pursuit."
+  },
+  "heist.after-hours-ledger.stage.5": {
+   "type": "voice",
+   "file": "assets/ai/voice/stage/heist.after-hours-ledger.stage.5.mp3",
+   "bytes": 14044,
+   "dur": 1.72,
+   "hash": "aded103aab4c0f9d",
+   "kind": "stage",
+   "speaker": "mara",
+   "text": "Complete the handover."
+  },
+  "heist.dead-drop-frequency.brief": {
+   "type": "voice",
+   "file": "assets/ai/voice/brief/heist.dead-drop-frequency.brief.mp3",
+   "bytes": 58139,
+   "dur": 7.24,
+   "hash": "0fa2cf2fcfcde87e",
+   "kind": "brief",
+   "speaker": "narrator",
+   "text": "Dex found a pirate transmitter broadcasting names and debts. Take its core before the next scheduled transmission."
+  },
+  "heist.dead-drop-frequency.stage.1": {
+   "type": "voice",
+   "file": "assets/ai/voice/stage/heist.dead-drop-frequency.stage.1.mp3",
+   "bytes": 10074,
+   "dur": 1.23,
+   "hash": "0622471e4589d53a",
+   "kind": "stage",
+   "speaker": "dex",
+   "text": "Tune the relay."
+  },
+  "heist.dead-drop-frequency.stage.2": {
+   "type": "voice",
+   "file": "assets/ai/voice/stage/heist.dead-drop-frequency.stage.2.mp3",
+   "bytes": 14671,
+   "dur": 1.8,
+   "hash": "4d1e26e7bcf0ff20",
+   "kind": "stage",
+   "speaker": "dex",
+   "text": "Clone the access codes."
+  },
+  "heist.dead-drop-frequency.stage.3": {
+   "type": "voice",
+   "file": "assets/ai/voice/stage/heist.dead-drop-frequency.stage.3.mp3",
+   "bytes": 13417,
+   "dur": 1.65,
+   "hash": "4c98f62bdf9ef262",
+   "kind": "stage",
+   "speaker": "dex",
+   "text": "Pull the transmitter core."
+  },
+  "heist.dead-drop-frequency.stage.4": {
+   "type": "voice",
+   "file": "assets/ai/voice/stage/heist.dead-drop-frequency.stage.4.mp3",
+   "bytes": 11536,
+   "dur": 1.41,
+   "hash": "4d11b5c13564aacb",
+   "kind": "stage",
+   "speaker": "dex",
+   "text": "Lose the pursuit."
+  },
+  "heist.dead-drop-frequency.stage.5": {
+   "type": "voice",
+   "file": "assets/ai/voice/stage/heist.dead-drop-frequency.stage.5.mp3",
+   "bytes": 12790,
+   "dur": 1.57,
+   "hash": "826a5c6f917021d0",
+   "kind": "stage",
+   "speaker": "dex",
+   "text": "Complete the handover."
+  },
+  "heist.eastside-dawn.brief": {
+   "type": "voice",
+   "file": "assets/ai/voice/brief/heist.eastside-dawn.brief.mp3",
+   "bytes": 67752,
+   "dur": 8.44,
+   "hash": "10d300b22c9e7ef7",
+   "kind": "brief",
+   "speaker": "narrator",
+   "text": "Luna’s community fund was stolen and laundered through a market ledger. Steal it back quietly, then restore the neighborhood record."
+  },
+  "heist.eastside-dawn.stage.1": {
+   "type": "voice",
+   "file": "assets/ai/voice/stage/heist.eastside-dawn.stage.1.mp3",
+   "bytes": 17179,
+   "dur": 2.12,
+   "hash": "61590075e1acc70a",
+   "kind": "stage",
+   "speaker": "luna",
+   "text": "Collect the paint and plans."
+  },
+  "heist.eastside-dawn.stage.2": {
+   "type": "voice",
+   "file": "assets/ai/voice/stage/heist.eastside-dawn.stage.2.mp3",
+   "bytes": 15925,
+   "dur": 1.96,
+   "hash": "51a9911d50c40329",
+   "kind": "stage",
+   "speaker": "luna",
+   "text": "Recover the community fund."
+  },
+  "heist.eastside-dawn.stage.3": {
+   "type": "voice",
+   "file": "assets/ai/voice/stage/heist.eastside-dawn.stage.3.mp3",
+   "bytes": 15925,
+   "dur": 1.96,
+   "hash": "22bcd1c58e665d42",
+   "kind": "stage",
+   "speaker": "luna",
+   "text": "Replace the market ledger."
+  },
+  "heist.eastside-dawn.stage.4": {
+   "type": "voice",
+   "file": "assets/ai/voice/stage/heist.eastside-dawn.stage.4.mp3",
+   "bytes": 12790,
+   "dur": 1.57,
+   "hash": "04c93bce253e12f2",
+   "kind": "stage",
+   "speaker": "luna",
+   "text": "Lose the pursuit."
+  },
+  "heist.eastside-dawn.stage.5": {
+   "type": "voice",
+   "file": "assets/ai/voice/stage/heist.eastside-dawn.stage.5.mp3",
+   "bytes": 12790,
+   "dur": 1.57,
+   "hash": "85d4ae396945a2fb",
+   "kind": "stage",
+   "speaker": "luna",
+   "text": "Complete the handover."
+  },
+  "heist.harbor-ghost.brief": {
+   "type": "voice",
+   "file": "assets/ai/voice/brief/heist.harbor-ghost.brief.mp3",
+   "bytes": 67752,
+   "dur": 8.44,
+   "hash": "10685ab4787ea6a4",
+   "kind": "brief",
+   "speaker": "narrator",
+   "text": "A ghost container is carrying seized community drives. Patch needs the original hardware returned before the harbor manifest is wiped."
+  },
+  "heist.harbor-ghost.stage.1": {
+   "type": "voice",
+   "file": "assets/ai/voice/stage/heist.harbor-ghost.stage.1.mp3",
+   "bytes": 12163,
+   "dur": 1.49,
+   "hash": "14d2c67ee440ac72",
+   "kind": "stage",
+   "speaker": "patch",
+   "text": "Copy the manifest."
+  },
+  "heist.harbor-ghost.stage.2": {
+   "type": "voice",
+   "file": "assets/ai/voice/stage/heist.harbor-ghost.stage.2.mp3",
+   "bytes": 15925,
+   "dur": 1.96,
+   "hash": "84e823466bff9d6f",
+   "kind": "stage",
+   "speaker": "patch",
+   "text": "Open the ghost container."
+  },
+  "heist.harbor-ghost.stage.3": {
+   "type": "voice",
+   "file": "assets/ai/voice/stage/heist.harbor-ghost.stage.3.mp3",
+   "bytes": 19687,
+   "dur": 2.43,
+   "hash": "ac4628ca4bc68a7b",
+   "kind": "stage",
+   "speaker": "patch",
+   "text": "Secure the community drives."
+  },
+  "heist.harbor-ghost.stage.4": {
+   "type": "voice",
+   "file": "assets/ai/voice/stage/heist.harbor-ghost.stage.4.mp3",
+   "bytes": 12163,
+   "dur": 1.49,
+   "hash": "835f4fcb03a998fc",
+   "kind": "stage",
+   "speaker": "patch",
+   "text": "Lose the pursuit."
+  },
+  "heist.harbor-ghost.stage.5": {
+   "type": "voice",
+   "file": "assets/ai/voice/stage/heist.harbor-ghost.stage.5.mp3",
+   "bytes": 14671,
+   "dur": 1.8,
+   "hash": "cb44fe21b6dfdc0a",
+   "kind": "stage",
+   "speaker": "patch",
+   "text": "Complete the handover."
+  },
+  "heist.heights-ransom.brief": {
+   "type": "voice",
+   "file": "assets/ai/voice/brief/heist.heights-ransom.brief.mp3",
+   "bytes": 69006,
+   "dur": 8.59,
+   "hash": "d61002ac39bd6ca1",
+   "kind": "brief",
+   "speaker": "narrator",
+   "text": "Victor calls it an audit. Someone in The Heights has been buying debts and people. Take the archive before the next payment clears."
+  },
+  "heist.heights-ransom.stage.1": {
+   "type": "voice",
+   "file": "assets/ai/voice/stage/heist.heights-ransom.stage.1.mp3",
+   "bytes": 14044,
+   "dur": 1.72,
+   "hash": "7cc661bd90ab1518",
+   "kind": "stage",
+   "speaker": "victor",
+   "text": "Clone the executive key."
+  },
+  "heist.heights-ransom.stage.2": {
+   "type": "voice",
+   "file": "assets/ai/voice/stage/heist.heights-ransom.stage.2.mp3",
+   "bytes": 15298,
+   "dur": 1.88,
+   "hash": "41ef7020d2382743",
+   "kind": "stage",
+   "speaker": "victor",
+   "text": "Blind the mansion grid."
+  },
+  "heist.heights-ransom.stage.3": {
+   "type": "voice",
+   "file": "assets/ai/voice/stage/heist.heights-ransom.stage.3.mp3",
+   "bytes": 16552,
+   "dur": 2.04,
+   "hash": "f4ae98440c394d10",
+   "kind": "stage",
+   "speaker": "victor",
+   "text": "Copy the blackmail archive."
+  },
+  "heist.heights-ransom.stage.4": {
+   "type": "voice",
+   "file": "assets/ai/voice/stage/heist.heights-ransom.stage.4.mp3",
+   "bytes": 12163,
+   "dur": 1.49,
+   "hash": "9cec9f855b441ce4",
+   "kind": "stage",
+   "speaker": "victor",
+   "text": "Lose the pursuit."
+  },
+  "heist.heights-ransom.stage.5": {
+   "type": "voice",
+   "file": "assets/ai/voice/stage/heist.heights-ransom.stage.5.mp3",
+   "bytes": 12163,
+   "dur": 1.49,
+   "hash": "06d24a50c17987bb",
+   "kind": "stage",
+   "speaker": "victor",
+   "text": "Complete the handover."
+  },
+  "intro.1": {
+   "type": "voice",
+   "file": "assets/ai/voice/intro/intro.1.mp3",
+   "bytes": 35151,
+   "dur": 4.36,
+   "hash": "541bdd34491ca045",
+   "kind": "intro",
+   "speaker": "narrator",
+   "text": "Neon City never sleeps. It just changes who it is robbing."
+  },
+  "intro.2": {
+   "type": "voice",
+   "file": "assets/ai/voice/intro/intro.2.mp3",
+   "bytes": 47272,
+   "dur": 5.88,
+   "hash": "92c727b598e39475",
+   "kind": "intro",
+   "speaker": "narrator",
+   "text": "Someone bought your debt, and signed your name on it. Five people know where the money went."
+  },
+  "lead.0": {
+   "type": "voice",
+   "file": "assets/ai/voice/lead/lead.0.mp3",
+   "bytes": 46018,
+   "dur": 5.72,
+   "hash": "b5fce25ac7723086",
+   "kind": "lead",
+   "speaker": "mara",
+   "text": "I sold the ledger three times. Someone added a fourth signature. Yours."
+  },
+  "lead.1": {
+   "type": "voice",
+   "file": "assets/ai/voice/lead/lead.1.mp3",
+   "bytes": 46018,
+   "dur": 5.72,
+   "hash": "433fd221fbc66215",
+   "kind": "lead",
+   "speaker": "patch",
+   "text": "Your signature was copied from the community drives. The originals never left the harbor."
+  },
+  "lead.2": {
+   "type": "voice",
+   "file": "assets/ai/voice/lead/lead.2.mp3",
+   "bytes": 50407,
+   "dur": 6.27,
+   "hash": "c9bb3bc01ef092cf",
+   "kind": "lead",
+   "speaker": "dex",
+   "text": "Every midnight the same transmitter reads out another street of debts. Tonight it’s yours."
+  },
+  "lead.3": {
+   "type": "voice",
+   "file": "assets/ai/voice/lead/lead.3.mp3",
+   "bytes": 35778,
+   "dur": 4.44,
+   "hash": "350e37ee30b2b3da",
+   "kind": "lead",
+   "speaker": "victor",
+   "text": "Find the archive. Compare the buyers to the names on Mara’s guest list."
+  },
+  "lead.4": {
+   "type": "voice",
+   "file": "assets/ai/voice/lead/lead.4.mp3",
+   "bytes": 35151,
+   "dur": 4.36,
+   "hash": "ad2e27396b335e82",
+   "kind": "lead",
+   "speaker": "luna",
+   "text": "That missing money paid for half the neighborhood. Help me put it back."
+  },
+  "lead.5": {
+   "type": "voice",
+   "file": "assets/ai/voice/lead/lead.5.mp3",
+   "bytes": 37032,
+   "dur": 4.6,
+   "hash": "7cf07f665a1ef6c9",
+   "kind": "lead",
+   "speaker": "luna",
+   "text": "Your name is off the ledger. Come by the market. The lights are back on."
+  },
+  "music.radio-1": {
+   "type": "music",
+   "file": "assets/ai/music/radio-1.mp3",
+   "bytes": 1080573,
+   "dur": 90.04,
+   "hash": "365f4231d20514fc",
+   "title": "Wet Asphalt"
+  },
+  "music.radio-2": {
+   "type": "music",
+   "file": "assets/ai/music/radio-2.mp3",
+   "bytes": 1080573,
+   "dur": 90.04,
+   "hash": "7719ccb4810a0f08",
+   "title": "Harbor Lights"
+  },
+  "music.radio-3": {
+   "type": "music",
+   "file": "assets/ai/music/radio-3.mp3",
+   "bytes": 1079946,
+   "dur": 89.99,
+   "hash": "e2940eb8ab5bdb1a",
+   "title": "Heat Index"
+  },
+  "music.title": {
+   "type": "music",
+   "file": "assets/ai/music/title.mp3",
+   "bytes": 900015,
+   "dur": 75,
+   "hash": "ad52476726998e75",
+   "title": "Fourth Signature"
+  },
+  "news.0": {
+   "type": "voice",
+   "file": "assets/ai/voice/news/news.0.mp3",
+   "bytes": 76738,
+   "dur": 9.56,
+   "hash": "6bb31a8885eaf701",
+   "kind": "news",
+   "speaker": "anchor",
+   "text": "Neon Strip curfew debate. Club owners and residents are arguing over a proposed midnight curfew. Mara Chen has not commented."
+  },
+  "news.1": {
+   "type": "voice",
+   "file": "assets/ai/voice/news/news.1.mp3",
+   "bytes": 69633,
+   "dur": 8.67,
+   "hash": "e337fe4dfce579dc",
+   "kind": "news",
+   "speaker": "anchor",
+   "text": "Harbor manifest discrepancy. A shipping clerk found two versions of the same manifest. Both are stamped by the same office."
+  },
+  "news.2": {
+   "type": "voice",
+   "file": "assets/ai/voice/news/news.2.mp3",
+   "bytes": 69633,
+   "dur": 8.67,
+   "hash": "fa979064eeb00b30",
+   "kind": "news",
+   "speaker": "anchor",
+   "text": "Community mural restored. Luna Reyes and Eastside volunteers repainted the market wall after another night of vandalism."
+  },
+  "news.3": {
+   "type": "voice",
+   "file": "assets/ai/voice/news/news.3.mp3",
+   "bytes": 69633,
+   "dur": 8.67,
+   "hash": "ccef20417cfe7a3b",
+   "kind": "news",
+   "speaker": "anchor",
+   "text": "Heights security contract. A private security firm won a no-bid contract covering three mansion blocks and the service roads."
+  },
+  "news.4": {
+   "type": "voice",
+   "file": "assets/ai/voice/news/news.4.mp3",
+   "bytes": 65871,
+   "dur": 8.2,
+   "hash": "88993dd40259a005",
+   "kind": "news",
+   "speaker": "anchor",
+   "text": "Pirate signal on dead band. Listeners reported a ninety-second broadcast reading names, account numbers and dates."
+  },
+  "news.5": {
+   "type": "voice",
+   "file": "assets/ai/voice/news/news.5.mp3",
+   "bytes": 65871,
+   "dur": 8.2,
+   "hash": "fdcf057788133fff",
+   "kind": "news",
+   "speaker": "anchor",
+   "text": "After Dark changes hands. The club’s ownership filing changed twice in one week. The new owner is a holding company."
+  },
+  "radio.ad-1": {
+   "type": "voice",
+   "file": "assets/ai/voice/radio/radio.ad-1.mp3",
+   "bytes": 62736,
+   "dur": 7.81,
+   "hash": "74d279905de05c22",
+   "kind": "radio",
+   "speaker": "announcer",
+   "text": "Halcyon Umbrellas. Because in this city, it is always raining on someone. Find us under any awning on the Neon Strip."
+  },
+  "radio.ad-2": {
+   "type": "voice",
+   "file": "assets/ai/voice/radio/radio.ad-2.mp3",
+   "bytes": 60020,
+   "dur": 7.47,
+   "hash": "613118dec35c5e5e",
+   "kind": "radio",
+   "speaker": "announcer",
+   "text": "Overclock Energy Gum. Stay awake for the night shift, the double shift, and whatever comes after. Chew responsibly."
+  },
+  "radio.ad-3": {
+   "type": "voice",
+   "file": "assets/ai/voice/radio/radio.ad-3.mp3",
+   "bytes": 64617,
+   "dur": 8.05,
+   "hash": "6456b807b7e6e9b1",
+   "kind": "radio",
+   "speaker": "announcer",
+   "text": "Lumen Auto Glass. Cracked windshield? Mysterious dents? We do not ask questions. Open all night in Old Town."
+  },
+  "radio.ad-4": {
+   "type": "voice",
+   "file": "assets/ai/voice/radio/radio.ad-4.mp3",
+   "bytes": 67125,
+   "dur": 8.36,
+   "hash": "267e5d3e63f8aea5",
+   "kind": "radio",
+   "speaker": "announcer",
+   "text": "Paper Moon Insurance. We cover floods, fires and freak accidents. Car chases are, regrettably, not an accident."
+  },
+  "radio.ad-5": {
+   "type": "voice",
+   "file": "assets/ai/voice/radio/radio.ad-5.mp3",
+   "bytes": 58139,
+   "dur": 7.24,
+   "hash": "325cfb4cb7a5b72d",
+   "kind": "radio",
+   "speaker": "announcer",
+   "text": "The Eastside Night Market. Noodles, spare parts and second-hand dreams. Cash only. Bring an umbrella."
+  },
+  "radio.ad-6": {
+   "type": "voice",
+   "file": "assets/ai/voice/radio/radio.ad-6.mp3",
+   "bytes": 61274,
+   "dur": 7.63,
+   "hash": "ffa076e1d58c345b",
+   "kind": "radio",
+   "speaker": "announcer",
+   "text": "Second Shift Laundromat. Wash, dry, fold, forget. Whatever is on that jacket, it is coming out."
+  },
+  "radio.dj-1": {
+   "type": "voice",
+   "file": "assets/ai/voice/radio/radio.dj-1.mp3",
+   "bytes": 69006,
+   "dur": 8.59,
+   "hash": "d62a9dd6c049ea42",
+   "kind": "radio",
+   "speaker": "dj",
+   "text": "You are locked to NEON 88.7, Night Current. I am Vesper, and the rain is not stopping, so neither are we."
+  },
+  "radio.dj-10": {
+   "type": "voice",
+   "file": "assets/ai/voice/radio/radio.dj-10.mp3",
+   "bytes": 66498,
+   "dur": 8.28,
+   "hash": "98394bda87e95332",
+   "kind": "radio",
+   "speaker": "dj",
+   "text": "Welcome to everyone new in town tonight. Your apartment is small, your debt is big, and your radio is set to the right station."
+  },
+  "radio.dj-2": {
+   "type": "voice",
+   "file": "assets/ai/voice/radio/radio.dj-2.mp3",
+   "bytes": 56885,
+   "dur": 7.08,
+   "hash": "36a09ba86d77c6f4",
+   "kind": "radio",
+   "speaker": "dj",
+   "text": "That one goes out to everyone driving with no particular place to be. Keep the wipers slow and the bass low."
+  },
+  "radio.dj-3": {
+   "type": "voice",
+   "file": "assets/ai/voice/radio/radio.dj-3.mp3",
+   "bytes": 70887,
+   "dur": 8.83,
+   "hash": "c38519521676f6ca",
+   "kind": "radio",
+   "speaker": "dj",
+   "text": "It is late, the streets are wet, and somebody out there just made a very bad decision. Not you, of course. Never you."
+  },
+  "radio.dj-4": {
+   "type": "voice",
+   "file": "assets/ai/voice/radio/radio.dj-4.mp3",
+   "bytes": 65244,
+   "dur": 8.12,
+   "hash": "3fabc7428902c03a",
+   "kind": "radio",
+   "speaker": "dj",
+   "text": "Quick reminder from the station: the Harbor bridge sways in the wind. It is fine. Probably. Here is more music."
+  },
+  "radio.dj-5": {
+   "type": "voice",
+   "file": "assets/ai/voice/radio/radio.dj-5.mp3",
+   "bytes": 55631,
+   "dur": 6.92,
+   "hash": "de28ef993bbc9def",
+   "kind": "radio",
+   "speaker": "dj",
+   "text": "Night Current, all synth, no sleep. Call the request line if you can find a payphone that still works."
+  },
+  "radio.dj-6": {
+   "type": "voice",
+   "file": "assets/ai/voice/radio/radio.dj-6.mp3",
+   "bytes": 55004,
+   "dur": 6.84,
+   "hash": "b68280a32b09e5c4",
+   "kind": "radio",
+   "speaker": "dj",
+   "text": "I can hear sirens through the studio window. Whoever you are, slow down. Or at least turn the radio up."
+  },
+  "radio.dj-7": {
+   "type": "voice",
+   "file": "assets/ai/voice/radio/radio.dj-7.mp3",
+   "bytes": 62736,
+   "dur": 7.81,
+   "hash": "4b4b844279b71f9e",
+   "kind": "radio",
+   "speaker": "dj",
+   "text": "Somebody just called in to say the Heights are dark. A whole hill of mansions, no lights. Sounds peaceful to me."
+  },
+  "radio.dj-8": {
+   "type": "voice",
+   "file": "assets/ai/voice/radio/radio.dj-8.mp3",
+   "bytes": 53750,
+   "dur": 6.69,
+   "hash": "7eed9253cdc63312",
+   "kind": "radio",
+   "speaker": "dj",
+   "text": "Eastside is having a block party tonight. Murals, music, and free noodles. Tell them Vesper sent you."
+  },
+  "radio.dj-9": {
+   "type": "voice",
+   "file": "assets/ai/voice/radio/radio.dj-9.mp3",
+   "bytes": 53123,
+   "dur": 6.61,
+   "hash": "727ea4d48d304ee8",
+   "kind": "radio",
+   "speaker": "dj",
+   "text": "Three in the morning. The hour when the city stops pretending. Here is something to drive to."
+  },
+  "radio.news-1": {
+   "type": "voice",
+   "file": "assets/ai/voice/radio/radio.news-1.mp3",
+   "bytes": 107458,
+   "dur": 13.4,
+   "hash": "6d012f833d06c463",
+   "kind": "radio",
+   "speaker": "anchor",
+   "text": "Neon City Wire, I am Ada Quill. The After Dark nightclub confirms a break-in at its private office. Owner Mara Chen says nothing of value was taken, then declined further questions."
+  },
+  "radio.news-10": {
+   "type": "voice",
+   "file": "assets/ai/voice/radio/radio.news-10.mp3",
+   "bytes": 69006,
+   "dur": 8.59,
+   "hash": "8cd013cb4b15e319",
+   "kind": "radio",
+   "speaker": "anchor",
+   "text": "Reports of shots fired downtown tonight. Police ask anyone with information to come forward, and everyone else to stay indoors."
+  },
+  "radio.news-2": {
+   "type": "voice",
+   "file": "assets/ai/voice/radio/radio.news-2.mp3",
+   "bytes": 86351,
+   "dur": 10.76,
+   "hash": "f9cf9a2a610ba9ff",
+   "kind": "radio",
+   "speaker": "anchor",
+   "text": "At the harbor, a container that officially never existed has been found empty. Community groups say a set of seized hard drives has been returned to their owners overnight."
+  },
+  "radio.news-3": {
+   "type": "voice",
+   "file": "assets/ai/voice/radio/radio.news-3.mp3",
+   "bytes": 87605,
+   "dur": 10.92,
+   "hash": "405607610b032fb5",
+   "kind": "radio",
+   "speaker": "anchor",
+   "text": "The pirate broadcast that read private debts on a dead frequency has gone silent. Regulators say they had nothing to do with it. Listeners say good riddance."
+  },
+  "radio.news-4": {
+   "type": "voice",
+   "file": "assets/ai/voice/radio/radio.news-4.mp3",
+   "bytes": 85097,
+   "dur": 10.61,
+   "hash": "2fb6796aba32030d",
+   "kind": "radio",
+   "speaker": "anchor",
+   "text": "A power failure across three private estates in The Heights. Residents report their security systems recorded nothing at all. Investigators call it a professional job."
+  },
+  "radio.news-5": {
+   "type": "voice",
+   "file": "assets/ai/voice/radio/radio.news-5.mp3",
+   "bytes": 94710,
+   "dur": 11.81,
+   "hash": "b3ab21f3a3725c23",
+   "kind": "radio",
+   "speaker": "anchor",
+   "text": "Good news from Eastside. A community fund reported stolen last month has reappeared in the market ledger, with interest. Organizer Luna Reyes says the mural goes up tonight."
+  },
+  "radio.news-6": {
+   "type": "voice",
+   "file": "assets/ai/voice/radio/radio.news-6.mp3",
+   "bytes": 69006,
+   "dur": 8.59,
+   "hash": "bb4f01ef113dbb6d",
+   "kind": "radio",
+   "speaker": "anchor",
+   "text": "Police report a spike in vehicle thefts tonight. Residents are urged to lock their cars and, apparently, to stop leaving them running."
+  },
+  "radio.news-7": {
+   "type": "voice",
+   "file": "assets/ai/voice/radio/radio.news-7.mp3",
+   "bytes": 88859,
+   "dur": 11.08,
+   "hash": "f9acebda9bc85158",
+   "kind": "radio",
+   "speaker": "anchor",
+   "text": "A high speed pursuit through the city center ended without an arrest. Police say the suspect simply vanished. Witnesses describe the driving as rude but impressive."
+  },
+  "radio.news-8": {
+   "type": "voice",
+   "file": "assets/ai/voice/radio/radio.news-8.mp3",
+   "bytes": 81754,
+   "dur": 10.19,
+   "hash": "87bdc55ef6f18cd6",
+   "kind": "radio",
+   "speaker": "anchor",
+   "text": "City council will vote this week on a midnight curfew for the Neon Strip. Club owners call it the end of nightlife. Residents call it the end of noise."
+  },
+  "radio.news-9": {
+   "type": "voice",
+   "file": "assets/ai/voice/radio/radio.news-9.mp3",
+   "bytes": 73603,
+   "dur": 9.17,
+   "hash": "af63ded06a95da68",
+   "kind": "radio",
+   "speaker": "anchor",
+   "text": "Weather for the city: rain, followed by rain, with a strong chance of more rain. Visibility poor, neon excellent."
+  },
+  "radio.traffic-1": {
+   "type": "voice",
+   "file": "assets/ai/voice/radio/radio.traffic-1.mp3",
+   "bytes": 75484,
+   "dur": 9.4,
+   "hash": "24f258b38b90dbe9",
+   "kind": "radio",
+   "speaker": "dj",
+   "text": "Traffic check. The Downtown loop is moving, the harbor road is flooded, and somebody parked a van across two lanes in Old Town. Classic."
+  },
+  "radio.traffic-2": {
+   "type": "voice",
+   "file": "assets/ai/voice/radio/radio.traffic-2.mp3",
+   "bytes": 49153,
+   "dur": 6.11,
+   "hash": "302c1b4260481cdd",
+   "kind": "radio",
+   "speaker": "dj",
+   "text": "Police are stacked up around the Neon Strip right now. If you value your evening, take the long way round."
+  },
+  "radio.traffic-3": {
+   "type": "voice",
+   "file": "assets/ai/voice/radio/radio.traffic-3.mp3",
+   "bytes": 49780,
+   "dur": 6.19,
+   "hash": "751f941f20553b4a",
+   "kind": "radio",
+   "speaker": "dj",
+   "text": "Roadworks at the Heights gate again. Same hole, same cones, same three workers looking at it."
+  },
+  "radio.traffic-4": {
+   "type": "voice",
+   "file": "assets/ai/voice/radio/radio.traffic-4.mp3",
+   "bytes": 40794,
+   "dur": 5.07,
+   "hash": "c0664ab5ebe3bf8a",
+   "kind": "radio",
+   "speaker": "dj",
+   "text": "Clear roads across the city right now. Rare. Enjoy it while it lasts."
+  },
+  "sfx.car-door": {
+   "type": "sfx",
+   "file": "assets/ai/sfx/car-door.mp3",
+   "bytes": 12896,
+   "dur": 1.04,
+   "hash": "b22e65a9cd46b6d4",
+   "loop": false
+  },
+  "sfx.cash": {
+   "type": "sfx",
+   "file": "assets/ai/sfx/cash.mp3",
+   "bytes": 15090,
+   "dur": 1.23,
+   "hash": "967a02a573a35db1",
+   "loop": false
+  },
+  "sfx.crash": {
+   "type": "sfx",
+   "file": "assets/ai/sfx/crash.mp3",
+   "bytes": 18538,
+   "dur": 1.52,
+   "hash": "55446cf3c1f8fb5b",
+   "loop": false
+  },
+  "sfx.door": {
+   "type": "sfx",
+   "file": "assets/ai/sfx/door.mp3",
+   "bytes": 15090,
+   "dur": 1.23,
+   "hash": "b8777273d137d03c",
+   "loop": false
+  },
+  "sfx.engine-idle": {
+   "type": "sfx",
+   "file": "assets/ai/sfx/engine-idle.mp3",
+   "bytes": 48945,
+   "dur": 4.05,
+   "hash": "689936c9df74264c",
+   "loop": true
+  },
+  "sfx.engine-rev": {
+   "type": "sfx",
+   "file": "assets/ai/sfx/engine-rev.mp3",
+   "bytes": 48945,
+   "dur": 4.05,
+   "hash": "fef56cfc4639dcbc",
+   "loop": true
+  },
+  "sfx.heist-sting": {
+   "type": "sfx",
+   "file": "assets/ai/sfx/heist-sting.mp3",
+   "bytes": 36719,
+   "dur": 3.03,
+   "hash": "3514eb5617b8b29b",
+   "loop": false
+  },
+  "sfx.hurt": {
+   "type": "sfx",
+   "file": "assets/ai/sfx/hurt.mp3",
+   "bytes": 7880,
+   "dur": 0.63,
+   "hash": "72aeabbf9d999acc",
+   "loop": false
+  },
+  "sfx.impact": {
+   "type": "sfx",
+   "file": "assets/ai/sfx/impact.mp3",
+   "bytes": 6626,
+   "dur": 0.52,
+   "hash": "ff389b9938e6e668",
+   "loop": false
+  },
+  "sfx.phone": {
+   "type": "sfx",
+   "file": "assets/ai/sfx/phone.mp3",
+   "bytes": 24808,
+   "dur": 2.04,
+   "hash": "f42a259301b6b1f6",
+   "loop": false
+  },
+  "sfx.pulse-shot": {
+   "type": "sfx",
+   "file": "assets/ai/sfx/pulse-shot.mp3",
+   "bytes": 7880,
+   "dur": 0.63,
+   "hash": "100e984b0a97da00",
+   "loop": false
+  },
+  "sfx.radio-static": {
+   "type": "sfx",
+   "file": "assets/ai/sfx/radio-static.mp3",
+   "bytes": 12896,
+   "dur": 1.04,
+   "hash": "cf952c3890a596e7",
+   "loop": false
+  },
+  "sfx.radio-tune": {
+   "type": "sfx",
+   "file": "assets/ai/sfx/radio-tune.mp3",
+   "bytes": 18538,
+   "dur": 1.52,
+   "hash": "e9de8f8d8fc5552c",
+   "loop": false
+  },
+  "sfx.rain-city": {
+   "type": "sfx",
+   "file": "assets/ai/sfx/rain-city.mp3",
+   "bytes": 240788,
+   "dur": 20.04,
+   "hash": "77b0411c14738718",
+   "loop": true
+  },
+  "sfx.reload": {
+   "type": "sfx",
+   "file": "assets/ai/sfx/reload.mp3",
+   "bytes": 15090,
+   "dur": 1.23,
+   "hash": "783a0c2d831ef318",
+   "loop": false
+  },
+  "sfx.siren": {
+   "type": "sfx",
+   "file": "assets/ai/sfx/siren.mp3",
+   "bytes": 72768,
+   "dur": 6.03,
+   "hash": "76bc63525805decf",
+   "loop": true
+  },
+  "sfx.tyre-screech": {
+   "type": "sfx",
+   "file": "assets/ai/sfx/tyre-screech.mp3",
+   "bytes": 20106,
+   "dur": 1.65,
+   "hash": "a5f301ae4eda8ea5",
+   "loop": false
+  },
+  "sfx.ui-click": {
+   "type": "sfx",
+   "file": "assets/ai/sfx/ui-click.mp3",
+   "bytes": 6626,
+   "dur": 0.52,
+   "hash": "0a0ce998c253a6c6",
+   "loop": false
+  },
+  "sfx.ui-confirm": {
+   "type": "sfx",
+   "file": "assets/ai/sfx/ui-confirm.mp3",
+   "bytes": 10388,
+   "dur": 0.84,
+   "hash": "3e59da5ac45d29b1",
+   "loop": false
+  },
+  "sfx.ui-error": {
+   "type": "sfx",
+   "file": "assets/ai/sfx/ui-error.mp3",
+   "bytes": 7880,
+   "dur": 0.63,
+   "hash": "e39769b577adea3f",
+   "loop": false
+  },
+  "video.brief-after-hours-ledger": {
+   "type": "video",
+   "file": "assets/ai/video/brief-after-hours-ledger.mp4",
+   "bytes": 549743,
+   "dur": 5.03,
+   "hash": "34eadeef93a2ca05",
+   "poster": "assets/ai/video/brief-after-hours-ledger.webp",
+   "from": "art.card-after-hours-ledger"
+  },
+  "video.brief-dead-drop-frequency": {
+   "type": "video",
+   "file": "assets/ai/video/brief-dead-drop-frequency.mp4",
+   "bytes": 614787,
+   "dur": 5.03,
+   "hash": "da0e7b6b476243d1",
+   "poster": "assets/ai/video/brief-dead-drop-frequency.webp",
+   "from": "art.card-dead-drop-frequency"
+  },
+  "video.brief-eastside-dawn": {
+   "type": "video",
+   "file": "assets/ai/video/brief-eastside-dawn.mp4",
+   "bytes": 1095813,
+   "dur": 5.03,
+   "hash": "31a2f1a0c14c04c8",
+   "poster": "assets/ai/video/brief-eastside-dawn.webp",
+   "from": "art.card-eastside-dawn"
+  },
+  "video.brief-harbor-ghost": {
+   "type": "video",
+   "file": "assets/ai/video/brief-harbor-ghost.mp4",
+   "bytes": 740870,
+   "dur": 5.03,
+   "hash": "27403a174c81ad36",
+   "poster": "assets/ai/video/brief-harbor-ghost.webp",
+   "from": "art.card-harbor-ghost"
+  },
+  "video.brief-heights-ransom": {
+   "type": "video",
+   "file": "assets/ai/video/brief-heights-ransom.mp4",
+   "bytes": 980656,
+   "dur": 5.03,
+   "hash": "56021a3e4362f473",
+   "poster": "assets/ai/video/brief-heights-ransom.webp",
+   "from": "art.card-heights-ransom"
+  },
+  "video.intro": {
+   "type": "video",
+   "file": "assets/ai/video/intro.mp4",
+   "bytes": 572111,
+   "dur": 5.03,
+   "hash": "78a356868526b2a2",
+   "poster": "assets/ai/video/intro.webp",
+   "from": "art.keyart"
+  },
+  "voicemail.after-hours-ledger": {
+   "type": "voice",
+   "file": "assets/ai/voice/voicemail/voicemail.after-hours-ledger.mp3",
+   "bytes": 115190,
+   "dur": 14.37,
+   "hash": "399c8279749cb12e",
+   "kind": "voicemail",
+   "speaker": "mara",
+   "text": "It is Mara. The ledger sits in my private office at After Dark. Photograph the guest list, loop the cameras, take the book. Staff entrances only. Leave my customers out of it, and I will remember that you did."
+  },
+  "voicemail.dead-drop-frequency": {
+   "type": "voice",
+   "file": "assets/ai/voice/voicemail/voicemail.dead-drop-frequency.mp3",
+   "bytes": 115190,
+   "dur": 14.37,
+   "hash": "0e9f1c90c07a8aef",
+   "kind": "voicemail",
+   "speaker": "dex",
+   "text": "You are listening to Dex. The transmitter reads another street of debts at midnight. Tune the relay, clone the codes, pull the core. Keep the recordings. Silence without proof is just a favour to the wrong people."
+  },
+  "voicemail.eastside-dawn": {
+   "type": "voice",
+   "file": "assets/ai/voice/voicemail/voicemail.eastside-dawn.mp3",
+   "bytes": 92620,
+   "dur": 11.55,
+   "hash": "a3ac2a784257ad0d",
+   "kind": "voicemail",
+   "speaker": "luna",
+   "text": "Hey, it is Luna. They moved our fund through a showroom account. Grab the paint and the plans, recover the money, put the real ledger back. Nobody gets hurt. Then we light the mural together."
+  },
+  "voicemail.harbor-ghost": {
+   "type": "voice",
+   "file": "assets/ai/voice/voicemail/voicemail.harbor-ghost.mp3",
+   "bytes": 97845,
+   "dur": 12.2,
+   "hash": "56669273a9f33e3f",
+   "kind": "voicemail",
+   "speaker": "patch",
+   "text": "Patch here. The ghost container docks tonight. Copy the manifest, crack the seal, get those drives out before somebody wipes the paperwork. Bring a car. Something with a trunk that closes."
+  },
+  "voicemail.heights-ransom": {
+   "type": "voice",
+   "file": "assets/ai/voice/voicemail/voicemail.heights-ransom.mp3",
+   "bytes": 117698,
+   "dur": 14.68,
+   "hash": "68fa4f3257909e5c",
+   "kind": "voicemail",
+   "speaker": "victor",
+   "text": "Victor Sato. An archive of purchased debts sits behind an executive key and a private grid. Clone the key, blind the grid, copy the archive. Copy, not delete. I prefer leverage to wreckage."
+  }
+ },
+ "generatedAt": "2026-12-16T04:12:58.815Z",
+ "totals": {
+  "image": {
+   "count": 7,
+   "bytes": 606280
+  },
+  "voice": {
+   "count": 195,
+   "bytes": 9500350
+  },
+  "music": {
+   "count": 4,
+   "bytes": 4141107
+  },
+  "sfx": {
+   "count": 20,
+   "bytes": 648497
+  },
+  "video": {
+   "count": 6,
+   "bytes": 4553980
+  }
+ }
+}
