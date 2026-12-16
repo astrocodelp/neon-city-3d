@@ -55,7 +55,21 @@ kbd {
 .hud-stat.money { color: var(--green); }
 .hud-stat.health { color: var(--pink); }
 .hud-stat.health::before { content: "HP "; font-size: 11px; color: var(--muted); }
-.hud-stat.heat { color: var(--orange); font-size: 13px; }
+/* wanted-police: five stars, dim when empty, flashing while police are searching */
+.hud-stat.wanted { color: var(--orange); font-size: 15px; letter-spacing: 2px; }
+.hud-stat.wanted .star { opacity: 0.22; transition: opacity 0.2s, text-shadow 0.2s; }
+.hud-stat.wanted .star.on { opacity: 1; text-shadow: 0 0 8px var(--orange); }
+.hud-stat.wanted[data-state="search"] .star.on { animation: wantedFlash 0.7s steps(2, jump-none) infinite; }
+@keyframes wantedFlash { 0% { opacity: 1; } 100% { opacity: 0.25; } }
+#wanted-screen { position: fixed; inset: 0; z-index: 400; display: grid; place-items: center; pointer-events: none; text-align: center;
+  background: rgba(5, 6, 16, 0.55); backdrop-filter: grayscale(1) contrast(1.1); -webkit-backdrop-filter: grayscale(1) contrast(1.1);
+  opacity: 0; transition: opacity 2s ease-out; }
+#wanted-screen.show { opacity: 1; }
+#wanted-screen[hidden] { display: none; }
+#wanted-screen h2 { font-size: clamp(40px, 9vw, 96px); letter-spacing: 0.18em; margin: 0; color: #ff3a55; text-shadow: 0 0 24px rgba(255, 58, 85, 0.6); }
+#wanted-screen[data-kind="detained"] h2 { color: #4f8cff; text-shadow: 0 0 24px rgba(79, 140, 255, 0.6); }
+#wanted-screen p { margin: 12px 0 0; color: #e8ecff; font-size: clamp(14px, 2.4vw, 20px); }
+@media (prefers-reduced-motion: reduce) { #wanted-screen { transition: none; } .hud-stat.wanted .star { transition: none; } }
 .hud-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .hud-location { position: fixed; top: 68px; left: 14px; z-index: 100; font-size: 13px; color: var(--blue); letter-spacing: 0.1em; text-transform: uppercase; text-shadow: 0 0 6px #000; }
 #reputation { position: fixed; top: 10px; right: 14px; z-index: 100; width: 190px; padding: 10px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; display: grid; gap: 6px; }
@@ -132,7 +146,7 @@ kbd {
 @media (max-width: 540px) {
   #hud { left: 8px; top: 8px; padding: 8px 10px; }
   .hud-stat { font-size: 13px; padding-right: 7px; }
-  .hud-stat.heat { font-size: 11px; }
+  .hud-stat.wanted { font-size: 12px; }
   .hud-location { left: 8px; top: 59px; }
   #reputation { right: 8px; top: 8px; width: 130px; }
   #story-panel, #heist-hud { display: none; }

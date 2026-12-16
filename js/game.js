@@ -34,6 +34,11 @@ import { createPerf, benchSeconds, BENCH_SEED } from './perf-hud.js';
 import { createColliderGrid } from './collider-grid.js';
 import { createGameEvents } from './game-events.js';
 import { attachAiMedia } from './ai-media.js';
+// wanted-police: stars, cruisers, DETAINED / FLATLINED (js/wanted-system.js, police-system.js, wanted-game.js, wanted-ui.js)
+import { createWanted, detainedFine } from './wanted-system.js';
+import { createPolice } from './police-system.js';
+import { createWantedGame } from './wanted-game.js';
+import { createWantedUI } from './wanted-ui.js';
 const BENCH = benchSeconds(location.search) != null;
 const NOGL = /[?&]nogl\b/.test(location.search);
 const DEBUG = /[?&]debug\b/.test(location.search);
@@ -103,7 +108,11 @@ const state = { money: 500, health: 100, day: 1, minutes: 8 * 60, rep: { trust: 
 let scene, camera, renderer, controls, world, traffic, peds, heistMarkers, heistUI, director, session, playerVehicles;
 let combat, vehicleSystem, policeCooldown = 0, pedestrianAccumulator = 0;
 const nano = new GeminiNano({ onStatus: updateNanoStatus });
-const heists = createHeistSystem({ onChange: onHeistChange });
+// wanted-police: the one heat value; combat and heists read it instead of keeping their own
+const wanted = createWanted({ onChange: c => gameEvents.emit('wanted:change', c) });
+let police, wantedGame;
+const wantedUI = createWantedUI();
+const heists = createHeistSystem({ onChange: onHeistChange, wanted });
 let saveTimer = 0, noticeT = 0;
 const npcList = [];
 let dialogueOpen = false, nearby = null, started = false;
@@ -365,7 +374,7 @@ function updateHUD() {
   setText('money', '$' + state.money);
   setText('health', String(Math.round(state.health)));
   setText('weapon', combat?.equipped ? combat.active.toUpperCase()+' · '+(combat.remaining?'Reloading…':combat.ammo+'/8 · R reload') : 'Q · Equip');
-  if (combat) setText('heat', String(Math.round(combat.heat)));
+  wantedUI.setStars(wanted.stars, wanted.state); // wanted-police
   const h = Math.floor(state.minutes / 60) % 24, m = Math.floor(state.minutes % 60);
   setText('time', 'Day ' + state.day + ' - ' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0'));
   const here = districtAt(camera.position.x, camera.position.z);
@@ -410,7 +419,7 @@ function loadGame() {
     if (Number.isFinite(s.minutes)) state.minutes = Math.max(0, Math.min(24 * 60 - 1, Math.round(s.minutes)));
     for (const k of Object.keys(state.rep)) if (Number.isFinite(s.rep && s.rep[k])) state.rep[k] = clamp(s.rep[k], 0, 99);
     Object.assign(venueState, readVenueState(data.venueState, state.day));
-    heists.restore(data.heists);
+    heists.restore(data.heists); wanted.reset('load'); // wanted-police: a loaded game starts with a clean sheet
     if (director && Array.isArray(data.memory)) director.memory = data.memory.filter(m => m && typeof m.text === 'string').slice(0, 8);
     return true;
   } catch (e) {
@@ -548,7 +557,7 @@ function syncPlayerInput(dt) {
 function setupGameplaySystems() {
   vehicleSystem = createVehicleSystem({
     onCrime: crime => {
-      combat.setHeat(combat.heat + 20); heists.addHeat(12);
+      wanted.addCrime('vehicle-theft'); // wanted-police
       state.rep.notoriety = clamp(state.rep.notoriety + 3, 0, 99);
       story.showNarrative('VEHICLE THEFT · the driver reported you. Heat and notoriety increased.');
       gameEvents.emit('crime', { ...crime, type: 'vehicle-theft' });
@@ -559,17 +568,20 @@ function setupGameplaySystems() {
   });
   gear = createGear(scene,camera);
   combat = createCombatSystem({
-    onCrime: crime => { heists.addHeat(crime.type === 'assault-officer' ? 18 : 10); gameEvents.emit('crime', crime); },
+    wanted, // wanted-police
+    onCrime: crime => { wanted.addCrime(crime.type); gameEvents.emit('crime', crime); },
     onDefeated: ({ npc }) => {
       npc.fleeing = false;
       state.rep.notoriety = clamp(state.rep.notoriety + 5, 0, 99);
       state.rep.trust = clamp(state.rep.trust - 3, 0, 99);
       story.showNarrative(npc.name + ' died. Civilians are fleeing; police are responding.');
-      gameEvents.emit('crime', { type: 'death' });
+      wanted.addCrime('death'); gameEvents.emit('crime', { type: 'death' }); // wanted-police
       if (director) director.remember('crime', 'Death of ' + npc.name + '.');
       story.updateRep();
     },
   });
+  police = createPolice({ scene, THREE, loadModel: url => loader.loadAsync(url), prepare: prepareCharacter }); // wanted-police
+  wantedGame = createWantedGame({ wanted, police, events: gameEvents, story, state, sfx, clamp, onBusted: detain });
   for (const n of npcList) {
     n.health = 100; n.id = 'story-' + n.def.name; n.name = n.def.name; n.x = n.def.x; n.z = n.def.z;
     combat.register(n.id, n);
@@ -667,6 +679,27 @@ function fireWeapon() {
     story.showNarrative(result.incapacitated ? 'Target down. Police response increased.' : 'Hit confirmed · target health '+result.health);
   } else if (!result.ok && result.reason !== 'Recharging') story.showNarrative(result.reason);
 }
+// ---- wanted-police: chase step and DETAINED ----
+const _fwd = new THREE.Vector3();
+function inView(x, z) { // cruisers spawn outside this cone, so they never pop in on screen
+  camera.getWorldDirection(_fwd);
+  const dx = x - camera.position.x, dz = z - camera.position.z, len = Math.hypot(dx, dz) || 1, f = Math.hypot(_fwd.x, _fwd.z) || 1;
+  return (dx * _fwd.x + dz * _fwd.z) / (len * f) > 0.4;
+}
+function updatePolice(dt) {
+  wantedGame?.update(dt, { player, driving: vehicleSystem.driving?.vehicle || null, speed: Math.hypot(vel.x, vel.z), inView });
+}
+function detain() {
+  const fine = detainedFine(state.money); state.money -= fine;
+  if (heists.activeId) handleHeistResult(heists.fail('Detained by police'));
+  wanted.reset('detained'); police.clear();
+  if (vehicleSystem.driving) { vehicleSystem.driving.vehicle.speed = 0; exitVehicle(true); }
+  const door = doors.find(d => d.file === 'Police_Station');
+  camera.position.set(door.x, GROUND + EYE, door.z); player.x = door.x; player.z = door.z; vy = 0;
+  wantedUI.showScreen('detained', 'Fine $' + fine + ' · released at the Police Station');
+  story.showNarrative('DETAINED · fine $' + fine + '. Released at the Police Station. Active contract reset.');
+  gameEvents.emit('police:detained', { fine }); updateHUD();
+}
 function updateCombat(dt) {
   if (!combat) return;
   combat.tick(dt); policeCooldown = Math.max(0, policeCooldown-dt);
@@ -684,7 +717,8 @@ function updateCombat(dt) {
       story.showNarrative((view.police?'Patrol stun pulse':'Counterattack')+' · −'+cost+' HP'); sfx.hurt();
       if (state.health<=0) {
         if (heists.activeId) handleHeistResult(heists.fail('Incapacitated by police'));
-        state.health=50; state.money=Math.max(0,state.money-100); combat.setHeat(0);
+        state.health=50; state.money=Math.max(0,state.money-100); wanted.reset('flatlined'); police?.clear();
+        wantedUI.showScreen('flatlined','Medical fee $100 · you wake in a clinic'); gameEvents.emit('police:flatlined'); // wanted-police
         if (vehicleSystem.driving) { vehicleSystem.driving.vehicle.speed=0; exitVehicle(true); }
         camera.position.set(PLAYER_SPAWN.x,GROUND+EYE,PLAYER_SPAWN.z);
         story.showNarrative('You wake in a clinic. Medical fee $100. Active contract reset.');
@@ -770,6 +804,7 @@ function frame(now) {
     player.z = vehicleSystem?.driving ? vehicleSystem.driving.vehicle.z : camera.position.z;
     updateVehicle(dt);
     updateCombat(dt);
+    updatePolice(dt); // wanted-police
     handleHeistResult(heists.tick(dt, { x: player.x, z: player.z, inVehicle: !!vehicleSystem?.driving, playerHealth: state.health, incapacitated: state.health <= 0 }));
     onHeistChange();
   }
@@ -894,6 +929,7 @@ async function boot() {
     await Promise.all([traffic.init().catch(e => console.warn('traffic', e)), peds.init().catch(e => console.warn('peds', e))]);
     playerVehicles = new PlayerVehicles(scene, loader); await playerVehicles.init();
     setupGameplaySystems();
+    await police.init().catch(e => console.warn('police', e)); // wanted-police
     venues = new Interiors({city:scene,camera,session,loader,canvas:renderer.domElement,
       allowed: () => started && !session.blocked && !session.panel && !vehicleSystem.driving && (!heists.active() || !!heists.stage()?.room) && Math.abs(camera.position.y-GROUND-EYE)<0.06,
       talk, venueState,
@@ -916,7 +952,7 @@ async function boot() {
             return saveGame() ? message : message+' · Not saved';
           }
           case 'Neon_Bank': return 'Balance: '+CUR+state.money;
-          case 'Police_Station': return 'Heat: '+Math.round(combat.heat);
+          case 'Police_Station': return 'Wanted level: '+wanted.stars+(wanted.stars===1?' star':' stars');
           case 'Astrocode_HQ': return world.tileCount+' city tiles loaded';
           case 'After_Dark_Nightclub':
             venueState.ice = !venueState.ice;
@@ -989,7 +1025,7 @@ async function boot() {
     }
   }
   if (/[?&]debug\b/.test(location.search)) {
-    Object.assign(window.__nc, { venues, heists, director, nano, heistUI, saveGame, loadGame, story, openHeists, closeHeists, session, controls, interact, keys, doAction, vehicleSystem, combat, playerVehicles, player, camera, renderer, world, peds, traffic });
+    Object.assign(window.__nc, { wanted, police, wantedUI, venues, heists, director, nano, heistUI, saveGame, loadGame, story, openHeists, closeHeists, session, controls, interact, keys, doAction, vehicleSystem, combat, playerVehicles, player, camera, renderer, world, peds, traffic });
   }
   frame();
 }

@@ -10,6 +10,11 @@
 //   weapon:fire         result      combat.fire() result ({ ok, hit, incapacitated })
 //   weapon:reload
 //   vehicle:collision
+//   wanted:change      { stars, prev, state, prevState, heat, reason }  stars or pursuit/search/clear state moved
+//   police:pit         { slow, damage }   a cruiser PIT contact hurt the player's car
+//   police:busted      { stars }          arrest rule met (then police:detained)
+//   police:detained    { fine }           DETAINED: fined, released at the Police Station
+//   police:flatlined   (none)             FLATLINED: player HP hit 0, woke in the clinic
 export function createGameEvents() {
   const listeners = new Map();
   return {

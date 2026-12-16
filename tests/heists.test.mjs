@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { HEISTS, createHeistSystem, heistById } from '../js/heists.js';
+import { createWanted } from '../js/wanted-system.js';
 
 function context(h, overrides={}) { const s=h.stage(); return {x:s?.x||0,z:s?.z||0,inVehicle:false,playerHealth:100,...overrides}; }
 function finishStage(h) {
@@ -28,8 +29,7 @@ test('each of five heists completes and grants exactly one reward',()=>{
   for(let i=0;i<3;i++)finishStage(h);
   const before=h.heat;assert.equal(h.stage().kind,'getaway');assert.equal(h.canInteract(h.stage().x,h.stage().z,{inVehicle:false}),false,'getaway requires vehicle');
   for(let i=0;i<100;i++)h.tick(.1,{x:h.stage().x+30,z:h.stage().z,inVehicle:true});h.addHeat(0);
-  if(h.heat>=45){h.tick(.1,{x:0,z:0,inVehicle:true})}
-  while(h.heat>=45)h.tick(.1,{x:0,z:0,inVehicle:true});
+  while(h.stars>0)h.tick(.1,{x:0,z:0,inVehicle:true});
   finishStage(h);const result=finishStage(h);assert.equal(result.type,'heist-complete');assert.equal(result.reward,spec.reward);
   assert.equal(h.get(spec.id).rewarded,spec.reward);assert.equal(h.accept(spec.id),false);assert.equal(h.tick(.1,{}),null);
  }
@@ -51,4 +51,20 @@ test('incapacitation fails an active preparation action',()=>{
 test('save round-trip keeps validated stage and rewards',()=>{
  const h=createHeistSystem();h.accept('harbor-ghost');finishStage(h);finishStage(h);const saved=h.serialize();const b=createHeistSystem();assert.equal(b.restore(saved),true);assert.equal(b.get('harbor-ghost').stage,2);assert.equal(b.activeId,'harbor-ghost');assert.equal(b.isBusy(),false);
  const bad=structuredClone(saved);bad.progress['harbor-ghost'].stage=999;bad.activeId='missing';b.restore(bad);assert.equal(b.get('harbor-ghost').stage,6);assert.equal(b.activeId,null);assert.equal(heistById('missing'),null);
+});
+
+test('handover gate is 0 stars: wanted stars block it, clearing them opens it',()=>{
+ const wanted=createWanted();const h=createHeistSystem({wanted});h.accept('harbor-ghost');
+ for(let i=0;i<4;i++)finishStage(h);const handover=()=>{while(h.stage()&&h.stage().kind!=='handover')finishStage(h);return h.stage()};
+ const s=handover();assert.equal(s.kind,'handover');
+ assert.equal(h.canInteract(s.x,s.z,{}),true);
+ wanted.addCrime('assault');assert.equal(wanted.stars,1);assert.equal(h.canInteract(s.x,s.z,{}),false,'1 star blocks the handover');
+ assert.equal(h.heat,wanted.heat,'heists reads the shared wanted heat');
+ wanted.reset();assert.equal(h.canInteract(s.x,s.z,{}),true);
+});
+test('heist actions raise shared wanted heat, abandoning lowers it, and save round-trips',()=>{
+ const wanted=createWanted();const h=createHeistSystem({wanted});h.accept('after-hours-ledger');finishStage(h);
+ const s=h.stage();h.begin(s.x,s.z,{});assert.ok(wanted.heat>0,'starting a heist action is a crime');
+ h.addHeat(30);const before=wanted.heat;h.abandon();assert.equal(wanted.heat,before-15);
+ const own=createHeistSystem();own.addHeat(40);const saved=own.serialize();const fresh=createHeistSystem();fresh.restore(saved);assert.equal(fresh.stars,2);
 });
