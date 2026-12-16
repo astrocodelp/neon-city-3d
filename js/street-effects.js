@@ -1,5 +1,6 @@
 import * as T from './three.module.js';
 import {model} from './arcade-gear.js';
+import {onStreet} from './street-life.js';
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const bead=new T.IcosahedronGeometry(1,0),box=new T.BoxGeometry();
 function prop(parent,geometry,color,position,size,opacity=1){
@@ -49,7 +50,7 @@ export function pose(v,dt,scene){
   root.rotation.z=reduced?0:-.21*Math.sin(Math.PI*(v.flinch||0)/.28);
   if(!v.route)return;
   const t=v.phase+=dt;
-  const pause=!v.intent && t%13<2.7;
+  const pause=!v.intent && !onStreet(root.position) && !onStreet(v.route) && t%13<2.7;
   v.route.resting=pause && ['look','phone','smoke'].includes(v.activity);
   if(v.phone)v.phone.position.y=pause?1.34:.9;
   if(pause && v.activity==='look' && !reduced)root.rotation.y=v.yaw+.85*Math.sin(t%13*2.32);
