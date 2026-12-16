@@ -2,7 +2,7 @@
 // Every generated field is validated and rendered as text, never HTML.
 import { shortText } from './gemini.js';
 
-const FALLBACK_NEWS = [
+export const FALLBACK_NEWS = [
   { headline: 'Neon Strip curfew debate', body: 'Club owners and residents are arguing over a proposed midnight curfew. Mara Chen has not commented.' },
   { headline: 'Harbor manifest discrepancy', body: 'A shipping clerk found two versions of the same manifest. Both are stamped by the same office.' },
   { headline: 'Community mural restored', body: 'Luna Reyes and Eastside volunteers repainted the market wall after another night of vandalism.' },
