@@ -1,5 +1,6 @@
 import * as THREE from './three.module.js';
 import { createWorldRegistry, registerWorldTile } from './render-budget.js';
+import { approachFor } from './route-approach.js';
 
 // Sidewalk points outside the V2.1 signs, not the centres of solid buildings.
 export const doors = [
@@ -11,7 +12,7 @@ export const doors = [
   ['Player_Apartment',-22.6,46,0xffce98,'Sleep 8 hours','Rested · +40 health'],
   ['Police_Station',-36,10,0x86baff,'Check heat'],
   ['Astrocode_HQ',5.5,-92,0x888aff,'Run diagnostics'],
-].map(([file,x,z,color,action,note]) => ({file,x,z,color,action,note,name:file.replaceAll('_',' ')}));
+].map(([file,x,z,color,action,note]) => ({file,x,z,color,action,note,name:file.replaceAll('_',' '),...(approachFor({x,z})?{approach:approachFor({x,z})}:{})}));
 
 function mark(scene,door) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 96;

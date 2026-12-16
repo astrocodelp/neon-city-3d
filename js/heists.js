@@ -1,3 +1,5 @@
+import { approachFor } from './route-approach.js';
+
 // Five playable contracts. State transitions are deterministic; rendering never grants rewards.
 const plans = [
   ['after-hours-ledger', 'The After-Hours Ledger', 'Mara Chen', 'Neon Strip', 2500, { notoriety: 4, influence: 2 },
@@ -31,6 +33,8 @@ export const HEISTS = plans.map(([id,title,fixer,district,reward,rep,brief,actio
     { kind:'handover', title:'Complete the handover', action:'Return to '+fixer, text:'Bring the objective back to the fixer. The contract pays only on handover.',x:drop[0],z:drop[1],radius:6 },
   ],
 }));
+// Stages against a facade carry the street-side point the GPS routes to (tools/gen_approach.mjs).
+for (const h of HEISTS) for (const s of h.stages) { const a = approachFor(s); if (a) s.approach = a; }
 export function heistById(id) { return HEISTS.find(h => h.id === id) || null; }
 export function createHeistSystem({ onChange = () => {} } = {}) {
   const progress = Object.fromEntries(HEISTS.map(h=>[h.id,{status:'available',stage:0,attempt:0,rewarded:0,failures:0}]));

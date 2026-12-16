@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { createColliderGrid } from '../js/collider-grid.js';
+import { loadTruth, coverage } from './lib/footprints.mjs';
 
 const source = readFileSync(new URL('../js/game.js', import.meta.url), 'utf8');
-const footprints = JSON.parse(readFileSync(new URL('../assets/city/colliders.json', import.meta.url), 'utf8')).cells;
+const footprints = JSON.parse(readFileSync(new URL('../assets/city/colliders.json', import.meta.url), 'utf8'));
 
 // The movement block is pure geometry, so it runs without a browser. fetch is
 // stubbed to hand buildColliders the generated footprint file.
@@ -13,7 +14,7 @@ function movementHarness() {
   const body = source.match(/\/\/ ---- movement ----\n[\s\S]*?const EYE = 1\.7;/);
   assert.ok(body, 'movement block not found in game.js');
   const context = {
-    fetch: async () => ({ ok: true, json: async () => ({ cells: footprints }) }),
+    fetch: async () => ({ ok: true, json: async () => footprints }),
     console: { warn() {} },
     window: {},
     createColliderGrid,
@@ -33,7 +34,9 @@ test('collision uses real building footprints, not the manifest bounding spheres
   const { buildColliders, colliders } = movementHarness();
   await buildColliders();
   const walls = colliders();
-  assert.ok(walls.length > 100, 'expected the generated footprint set');
+  // Checked against the wall bitmap rasterised from the tiles, not against a box count.
+  const share = coverage(walls, loadTruth());
+  assert.ok(share >= 0.99, `colliders cover only ${(share * 100).toFixed(1)}% of the real building walls`);
   for (const c of walls) {
     assert.ok(c.hx > 0 && c.hz > 0 && c.top >= 2.5, 'footprint must be a real obstacle');
     assert.equal(c.r, undefined, 'the old circle radius must be gone');
@@ -53,7 +56,8 @@ test('the street grid is mostly walkable', async () => {
     }
   }
   const share = free / total;
-  assert.ok(share > 0.7, `only ${(share * 100).toFixed(1)}% of the map is walkable`);
+  // Every building of the 25 blocks is solid now (about a third of the map), so ~65% is open.
+  assert.ok(share > 0.6, `only ${(share * 100).toFixed(1)}% of the map is walkable`);
 });
 
 test('spawn is on open street', async () => {

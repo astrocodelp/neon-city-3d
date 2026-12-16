@@ -5,6 +5,8 @@ import { moveActor, onStreet } from './street-life.js';
 import { createGear } from './arcade-gear.js';
 let gear;
 import { guidance, router } from './heist-route.js';
+import { createGps, footprintLayer, drawRoute } from './gps.js';
+import { RouteChevrons } from './route-chevrons.js';
 import { Interiors, doors } from './interiors.js';
 let venues;
 import { contactShadow } from './agents.js';
@@ -176,7 +178,8 @@ async function loadNpcs() {
 // at (0, 30) was inside solid building colliders and could trap the player.
 const PLAYER_SPAWN = { x: 0, z: 26 };
 // Axis-aligned building footprints, generated from the tile geometry by
-// tools/gen_colliders.py. The manifest only carries a bounding-sphere radius,
+// tools/gen_colliders.py (colliders.json v2: {version, generator, sourceTiles,
+// cells:[{x,z,hx,hz,top}]}; v1 files were a bare {cells}). The manifest only carries a bounding-sphere radius,
 // which for a 28 m block reports ~19.7 m: as a collision circle that swallowed
 // the street and left 11 of 17 contract objectives physically unreachable.
 // Real footprints leave 78% of the map walkable instead of 36%.
@@ -189,7 +192,8 @@ async function buildColliders() {
     const res = await fetch('assets/city/colliders.json');
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
-    colliders = (data.cells || []).filter(c => c.top >= 2.5 && c.hx >= 0.4 && c.hz >= 0.4);
+    const cells = Array.isArray(data) ? data : data.cells || [];
+    colliders = cells.filter(c => c.top >= 2.5 && c.hx >= 0.4 && c.hz >= 0.4);
   } catch (err) {
     console.warn('collision data failed to load; buildings will not block movement', err);
     colliders = [];
@@ -249,7 +253,9 @@ function updatePlayer(dt) {
 }
 
 // ---- minimap ----
-let mapCtx = null, walkingRoute, drivingRoute, guide, path = [], routeKey;
+let mapCtx = null, guide;
+// GPS (js/gps.js): routes, minimap footprint layer and ground chevrons, built after the colliders.
+let gps = null, mapLayer = null, chevrons = null;
 function streetTask() {
   return !venues?.current && !venues?.loading && !heists.stage()?.room &&
     heists.canInteract(player.x, player.z, { inVehicle: !!vehicleSystem?.driving });
@@ -258,12 +264,8 @@ function updateRoute() {
   const driving = !!vehicleSystem?.driving;
   guide = guidance(heists, player, driving, playerVehicles.list.filter(c=>!restriction(c)),
     venues.current, doors, matchMedia('(pointer: coarse)').matches);
-  if (!guide || guide.inside) return;
-  const {x,z} = guide.target;
-  const key = [driving, Math.round(player.x), Math.round(player.z), x, z].join(':');
-  if (key === routeKey) return;
-  routeKey = key;
-  path = (driving ? drivingRoute : walkingRoute)({...player}, guide.target);
+  // Reroutes on a new goal, >3 m off the line, or every 0.5 s; clears itself inside venues.
+  if (gps?.update(player, guide, driving, performance.now() / 1000) === 'reroute') sfx.reroute();
 }
 function drawMinimap() {
   const c = $('minimap');
@@ -274,6 +276,7 @@ function drawMinimap() {
   g.fillStyle = 'rgba(10,10,18,0.9)'; g.fillRect(0, 0, W, H);
   const px = player.x, pz = player.z;
   const T = (x, z) => [W / 2 + (x - px) * s, H / 2 + (z - pz) * s];
+  if (mapLayer) g.drawImage(mapLayer.canvas, W / 2 + (mapLayer.x0 - px) * s, H / 2 + (mapLayer.z0 - pz) * s);
   // roads
   g.strokeStyle = 'rgba(0,212,255,0.25)'; g.lineWidth = 3;
   for (const L of [-84, -28, 28, 84]) {
@@ -296,10 +299,7 @@ function drawMinimap() {
   // active heist objective
   const hs = guide?.target;
   if (hs && heists.active()) {
-    g.strokeStyle = '#ffe156'; g.lineWidth = 2.5; g.beginPath();
-    g.moveTo(W/2,H/2);
-    for (const p of path) g.lineTo(...T(p.x,p.z));
-    g.stroke();
+    drawRoute(g, T, gps?.ahead(player) || []);
     const [hx, hy] = T(hs.x, hs.z);
     if (hx > 0 && hx < W && hy > 0 && hy < H) {
       g.fillStyle = '#ffe156'; g.beginPath(); g.arc(hx, hy, 4, 0, Math.PI * 2); g.fill();
@@ -333,6 +333,7 @@ const sfx = (() => {
     click: () => blip(880, 0.05, 'square', 0.04),
     money: () => { blip(660, 0.08, 'sine', 0.08); setTimeout(() => blip(990, 0.12, 'sine', 0.08), 80); },
     hurt: () => blip(140, 0.2, 'sawtooth', 0.08),
+    reroute: () => { blip(520, 0.06, 'sine', 0.05); setTimeout(() => blip(780, 0.08, 'sine', 0.05), 70); },
     unlock: () => ac(),
   };
 })();
@@ -435,10 +436,11 @@ function onHeistChange() {
   const label = (id,text) => { if ($(id).textContent !== text) $(id).textContent = text; };
   label('heist-hud-title', h.title);
   label('heist-stage', `${heists.get(h.id).stage+1}/${h.stages.length} · ${guide.action} [${guide.key}]`);
-  const d = p => Math.hypot(p.x-player.x,p.z-player.z);
-  const turn = path.find(p=>d(p)>3) || guide.target;
-  const direction = streetTask() || venues.near === guide.target ? 'Here' : bearing(camera,turn);
-  const location = guide.inside ? venues.current.door.name : `${Math.ceil(d(guide.target))} m · ${direction}`;
+  // Distance and compass follow the route; with no route, never point through buildings.
+  const here = streetTask() || venues.near === guide.target, turn = gps?.nextTurn(player);
+  const left = gps?.remaining(player);
+  const location = guide.inside ? venues.current.door.name : here ? 'Here'
+    : !turn ? 'Return to the street' : `${Math.ceil(left)} m · ${bearing(camera,turn)}`;
   label('heist-distance', `${location} · ${h.fixer} · $${h.reward.toLocaleString('en-US')} payout`);
   if (heists.isBusy()) {
     const b = heists.busy;
@@ -744,6 +746,7 @@ function frame(now) {
     return;
   }
   if (heistMarkers) heistMarkers.update(performance.now() / 1000, guide?.target);
+  if (chevrons) chevrons.update(heists.active() && !guide?.inside && gps ? gps.ahead(player) : [], performance.now() / 1000);
   if (started) {
     player.x = vehicleSystem?.driving ? vehicleSystem.driving.vehicle.x : camera.position.x;
     player.z = vehicleSystem?.driving ? vehicleSystem.driving.vehicle.z : camera.position.z;
@@ -826,6 +829,7 @@ async function boot() {
     setupScene();
     controls = new PointerLockControls(camera, renderer.domElement);
     heistMarkers = new HeistMarkers(scene, heists, GROUND);
+    chevrons = new RouteChevrons(scene);
     heistUI = createHeistUI({
       root: $('heist-journal'), system: heists,
       onAccept: h => {
@@ -861,7 +865,8 @@ async function boot() {
     const manifest = await loadManifest();
     manifest.tileSet = new Set(manifest.tiles.map(t => t.k));
     await buildColliders();
-    walkingRoute = router(colliders); drivingRoute = router(colliders,true);
+    gps = createGps({ walk: router(colliders), drive: router(colliders, true) });
+    mapLayer = footprintLayer(colliders, $('minimap').width / 240);
     setP(25, 'Building the streets...');
     world.update(player.x, player.z);
     setP(45, 'Meeting the locals...');
