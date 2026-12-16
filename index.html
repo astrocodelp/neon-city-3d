@@ -68,11 +68,12 @@
   </section>
   <p class="hint" id="start-hint">The city loads the streets around you as you walk. Progress saves in this browser.</p>
 </div>
+<div id="wanted-screen" hidden role="alert" data-kind="flatlined"><div><h2 id="wanted-screen-title"></h2><p id="wanted-screen-sub"></p></div></div>
 <div id="hud" hidden>
   <div class="hud-row">
     <div class="hud-stat money"><span id="money">500</span></div>
     <div class="hud-stat health"><span id="health">100</span></div>
-    <div class="hud-stat heat" title="Police attention">HEAT <span id="heat">0</span></div>
+    <div class="hud-stat wanted" id="wanted" role="img" aria-label="Wanted level: none" data-state="clear" title="Police attention"><span class="star">★</span><span class="star">★</span><span class="star">★</span><span class="star">★</span><span class="star">★</span></div>
     <div class="hud-stat time" id="time">Day 1 - 08:00</div>
     <button type="button" id="help-open" class="hud-button" aria-haspopup="dialog" aria-controls="keyboard-help"><kbd>F1</kbd> Help</button>
   </div>

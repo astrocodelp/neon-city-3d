@@ -14,7 +14,7 @@ import { startServer } from './serve.mjs';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const ALL = [
   'e2e-smoke', 'browser-keyboard-check', 'browser-session', 'world-loop', 'interiors-browser',
-  'sidewalk-browser', 'browser-contracts', 'browser-story', 'browser-vehicles', 'main-verify', 'ai-media-browser',
+  'sidewalk-browser', 'browser-contracts', 'browser-story', 'browser-vehicles', 'main-verify', 'ai-media-browser', 'browser-wanted',
 ];
 const args = process.argv.slice(2);
 const names = args.length === 0 ? ['e2e-smoke'] : args.includes('all') ? ALL : args;

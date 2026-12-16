@@ -1,6 +1,8 @@
 import { react } from './street-life.js';
 // Non-graphic arcade combat: range, cooldown, incapacitation and consequences.
-export function createCombatSystem({ onCrime = () => {}, onDefeated = () => {}, onPlayerDamage = () => {} } = {}) {
+// `wanted` (js/wanted-system.js) makes police heat shared: combat then reads it, never adds or decays
+// its own (crimes reach the wanted system through onCrime). Without it heat stays local, for tests.
+export function createCombatSystem({ onCrime = () => {}, onDefeated = () => {}, onPlayerDamage = () => {}, wanted = null } = {}) {
   let equipped = false;
   let cooldown = 0, remaining = 0, shots=0;
   const charge={pulse:8,nova:8};
@@ -8,8 +10,9 @@ export function createCombatSystem({ onCrime = () => {}, onDefeated = () => {}, 
     if(!equipped || remaining || charge[active]===8) return false;
     remaining=1; return true;
   }
-  let heat = 0;
+  let localHeat = 0;
   let alertTimer = 0;
+  const getHeat = () => (wanted ? wanted.heat : localHeat);
   const npcs = new Map();
   let active = 'pulse';
   const weapons = { nova: { label: 'Nova', range: 24, damage: 24, cooldown: .2 }, pulse: { label: 'Pulse sidearm', range: 32, damage: 34, cooldown: 0.32 } };
@@ -19,9 +22,9 @@ export function createCombatSystem({ onCrime = () => {}, onDefeated = () => {}, 
     if(remaining && (remaining=Math.max(0,remaining-dt))===0) charge[active]=8;
     cooldown = Math.max(0, cooldown - dt);
     alertTimer = Math.max(0, alertTimer - dt);
-    heat = Math.max(0, heat - dt * (alertTimer > 0 ? 0.04 : 0.55));
+    if (!wanted) localHeat = Math.max(0, localHeat - dt * (alertTimer > 0 ? 0.04 : 0.55));
     const reactions = [];
-    if (alertTimer > 0 && heat >= 15) {
+    if (alertTimer > 0 && getHeat() >= 15) {
       for (const [id, npc] of npcs) {
         if (npc.incapacitated || !npc.police || npc.reactionCooldown > 0) continue;
         reactions.push({ type: 'police-pressure', id, npc });
@@ -57,7 +60,8 @@ export function createCombatSystem({ onCrime = () => {}, onDefeated = () => {}, 
     npc.health = Math.max(0, npc.health - Math.max(0, amount));
     react(npc); npc.flinch=.28;
     onCrime({ type: npc.police ? 'assault-officer' : 'assault', x: source.x ?? npc.x, z: source.z ?? npc.z, target: npc });
-    heat = Math.min(100, heat + (npc.police ? 24 : 14)); alertTimer = 35;
+    if (!wanted) localHeat = Math.min(100, localHeat + (npc.police ? 24 : 14));
+    alertTimer = 35;
     if (npc.health === 0) {
       npc.dead=true; npc.incapacitated = true; npc.fleeing = false;
       onDefeated({ npc, nonGraphic: true });
@@ -65,6 +69,6 @@ export function createCombatSystem({ onCrime = () => {}, onDefeated = () => {}, 
     return { ok: true, id, health: npc.health, incapacitated: npc.incapacitated };
   }
   return { reload, get remaining(){return remaining},get shots(){return shots},get ammo(){return charge[active]}, get active() { return active; }, collect(id) { if (Object.hasOwn(weapons,id)) { remaining=0; active=id; equipped=true; } }, register, equip, tick, fire, damage, weapons,
-    get equipped() { return equipped; }, get heat() { return heat; }, get cooldown() { return cooldown; },
-    setHeat(value) { heat = Math.max(0, Math.min(100, value)); alertTimer = heat >= 15 ? 35 : alertTimer; } };
+    get equipped() { return equipped; }, get heat() { return getHeat(); }, get cooldown() { return cooldown; },
+    setHeat(value) { if (wanted) wanted.set(value); else localHeat = Math.max(0, Math.min(100, value)); alertTimer = getHeat() >= 15 ? 35 : alertTimer; } };
 }

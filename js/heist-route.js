@@ -356,6 +356,6 @@ export function guidance(h,player,car,cars,room,doors,touch){
     const target=cars.reduce((best,c)=>!best||distance(c,player)<distance(best,player)?c:best,null);
     return {target:target||s,action:target?'Get in the marked car':'Find a stopped car',key:use};
   }
-  if(s.kind==='handover'&&h.heat>=45)return {target:s,action:'Wait for heat below 45',key:'Heat '+Math.ceil(h.heat)};
+  if(s.kind==='handover'&&h.stars>0)return {target:s,action:'Lose the police first',key:h.stars+(h.stars===1?' star':' stars')};
   return {target:s,action:s.kind==='getaway'?'Stop in the gold ring':s.action,key:use};
 }
