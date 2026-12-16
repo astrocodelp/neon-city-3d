@@ -23,7 +23,6 @@ export function shortcut(event, { started = false, panel = null } = {}) {
   }
   if (code === 'KeyE') return 'interact';
   if (code === 'Space') return 'jump';
-  if (/^(?:Digit|Numpad)([1-4])$/.test(code)) return `action:${Number(code.slice(-1)) - 1}`;
   if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(code)) return 'look';
   return null;
 }

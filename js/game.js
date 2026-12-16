@@ -19,7 +19,7 @@ import { createGameSession } from './game-session.js';
 import { World, addSkyAndFog, loadManifest } from './world.js';
 import { Traffic, Pedestrians } from './agents.js';
 import { GeminiNano } from './gemini.js';
-import { StoryDirector } from './director.js';
+import { StoryDirector, heistBriefText } from './director.js';
 import { createHeistSystem, heistById } from './heists.js';
 import { HeistMarkers } from './heist-view.js';
 import { createHeistUI } from './heist-ui.js';
@@ -34,6 +34,10 @@ import { createPerf, benchSeconds, BENCH_SEED } from './perf-hud.js';
 import { createColliderGrid } from './collider-grid.js';
 import { createGameEvents } from './game-events.js';
 import { attachAiMedia } from './ai-media.js';
+// core-feel: feedback channels, game-feel layer and onboarding (all logic lives in these modules)
+import { createToasts } from './ui/toasts.js';
+import { createJuice } from './fx/juice.js';
+import { autoAcceptTarget, hintFor, renderHint } from './onboarding.js';
 const BENCH = benchSeconds(location.search) != null;
 const NOGL = /[?&]nogl\b/.test(location.search);
 const DEBUG = /[?&]debug\b/.test(location.search);
@@ -102,6 +106,7 @@ const DIALOGUE = {
 const state = { money: 500, health: 100, day: 1, minutes: 8 * 60, rep: { trust: 0, prestige: 0, notoriety: 0, influence: 0, community: 0 } };
 let scene, camera, renderer, controls, world, traffic, peds, heistMarkers, heistUI, director, session, playerVehicles;
 let combat, vehicleSystem, policeCooldown = 0, pedestrianAccumulator = 0;
+let juice = null, playStart = 0, moved = false; // core-feel
 const nano = new GeminiNano({ onStatus: updateNanoStatus });
 const heists = createHeistSystem({ onChange: onHeistChange });
 let saveTimer = 0, noticeT = 0;
@@ -139,6 +144,7 @@ function setupScene() {
     gfx.resize();
   });
   world = new World(scene);
+  juice = createJuice({ events: gameEvents, camera }); // core-feel
   traffic = new Traffic(scene, gfx.trafficOptions(BENCH ? BENCH_SEED.traffic : null));
   peds = new Pedestrians(scene, gfx.pedOptions(BENCH ? BENCH_SEED.peds : null, camera));
   gfx.attachPeds(peds);
@@ -362,7 +368,7 @@ function districtAt(x, z) {
   return best;
 }
 function updateHUD() {
-  setText('money', '$' + state.money);
+  setText('money', '$' + (juice ? juice.money(state.money) : state.money)); // core-feel: count-up
   setText('health', String(Math.round(state.health)));
   setText('weapon', combat?.equipped ? combat.active.toUpperCase()+' · '+(combat.remaining?'Reloading…':combat.ammo+'/8 · R reload') : 'Q · Equip');
   if (combat) setText('heat', String(Math.round(combat.heat)));
@@ -474,6 +480,31 @@ function onHeistChange() {
     }
   }
 }
+// core-feel: the generated (or scripted) briefing is shown when a contract is accepted, not discarded.
+function showHeistBrief(h) {
+  if (!director) return;
+  director.heistHook(h).then(r => story.showNarrative(heistBriefText(h, r), 'dialogue')).catch(() => {});
+}
+// core-feel: PLAY accepted the first contract for a new player; the route shows at once.
+function acceptedByPlay(h) {
+  gameEvents.emit('heist:accept', h);
+  director?.remember('contract', 'Accepted ' + h.title);
+  story.showNarrative('Contract accepted: ' + h.title + '. Follow the gold route to the marker.', 'objective');
+  showHeistBrief(h);
+  onHeistChange(); saveGame();
+}
+function updateHint(dt) {
+  updateHint.t = (updateHint.t || 0) + dt;
+  if (updateHint.t < 0.25) return;
+  updateHint.t = 0;
+  const v = vehicleSystem?.driving;
+  if (!moved && (v || Math.hypot(player.x - PLAYER_SPAWN.x, player.z - PLAYER_SPAWN.z) > 2)) moved = true;
+  renderHint($('hint-line'), hintFor({
+    started, panelOpen: !!(session?.blocked || session?.panel || dialogueOpen || heistUI?.isOpen()), indoor: !!venues?.current,
+    driving: !!v, speed: v ? v.vehicle.speed : 0, moved, hasContract: !!heists.active(), nearObjective: streetTask(),
+    elapsed: playStart ? (performance.now() - playStart) / 1000 : Infinity,
+  }));
+}
 function awardRep(rep) {
   for (const [k, v] of Object.entries(rep || {})) if (Number.isFinite(state.rep[k])) state.rep[k] = clamp(state.rep[k] + v, 0, 99);
 }
@@ -484,17 +515,17 @@ function handleHeistResult(result) {
   if (result.type === 'heist-complete') {
     state.money += result.reward;
     awardRep(result.heist.rep);
-    story.showNarrative('HEIST COMPLETE: ' + result.heist.title + ' +' + CUR + result.reward.toLocaleString('en-US') + ' · ' + brief(heists));
+    story.showNarrative('HEIST COMPLETE: ' + result.heist.title + ' +' + CUR + result.reward.toLocaleString('en-US') + ' · ' + brief(heists), 'money');
     sfx.money();
     if (director) {
       director.remember('heist', 'Completed ' + result.heist.title + '.');
       director.pushNews('Completed heist: ' + result.heist.title);
     }
   } else if (result.type === 'stage-complete') {
-    story.showNarrative(result.heist.fixer + ': ' + result.next.title + ' · ' + result.next.text);
+    story.showNarrative(result.heist.fixer + ': ' + result.next.title + ' · ' + result.next.text, 'objective');
     if (director) director.remember('objective', result.stage.title + ' · ' + result.heist.title);
   } else if (result.type === 'failed') {
-    story.showNarrative('Heist failed: ' + (result.reason || 'Contract interrupted') + '. Retry from the journal when ready.');
+    story.showNarrative('Heist failed: ' + (result.reason || 'Contract interrupted') + '. Retry from the journal when ready.', 'objective');
     sfx.hurt();
     if (director) director.remember('failed', 'Failed contract: ' + result.heist.title);
   }
@@ -555,7 +586,7 @@ function setupGameplaySystems() {
       if (director) director.remember('crime', 'Stole an occupied vehicle.');
       story.updateRep();
     },
-    onCollision: () => { story.showNarrative('Collision. Slow down and leave room to exit.'); gameEvents.emit('vehicle:collision'); },
+    onCollision: info => { story.showNarrative('Collision. Slow down and leave room to exit.'); gameEvents.emit('vehicle:collision', info); }, // core-feel: payload { type, impact }
   });
   gear = createGear(scene,camera);
   combat = createCombatSystem({
@@ -571,6 +602,7 @@ function setupGameplaySystems() {
     },
   });
   for (const n of npcList) {
+    n.nonLethal = true; // core-feel: fixers flee and turn hostile for 3 minutes instead of dying
     n.health = 100; n.id = 'story-' + n.def.name; n.name = n.def.name; n.x = n.def.x; n.z = n.def.z;
     combat.register(n.id, n);
   }
@@ -664,7 +696,7 @@ function fireWeapon() {
   gameEvents.emit('weapon:fire', result);
   if (result.hit) {
     $('crosshair').classList.add('combat-hit'); setTimeout(()=>$('crosshair').classList.remove('combat-hit'),130);
-    story.showNarrative(result.incapacitated ? 'Target down. Police response increased.' : 'Hit confirmed · target health '+result.health);
+    story.showNarrative(result.incapacitated ? 'Target down. Police response increased.' : result.nonLethal ? 'You shot a contact. They run, then hunt you for three minutes.' : 'Hit confirmed · target health '+result.health);
   } else if (!result.ok && result.reason !== 'Recharging') story.showNarrative(result.reason);
 }
 function updateCombat(dt) {
@@ -695,42 +727,22 @@ function updateCombat(dt) {
 
 // ---- story wiring ----
 import { createStory } from './story.js';
+// core-feel: priority toast queue; news has its own ticker element (never #narrative)
+const toasts = createToasts({ narrative: $('narrative'), ticker: $('news-ticker') });
 const story = createStory({
-  $, clamp, state, DIALOGUE, sfx, advanceTime, updateHUD,
+  $, clamp, state, DIALOGUE, sfx, toasts, advanceTime, updateHUD,
   getControls: () => controls, isStarted: () => started,
   setDialogueOpen: v => { dialogueOpen = v; }, isDialogueOpen: () => dialogueOpen,
   getStoryDirector: () => director,
   getHeistStatus: id => heists.get(id)?.status,
-  onHeist: id => { heists.accept(id); const h = heistById(id); if (h) { director?.remember('contract','Accepted '+h.title); story.showNarrative('Contract accepted: '+h.title+'. Follow the gold marker.'); gameEvents.emit('heist:accept', h); } },
+  onHeist: id => { heists.accept(id); const h = heistById(id); if (h) { director?.remember('contract','Accepted '+h.title); showHeistBrief(h); story.showNarrative('Contract accepted: '+h.title+'. Follow the gold marker.','objective'); gameEvents.emit('heist:accept', h); } },
   onBeforeOpen: () => session?.beforeDialogue(),
   onAfterClose: () => { if (started && !heistUI.isOpen()) session?.resume(); },
   onChoice: (npc, text) => { if (director) director.remember('dialogue', npc + ': ' + text); },
 });
 // Dialogue reads the director lazily, so it is ready before the player enters.
 const CUR = String.fromCharCode(36);
-const ACTIONS = {
-  work: () => { advanceTime(240); state.money += 60; state.health -= 8; state.rep.prestige += 1; return 'You work a shift in the city. +' + CUR + '60'; },
-  hustle: () => {
-    advanceTime(120);
-    if (Math.random() < 0.6) { state.money += 90; state.rep.notoriety += 2; return 'The hustle pays off. +' + CUR + '90'; }
-    state.health -= 15; state.rep.notoriety += 1; return 'The deal goes bad. You get hurt.';
-  },
-  scavenge: () => { advanceTime(90); const f = 10 + Math.floor(Math.random() * 40); state.money += f; return 'You find something worth selling. +' + CUR + f; },
-  rest: () => { advanceTime(480); state.health = Math.min(100, state.health + 40); return 'You sleep in your apartment. Health restored.'; },
-};
-function doAction(a) {
-  if (venues?.current || venues?.loading) return;
-  if (!started || session?.blocked || session?.panel || heists.isBusy()) return;
-  const msg = ACTIONS[a]();
-  state.health = clamp(state.health, 0, 100);
-  if (state.health <= 0) {
-    state.health = 50; state.money = Math.max(0, state.money - 100);
-    story.showNarrative('You black out and wake up in a clinic. -' + CUR + '100');
-  } else story.showNarrative(msg);
-  if (/hurt/.test(msg)) sfx.hurt(); else sfx.money();
-  story.updateRep(); updateHUD();
-}
-document.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => doAction(b.dataset.act)));
+// core-feel: the free 1-4 work/hustle/scavenge/rest actions were removed; money comes from contracts.
 
 // Gameplay keyboard input is owned by game-session.js. Do not add parallel global shortcuts.
 // ---- main loop ----
@@ -837,7 +849,12 @@ function frame(now) {
     if (saveTimer > 8) { saveTimer = 0; saveGame(); }
     if (director && started && !dialogueOpen && Math.random() < dt / 35) director.pushNews('ambient city update');
   }
+  // core-feel: shake, FOV kick and overlays wrap the world draw; the camera is restored afterwards.
+  juice.update(dt, { started, health: state.health, driving: vehicleSystem.driving ? { speed: vehicleSystem.driving.vehicle.speed } : null });
+  if (started) updateHint(dt);
+  juice.beginRender(dt);
   if (draw) perf.render(scene, camera);
+  juice.endRender();
 }
 
 async function boot() {
@@ -851,9 +868,9 @@ async function boot() {
     heistUI = createHeistUI({
       root: $('heist-journal'), system: heists,
       onAccept: h => {
-        story.showNarrative('Contract accepted: ' + h.title + '. Follow the gold marker.');
+        story.showNarrative('Contract accepted: ' + h.title + '. Follow the gold marker.', 'objective');
         gameEvents.emit('heist:accept', h);
-        if (director) { director.remember('contract', 'Accepted ' + h.title); director.heistHook(h); director.pushNews('New contract: ' + h.title, { force: true }); }
+        if (director) { director.remember('contract', 'Accepted ' + h.title); showHeistBrief(h); director.pushNews('New contract: ' + h.title, { force: true }); }
         onHeistChange(); saveGame();
       },
       onClose: () => { if (started) session?.resume(); },
@@ -870,7 +887,7 @@ async function boot() {
         $('news-headline').textContent = item.headline;
         $('news-body').textContent = item.body;
         $('news-source').textContent = (item.source === 'nano' ? 'GEMINI NANO' : 'SCRIPTED') + (item.tag ? ' · ' + item.tag : '');
-        story.showNarrative(item.headline);
+        toasts.push('news', item.headline); // core-feel: news never goes through showNarrative
       },
     });
     if (DEBUG) window.__ncDirector = director;
@@ -960,7 +977,7 @@ async function boot() {
   $('loading').hidden = true;
   if (BENCH) $('start').hidden = true; // the benchmark measures the city, not the menu
   const btn = $('startBtn');
-  btn.disabled = false; btn.textContent = 'ENTER NEON CITY';
+  btn.disabled = false; btn.textContent = 'PLAY'; // core-feel: one PLAY button
   const prologue = film($('prologue'), 0, 'Silent aerial over Neon City descending to the club district.');
   prologue.hidden = true;
   $('watch').onclick = () => {
@@ -984,12 +1001,15 @@ async function boot() {
     session.resume(!journal);
     if (journal) session.openHeists();
     if (first) {
-      if (!journal) story.showNarrative(brief(heists) + ' · H / Heists');
+      playStart = performance.now(); // core-feel
+      const auto = journal ? null : autoAcceptTarget({ get: heists.get, activeId: heists.active()?.id });
+      if (auto && heists.accept(auto.id)) acceptedByPlay(auto);
+      else if (!journal) story.showNarrative(brief(heists) + ' · H / Heists');
       director.pushNews('The player arrived in Neon City with $500 and a small apartment.', { force: true });
     }
   }
   if (/[?&]debug\b/.test(location.search)) {
-    Object.assign(window.__nc, { venues, heists, director, nano, heistUI, saveGame, loadGame, story, openHeists, closeHeists, session, controls, interact, keys, doAction, vehicleSystem, combat, playerVehicles, player, camera, renderer, world, peds, traffic });
+    Object.assign(window.__nc, { gameEvents, toasts, juice, venues, heists, director, nano, heistUI, saveGame, loadGame, story, openHeists, closeHeists, session, controls, interact, keys, vehicleSystem, combat, playerVehicles, player, camera, renderer, world, peds, traffic });
   }
   frame();
 }

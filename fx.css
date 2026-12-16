@@ -1,0 +1,37 @@
+/* Game-feel overlays (js/fx/juice.js). Motion effects are removed under prefers-reduced-motion
+   in JS (shake, FOV kick, speed lines never run); this file also drops the CSS animations. */
+#fx-vignette, #fx-speed, #fx-hitmarker { position: fixed; inset: 0; pointer-events: none; }
+#fx-vignette { z-index: 118; opacity: 0; background: radial-gradient(ellipse at center, transparent 42%, rgba(255, 20, 40, 0.55) 100%); }
+#fx-speed { z-index: 99; opacity: 0;
+  background: repeating-conic-gradient(from 0deg at 50% 50%, transparent 0deg 5deg, rgba(190, 235, 255, 0.5) 5.4deg 5.7deg, transparent 6deg 11deg);
+  -webkit-mask-image: radial-gradient(ellipse at center, transparent 38%, #000 82%);
+  mask-image: radial-gradient(ellipse at center, transparent 38%, #000 82%); }
+#fx-hitmarker { inset: auto; top: 50%; left: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; z-index: 121; opacity: 0; }
+#fx-hitmarker::before, #fx-hitmarker::after { content: ""; position: absolute; left: 50%; top: 50%; width: 3px; height: 26px; margin: -13px 0 0 -1.5px; background: #fff; box-shadow: 0 0 6px #ff2d7b; }
+#fx-hitmarker::before { transform: rotate(45deg); }
+#fx-hitmarker::after { transform: rotate(-45deg); }
+#fx-hitmarker.on { opacity: 1; }
+#fx-hitmarker.kill::before, #fx-hitmarker.kill::after { background: #ff2d7b; }
+#fx-speedo { position: fixed; right: 16px; bottom: 182px; z-index: 105; padding: 4px 12px; font: 700 20px/1.2 monospace; letter-spacing: 0.04em; color: #fff;
+  background: rgba(10, 10, 18, 0.72); border: 1px solid var(--blue, #00d4ff); border-radius: 6px; pointer-events: none; }
+#fx-speedo.fast { color: #ffe156; border-color: #ffe156; }
+#fx-speedo[hidden], #money-pop[hidden] { display: none; }
+#money-pop { margin-left: 10px; font-weight: 700; color: #7dff9c; text-shadow: 0 0 8px rgba(0, 255, 120, 0.6); }
+#money-pop.go { animation: moneyPop 1.8s ease-out both; }
+@keyframes moneyPop { 0% { opacity: 0; transform: translateY(6px) scale(0.9); } 12% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-10px); } }
+/* News ticker: its own element, never #narrative. */
+#news-ticker { position: fixed; top: 58px; left: 50%; transform: translateX(-50%); z-index: 90; max-width: min(640px, 86vw); padding: 4px 14px;
+  font-size: 12px; letter-spacing: 0.03em; color: var(--muted, #9aa); background: rgba(10, 10, 18, 0.7); border: 1px solid rgba(0, 212, 255, 0.35); border-radius: 14px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+#news-ticker::before { content: "WIRE · "; color: var(--blue, #00d4ff); font-weight: 700; }
+#news-ticker[hidden] { display: none; }
+#narrative[data-kind="objective"] { border-color: var(--yellow, #ffe156); }
+#narrative[data-kind="money"] { border-color: #7dff9c; }
+#start .tip-line { margin: 10px 0 0; font-size: 14px; color: var(--muted, #9aa); }
+#hint-line { position: fixed; left: 50%; bottom: 62px; transform: translateX(-50%); z-index: 104; max-width: min(620px, 92vw); padding: 5px 14px; text-align: center; font-size: 13px;
+  color: #fff; background: rgba(10, 10, 18, 0.72); border: 1px solid rgba(255, 225, 86, 0.5); border-radius: 14px; pointer-events: none; }
+#hint-line[hidden] { display: none; }
+#hint-line kbd { margin: 0 2px; }
+@media (pointer: coarse) { #fx-speedo { bottom: 270px; right: 10px; } #hint-line { bottom: 232px; } }
+@media (prefers-reduced-motion: reduce) { #fx-speed { display: none; } #money-pop.go { animation: none; opacity: 1; } }
+.inside :is(#fx-speed, #fx-speedo, #news-ticker, #hint-line, #fx-hitmarker) { display: none !important; }

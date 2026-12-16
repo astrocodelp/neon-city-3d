@@ -37,6 +37,8 @@ export function moveActor(actor, home, player, heat, dt, collide, cars = []) {
   if (actor.police && heat >= 10 && distance < 68) {
     actor.intent = 'fight'; actor.remaining = 2;
   }
+  // A wounded fixer flees first (intent 'run'), then hunts the player until actor.hostile runs out.
+  if (actor.hostile > 0 && actor.intent !== 'run' && distance < 40) { actor.intent = 'fight'; actor.remaining = 2; }
   if (!actor.intent && onStreet(pos)) { actor.intent = 'return'; actor.remaining = 0; }
   if (!actor.intent) return false;
   if ((actor.remaining -= dt) <= 0) actor.intent = 'return';

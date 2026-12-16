@@ -1,5 +1,7 @@
 import { react } from './street-life.js';
 // Non-graphic arcade combat: range, cooldown, incapacitation and consequences.
+// Story fixers (npc.nonLethal) can be hurt but never killed: a hit makes them run, then hostile for 3 minutes.
+export const HOSTILE_SECONDS = 180;
 export function createCombatSystem({ onCrime = () => {}, onDefeated = () => {}, onPlayerDamage = () => {} } = {}) {
   let equipped = false;
   let cooldown = 0, remaining = 0, shots=0;
@@ -20,6 +22,7 @@ export function createCombatSystem({ onCrime = () => {}, onDefeated = () => {}, 
     cooldown = Math.max(0, cooldown - dt);
     alertTimer = Math.max(0, alertTimer - dt);
     heat = Math.max(0, heat - dt * (alertTimer > 0 ? 0.04 : 0.55));
+    for (const npc of npcs.values()) if (npc.hostile > 0) npc.hostile = Math.max(0, npc.hostile - dt);
     const reactions = [];
     if (alertTimer > 0 && heat >= 15) {
       for (const [id, npc] of npcs) {
@@ -54,15 +57,16 @@ export function createCombatSystem({ onCrime = () => {}, onDefeated = () => {}, 
   function damage(id, amount, source = {}) {
     const npc = npcs.get(id);
     if (!npc || npc.incapacitated) return { ok: false, reason: 'Target is already incapacitated' };
-    npc.health = Math.max(0, npc.health - Math.max(0, amount));
+    npc.health = Math.max(npc.nonLethal ? 1 : 0, npc.health - Math.max(0, amount));
     react(npc); npc.flinch=.28;
+    if (npc.nonLethal) { npc.intent = 'run'; npc.remaining = 6; npc.hostile = HOSTILE_SECONDS; }
     onCrime({ type: npc.police ? 'assault-officer' : 'assault', x: source.x ?? npc.x, z: source.z ?? npc.z, target: npc });
     heat = Math.min(100, heat + (npc.police ? 24 : 14)); alertTimer = 35;
     if (npc.health === 0) {
       npc.dead=true; npc.incapacitated = true; npc.fleeing = false;
       onDefeated({ npc, nonGraphic: true });
     }
-    return { ok: true, id, health: npc.health, incapacitated: npc.incapacitated };
+    return { ok: true, id, health: npc.health, incapacitated: npc.incapacitated, ...(npc.nonLethal ? { nonLethal: true, hostile: true } : {}) };
   }
   return { reload, get remaining(){return remaining},get shots(){return shots},get ammo(){return charge[active]}, get active() { return active; }, collect(id) { if (Object.hasOwn(weapons,id)) { remaining=0; active=id; equipped=true; } }, register, equip, tick, fire, damage, weapons,
     get equipped() { return equipped; }, get heat() { return heat; }, get cooldown() { return cooldown; },

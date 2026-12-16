@@ -9,7 +9,10 @@
 //   crime               { type }    vehicle-theft | assault | assault-officer | death
 //   weapon:fire         result      combat.fire() result ({ ok, hit, incapacitated })
 //   weapon:reload
-//   vehicle:collision
+//   vehicle:collision   { type, impact }   impact speed in m/s (payload added by the core-feel lane)
+//
+// core-feel (js/fx/juice.js) subscribes to weapon:fire and vehicle:collision for camera shake and the
+// hitmarker, and polls state for damage, money and driving speed, so it needs no extra events.
 export function createGameEvents() {
   const listeners = new Map();
   return {

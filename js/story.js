@@ -2,37 +2,39 @@
 import { shortText } from './gemini.js';
 import { cycleFocus } from './input.js';
 import { createConversationSystem } from './conversation-system.js';
+// nano.status() reports { mode, ready, ... }; the label table is keyed by mode (it used to read status.status, always undefined).
+export function sourceLabel(status){const mode=status&&typeof status==='object'?status.mode:status;return {unavailable:'Scripted dialogue · Gemini Nano unavailable',downloading:'Scripted choices · Gemini Nano downloading',downloadable:'Scripted choices · Gemini Nano can be enabled',disabled:'Scripted dialogue · Gemini Nano disabled',error:'Scripted dialogue · Gemini Nano error',ready:'Gemini Nano may embellish this scripted line',checking:'Scripted dialogue · Gemini Nano starting',initializing:'Scripted dialogue · Gemini Nano starting'}[mode]||'Scripted dialogue'}
 export function createStory(ctx) {
- const { $,clamp,state,sfx,setDialogueOpen,isDialogueOpen,updateHUD,getStoryDirector=()=>null,onBeforeOpen=()=>{},onAfterClose=()=>{},onHeist=()=>{} }=ctx;
+ const { $,clamp,state,sfx,setDialogueOpen,isDialogueOpen,updateHUD,getStoryDirector=()=>null,onBeforeOpen=()=>{},onAfterClose=()=>{},onHeist=()=>{},onChoice=()=>{},toasts=null }=ctx;
  let token=0,currentNpc=null,currentTurn=null;
  const conversation=createConversationSystem({onReputation:rep=>{for(const[k,v]of Object.entries(rep))if(Number.isFinite(state.rep[k]))state.rep[k]=clamp(state.rep[k]+v,0,99);updateRep()},onHeist});
- function showNarrative(text){const n=$('narrative');n.textContent=shortText(text,300);n.hidden=false;clearTimeout(showNarrative.t);showNarrative.t=setTimeout(()=>{n.hidden=true},4500)}
+ // core-feel: with a toast queue, kind ('objective'|'money'|'dialogue') sets priority; without one the legacy behaviour is kept.
+ function showNarrative(text,kind='dialogue'){if(toasts){toasts.push(kind,shortText(text,300));return}const n=$('narrative');n.textContent=shortText(text,300);n.hidden=false;clearTimeout(showNarrative.t);showNarrative.t=setTimeout(()=>{n.hidden=true},4500)}
  function updateRep(){for(const k of Object.keys(state.rep)){const el=$('rep-'+k);if(el)el.style.width=clamp(state.rep[k]*4,0,100)+'%'}}
  function closeDialogue(){token++;currentTurn=null;$('dialogue').hidden=true;setDialogueOpen(false);onAfterClose()}
- function sourceLabel(status){return {unavailable:'Scripted dialogue · Gemini Nano unavailable',downloading:'Scripted choices · Gemini Nano downloading',downloadable:'Scripted choices · Gemini Nano can be enabled',disabled:'Scripted dialogue · Gemini Nano disabled',error:'Scripted dialogue · Gemini Nano error',ready:'Gemini Nano may embellish this scripted line',initializing:'Scripted dialogue · Gemini Nano starting'}[status]||'Scripted dialogue'}
  function setSource(text){$('dialogue-source').textContent=text}
  function embellish(text){const d=getStoryDirector(),t=++token;if(!d||!currentNpc)return;const status=d.nano.status();
-   if(!status.ready){setSource(sourceLabel(status.status));return}
+   if(!status.ready){setSource(sourceLabel(status));return}
    setSource('Gemini Nano · writing an on-device variation…');
    // GeminiNano exposes generateText(), not prompt(): with a ready model the old call
    // threw a TypeError before the catch, so every dialogue render after it broke.
    const request=typeof d.nano.generateText==='function'?d.nano.generateText(`Rewrite one short NPC line for ${currentNpc.def.name}. Preserve all facts, choices and mission instructions. Do not add rewards or claims. Return only one paragraph. Line: ${text}`):null;
-   if(!request){setSource(sourceLabel(d.nano.status().status));return}
+   if(!request){setSource(sourceLabel(d.nano.status()));return}
    Promise.resolve(request).then(result=>{
      if(t!==token||!isDialogueOpen())return;
      const line=result&&result.ok?shortText(result.text,700,''):'';
      if(line){$('dialogue-text').textContent=line;setSource('Gemini Nano · on-device variation · choices are scripted')}
-     else setSource(sourceLabel(d.nano.status().status));
+     else setSource(sourceLabel(d.nano.status()));
    }).catch(()=>{if(t===token)setSource('Scripted dialogue · Gemini Nano error')});
  }
  function renderTurn(turn){
-   currentTurn=turn;$('dialogue-text').textContent=turn.text;setSource(sourceLabel(getStoryDirector()?.nano.status().status));
+   currentTurn=turn;$('dialogue-text').textContent=turn.text;setSource(sourceLabel(getStoryDirector()?.nano.status()));
    const box=$('dialogue-choices');box.replaceChildren();
    for(const c of turn.choices){const b=document.createElement('button');b.className='choice';b.textContent=c.text;b.dataset.choiceIndex=String(c.index);b.setAttribute('aria-keyshortcuts',String(c.index+1));b.onclick=()=>choose(c.index);box.appendChild(b)}
    const leave=document.createElement('button');leave.className='choice';leave.textContent='End conversation';leave.dataset.choiceIndex=String(turn.choices.length);leave.onclick=closeDialogue;box.appendChild(leave);
    box.firstChild?.focus();embellish(turn.text);
  }
- function choose(index){sfx.click();const result=conversation.choose(index);updateHUD();if(!result)return;if(result.close){closeDialogue();return}renderTurn(result)}
+ function choose(index){sfx.click();const picked=currentTurn?.choices?.[index];const result=conversation.choose(index);if(result&&picked&&currentNpc)onChoice(currentNpc.def.name,picked.text);updateHUD();if(!result)return;if(result.close){closeDialogue();return}renderTurn(result)}
  function openDialogue(npc){
    currentNpc=npc;setDialogueOpen(true);onBeforeOpen();token++;
    const status=npc.def.heist?ctx.getHeistStatus?.(npc.def.heist):null;

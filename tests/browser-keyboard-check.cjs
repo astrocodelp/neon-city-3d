@@ -62,6 +62,13 @@ async function walk(page, key = 'w', milliseconds = 220) {
     await assertPlayable(page, 'Enter start');
     await page.waitForFunction(() => window.__nc.controls.isLocked);
     passed('Enter starts the game, focuses the canvas, and acquires pointer lock');
+    // PLAY auto-accepts Mara's contract for a new player and the route is live at once.
+    assert.equal(await page.evaluate(() => window.__nc.heists.activeId), 'after-hours-ledger');
+    assert.equal(await page.evaluate(() => document.getElementById('heist-hud').hidden), false, 'objective HUD shows immediately');
+    assert.ok(await page.evaluate(() => window.__nc.heists.stage().title.length > 0));
+    passed('PLAY auto-accepts the first contract and shows its objective');
+    // The journal tests below drive the manual accept flow, so release the auto-accepted contract.
+    assert.equal(await page.evaluate(() => window.__nc.heists.abandon()), true);
     await mouseLook(page); passed('mouse-look works before a heist');
 
     await page.keyboard.press('h'); await settle(page);
@@ -132,12 +139,12 @@ async function walk(page, key = 'w', milliseconds = 220) {
     await page.keyboard.press('Escape'); await assertPlayable(page, 'dialogue close');
     passed('E dialogue, numeric dialogue choice, and Escape restore gameplay');
 
-    for (const [key, action] of [['1', 'work'], ['2', 'hustle'], ['3', 'scavenge'], ['4', 'rest']]) {
-      const before = await page.evaluate(() => window.__nc.state.minutes);
-      await page.keyboard.press(key); await settle(page);
-      assert.ok(await page.evaluate(() => window.__nc.state.minutes) > before, `${action} shortcut advances time`);
-    }
-    passed('1–4 work, hustle, scavenge, and rest');
+    // The free work/hustle/scavenge/rest actions are gone: digits outside a panel change nothing.
+    const before = await page.evaluate(() => ({ m: window.__nc.state.minutes, money: window.__nc.state.money, hp: window.__nc.state.health }));
+    for (const key of ['1', '2', '3', '4']) { await page.keyboard.press(key); await settle(page); }
+    assert.deepEqual(await page.evaluate(() => ({ m: window.__nc.state.minutes, money: window.__nc.state.money, hp: window.__nc.state.health })).then(a => ({ money: a.money, hp: a.hp })), { money: before.money, hp: before.hp }, '1-4 grant no money or health');
+    assert.equal(await page.locator('[data-act]').count(), 0, 'no action buttons remain');
+    passed('1–4 outside panels do nothing (free money/heal actions removed)');
     await page.keyboard.press('m'); await settle(page);
     assert.ok(await page.evaluate(() => localStorage.getItem('neon-city-save-v1')));
     passed('M saves the game');

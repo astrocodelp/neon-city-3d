@@ -194,13 +194,7 @@ export function createGameSession({ controls, canvas, story, heists, start, help
     else if (event.code === 'KeyE') { event.preventDefault(); interact(); }
     else if (event.code === 'KeyT') { event.preventDefault(); talk(); }
     else if (event.code === 'KeyM') { event.preventDefault(); save(); }
-    else {
-      const number = /^(?:Digit|Numpad)([1-4])$/.exec(event.code);
-      if (number) {
-        event.preventDefault();
-        document.querySelector(`[data-act="${['work', 'hustle', 'scavenge', 'rest'][Number(number[1]) - 1]}"]`)?.click();
-      }
-    }
+    // core-feel: digits only choose options inside open panels (handled above); the 1-4 money/heal actions are gone.
   }, true);
   document.addEventListener('keyup', event => {
     held.delete(event.code);

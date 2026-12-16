@@ -2,7 +2,9 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
 (async()=>{const browser=await chromium.launch({executablePath:process.env.CHROME_PATH,args:['--no-sandbox','--enable-unsafe-swiftshader']});try{
 for(const mobile of [false,true]){
  const page=await browser.newPage({viewport:mobile?{width:320,height:740}:{width:960,height:540},hasTouch:mobile,isMobile:mobile});const errors=[];page.on('pageerror',e=>errors.push(e.message));
- const go=async()=>{await page.goto((process.env.BASE_URL||'http://localhost:8193')+'/?debug&nogl');await page.waitForFunction(()=>window.__nc?.venues,null,{timeout:90000});await page.focus('#startBtn');if(mobile)await page.tap('#startBtn');else await page.keyboard.press('Enter')};
+ const go=async()=>{await page.goto((process.env.BASE_URL||'http://localhost:8193')+'/?debug&nogl');await page.waitForFunction(()=>window.__nc?.venues,null,{timeout:90000});await page.focus('#startBtn');if(mobile)await page.tap('#startBtn');else await page.keyboard.press('Enter');
+ // PLAY auto-accepts Mara's contract (which locks other venues) and opens a voicemail card: release both.
+ await page.evaluate(()=>{document.querySelector('.ai-skip')?.click();__nc.heists.abandon()});await page.waitForTimeout(450)};
  const press=(id,key)=>mobile?page.tap('#'+id):page.keyboard.press(key);
  await go();
  const visit=async file=>{await page.evaluate(async f=>{const {camera}=__nc,d=(await import("/js/interiors.js")).doors.find(x=>x.file===f);camera.position.x=d.x;camera.position.z=d.z},file);await page.waitForFunction(f=>__nc.venues.near?.file===f,file,{timeout:6000});await press('door','e');await page.waitForFunction(f=>__nc.venues.current?.door.file===f,file);};
