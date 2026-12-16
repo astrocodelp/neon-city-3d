@@ -1,0 +1,34 @@
+# Third-party code
+
+The game's own code is MIT-licensed (see [LICENSE](LICENSE)). It ships with the third-party
+code listed below, which keeps its own license. Asset credits are in [CREDITS.md](CREDITS.md).
+
+## Shipped to the browser
+
+| Component | Files in this repo | Version | License | License text |
+|---|---|---|---|---|
+| three.js | `js/three.module.js` (minified ES module), `vendor/three.module.js` (unminified ES module), `vendor/three.min.js` (UMD build, not loaded by the game) | r160 | MIT | [vendor/LICENSE.three.txt](vendor/LICENSE.three.txt) |
+| three.js GLTFLoader addon | `js/GLTFLoader.js` | r160 | MIT | [vendor/LICENSE.three.txt](vendor/LICENSE.three.txt) |
+| three.js PointerLockControls addon | `vendor/addons/controls/PointerLockControls.js` (upstream copy), `js/PointerLockControls.js` (modified: pointer-lock refusal is handled as a recoverable UI event) | r160 | MIT | [vendor/LICENSE.three.txt](vendor/LICENSE.three.txt) |
+| three.js SkeletonUtils and BufferGeometryUtils addons | `utils/SkeletonUtils.js`, `utils/BufferGeometryUtils.js` | r160 | MIT | [vendor/LICENSE.three.txt](vendor/LICENSE.three.txt) |
+
+three.js is Copyright © 2010-2023 three.js authors. The vendored files are not edited, except
+for the `js/PointerLockControls.js` wrapper noted above.
+
+## Development only (not shipped)
+
+These are installed by `npm ci` for linting, or on demand for the browser tests. None of them
+are loaded by the game.
+
+| Tool | Used for | License |
+|---|---|---|
+| ESLint, `@eslint/js` | `npm run lint` | MIT |
+| `globals` | ESLint global definitions | MIT |
+| Playwright (installed separately) | `npm run test:e2e` browser harnesses | Apache-2.0 |
+| gitleaks (CI only) | Secret scanning | MIT |
+
+## Browser platform APIs
+
+- **Chrome built-in AI (Gemini Nano, Prompt API).** `js/gemini.js` calls the browser's
+  `LanguageModel` API when it is available. The model is downloaded and run by Chrome on the
+  player's device under Google's terms. No model weights are included in this repository.
