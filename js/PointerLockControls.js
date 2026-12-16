@@ -1,4 +1,4 @@
-import { Euler, EventDispatcher, Vector3 } from '../vendor/three.module.js';
+import { Euler, EventDispatcher, Vector3 } from './three.module.js';
 
 const _euler = new Euler(0, 0, 0, 'YXZ');
 const _vector = new Vector3();
