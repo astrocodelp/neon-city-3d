@@ -1,0 +1,230 @@
+# Neon City architecture
+
+Neon City is a static web game: `index.html`, `game.css`, native ES modules in `js/` and glTF
+binaries in `assets/`. There is no bundler and no framework. The browser loads
+`index.html`, which loads `js/game.js` as a module, and the import graph below does the rest.
+Vercel serves the same files with the headers in `vercel.json`.
+
+This page describes the code as of December 2026. `js/game.js` is still the composition root
+and the frame loop. The plan is to split it into `core/`, `player/`, `ui/` and `app/` modules,
+and this page will be updated when that lands.
+
+## Module layer map
+
+Arrows point from the importing module to the module it imports. They come from the `import`
+statements in `js/`. Modules in the **Rules** layer import no three.js, so they run unchanged
+in Node and are covered by the `node --test` suites.
+
+```mermaid
+flowchart TB
+  html["index.html"] --> game["js/game.js<br/>composition root + frame loop"]
+
+  subgraph session["Session and UI"]
+    gs["game-session.js<br/>input, focus, pointer lock"]
+    input["input.js<br/>keyboard policy, camera look"]
+    hui["heist-ui.js<br/>contract journal"]
+    cf["case-file.js<br/>leads, briefs, prologue film"]
+    plc["PointerLockControls.js<br/>safe wrapper"]
+  end
+
+  subgraph ai["Story and AI"]
+    story["story.js<br/>multi-turn dialogue"]
+    conv["conversation-system.js<br/>NPC memory, dialogue graph"]
+    director["director.js<br/>news, replies, heist hooks"]
+    gemini["gemini.js<br/>Chrome Gemini Nano + scripted fallback"]
+  end
+
+  subgraph rules["Rules (no three.js, node-tested)"]
+    heists["heists.js<br/>5 contracts, state machine"]
+    route["heist-route.js<br/>grid router, guidance"]
+    combat["combat-system.js"]
+    vsys["vehicle-system.js"]
+    vacc["vehicle-access.js"]
+    venue["venue-state.js"]
+    slife["street-life.js"]
+    tsim["traffic-sim.js<br/>IDM traffic, signals"]
+    budget["render-budget.js<br/>tile ownership, pixel ratio"]
+    mfix["material-fix.js"]
+  end
+
+  subgraph render["Rendering and world"]
+    world["world.js<br/>tile streaming, sky, fog"]
+    agents["agents.js<br/>traffic + pedestrian views"]
+    pveh["player-vehicles.js"]
+    interiors["interiors.js<br/>8 enterable rooms"]
+    hview["heist-view.js<br/>objective markers"]
+    sfx["street-effects.js"]
+    gear["arcade-gear.js"]
+  end
+
+  subgraph vendor["Vendored (MIT, not edited)"]
+    three["js/three.module.js<br/>three.js r160"]
+    gltf["js/GLTFLoader.js"]
+    vthree["vendor/three.module.js"]
+    skel["utils/SkeletonUtils.js"]
+  end
+
+  subgraph data["Baked data"]
+    manifest["assets/city/city-manifest.json<br/>+ 37 tile GLBs"]
+    colliders["assets/city/colliders.json"]
+    peds["js/ped-paths.js<br/>tools/gen_ped_paths.py"]
+  end
+
+  game --> gs & hui & cf & plc & input
+  game --> story & director & gemini
+  game --> heists & route & combat & vsys & vacc & venue & slife & budget & mfix
+  game --> world & agents & pveh & interiors & hview & sfx & gear
+  game --> three & gltf
+  game -. fetch .-> colliders
+
+  gs --> input
+  hui --> cf & heists & input
+  cf --> heists
+  story --> gemini & input & conv
+  director --> gemini
+  combat --> slife
+  slife --> tsim
+  interiors --> budget & three
+  world --> budget & three & gltf
+  world -. fetch .-> manifest
+  agents --> tsim & peds & sfx & mfix & three & gltf & skel
+  pveh --> mfix & agents & three
+  sfx --> gear & slife & three
+  gear --> three
+  hview --> three
+  gltf --> three
+  plc --> vthree
+```
+
+Two things the map shows that are worth knowing:
+
+- `PointerLockControls.js` imports `vendor/three.module.js`, while every other module imports
+  `js/three.module.js`. The browser therefore loads two copies of three.js. The render-performance
+  lane is fixing this.
+- `game.js` imports almost every module. That is why it is the main merge point between work
+  lanes, and why the split into smaller modules is planned.
+
+## Boot sequence
+
+`boot()` in `js/game.js` runs once:
+
+1. `setupScene()` creates the renderer, camera, sky and fog, and the `World`, `Traffic` and
+   `Pedestrians` objects. `PointerLockControls` is then attached to the camera.
+2. It creates the heist markers, the heist journal (`createHeistUI`), the input session
+   (`createGameSession`) and the `StoryDirector`. `nano.init()` checks whether Chrome's
+   Gemini Nano is available and never blocks the boot.
+3. It loads the city manifest, builds colliders from `assets/city/colliders.json` and creates
+   the walking and driving routers (`heist-route.js`).
+4. It streams the first city tiles (`World.update`), loads the story characters, starts
+   traffic and pedestrians, and places the player vehicles.
+5. It wires the gameplay systems (vehicles, combat, gear) and the interiors.
+6. It loads the save from `localStorage` (`neon-city-save-v1`), enables the start button and
+   starts `frame()`.
+
+## Frame sequence
+
+One `requestAnimationFrame` tick, in the order `frame()` runs it:
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant RAF as requestAnimationFrame
+  participant F as frame() in game.js
+  participant S as game-session / input
+  participant H as heists
+  participant V as vehicle + combat systems
+  participant T as traffic-sim / agents
+  participant W as world (tiles)
+  participant D as director
+  participant R as WebGLRenderer
+
+  RAF->>F: tick (dt capped at 0.1 s)
+  F->>S: syncPlayerInput(dt)
+  F->>F: updatePlayer(dt): move, collide, gravity
+  alt inside an interior
+    F->>H: tick(dt, door position) if a heist room task is active
+    F->>R: render(interior room)
+    Note over F: frame ends here
+  else in the city
+    F->>H: heistMarkers.update()
+    F->>V: updateVehicle(dt), updateCombat(dt)
+    F->>H: tick(dt, player) then handleHeistResult()
+    F->>T: traffic.update(dt) every frame
+    F->>T: peds.update() at 20 Hz
+    F->>F: nearest speaker, NPC facing, interact prompt
+    F->>W: venues.refresh(), world.update() every 0.5 s
+    F->>F: advanceTime() every 1 s, updateHUD(), drawMinimap()
+    F->>F: saveGame() every 8 s
+    F-)D: pushNews('ambient city update') at random, about every 35 s
+    F->>R: render(scene, camera), skipped with ?nogl
+  end
+```
+
+The director call is fire-and-forget. A headline arrives later through the `onNews` callback,
+so a slow or missing language model never stalls the frame.
+
+## AI in the game: the story director chain
+
+```mermaid
+flowchart LR
+  state["Game state<br/>day, money, heat, contracts, memory"] --> director["StoryDirector<br/>director.js"]
+  director -->|prompt + JSON schema| nano{"Gemini Nano<br/>ready in this Chrome?"}
+  nano -->|yes| gen["generateJSON()<br/>gemini.js"]
+  gen --> validate["extractJSON + shortText<br/>field validation, length caps"]
+  validate -->|valid| out["Headline / line<br/>source: nano"]
+  validate -->|invalid or timeout| fallback
+  nano -->|no| fallback["Scripted content<br/>source: scripted"]
+  fallback --> out2["Headline / line<br/>source: scripted"]
+  out & out2 --> ui["Rendered as textContent<br/>never HTML"]
+```
+
+The rules for this chain:
+
+- The model may only write words: headlines, news bodies, dialogue lines and replies. It never
+  chooses a dialogue node, a reward, a heist transition or a price. `conversation-system.js`
+  and `heists.js` own those decisions.
+- Every generated field is parsed, checked and length-capped before use. Anything invalid falls
+  back to the scripted line for the same moment.
+- Output goes into the DOM with `textContent`, so generated text can't inject markup.
+- No API key and no network call: Gemini Nano runs on the player's device. Without it, the game
+  plays the same with scripted content.
+
+The AI layer lane is adding a cloud fallback and ElevenLabs voice assets. Their design and
+evidence are recorded in [AI_PIPELINE.md](AI_PIPELINE.md).
+
+## Data and tools
+
+| Data | Made by | Read by |
+|---|---|---|
+| `assets/city/tile_*.glb`, `city-manifest.json` | The neon-split V2.1 tile exporter (outside this repo). Repaired by `tools/fix_city_tiles.py` | `world.js` |
+| `assets/city/colliders.json` | Baked with the tiles. The generator is not in the repo yet; see the nav-data lane | `game.js` (`buildColliders`), `heist-route.js` |
+| `js/ped-paths.js` | `tools/gen_ped_paths.py` | `agents.js` |
+| `assets/models/**` | Characters, vehicles, interiors and environment GLBs. See [CREDITS.md](../CREDITS.md) | `agents.js`, `player-vehicles.js`, `interiors.js`, `game.js` |
+
+## Testing
+
+| Layer | Command | What it covers |
+|---|---|---|
+| Syntax | `npm run check` | `node --check` on every first-party JS file |
+| Lint | `npm run lint` | ESLint recommended rules on `js/`, unit tests and tools (vendored code excluded) |
+| Unit | `npm test` | `node --test` on the Rules layer: traffic, heists, router, vehicles, combat, venues, render budget, Gemini parsing, session input, headers |
+| Browser | `npm run test:e2e [-- name ...]` | Serves the repo with the `vercel.json` headers and runs the Playwright harnesses in `tests/*.cjs` with `BASE_URL` set. The default is the boot smoke test, which fails on any page error, CSP violation or failed request |
+
+CI (`.github/workflows/ci.yml`) runs check, lint, unit tests, the boot smoke test and a gitleaks
+scan on every push and pull request.
+
+## Hosting and security headers
+
+`vercel.json` deploys the repository root as static files with no install or build step. It sends
+these headers:
+
+- `Content-Security-Policy`: scripts and styles only from the same origin (no inline script, no
+  `eval`). `blob:` and `data:` are allowed only for images, media and `fetch`, which GLTFLoader
+  needs for embedded textures. `object-src 'none'`.
+- `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin`.
+- `Cache-Control: immutable` on `vendor/`.
+
+`npm start` (`tools/serve.mjs`) serves the same headers locally. If you add a WebAssembly decoder
+(for example meshopt or Draco), add `'wasm-unsafe-eval'` to `script-src`. If you add a cross-origin
+API, add its origin to `connect-src`. Then run `npm run test:e2e` to confirm there are no
+violations.
