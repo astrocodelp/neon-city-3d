@@ -1,0 +1,5 @@
+# Not needed by the deployed static site.
+node_modules
+.github
+tests
+tools
