@@ -187,7 +187,7 @@ These are integration gates. Apply persistence, accessible controls, performance
 
 |ID / case|Implementation|Verification|Revision / evidence|Known bugs / limitations|Remaining work / blocker resolution|
 |---|---|---|---|---|---|
-|A0 / A1|IN PROGRESS|IN PROGRESS|bc47f1a inventory and smoke above|Production revision not confirmed|Map remaining providers and capture hardware route|
+|A0 / A1|IMPLEMENTED|TESTED|b5476b4 · 81 node tests, 15 keyboard browser checks, world-loop desktop+touch, 8 interiors desktop+touch, live URL verified by Vercel API|Software WebGL is ~0.55 FPS; no hardware GPU sample yet. Live page render not sampled from inside the sandbox (no DNS egress)|Capture a hardware-GPU FPS sample; map remaining providers|
 |I1 nearest speaker|IMPLEMENTED|TESTED|0597619 · venue-state.test.mjs|Only eligible speakers|General object registration remains open|
 |I2 Victor / BEK|IMPLEMENTED|TESTED|0597619 · world-loop.cjs|Direct buttons, no general menu|Cover vehicles and cancel|
 |B4 BEK shift payout / duplicate / reload|IMPLEMENTED|TESTED|0597619 · world-loop.cjs|Separate from generic work|Test midnight crossing|
@@ -203,3 +203,20 @@ These are integration gates. Apply persistence, accessible controls, performance
 - [ ] REPORT — For each milestone record phase, revision and scope; implemented features by ID; modified files and added files separately; new controls and available interactions; architecture changes; test, lint, type, build and performance results with evidence; known limitations; remaining tasks in execution order, exact next file/action and verification command. Distinguish local build from deployment. Never claim untested functionality works.
 
 **Coverage index (brief section → owning phase):** 1: 1–4, 23, 30; 2: 5–7, 22; 3: 9–14; 4: 8, 15, 19–21 plus §2 routine integration; 5: 16–18; 6: 24–29; all phases: 31–34. Where a later provider is named, test its integration at that phase, not as an assumed result of the earlier registration.
+
+### §35 Verification log · b5476b4 · local + production
+- [x] VERIFY — Measured on `main` at `b5476b4`, which is also the production revision on Vercel (`dpl_HXuXsXrEYFjMFz3SSimDMnMwUKbg`, READY/PROMOTED, aliased to `neon-city-3d-khaki.vercel.app`; `ssoProtection` is null, so it opens without a Vercel login).
+
+|Check|Route|Result|
+|---|---|---|
+|Unit + integration|`node --test tests/*.test.mjs tests/game-session-check.mjs`|81 pass, 0 fail (41.7 s)|
+|Keyboard + pointer-lock|`tests/browser-keyboard-check.cjs`|15/15 pass, 0 uncaught exceptions|
+|Venues, shifts, dialogue, save/reload|`tests/world-loop.cjs`|passed at 960×540 and 320×740 touch|
+|Eight interiors entry/draw/exit|`tests/interiors-browser.cjs`|8/8 at 960 and 8/8 at 320, no overflow|
+|Scene renders|headless Chromium + SwiftShader, `?debug`|218,706 triangles, 893 calls, 490 geometries, 5 NPCs, 0 page errors, 0 failed requests|
+|Frame not black|PNG luma analysis|mean 82.6, max 255, 92.2% above luma 25, 569 colour buckets; sky 75.3 / mid 81.1 / ground 91.5|
+
+**Limitations recorded, not resolved**
+- Only software WebGL is available here (SwiftShader, about 0.55 FPS, 1838 ms mean frame), so movement and heists were verified through the suites and the game's own input state rather than by eye at speed. A hardware-GPU FPS sample is outstanding.
+- The sandbox has no DNS egress, so the live page could not be fetched from inside it. Production was confirmed through the Vercel API (READY, PROMOTED, alias assigned).
+- NPC AI on the web (WebLLM / Gemini Nano) is still not on `main`; `window.__nc.nano` exists but no backend is wired. Separate task.
