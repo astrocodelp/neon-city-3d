@@ -35,3 +35,12 @@
 @media (pointer: coarse) { #fx-speedo { bottom: 270px; right: 10px; } #hint-line { bottom: 232px; } }
 @media (prefers-reduced-motion: reduce) { #fx-speed { display: none; } #money-pop.go { animation: none; opacity: 1; } }
 .inside :is(#fx-speed, #fx-speedo, #news-ticker, #hint-line, #fx-hitmarker) { display: none !important; }
+
+#sleep-fade {
+  position: fixed;
+  inset: 0;
+  z-index: 299;
+  opacity: 0;
+  background: #080a13;
+  pointer-events: none;
+}

@@ -8,6 +8,9 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2307071a'/%3E%3Cpath d='M12 48V16l40 32V16' fill='none' stroke='%2300d4ff' stroke-width='7'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="game.css">
 <link rel="stylesheet" href="fx.css">
+<link rel="stylesheet" href="casino.css">
+<link rel="stylesheet" href="phone.css">
+<link rel="stylesheet" href="storefront.css">
 </head>
 <body>
 <div id="loading">
@@ -78,7 +81,7 @@
     <div class="hud-stat time" id="time">Day 1 - 08:00</div>
     <button type="button" id="help-open" class="hud-button" aria-haspopup="dialog" aria-controls="keyboard-help"><kbd>F1</kbd> Help</button>
   </div>
-  <div class="hud-location"><span id="location">Neon City</span> · <span id="weapon">Q · Equip</span></div>
+  <div class="hud-location"><span id="location">Neon City</span> · <span id="weapon">Q · Equip</span> <span id="vehicle-speed"></span></div>
 </div>
 <div id="reputation" hidden>
   <div class="rep"><span>Trust</span><div class="track"><div id="rep-trust"></div></div></div>
@@ -106,12 +109,137 @@
 <div id="actions" hidden>
   <button type="button" class="action-btn" id="heist-open" aria-haspopup="dialog" aria-controls="heist-journal" aria-keyshortcuts="H"><kbd>H</kbd> Heists</button>
 
+  <button type="button" class="action-btn" id="phone-open" aria-haspopup="dialog" aria-controls="phone" aria-keyshortcuts="P"><kbd>P</kbd> Phone</button>
+  <button type="button" class="action-btn" id="photo-open" aria-haspopup="dialog" aria-controls="photo">F2 · Photo</button>
   <button type="button" class="action-btn" id="save-game" aria-keyshortcuts="M"><kbd>M</kbd> Save</button>
 </div>
 <div id="narrative" role="status" aria-live="polite" hidden></div>
 <div id="news-ticker" aria-live="off" hidden></div>
 <div id="hint-line" role="status" aria-live="polite" hidden></div>
-<canvas id="minimap" width="180" height="180" role="img" aria-label="Minimap: the white arrow is you, coloured dots are contacts, gold is the active heist objective" hidden></canvas>
+<canvas id="minimap" width="180" height="180" role="img" aria-label="Minimap: the white arrow is you, coloured dots are contacts, gold is the active heist objective, C is Prism Casino, H is the starter home, L is Glassline Loft, G is Juniper Flat, S is Apex Suite" hidden></canvas>
+<output id="phone-navigation" hidden></output>
+<section id="phone" role="dialog" aria-modal="true" aria-labelledby="phone-title" hidden>
+  <header class="phone-header">
+    <h2 id="phone-title">Phone</h2>
+    <button type="button" id="phone-close" aria-label="Close phone">Close</button>
+  </header>
+  <nav class="phone-apps" aria-label="Phone apps">
+    <button type="button" id="phone-gps" aria-pressed="true">GPS</button>
+    <button type="button" id="phone-properties" aria-pressed="false">Properties</button>
+    <button type="button" id="phone-profile" aria-pressed="false">Profile</button>
+    <button type="button" id="phone-progress" aria-pressed="false">Progress</button>
+  </nav>
+  <section id="phone-map-app" aria-label="GPS">
+    <canvas id="phone-map" width="512" height="384" role="img" aria-label="City map with player, homes and selected route"></canvas>
+    <div class="phone-map-controls">
+      <label>Destination <select id="phone-destination"></select></label>
+      <button type="button" id="phone-route">Set route</button>
+      <button type="button" id="phone-clear" hidden>Clear</button>
+    </div>
+    <p id="phone-directions"></p>
+  </section>
+  <section id="phone-properties-app" aria-label="Properties" hidden>
+    <p id="phone-balance"></p>
+    <div id="phone-listings"></div>
+    <form id="phone-furniture" hidden>
+      <h3 id="phone-furniture-title"></h3>
+      <div id="phone-swatches"></div>
+      <button type="submit">Save furniture</button>
+      <button type="button" id="phone-furniture-close">Back</button>
+    </form>
+    <section id="phone-layout" aria-labelledby="phone-layout-title" hidden>
+      <h3 id="phone-layout-title"></h3>
+      <p>Drag or tap to move a piece. Rotate it, check the fit, then save its position.</p>
+      <div class="phone-layout-row">
+        <label>Catalog <select id="phone-catalog"></select></label>
+        <button type="button" id="phone-preview-item">Preview item</button>
+        <button type="button" id="phone-buy-item">Buy furniture</button>
+      </div>
+      <label class="phone-piece-picker">Your furniture <select id="phone-pieces"></select></label>
+      <div class="phone-layout-row" aria-label="Layout views">
+        <button type="button" id="phone-view-3d" aria-pressed="true">3D room</button>
+        <button type="button" id="phone-view-plan" aria-pressed="false">Floor plan</button>
+      </div>
+      <div id="phone-room-view">
+        <canvas id="phone-room-preview" width="640" height="450" role="img" aria-label="3D apartment preview"></canvas>
+        <div class="phone-layout-row">
+          <button type="button" id="phone-orbit-left">View left</button>
+          <button type="button" id="phone-orbit-right">View right</button>
+        </div>
+        <p id="phone-preview-note" role="status" hidden></p>
+      </div>
+      <canvas id="phone-floorplan" hidden width="380" height="310" role="img" aria-label="Apartment floor plan showing furnishings and allowed placement areas"></canvas>
+      <fieldset id="phone-placement" hidden>
+        <legend>Placement</legend>
+        <div class="phone-layout-row">
+          <label>East / west (m) <input id="phone-place-x" type="number" step=".25" min="-5.56" max="5.56"></label>
+          <label>South / north (m) <input id="phone-place-z" type="number" step=".25" min="-4.56" max="4.56"></label>
+        </div>
+        <div class="phone-layout-row">
+          <button type="button" id="phone-rotate-item">Rotate <span id="phone-angle">0°</span></button>
+          <button type="button" id="phone-place-item">Save placement</button>
+          <button type="button" id="phone-reset-item">Reset draft</button>
+          <button type="button" id="phone-store-item">Store</button>
+        </div>
+      </fieldset>
+      <p id="phone-layout-hint" aria-live="polite"></p>
+      <button type="button" id="phone-layout-close">Back</button>
+    </section>
+  </section>
+  <section id="phone-profile-app" aria-label="Profile" hidden>
+    <div class="profile-identity">
+      <canvas id="profile-portrait" width="256" height="256" role="img" aria-label="Your current hairstyle and facial hair"></canvas>
+      <p id="profile-style"></p>
+    </div>
+    <h3>Seven-slot inventory</h3>
+    <div id="profile-bag"></div>
+    <h3>Owned vehicles</h3>
+    <div id="profile-garage"></div>
+    <h3>Traffic tickets</h3>
+    <div id="profile-tickets"></div>
+    <h3>Shops</h3>
+    <div id="profile-shops" class="shop-actions"></div>
+    <output id="profile-status" aria-live="polite"></output>
+  </section>
+  <section id="phone-progress-app" aria-label="Character progression" hidden>
+    <h3 id="progress-level">Level 1</h3>
+    <progress id="progress-xp" aria-label="Experience toward the next level" value="0" max="60"></progress>
+    <p id="progress-summary"></p>
+    <div id="progress-skills"></div>
+    <h3 id="progress-achievement-title">Achievements</h3>
+    <ul id="progress-achievements" aria-labelledby="progress-achievement-title"></ul>
+  </section>
+  <output id="phone-status" aria-live="polite"></output>
+</section>
+<section id="photo" role="dialog" aria-modal="true" aria-labelledby="photo-title" hidden>
+  <header class="photo-row">
+    <h2 id="photo-title">Photo mode</h2>
+    <button type="button" id="photo-close">Close</button>
+  </header>
+  <div class="photo-row">
+    <label>Field of view <input id="photo-fov" type="range" min="30" max="100" value="72"><output id="photo-fov-value">72°</output></label>
+    <label>Time of day <input id="photo-time" type="range" min="0" max="1439" step="1" value="480"><output id="photo-time-value">08:00</output></label>
+    <label><input id="photo-hide-hud" type="checkbox" checked> Hide HUD</label>
+  </div>
+  <div id="photo-controls" class="photo-row" aria-label="Free camera controls" role="group">
+    <button type="button" data-photo-move="forward">Forward</button>
+    <button type="button" data-photo-move="back">Back</button>
+    <button type="button" data-photo-move="left">Left</button>
+    <button type="button" data-photo-move="right">Right</button>
+    <button type="button" data-photo-move="rise">Raise</button>
+    <button type="button" data-photo-move="lower">Lower</button>
+    <button type="button" data-photo-move="turnLeft">Turn left</button>
+    <button type="button" data-photo-move="turnRight">Turn right</button>
+    <button type="button" data-photo-move="tiltUp">Tilt up</button>
+    <button type="button" data-photo-move="tiltDown">Tilt down</button>
+  </div>
+  <div class="photo-row">
+    <button type="button" id="photo-capture">Save PNG</button>
+    <button type="button" id="photo-reset">Reset view</button>
+    <output id="photo-status" aria-live="polite"></output>
+  </div>
+</section>
+<div id="sleep-fade" aria-hidden="true"></div>
 <div id="crosshair" hidden></div>
 <div id="interact-prompt" role="status" aria-live="polite" hidden>Press E to talk</div>
 <div id="dialogue" role="dialog" aria-labelledby="dialogue-speaker" aria-describedby="dialogue-guide" aria-modal="true" tabindex="-1" hidden>
@@ -130,10 +258,86 @@
   <div id="dialogue-ai-chip" role="status"></div>
 </div>
 <section id="heist-journal" role="dialog" aria-modal="true" aria-labelledby="heist-title" hidden></section>
+<section id="casino" role="dialog" aria-modal="true" aria-labelledby="casino-title" hidden>
+  <header>
+    <div>
+      <h2 id="casino-title">Prism Casino</h2>
+      <p id="casino-cash"></p>
+    </div>
+    <button id="casino-close" type="button" aria-label="Close casino games">Close</button>
+  </header>
+  <div class="casino-controls">
+    <label>Game
+      <select id="casino-game">
+        <option value="slots">Slots</option>
+        <option value="blackjack">Blackjack</option>
+        <option value="poker">Five-card draw poker</option>
+      </select>
+    </label>
+    <label>Wager
+      <select id="casino-bet">
+        <option value="5">$5</option>
+        <option value="10">$10</option>
+        <option value="25">$25</option>
+        <option value="50">$50</option>
+      </select>
+    </label>
+  </div>
+  <div id="casino-board"></div>
+  <div class="casino-controls">
+    <button id="casino-play" type="button">Spin</button>
+    <button id="casino-hit" type="button" hidden>Hit</button>
+    <button id="casino-stand" type="button" hidden>Stand</button>
+    <button id="casino-draw" type="button" hidden>Draw</button>
+  </div>
+  <output id="casino-status" aria-live="polite"></output>
+  <p id="casino-rules"></p>
+</section>
+
+<section id="shop" role="dialog" aria-modal="true" aria-labelledby="shop-title" hidden>
+  <header>
+    <div><h2 id="shop-title">Store</h2><p id="shop-wallet"></p></div>
+    <button id="shop-close" type="button">Close</button>
+  </header>
+  <canvas id="shop-portrait" width="256" height="256" role="img" aria-label="Style preview" hidden></canvas>
+  <div id="shop-list"></div>
+  <output id="shop-status" aria-live="polite"></output>
+</section>
+
 <section id="venue" aria-label="Venue" hidden>
   <button id="door" type="button">Enter</button>
   <button id="speak" type="button" hidden>Talk</button>
   <button id="service" type="button" hidden>Use</button>
+  <button type="button" id="venue-photo" aria-haspopup="dialog" aria-controls="photo">F2 · Photo</button>
+  <button type="button" id="venue-phone" aria-haspopup="dialog" aria-controls="phone">P · Phone</button>
+  <div id="tv-remote" role="group" aria-label="TV remote" hidden>
+    <output id="tv-channel" aria-live="polite"></output>
+    <div class="tv-controls">
+      <button type="button" data-tv="previous" aria-keyshortcuts="[">[ Prev</button>
+      <button type="button" data-tv="power">TV power</button>
+      <button type="button" data-tv="next" aria-keyshortcuts="]">Next ]</button>
+      <button type="button" data-tv="face" aria-keyshortcuts="V">V · Face TV</button>
+    </div>
+    <div class="tv-volume">
+      <label for="tv-volume">Volume</label>
+      <input id="tv-volume" type="range" min="0" max="100" step="5" value="50">
+      <output id="tv-volume-value" for="tv-volume">50%</output>
+      <button id="tv-mute" type="button" data-tv="mute" aria-keyshortcuts="M" aria-pressed="false">Mute</button>
+    </div>
+  </div>
+  <section id="pixel-arena" aria-label="Pixel Arena controls" hidden>
+    <div class="pixel-actions">
+      <button id="pixel-play" type="button" aria-keyshortcuts="G">G · Play Pixel Arena</button>
+      <button id="pixel-stop" type="button" hidden>Stop</button>
+      <output id="pixel-best"></output>
+    </div>
+    <p id="pixel-help" hidden>Move with A/D or the arrow keys. Hold Space to pulse. Collect green cores and dodge or blast drones.</p>
+    <div id="pixel-pad" class="pixel-actions" hidden>
+      <button type="button" data-pixel="left" aria-label="Steer left">◀ Left</button>
+      <button type="button" data-pixel="right" aria-label="Steer right">Right ▶</button>
+      <button type="button" data-pixel="fire" aria-label="Fire pulse">Pulse</button>
+    </div>
+  </section>
   <output id="venue-status" aria-live="polite"></output>
 </section>
 <div id="walking" role="group" aria-label="Walking controls">
@@ -150,7 +354,7 @@
     <div class="help-heading"><h2 id="help-title">Keyboard controls</h2><button id="help-close" type="button">Close <kbd>Esc</kbd></button></div>
     <dl>
       <div><dt>Move / sprint / jump</dt><dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> · <kbd>Shift</kbd> · <kbd>Space</kbd></dd></div>
-      <div><dt>Sidearm</dt><dd><kbd>Q</kbd> equip or holster · <kbd>F</kbd> fire. Walk over glowing pickups to switch. Hollow map squares are pickups; solid squares are patrols.</dd></div>
+      <div><dt>Sidearm</dt><dd><kbd>Q</kbd> equip or holster · <kbd>F</kbd> fire. Buy arcade equipment at Ionworks Armory and select it in the phone inventory. Blue map squares are patrols.</dd></div>
       <div><dt>Look around</dt><dd>Mouse or <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd></dd></div>
       <div><dt>Talk / enter / exit / objective</dt><dd><kbd>E</kbd></dd></div>
       <div><dt>Talk near a doorway</dt><dd><kbd>T</kbd></dd></div>
@@ -163,6 +367,10 @@
       <div><dt>Close / release mouse</dt><dd><kbd>Esc</kbd></dd></div>
       <div><dt>This help</dt><dd><kbd>F1</kbd></dd></div>
     </dl>
+    <p>Prism Casino is marked C on the minimap. Press <kbd>E</kbd> at a table or <kbd>R</kbd> anywhere inside to play.</p>
+    <p>Homes are marked H, L, G and S on the minimap. Press <kbd>E</kbd> or <kbd>R</kbd> near furniture, the kitchen, lamp, or terminal.</p>
+    <p><kbd>P</kbd> opens your phone for GPS, property purchases, and furniture.</p>
+    <p><kbd>F2</kbd> opens photo mode. Use WASD to move the camera, Q and E to lower or raise it, and the arrows to look.</p>
     <p id="help-note">When a menu opens, the mouse is released. Close it to resume mouse look. If the browser declines, choose Resume; arrow-key camera and WASD still work.</p>
   </section>
 </aside>

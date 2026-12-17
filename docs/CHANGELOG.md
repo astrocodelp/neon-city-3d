@@ -1,3 +1,21 @@
+# Street services and traffic stops
+
+- Added Daybreak Market, Prism Strand Salon, Ironcomb Barbershop, Meridian Motors and Ionworks Armory. The phone lists directions, the saved appearance portrait, a reorderable seven-slot inventory and owned cars. New delivery cars spawn at the sales curb after load.
+- Added workers to all enterable venues and unified close-range E prompts for entering and leaving. Updated venue display names and hid identified legacy baked logos while retaining stable mission and save identifiers. Some previously recorded audio can still use former venue names.
+- Replaced street weapon pickups with purchasable fictional arcade equipment. Road officers can pursue witnessed violations, issue fines, and record tickets in the phone profile.
+
+---
+
+# Next-generation expansion · Local milestones
+
+- Added **Phone → Progress** with levels, one skill point per 60 XP, four skill tracks, five gameplay perks, and eight achievements with recorded in-game completion days. XP comes from exploration, meaningful dialogue, purchased homes, completed contracts and street jobs, studio shifts, and Pixel Arena score milestones.
+- Added **F2 / Photo** with a separate free camera, field-of-view control, HUD toggle, daylight previews outdoors, and PNG download. Closing the panel restores gameplay lighting. Photo time does not advance the save clock.
+- Extended the existing v1 save with optional progression data and reused the input session, seven districts, lighting transitions and scene assets. Older saves retain previously owned homes and existing progression. No deployment or new dependencies.
+
+See [the roadmap](DEVELOPMENT_ROADMAP.md) for verification, measured capture performance and remaining expansion work.
+
+---
+
 # Phase 1 · First interaction loop (unreleased)
 
 Base `bc47f1a` (Street Drive), implementation `0597619`, tests `b0cef94`. This is a local static web build, not a production release. Compared with main, the package also includes the earlier Street Drive changes listed in STREET-DRIVE.md.

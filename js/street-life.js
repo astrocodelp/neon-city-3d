@@ -34,6 +34,7 @@ export function moveActor(actor, home, player, heat, dt, collide, cars = []) {
   const pos = (actor.holder || actor.obj).position;
   const dx = player.x-pos.x, dz = player.z-pos.z;
   const distance = Math.hypot(dx,dz);
+  if (actor.police && actor.ticketing && heat < 10) { actor.intent = 'citation'; actor.remaining = 1; }
   if (actor.police && heat >= 10 && distance < 68) {
     actor.intent = 'fight'; actor.remaining = 2;
   }
@@ -48,7 +49,7 @@ export function moveActor(actor, home, player, heat, dt, collide, cars = []) {
     if (actor.obj) { actor.obj.rotation.y=Math.PI; actor.walk?.setEffectiveWeight(0); actor.idle?.setEffectiveWeight(1); }
     return false;
   }
-  const reach = actor.police ? 7 : 1.6;
+  const reach = actor.intent === 'citation' ? 3 : actor.police ? 7 : 1.6;
   const wantsMove = back || (flee ? distance < 30 : distance > reach);
   const target = back ? home : flee ? {
     x: pos.x-dx*(30-distance)/Math.max(distance,.01),
@@ -84,7 +85,7 @@ export function moveActor(actor, home, player, heat, dt, collide, cars = []) {
   (actor.holder || actor.obj).rotation.y = Math.atan2(x,z);
   actor.walk?.setEffectiveWeight(moving ? 1 : 0).setEffectiveTimeScale(2);
   actor.idle?.setEffectiveWeight(moving ? 0 : 1);
-  return !back && !flee && distance <= reach;
+  return actor.intent !== 'citation' && !back && !flee && distance <= reach;
 }
 
 /** Calm every NPC after an arrest or a death: hostile fixers stop hunting and nobody keeps fighting or fleeing. */

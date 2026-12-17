@@ -8,7 +8,7 @@ export function exitOffsets(vehicle) {
 }
 
 // Player-controlled vehicle rules, independent from rendering.
-export function createVehicleSystem({ onCrime = () => {}, onCollision = () => {} } = {}) {
+export function createVehicleSystem({ onCrime = () => {}, onCollision = () => {}, brakingScale = () => 1 } = {}) {
   let driving = null;
   let collisionCooldown = 0;
   function enter(vehicle, player) {
@@ -31,7 +31,7 @@ export function createVehicleSystem({ onCrime = () => {}, onCollision = () => {}
     const throttle = input.forward ? 1 : input.back ? -1 : 0;
     const maxForward = v.maxSpeed || 25;
     const maxReverse = -9;
-    if (input.brake) v.speed = Math.sign(v.speed)*Math.max(0,Math.abs(v.speed)-30*dt);
+    if (input.brake) v.speed = Math.sign(v.speed)*Math.max(0,Math.abs(v.speed)-30*brakingScale()*dt);
     else if (throttle > 0) v.speed = Math.min(maxForward, v.speed + 12 * dt);
     else if (throttle < 0) v.speed = Math.max(maxReverse, v.speed - (v.speed > 0 ? 24 : 10) * dt);
     else v.speed *= Math.exp(-1.25 * dt);

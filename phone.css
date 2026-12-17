@@ -1,0 +1,184 @@
+#phone {
+  position: fixed;
+  z-index: 320;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  box-sizing: border-box;
+  width: min(31rem, calc(100% - 1rem));
+  max-height: min(43rem, calc(100dvh - 1rem));
+  overflow: auto;
+  padding: clamp(.75rem, 3vw, 1.25rem);
+  border: 1px solid #526884;
+  border-radius: 1.3rem;
+  background: #0e1524;
+  color: #e8f1ff;
+  box-shadow: 0 0 0 100vmax #03070db5, 0 12px 48px #0008;
+}
+#phone :is(h2, h3, p) { margin: 0; }
+#phone header, .phone-apps, .phone-map-controls, .phone-listing-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+#phone header { justify-content: space-between; }
+.phone-apps { margin: .75rem 0; }
+.phone-apps button { flex: 1; }
+#phone :is(button, select) {
+  min-height: 44px;
+  padding: .4rem .65rem;
+  border: 1px solid #60758e;
+  border-radius: .5rem;
+  color: #eaf5ff;
+  background: #202d42;
+  font: inherit;
+}
+#phone button:disabled { opacity: .65; }
+#phone button[aria-pressed="true"], #phone-route, #phone-furniture [type="submit"] {
+  color: #102437;
+  background: #8de4ff;
+}
+#phone :focus-visible { outline: 2px solid #ffda90; outline-offset: 2px; }
+#phone-map {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid #465c77;
+  border-radius: .75rem;
+  margin-bottom: .65rem;
+}
+.phone-map-controls label { display: grid; gap: .15rem; flex: 1; min-width: 9rem; }
+.phone-map-controls { align-items: end; }
+#phone-directions, #phone-status { display: block; margin-top: .6rem; color: #b4d8f0; }
+#phone-status:empty { display: none; }
+#phone-balance { color: #a8e6c3; }
+#phone-listings { display: grid; gap: .55rem; margin: .55rem 0; }
+.phone-listing, #phone-furniture {
+  display: grid;
+  gap: .45rem;
+  padding: .65rem;
+  border: 1px solid #4e6078;
+  border-radius: .65rem;
+  background: #172237;
+}
+#phone-swatches { display: grid; gap: .45rem; }
+#phone-swatches label { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: .3rem; }
+#venue-phone { display: none; }
+.inside #venue-phone { display: inline-block; }
+#phone-navigation {
+  position: fixed;
+  z-index: 101;
+  bottom: 175px;
+  right: 14px;
+  max-width: min(15rem, 50vw);
+  padding: .4rem .55rem;
+  border: 1px solid #5488a8;
+  border-radius: .4rem;
+  color: #bceeff;
+  background: #101d30;
+  font-size: .82rem;
+  pointer-events: none;
+}
+.inside #phone-navigation, body:has(#start:not([hidden])) #phone-navigation { display: none; }
+@media (max-width: 700px) {
+  #phone-navigation { bottom: 124px; right: 8px; }
+}
+@media (pointer: coarse) {
+  #phone-navigation { top: 198px; bottom: auto; }
+}
+
+#phone-layout {
+  display: grid;
+  gap: .65rem;
+  margin-top: .65rem;
+}
+#phone-layout p { color: #bbcee6; }
+#phone-layout canvas {
+  display: block;
+  width: min(100%, 380px);
+  height: auto;
+  margin-inline: auto;
+  border: 1px solid #536d88;
+  border-radius: .55rem;
+  cursor: crosshair;
+}
+.phone-layout-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: .4rem;
+}
+.phone-layout-row label, .phone-piece-picker {
+  display: grid;
+  flex: 1;
+  min-width: 115px;
+  gap: .2rem;
+}
+#phone-placement {
+  display: grid;
+  gap: .5rem;
+  min-width: 0;
+  margin: 0;
+  padding: .5rem;
+  border: 1px solid #536d88;
+  border-radius: .5rem;
+}
+#phone-layout input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid #60758e;
+  border-radius: .45rem;
+  padding: .35rem .5rem;
+  background: #202d42;
+  color: #eaf5ff;
+  font: inherit;
+}
+#phone-place-item { background: #8de4ff; color: #102437; }
+#phone-status:not(:empty) {
+  position: sticky;
+  bottom: 0;
+  padding: .35rem;
+  background: #0e1524;
+}
+
+#phone-room-view {
+  display: grid;
+  gap: .45rem;
+}
+#phone-room-preview {
+  touch-action: none;
+  cursor: grab;
+}
+#phone-room-preview:active { cursor: grabbing; }
+
+#progress-xp {
+  display: block;
+  width: 100%;
+  margin: .45rem 0;
+  accent-color: #8de4ff;
+}
+#progress-skills, #progress-achievements {
+  display: grid;
+  gap: .55rem;
+  margin: .7rem 0;
+  padding: 0;
+}
+.progress-card, #progress-achievements > li {
+  display: grid;
+  gap: .35rem;
+  margin: 0;
+  padding: .6rem;
+  border: 1px solid #4e6078;
+  border-radius: .55rem;
+  background: #172237;
+}
+.progress-card p, #progress-achievements p { color: #b7cbe4; }
+.progress-perk {
+  display: grid;
+  gap: .3rem;
+  padding-top: .45rem;
+  border-top: 1px solid #435670;
+}
+.progress-perk button { justify-self: start; }

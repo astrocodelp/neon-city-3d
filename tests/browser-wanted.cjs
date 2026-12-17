@@ -1,6 +1,6 @@
 // Wanted + police loop in the real game (?debug&nogl): steal an occupied car -> 2 stars -> cruisers
 // spawn 60-90 m out and chase -> the player is lost (cruisers moved out of range) -> stars clear and
-// cruisers leave; then DETAINED (fine, Police Station door, stars reset) and the HUD star row.
+// cruisers leave; then DETAINED (fine, South Precinct door, stars reset) and the HUD star row.
 // Usage: BASE_URL=http://127.0.0.1:8123 node tests/browser-wanted.cjs  (npm run test:e2e -- browser-wanted)
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
@@ -60,7 +60,7 @@ const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8123').replace(/\/$/, ''
     const out = await p.evaluate(() => ({ money: __nc.state.money, x: __nc.camera.position.x, z: __nc.camera.position.z, screen: document.querySelector('#wanted-screen-title').textContent, cruisers: __nc.police.count }));
     console.log('detained', JSON.stringify(out));
     assert.equal(out.money, 900, 'fine is 10% of $1000');
-    assert.ok(Math.hypot(out.x + 36, out.z - 10) < 3, 'released at the Police Station door');
+    assert.ok(Math.hypot(out.x + 36, out.z - 10) < 3, 'released at the South Precinct door');
     assert.equal(out.screen, 'DETAINED');
     assert.equal(out.cruisers, 0);
     assert.deepEqual(errors, []);

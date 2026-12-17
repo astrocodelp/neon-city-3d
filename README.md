@@ -9,7 +9,7 @@ open-world crime story that runs in a browser with nothing to install. You walk 
 through seven districts, talk to the people who run them, take on five heist contracts, and
 decide who you rob and who you protect. The streets stream in around you as you move. Cars
 follow an intelligent-driver traffic model through signalled junctions, and pedestrians walk
-the sidewalks. Eight interiors open onto the street. A story director writes the city's
+the sidewalks. Seventeen interiors open onto the street. A story director writes the city's
 headlines, replies and heist briefs from what you have done. It uses Chrome's on-device
 Gemini Nano when the browser has it and pre-written story content when it doesn't, so the game
 always plays. Everything is plain JavaScript modules on three.js, with no build step.
@@ -34,6 +34,8 @@ controls.
 | Sidearm | <kbd>Q</kbd> equip or holster, <kbd>F</kbd> or left click fire, <kbd>R</kbd> reload | **Equip**, **Fire**, **Reload** |
 | Use a room's service (work a shift, heal at the cafe, change the club lights) | <kbd>R</kbd> inside a venue | **Use** |
 | Heist contracts | <kbd>H</kbd> open or close | **Heists** |
+| Phone | <kbd>P</kbd> | **Phone** |
+| Photo mode | <kbd>F2</kbd> | **Photo** |
 | Save | <kbd>M</kbd> (also saves automatically) | **Save** |
 | Menus | <kbd>↑</kbd> <kbd>↓</kbd> move, <kbd>1</kbd>–<kbd>9</kbd> pick (dialogue and contracts), <kbd>Enter</kbd> select | Tap |
 | Help | <kbd>F1</kbd> or <kbd>?</kbd> | **Help** |
@@ -56,8 +58,16 @@ move and the arrow keys to look.
   Pedestrians follow baked sidewalk paths and react to what happens around them.
 - **Driving.** Enter parked cars or take one from traffic. Driving has chassis collision, braking,
   safe-exit checks and a chase camera.
-- **Eight interiors** with their own services: work a shift at BEK Studios, heal at the Nexus
-  Cafe, rest at your apartment, change the lights at After Dark. Venue state is saved.
+- **Seventeen interiors** with their own services: work a shift at Signal Works, heal at the Nexus
+  Cafe, rest at your apartment, change the lights at Violet Hour. Venue state is saved.
+- **Phone.** Open GPS for walking and driving directions to all four homes. Open Properties to view and buy homes and change the sofa upholstery, rug, or wood finish. Finishes are free. Choose Furnish to preview and buy pieces, including beds, sofas, and TVs. Drag in the rotatable 3D room preview or use the floor plan. Choose Save placement to apply the draft. You can also rotate pieces in 90-degree steps or store them. Purchases and layouts save per home. Use E or R next to a purchased bed to sleep, a sofa to sit or stand, or a TV to toggle power. Use the remote next to a TV or from a sofa. Bracket keys change channels, and V faces the TV. Each channel has its own soundtrack or ambience. Adjust volume with the remote slider or minus and plus keys, and use M indoors near a TV or from the sofa to mute it. Each TV remembers its power, channel, volume and mute setting. On Pixel Arena, sit on a sofa and press G to play. Steer with A/D or the left and right arrows, and hold Space to pulse. You can also use the touch controls. Collect green cores, evade or clear drones, and try to beat your saved high score.
+- **Shopping and inventory.** Find Daybreak Market, Prism Strand Salon, Ironcomb Barbershop, Meridian Motors, and Ionworks Armory from the phone GPS. Press E at a door to enter or leave, E or R at a counter to shop, and T near workers for help. The Profile app has seven reorderable item slots, a hairstyle and beard portrait, owned cars, and traffic ticket history.
+- **Traffic stops.** Officers can cite witnessed speeding, red-light running, and serious collisions. Pull over near the officer to pay a fine. Leaving the stop leads to a police pursuit.
+- **Progress.** The phone tracks XP and achievements from exploration, conversations, contracts, street jobs, studio shifts, home purchases and Pixel Arena. Earn one skill point every 60 XP to unlock gameplay perks.
+- **Photo mode.** F2 opens a separate free camera. Set the field of view, preview the city at another time of day outdoors, hide the HUD, and save a PNG. Closing photo mode restores the gameplay camera and lighting.
+- **Changing city light.** Dawn, daylight, sunset and night blend through the in-game clock, including when you sleep.
+- **Apartments.** Find your starter home (H) and Glassline Loft (L) on the minimap. Use the bed to recover, cook at the kitchen, switch the lighting, or save at the terminal. Tour any home for free. Juniper Flat ($425), Glassline Loft ($850), and Apex Suite ($1,400) can be bought from the phone or at their terminals.
+- **Prism Casino.** Look for C on the minimap near Violet Hour. Enter the casino and press E at a table, or R anywhere inside, to play slots, blackjack or five-card draw video poker. Games use in-game cash, and open hands resume from your save.
 - **Arcade sidearm and heat.** Non-graphic combat with range, cooldown and police attention.
 - **An AI story director.** News, replies and heist briefs come from the current game state. See
   [How we used AI](#how-we-used-ai).
@@ -171,7 +181,7 @@ history is in `git log`.
 
 ## Credits
 
-Made by **BEK Studios / Astrocode**. Asset sources and their status are in
+Made by **Signal Works / Astrocode**. Asset sources and their status are in
 [CREDITS.md](CREDITS.md), and third-party code is in [THIRD_PARTY.md](THIRD_PARTY.md). Older
 process notes (handover guide, roadmap, changelog) are in [docs/](docs/).
 

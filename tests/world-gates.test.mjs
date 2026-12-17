@@ -16,7 +16,7 @@ test('the simulation holds still while paused, in a panel or in a conversation',
 });
 
 test('economy and service venues stay open during a contract; other story venues stay locked', () => {
-  assert.deepEqual([...FREE_VENUES].sort(), ['Neon_Bank', 'Neon_Motors_Garage', 'Nexus_Cafe', 'Player_Apartment']);
+  assert.deepEqual([...FREE_VENUES].sort(), ['Daybreak_Market', 'Garden_Flat', 'Ionworks_Armory', 'Ironcomb_Barber', 'Meridian_Motors', 'Neon_Bank', 'Neon_Casino', 'Neon_Motors_Garage', 'Nexus_Cafe', 'Player_Apartment', 'Prism_Strand_Salon', 'Skyline_Loft', 'Switchback_Suite']);
   const files = new Set(doors.map(d => d.file));
   for (const f of FREE_VENUES) assert.ok(files.has(f), `${f} is a real venue`);
   for (const door of doors) {

@@ -1,0 +1,57 @@
+#shop {
+  position: fixed;
+  z-index: 325;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(30rem, calc(100% - 1rem));
+  max-height: calc(100dvh - 1rem);
+  box-sizing: border-box;
+  overflow: auto;
+  display: grid;
+  gap: .55rem;
+  padding: 1rem;
+  border: 1px solid #647c99;
+  background: #12192a;
+  color: #e9f5ff;
+  border-radius: 1rem;
+  box-shadow: 0 0 0 100vmax #090d16b8;
+}
+#shop header, .shop-actions, .profile-identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem;
+}
+#shop header { justify-content: space-between; }
+#shop :is(p,h2) { margin: 0; }
+#shop button {
+  min-height: 44px;
+  padding: .4rem .6rem;
+  border: 1px solid #617b98;
+  border-radius: .45rem;
+  font: inherit;
+  color: #ecf6ff;
+  background: #263955;
+}
+#shop [aria-disabled="true"] { color: #a0b3cc; }
+#shop button:focus-visible { outline: 2px solid #ffda90; outline-offset: 2px; }
+.shop-item {
+  display: grid;
+  gap: .4rem;
+  margin-bottom: .35rem;
+  padding: .65rem;
+  border: 1px solid #4e6078;
+  border-radius: .55rem;
+  background: #19273d;
+}
+.shop-item p { color: #b5d1e9; }
+#shop-portrait, #profile-portrait {
+  display: block;
+  width: min(7.5rem, 100%);
+  height: auto;
+  border-radius: .6rem;
+  border: 1px solid #6f7396;
+}
+#phone-profile-app > :is(h3,div) { margin: .5rem 0; }
+#shop-status, #profile-status { color: #acdfff; }

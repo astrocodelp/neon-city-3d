@@ -1,7 +1,7 @@
 import { cycleFocus, focusFirst, isTypingTarget, trapTab } from './input.js';
 
 // Single owner for gameplay keyboard input, modal focus and pointer-lock recovery.
-export function createGameSession({ controls, canvas, story, heists, start, help, interact, talk = () => {}, indoor = () => false, service = () => {}, jump, save, reload = () => {}, toggleWeapon = () => {}, fireWeapon = () => {}, stats = () => {} }) {
+export function createGameSession({ controls, canvas, story, heists, start, help, casino, shop, phone, photo, onPhoto = () => {}, onPhotoClose = () => {}, photoKey = () => {}, onPhone = () => {}, onPhoneClose = () => {}, interact, talk = () => {}, indoor = () => false, service = () => {}, tvRemote = () => {}, arcadeKey = () => {}, jump, save, reload = () => {}, toggleWeapon = () => {}, fireWeapon = () => {}, stats = () => {} }) {
   const held = new Set();
   let started = false;
   let blocked = false;
@@ -9,7 +9,7 @@ export function createGameSession({ controls, canvas, story, heists, start, help
   const movement = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight']);
   const look = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
   const visible = element => element && !element.hidden;
-  const panel = () => visible(help) ? help : story.active() ? story.root : heists.isOpen() ? heists.root : null;
+  const panel = () => visible(help) ? help : story.active() ? story.root : heists.isOpen() ? heists.root : visible(casino) ? casino : visible(shop) ? shop : visible(phone) ? phone : visible(photo) ? photo : null;
   const clear = () => { held.clear(); blocked = true; fireGuard = true; };
   const startButton = () => start.querySelector('#startBtn');
   // Keyboard-only is a session choice, not just the most recent pointer-lock
@@ -69,8 +69,40 @@ export function createGameSession({ controls, canvas, story, heists, start, help
       else { sync(); opener?.focus?.({ preventScroll: true }); }
     } else if (story.active()) story.closeDialogue();
     else if (heists.isOpen()) heists.hide();
+    else if (visible(photo)) {
+      photo.hidden = true;
+      onPhotoClose();
+      resume();
+    } else if (visible(casino) || visible(phone) || visible(shop)) {
+      const closing = visible(casino) ? casino : visible(shop) ? shop : phone;
+      closing.hidden = true;
+      if (closing === phone) onPhoneClose();
+      resume();
+    }
     else if (started && controls.isLocked) { clear(); controls.unlock(); }
     else if (started) resume();
+  }
+
+  function openPanel(element) {
+    if (!element || !started || blocked || panel()) return false;
+    clear();
+    element.hidden = false;
+    unlockForPanel();
+    sync();
+    focusFirst(element);
+    return true;
+  }
+
+  const openCasino = () => openPanel(casino);
+  const openShop = () => openPanel(shop);
+  function openPhoto() {
+    if (visible(photo)) close();
+    else if (openPanel(photo)) onPhoto();
+  }
+
+  function openPhone() {
+    if (visible(phone)) close();
+    else if (openPanel(phone)) onPhone();
   }
 
   function openHeists() {
@@ -140,13 +172,24 @@ export function createGameSession({ controls, canvas, story, heists, start, help
   });
 
   document.addEventListener('keydown', event => {
-    if (isTypingTarget(event.target)) return;
     const active = panel();
+    const activity = active && (active === casino || active === shop || active === phone || active === photo);
+    if (activity && event.code === 'F1') { event.preventDefault(); return; }
     if (active && event.key === 'Tab') { trapTab(event, active); return; }
+    if (isTypingTarget(event.target) && !(activity && event.key === 'Escape')) return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.code === 'F1' || (event.key === '?' && !active)) {
       event.preventDefault();
       if (!event.repeat) openHelp();
+      return;
+    }
+    if (event.code === 'F2' && (!active || active === photo)) {
+      event.preventDefault();
+      if (!event.repeat) openPhoto();
+      return;
+    }
+    if (active && active === photo && photoKey(event.code, true)) {
+      event.preventDefault();
       return;
     }
     if (event.code === 'F3') {           // performance HUD (js/perf-hud.js)
@@ -154,9 +197,17 @@ export function createGameSession({ controls, canvas, story, heists, start, help
       if (!event.repeat) stats();
       return;
     }
+    if (!active && started && !blocked && arcadeKey(event.code, true, event.repeat)) {
+      event.preventDefault();
+      return;
+    }
     if (event.key === 'Escape') {
       event.preventDefault();
       if (!event.repeat) close();
+      return;
+    }
+    if (event.code === 'KeyP' && (!active || active === phone)) {
+      if (!event.repeat) { event.preventDefault(); openPhone(); }
       return;
     }
     if (active) {
@@ -176,8 +227,14 @@ export function createGameSession({ controls, canvas, story, heists, start, help
     if (!started || blocked || visible(start)) return;
     if (event.code === 'Space' && event.target.closest?.('button')) return;
     if (indoor() && !movement.has(event.code) && !look.has(event.code)) {
+      if (!event.repeat && event.code === 'KeyT') talk();
       if (!event.repeat && event.code === 'KeyR') service();
       if (!event.repeat && event.code === 'KeyE') interact();
+      const remoteAction = {
+        BracketLeft: 'previous', BracketRight: 'next', KeyV: 'face', KeyM: 'mute',
+        Minus: 'quieter', Equal: 'louder', NumpadSubtract: 'quieter', NumpadAdd: 'louder',
+      }[event.code];
+      if (!event.repeat && remoteAction && tvRemote(remoteAction)) event.preventDefault();
       return;
     }
     if (movement.has(event.code) || look.has(event.code)) {
@@ -198,6 +255,8 @@ export function createGameSession({ controls, canvas, story, heists, start, help
   }, true);
   document.addEventListener('keyup', event => {
     held.delete(event.code);
+    arcadeKey(event.code, false);
+    photoKey(event.code, false);
     if (!visible(start) && look.has(event.code)) event.preventDefault();
   }, true);
   window.addEventListener('blur', () => {
@@ -229,9 +288,9 @@ export function createGameSession({ controls, canvas, story, heists, start, help
 
   return {
     held, clear, close,
-    get fireGuard() { return fireGuard; }, openHeists, openHelp, beforeDialogue, resume, sync,
+    get fireGuard() { return fireGuard; }, openHeists, openHelp, openCasino, openShop, openPhone, openPhoto, beforeDialogue, resume, sync,
     get blocked() { return blocked; },
-    get panel() { const value = panel(); return value === help ? 'help' : value === story.root ? 'dialogue' : value === heists.root ? 'heists' : null; },
+    get panel() { const value = panel(); return value === help ? 'help' : value === story.root ? 'dialogue' : value === heists.root ? 'heists' : value && value === casino ? 'casino' : value && value === shop ? 'shop' : value && value === phone ? 'phone' : value && value === photo ? 'photo' : null; },
     begin() { started = true; held.clear(); blocked = false; sync(); },
   };
 }

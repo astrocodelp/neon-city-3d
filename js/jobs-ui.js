@@ -54,7 +54,7 @@ export function createJobsGame({
   const setText = (e, text) => { if (e && e.textContent !== text) e.textContent = text; };
   const debtEl = make('div', 'hud-stat debt');
   debtEl.id = 'debt-hud';
-  debtEl.title = 'Pay your debt at the Neon Bank or the Neon Motors garage';
+  debtEl.title = 'Pay your debt at the Meridian Trust or the Torque Works garage';
   (doc.querySelector('#hud .hud-row .wanted') || doc.querySelector('#hud .hud-row .heat'))?.after(debtEl);
   const hud = make('section', 'job-hud');
   hud.id = 'job-hud'; hud.hidden = true; hud.setAttribute('aria-label', 'Active street job');

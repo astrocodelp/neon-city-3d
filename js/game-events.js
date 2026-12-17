@@ -13,7 +13,7 @@
 //   wanted:change      { stars, prev, state, prevState, heat, reason }  stars or pursuit/search/clear state moved
 //   police:pit         { slow, damage }   a cruiser PIT contact hurt the player's car
 //   police:busted      { stars }          arrest rule met (then police:detained)
-//   police:detained    { fine }           DETAINED: fined, released at the Police Station
+//   police:detained    { fine }           DETAINED: fined, released at the South Precinct
 //   police:flatlined   (none)             FLATLINED: player HP hit 0, woke in the clinic
 //   job:start           job         a street job began (js/jobs-ui.js)
 //   job:end             result      a street job finished, failed or was abandoned

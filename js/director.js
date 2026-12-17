@@ -8,7 +8,7 @@ export const FALLBACK_NEWS = [
   { headline: 'Community mural restored', body: 'Luna Reyes and Eastside volunteers repainted the market wall after another night of vandalism.' },
   { headline: 'Heights security contract', body: 'A private security firm won a no-bid contract covering three mansion blocks and the service roads.' },
   { headline: 'Pirate signal on dead band', body: 'Listeners reported a ninety-second broadcast reading names, account numbers and dates.' },
-  { headline: 'After Dark changes hands', body: 'The club’s ownership filing changed twice in one week. The new owner is a holding company.' },
+  { headline: 'Violet Hour changes hands', body: 'The club’s ownership filing changed twice in one week. The new owner is a holding company.' },
 ];
 
 function fallbackFor(kind, context) {

@@ -1,7 +1,7 @@
 // Session-scoped NPC memory and deterministic dialogue flow. Nano may embellish a line,
 // never choose a node, choice, reward, or mission transition.
 const SCRIPTS = {
- 'Mara Chen': { role:'Club owner · Neon Strip', opening:'You came back. In After Dark, that usually means you need something—or you found something.', nodes:{
+ 'Mara Chen': { role:'Club owner · Neon Strip', opening:'You came back. In Violet Hour, that usually means you need something—or you found something.', nodes:{
    trust:{text:'Three buyers want my ledger. Before I hand you their names, tell me what matters more: the payout, or who gets hurt?',choices:[
     {text:'No civilians get hurt. I want a clean job.',intent:'ethics_protect',next:'clean',memory:'clean-job',rep:{trust:2,community:1}},
     {text:'The payout. Keep the plan efficient.',intent:'ask_payout',next:'payout',memory:'payout-first',rep:{notoriety:1}},

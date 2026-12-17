@@ -205,6 +205,9 @@ export function createAudio({
     },
     get unlocked() { return !!ctx && ctx.state !== 'closed'; },
     get context() { return ctx; },
+    output(name) {
+      return ctx && bus[name] ? {context: ctx, destination: bus[name]} : null;
+    },
     loadManifest,
     get manifest() { return manifest; },
     has: id => !!manifest?.assets?.[id],

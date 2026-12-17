@@ -1,3 +1,52 @@
+# Next-generation expansion
+
+## Current audit
+
+The next-generation brief starts from the local working copy on `main` at `b8ecebc`, including the apartment, phone, casino, and TV work already present. The app serves native JavaScript, HTML, CSS, GLBs, and audio through Vercel. `index.html` and `js/game.js` compose the runtime. `js/game-session.js` owns modal input, `js/game-events.js` carries gameplay events, and the local v1 save owns durable player state. Seven district definitions and the existing assets are shared with the new systems.
+
+The working city already includes contracts and procedural street jobs, traffic and pedestrian simulation, player driving, combat and wanted responses, NPC dialogue and a local AI fallback, phone GPS and property management, an upgrade garage, vehicle radio, venue services, a casino, four homes, and interactive TV furniture. The existing systems are the integration points for later phases. Source and local gameplay were audited here. Live deployment parity and release hardware performance are unverified.
+
+## Delivered milestones
+
+| Brief | Status | Working scope |
+| --- | --- | --- |
+| 2. Progression | TESTED | Activity XP, levels and skill points. Driving, Endurance, Communication and Technology provide five selectable perks. Perks affect brakes, sprinting, bed recovery, new-contact reputation and Pixel Arena shields. |
+| 13. Achievements | TESTED | Eight achievements with live progress and a completion day. The phone displays exploration, housing, jobs, contracts, dialogue, arcade, studio work and perk milestones. |
+| 26. Photo mode | TESTED | Free camera with keyboard and touch controls, adjustable field of view, HUD toggle, outdoor time-of-day preview, and PNG download. Closing restores the gameplay view and lighting. |
+| 25. Architecture | IMPLEMENTED, partial | The progression rules are serializable JavaScript independent of rendering and input. Photo mode has its own camera and leaves gameplay state intact. Network authority, replication and multiplayer are future work. |
+
+Compatibility: optional `progression` data defaults to zero XP for an older save. Homes, cash, reputation, contracts, jobs and existing high scores retain their old values. The new achievement ledger begins tracking when the feature is enabled. Completion dates describe gameplay recorded by the ledger. No new assets, services, packages or build commands were added.
+
+## Storefront increment
+
+Five working businesses, workers in all accessible venues, seven inventory slots, vehicle purchases and traffic stops connect the commerce and police modules to the existing v1 save. Salon and barber changes appear on the player portrait and in-shop mirror. The dealership sells cars at its own fixed delivery curb. Franchises, staffing management, and full avatar customization remain future milestones.
+
+## Next milestones and dependencies
+
+| Brief | Remaining scope and next concrete step |
+| --- | --- |
+| 1. Character creation | Add an optional persisted profile with a name, background and district choice at new-game start. Verify safe spawn points and asset licensing before adding appearance and outfit previews. |
+| 2 and 13. Progression and achievements | Extend the four branches as the remaining Strength, Combat, Intelligence, Business, Negotiation and Leadership activities arrive. Add their achievement criteria only after the underlying outcomes are recorded. |
+| 3, 4, 14, 22, 23 and 24. Organizations and campaigns | Define stable faction and contact IDs, a relationship and decisions ledger, and one district-specific contract with a concrete consequence. Follow with companion navigation and vehicle seating, assigned jobs, organization payroll, branching careers and endgame contracts. |
+| 5 and 20. Combat and law enforcement | Grow the existing combat and wanted hooks with movement transitions and fictional police records. Add melee, defense, court and custody flows after those state transitions have regression tests. |
+| 6, 18 and 19. Transport, races and radio | Prototype one ticketed shuttle route with stops and arrival validation. Reuse the road graph for a timed checkpoint event. Expand the current vehicle radio from one catalog to selectable stations after checking track rights. |
+| 7, 16 and 17. Venues and exploration | Define a shared interaction/navigation contract for apartment doorbells, elevators and floor transitions. Add one hidden interior and a venue activity with actual rewards or service state before expanding this to gyms, cinemas, restaurants and hotels. |
+| 8, 9 and 15. Phone ecosystem | Use real city and relationship events to populate a durable news and contact ledger first. Follow with calls, private messages, a social feed and transactional shops. GPS, properties and progress already have working apps. |
+| 10, 11 and 27. Business and city simulation | Define a shared transaction and business-state ledger, then pilot a dealership. Run an efficient daily schedule for staff, prices, traffic and construction. Expand weather and environmental effects with a measured rendering budget. |
+| 12. Mission creator | Specify a versioned objective schema with bounded rewards, time limits, and known locations. Implement validation before saving, importing or running user-authored missions. |
+| 21. Cinematics | Extend the existing skippable briefings with a camera-track transition and guaranteed restoration after skip or interruption. |
+| 25. Multiplayer preparation | Document authoritative action boundaries and stable entity IDs. Move more business, vehicle and world actions to serializable commands before considering synchronization. |
+| 26. Photo mode | Evaluate depth of field and weather previews against current render budgets, then add a bounded replay buffer if frame costs permit. |
+| 28. Tutorial | Turn the current contextual hints into an optional checklist with completion events for driving, interaction, jobs and phone use. Add inventory and business lessons when their systems exist. |
+
+## Verification
+
+Before editing, the local browser boot smoke passed with CSP in place. The new progression and photo harnesses exercise keyboard and touch. The photo harness downloads and reads a real PNG, checks that the gameplay camera and clock stay intact, and logs draw calls, triangle count, and capture time. One software-WebGL sample at the starter location recorded 250 draw calls and 224,118 triangles for an 800×560 desktop capture with 14 ms PNG encoding. The 320×640 touch sample recorded 162 draw calls, 187,860 triangles and 7 ms PNG encoding. These are capture observations, not FPS estimates.
+
+`npm run verify` covers syntax, ESLint, and Node tests. Native modules are served directly, so there is no separate compilation, production build, or type-check script. The production-style local server applies the checked-in Vercel headers. This milestone does not deploy.
+
+---
+
 # Neon City | Architecture audit · Phase 1
 
 Local branch `stellarfirm/coder/world-loop` starts at Street Drive `bc47f1a`, not main `1ea6f97`. Main is an ancestor; Street Drive adds vehicle simulation, street effects, controls and tests. Public URL https://neon-city-3d-khaki.vercel.app/ was identified as Neon City — 3D Playable; its commit and feature parity remain unverified. No deployment is implied.

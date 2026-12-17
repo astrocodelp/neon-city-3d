@@ -5,7 +5,7 @@ export function readVenueState(data, day) {
 
 export function checkIn(state, world) {
   if (world.shiftDay === state.day) return 'Shift complete. Return tomorrow.';
-  if (state.health <= 8) return 'Too tired. Rest or visit Nexus Cafe first.';
+  if (state.health <= 8) return 'Too tired. Rest or visit Copper Kettle first.';
   world.shiftDay = state.day;
   state.health -= 8;
   state.money += 60;

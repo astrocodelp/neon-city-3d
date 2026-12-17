@@ -35,7 +35,19 @@ const assert = require('node:assert/strict');
  });
  console.log(touch?'touch':'desktop',d.file,...result);
  assert(result[0]>0 && result[1]>0 && !result[3] && result[4]>10);
- if(touch) await page.tap('#service'); else await page.keyboard.press('r');
+ if (await page.locator('#service').isVisible()) {
+   if(touch) await page.tap('#service'); else await page.keyboard.press('r');
+ }
+ if(d.file==='Neon_Casino') {
+   await page.locator('#casino').waitFor();
+   if(touch) await page.tap('#casino-close'); else await page.keyboard.press('Escape');
+ }
+ if (await page.locator('#shop').isVisible()) {
+   if (touch) await page.tap('#shop-close'); else await page.keyboard.press('Escape');
+ }
+ assert(await page.evaluate(() => !!__nc.venues.current.worker?.name), d.file + ' has an attendant');
+ await page.evaluate(() => __nc.camera.position.copy(__nc.venues.current.spawn));
+ await page.waitForFunction(() => __nc.venues.canExit && !document.querySelector('#door').hidden);
  await act();
  assert(await page.evaluate(d=>{const {camera:c,venues:v}=__nc; return !v.current && !v.registry.entries.size && c.position.x===d.x && c.position.z===d.z && c.rotation.equals(v.testRotation) && (document.activeElement===v.testFocus || document.activeElement===__nc.renderer.domElement)},d));
  }

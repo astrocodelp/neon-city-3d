@@ -1,4 +1,4 @@
-// Economy: car upgrades bought at the Neon Motors garage and the $25,000 debt that is the story goal.
+// Economy: car upgrades bought at the Torque Works garage and the $25,000 debt that is the story goal.
 // Pure logic (no DOM, no three.js), node-tested. The wallet is any object with a numeric `money`
 // (game.js passes its `state`), so spending can never go below zero.
 export const DEBT_GOAL = 25000;
@@ -70,7 +70,7 @@ export function createEconomy(saved) {
     applyTo(vehicle) {
       if (!vehicle) return vehicle;
       const s = { maxSpeed: value('maxSpeed'), grip: value('grip'), armor: value('armor') };
-      vehicle.maxSpeed = s.maxSpeed; vehicle.grip = s.grip; vehicle.armor = s.armor;
+      vehicle.maxSpeed = (vehicle.baseMaxSpeed ?? BASE_MAX_SPEED) + s.maxSpeed - BASE_MAX_SPEED; vehicle.grip = s.grip; vehicle.armor = s.armor;
       return vehicle;
     },
     /** Health lost in a crash after armour: points in, points out (never negative). */
