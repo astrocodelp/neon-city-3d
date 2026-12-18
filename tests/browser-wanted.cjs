@@ -24,12 +24,20 @@ const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8123').replace(/\/$/, ''
       traffic.update = () => {};
       const car = playerVehicles.list[1]; // occupied curbside car
       camera.position.set(car.x, 2.1, car.z - 2);
+      // Witnessing is random now. Make this scenario deterministic: an officer is standing
+      // beside the car and the next random roll is zero, so the theft is officially seen.
+      const officer = __nc.peds.list.find(view => view.police) || __nc.peds.list[0];
+      officer.police = true; officer.incapacitated = false;
+      officer.holder.position.set(car.x + 2, 0, car.z);
+      window.__restoreRandom = Math.random;
+      Math.random = () => 0;
     });
     assert.equal(await p.evaluate(() => __nc.wanted.stars), 0);
     await p.waitForFunction(() => /steal occupied/.test(document.querySelector('#interact-prompt').textContent));
     await p.keyboard.press('e');
     await p.waitForFunction(() => __nc.vehicleSystem.driving);
-    assert.equal(await p.evaluate(() => __nc.wanted.stars), 2, 'stealing an occupied car is 2 stars');
+    await p.evaluate(() => { if (window.__restoreRandom) Math.random = window.__restoreRandom; });
+    assert.equal(await p.evaluate(() => __nc.wanted.stars), 2, 'an officer witnessed the theft: 2 stars');
     assert.equal(await p.evaluate(() => document.querySelectorAll('#wanted .star.on').length), 2, 'HUD shows 2 lit stars');
     // A cruiser appears 60-90 m away (checked on the first frame we see it).
     const first = await p.waitForFunction(() => {

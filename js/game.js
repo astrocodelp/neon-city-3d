@@ -38,16 +38,18 @@ import { createHeistUI } from './heist-ui.js';
 import { prepareCharacter } from './material-fix.js';
 import { restriction, vehicleAt, safeExit, takeTraffic } from './vehicle-access.js';
 import { PlayerVehicles } from './player-vehicles.js';
-import { createVehicleSystem, blockedPose, exitOffsets } from './vehicle-system.js';
+import { createVehicleSystem, blockedPose, collisionPenalty, exitOffsets } from './vehicle-system.js';
 import { createCombatSystem } from './combat-system.js';
 // ---- perf lane: graphics quality, perf HUD / ?bench, collision buckets ----
 import { createGraphics } from './graphics.js';
 import { createPerf, benchSeconds, BENCH_SEED } from './perf-hud.js';
 import { createColliderGrid } from './collider-grid.js';
 import { createGameEvents } from './game-events.js';
+import { createPlatform, presenceText } from './platform.js';
 import { attachAiMedia } from './ai-media.js';
 // wanted-police: stars, cruisers, DETAINED / FLATLINED (js/wanted-system.js, police-system.js, wanted-game.js, wanted-ui.js)
 import { createWanted, detainedFine } from './wanted-system.js';
+import { assessCrime as assessWitness } from './witness-system.js';
 import { createPolice } from './police-system.js';
 import { createWantedGame } from './wanted-game.js';
 import { createWantedUI } from './wanted-ui.js';
@@ -117,6 +119,9 @@ const DIALOGUE = {
 
 // ---- game state ----
 const state = { money: 500, health: 100, day: 1, minutes: 8 * 60, rep: { trust: 0, prestige: 0, notoriety: 0, influence: 0, community: 0 } };
+// Desktop/Steam hooks are optional; in a browser this is an inert object.
+const platform = createPlatform();
+platform.init();
 let scene, camera, renderer, controls, world, traffic, peds, heistMarkers, heistUI, director, session, playerVehicles;
 let combat, vehicleSystem, policeCooldown = 0, pedestrianAccumulator = 0;
 let juice = null, playStart = 0, moved = false; // core-feel
@@ -127,7 +132,7 @@ const wanted = createWanted({ onChange: c => gameEvents.emit('wanted:change', c)
 let police, wantedGame;
 const wantedUI = createWantedUI();
 const heists = createHeistSystem({ onChange: onHeistChange, wanted });
-let saveTimer = 0, noticeT = 0;
+let saveTimer = 0, noticeT = 0, platformTimer = 0;
 const npcList = [];
 let dialogueOpen = false, nearby = null, started = false;
 const keys = { f: false, b: false, l: false, r: false, sprint: false };
@@ -467,6 +472,13 @@ function updateHUD() {
   const vehicle = vehicleSystem?.driving?.vehicle;
   const speed = vehicle ? Math.round(Math.abs(vehicle.speed) * 3.6) + ' km/h · limit ' + Math.round(SPEED_LIMIT * 3.6) : '';
   setText('vehicle-speed', speed);
+  const jumpBrake = $('jump-brake');
+  if (jumpBrake) {
+    const driving = Boolean(vehicleSystem?.driving);
+    const label = driving ? 'Brake' : 'Jump';
+    if (jumpBrake.textContent !== label) jumpBrake.textContent = label;
+    jumpBrake.setAttribute('aria-label', label);
+  }
   const here = districtAt(camera.position.x, camera.position.z);
   setText('location', here ? here.name : 'Neon City');
   jobs?.updateHud(); // jobs-economy: debt goal and job HUD
@@ -493,7 +505,7 @@ const casino = createCasino({state, save: () => {
 }});
 function saveGame(showNotice = false) {
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify({
+    const payload = {
       version: 1, venueState, homes, commerce, citations, progression: progression.data, pixelBest: pixelArena?.best, casino: casino.round,
       savedAt: new Date().toISOString(),
       state: { money: state.money, health: state.health, day: state.day, minutes: state.minutes, rep: { ...state.rep } },
@@ -504,7 +516,9 @@ function saveGame(showNotice = false) {
       playerHealth: state.health,
       vehicleHeat: combat?.heat || 0,
       memory: director ? director.memory.slice(0, 8) : [],
-    }));
+    };
+    localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+    platform.syncAchievements(progression.data);
     if (showNotice && started) story.showNarrative('Progress saved in this browser.');
     return true;
   } catch (e) {
@@ -846,16 +860,56 @@ function jobCollision(impact = 0) {
   jobs?.addDamage(hit);
   if (impact > 12 && jobs) state.health = Math.max(1, state.health - jobs.absorb((impact - 12) * 0.5));
 }
+// ---- crime witnesses ----
+// A crime is no longer an automatic wanted level. Police or bystanders must actually see it;
+// an official sighting adds full heat, a civilian report adds the reduced amount, and a crime
+// nobody reports leaves the stars alone.
+let lastCrimeReport = null;
+function witnessPoint(entry) {
+  const p = entry?.holder?.position || entry?.obj?.position || entry;
+  return p && Number.isFinite(p.x) && Number.isFinite(p.z) ? { x: p.x, z: p.z } : null;
+}
+function assessCrime(crime, { x, z, officerVictim = false } = {}) {
+  const policeWitnesses = [], civilianWitnesses = [];
+  for (const view of peds?.list || []) {
+    const p = witnessPoint(view);
+    if (!p) continue;
+    if (view.police) policeWitnesses.push(p); else civilianWitnesses.push(p);
+  }
+  for (const cruiser of police?.cruisers || []) {
+    if (cruiser.mode === 'chase') policeWitnesses.push({ x: cruiser.x, z: cruiser.z });
+  }
+  for (const npc of npcList) {
+    const p = witnessPoint(npc);
+    if (p) civilianWitnesses.push(p);
+  }
+  const at = Number.isFinite(x) && Number.isFinite(z) ? { x, z } : witnessPoint(crime) || player;
+  return assessWitness({
+    type: crime.type, x: at.x, z: at.z, police: policeWitnesses, civilians: civilianWitnesses,
+    lineOfSight, officerVictim,
+  });
+}
+function applyCrimeReport(type, report) {
+  if (report.seen) { wanted.addCrime(type, { seen: true }); return 'seen'; }
+  if (report.reported) { wanted.addCrime(type, { seen: false }); return 'reported'; }
+  return 'none';
+}
+
 // ---- driving and non-graphic combat ----
 function setupGameplaySystems() {
   vehicleSystem = createVehicleSystem({
     brakingScale: () => progression.has('brake-control') ? 1.2 : 1,
     onCrime: crime => {
-      wanted.addCrime('vehicle-theft'); // wanted-police
+      const report = assessCrime(crime);
+      const outcome = applyCrimeReport('vehicle-theft', report);
       state.rep.notoriety = clamp(state.rep.notoriety + 3, 0, 99);
-      story.showNarrative('VEHICLE THEFT · the driver reported you. Heat and notoriety increased.');
-      gameEvents.emit('crime', { ...crime, type: 'vehicle-theft' });
-      if (director) director.remember('crime', 'Stole an occupied vehicle.');
+      story.showNarrative(outcome === 'seen'
+        ? 'VEHICLE THEFT · An officer saw you take it. Heat and notoriety increased.'
+        : outcome === 'reported'
+          ? 'VEHICLE THEFT · A witness called it in. Heat and notoriety increased.'
+          : 'VEHICLE THEFT · Nobody reported it. Notoriety increased.');
+      gameEvents.emit('crime', { ...crime, type: 'vehicle-theft', witnessed: report.seen, reported: report.reported });
+      if (director) director.remember('crime', outcome === 'none' ? 'Stole a vehicle without a police report.' : 'Stole an occupied vehicle.');
       story.updateRep();
     },
     onCollision: info => { if (info.impact >= 6) roadViolation = 'collision'; story.showNarrative('Collision. Slow down and leave room to exit.'); gameEvents.emit('vehicle:collision', info); jobCollision(info?.impact); }, // core-feel payload { type, impact }; jobs-economy damage
@@ -863,14 +917,28 @@ function setupGameplaySystems() {
   gear = createGear(scene,camera);
   combat = createCombatSystem({
     wanted, // wanted-police
-    onCrime: crime => { wanted.addCrime(crime.type); gameEvents.emit('crime', crime); },
+    onCrime: crime => {
+      const p = witnessPoint(crime.target);
+      const report = assessCrime(crime, {
+        x: p?.x, z: p?.z, officerVictim: Boolean(crime.target?.police),
+      });
+      lastCrimeReport = { id: crime.target?.id, report };
+      applyCrimeReport(crime.type, report);
+      gameEvents.emit('crime', { ...crime, witnessed: report.seen, reported: report.reported });
+    },
     onDefeated: ({ npc }) => {
       npc.fleeing = false;
       state.rep.notoriety = clamp(state.rep.notoriety + 5, 0, 99);
       state.rep.trust = clamp(state.rep.trust - 3, 0, 99);
-      story.showNarrative(npc.name + ' died. Civilians are fleeing; police are responding.');
-      wanted.addCrime('death'); gameEvents.emit('crime', { type: 'death' }); // wanted-police
-      if (director) director.remember('crime', 'Death of ' + npc.name + '.');
+      const p = witnessPoint(npc);
+      const report = lastCrimeReport?.id === npc.id ? lastCrimeReport.report
+        : assessCrime({ type: 'death' }, { x: p?.x, z: p?.z });
+      const outcome = applyCrimeReport('death', report);
+      const response = outcome === 'seen' ? 'police are responding.'
+        : outcome === 'reported' ? 'a witness called the police.' : 'nobody reported it to police.';
+      story.showNarrative(npc.name + ' died. Civilians are fleeing; ' + response);
+      gameEvents.emit('crime', { type: 'death', witnessed: report.seen, reported: report.reported });
+      if (director) director.remember('crime', 'Death of ' + npc.name + (outcome === 'none' ? ' went unreported.' : '.'));
       story.updateRep();
     },
   });
@@ -936,11 +1004,18 @@ function updateVehicle(dt) {
   const input={forward:keys.f,back:keys.b,left:keys.l||session.held.has('ArrowLeft'),right:keys.r||session.held.has('ArrowRight'),brake:session.held.has('Space')};
   for(let time=dt; time>1e-6; time-=1/60){
     const heading=v.heading;
+    const parked=playerVehicles.list, trafficCars=traffic.sim?.cars||[];
+    const wasPenalty=collisionPenalty(v,colliders,parked,trafficCars);
     const move=vehicleSystem.step(input,Math.min(time,1/60));
     v.x+=move.dx; v.z+=move.dz;
-    if(blockedPose(v,colliders,playerVehicles.list,traffic.sim?.cars||[])){
-      v.x-=move.dx; v.z-=move.dz; v.heading=heading;
-      vehicleSystem.collision(Math.abs(v.speed)); break;
+    if(blockedPose(v,colliders,parked,trafficCars)){
+      const nowPenalty=collisionPenalty(v,colliders,parked,trafficCars);
+      // Escaping a spawn overlap is allowed: without this, one bumper touch made
+      // every direction "blocked" and the car could not be driven at all.
+      if (nowPenalty >= wasPenalty - 1e-6) {
+        v.x-=move.dx; v.z-=move.dz; v.heading=heading;
+        vehicleSystem.collision(Math.abs(v.speed)); break;
+      }
     }
   }
   if (Math.abs(v.speed) > 2 && crossedRedSignal(before, v, traffic.sim)) roadViolation = 'signal';
@@ -975,7 +1050,12 @@ function fireWeapon() {
   gameEvents.emit('weapon:fire', result);
   if (result.hit) {
     $('crosshair').classList.add('combat-hit'); setTimeout(()=>$('crosshair').classList.remove('combat-hit'),130);
-    story.showNarrative(result.incapacitated ? 'Target down. Police response increased.' : result.nonLethal ? 'You shot a contact. They run, then hunt you for three minutes.' : 'Hit confirmed · target health '+result.health);
+    const report = lastCrimeReport?.id === result.id ? lastCrimeReport.report : null;
+    const policeNote = !report ? '' : report.seen ? ' Police are responding.'
+      : report.reported ? ' A witness called the police.' : ' No police report.';
+    story.showNarrative((result.incapacitated ? 'Target down.'
+      : result.nonLethal ? 'You shot a contact. They run, then hunt you for three minutes.'
+      : 'Hit confirmed · target health '+result.health) + policeNote);
   } else if (!result.ok && result.reason !== 'Recharging') story.showNarrative(result.reason);
 }
 // ---- wanted-police: chase step and DETAINED ----
@@ -985,8 +1065,42 @@ function inView(x, z) { // cruisers spawn outside this cone, so they never pop i
   const dx = x - camera.position.x, dz = z - camera.position.z, len = Math.hypot(dx, dz) || 1, f = Math.hypot(_fwd.x, _fwd.z) || 1;
   return (dx * _fwd.x + dz * _fwd.z) / (len * f) > 0.4;
 }
+// Walls block police sight. Used for cruiser pursuit, on-foot responders and crime witnesses.
+function lineOfSight(a, b) {
+  const dx = b.x - a.x, dz = b.z - a.z;
+  const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 1.5));
+  const walls = colliderGrid ? null : colliders;
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps, x = a.x + dx * t, z = a.z + dz * t;
+    const near = colliderGrid ? colliderGrid.near(x, z) : walls;
+    if (near.some(w => Math.abs(x - w.x) < w.hx && Math.abs(z - w.z) < w.hz)) return false;
+  }
+  return true;
+}
+// Only the nearest few officers with a clear view respond to a wanted level. The rest keep
+// walking instead of every patrol within 68 m converging on the player at once.
+function updatePoliceEngagement() {
+  const cops = peds.list.filter(view => view.police && !view.incapacitated);
+  const limit = Math.max(1, Math.min(3, wanted.stars || 1));
+  const near = [];
+  for (const cop of cops) {
+    const pos = cop.holder.position;
+    const d = Math.hypot(pos.x - player.x, pos.z - player.z);
+    if (d < 34 && lineOfSight(pos, player)) near.push({ cop, d });
+  }
+  near.sort((a, b) => a.d - b.d);
+  const chosen = new Set(near.slice(0, limit).map(entry => entry.cop));
+  for (const cop of cops) cop.engage = chosen.has(cop);
+}
 function updatePolice(dt) {
-  wantedGame?.update(dt, { player, driving: vehicleSystem.driving?.vehicle || null, speed: Math.hypot(vel.x, vel.z), inView });
+  const obstacles = [
+    ...(traffic.sim?.cars || []),
+    ...playerVehicles.list.filter(vehicle => !vehicle.playerDriving),
+  ];
+  wantedGame?.update(dt, {
+    player, driving: vehicleSystem.driving?.vehicle || null, speed: Math.hypot(vel.x, vel.z),
+    inView, obstacles, losBlocked: (a, b) => !lineOfSight(a, b),
+  });
 }
 function updateCitations(dt) {
   const vehicle = vehicleSystem.driving?.vehicle;
@@ -1039,10 +1153,12 @@ function updateCombat(dt) {
   if (!combat) return;
   combat.tick(dt); policeCooldown = Math.max(0, policeCooldown-dt);
   gear.update(combat,!vehicleSystem.driving && !session.blocked,dt);
-  for (const view of [...peds.list,...npcList]) {
+  updatePoliceEngagement();
+  const neighbors = [...peds.list, ...npcList];
+  for (const view of neighbors) {
     pose(view,dt,scene);
     if(view.incapacitated) continue;
-    const attacking=moveActor(view,view.def || view.route,player,combat.heat,dt,collide,traffic.sim?.cars);
+    const attacking=moveActor(view,view.def || view.route,player,combat.heat,dt,collide,traffic.sim?.cars,neighbors);
     const pos=(view.holder || view.obj).position;
     pos.y=onStreet(pos) ? 0 : GROUND;
     if (view.ring) view.ring.visible=!view.intent;
@@ -1157,7 +1273,10 @@ function frame(now) {
       jobTick(dt); // jobs-economy
     }
   }
-  traffic.update(dt, vehicleSystem.driving ? null : camera.position, playerVehicles.list);
+  // Traffic yields to parked cars, the player's car and police cruisers alike; previously
+  // cruisers were invisible to the traffic sim and AI cars could drive through them.
+  traffic.update(dt, vehicleSystem.driving ? null : camera.position,
+    [...playerVehicles.list, ...(police?.cruisers || [])]);
   pedestrianAccumulator += dt;
   if (pedestrianAccumulator >= 1/20) { peds.update(pedestrianAccumulator, camera.position); pedestrianAccumulator = 0; }
   const previousSpeaker = nearby;
@@ -1219,6 +1338,15 @@ function frame(now) {
     mapT += dt; if (mapT >= 1 / 15) { mapT = 0; drawMinimap(); } // minimap at 15 Hz
     saveTimer += dt;
     if (saveTimer > 8) { saveTimer = 0; saveGame(); }
+    platformTimer += dt;
+    if (platformTimer > 5) {
+      platformTimer = 0;
+      platform.syncAchievements(progression.data);
+      platform.setRichPresence(presenceText({
+        district: districtAt(player.x, player.z)?.name || 'Neon City',
+        driving: Boolean(vehicleSystem?.driving), stars: wanted.stars,
+      }));
+    }
     if (director && started && !dialogueOpen && Math.random() < dt / 35) director.pushNews('ambient city update');
   }
   // core-feel: shake, FOV kick and overlays wrap the world draw; the camera is restored afterwards.
@@ -1445,13 +1573,22 @@ async function boot() {
     });
     for (const button of document.querySelectorAll('[data-walk]')) {
       const code = button.dataset.walk;
+      const press = () => {
+        session.held.add(code);
+        // Touch has no keydown: the same Space button is jump on foot and brake in a car.
+        if (code === 'Space') jump();
+      };
       button.onpointerdown = e => {
         if (!started || session.panel || session.blocked) return;
-        button.setPointerCapture(e.pointerId); session.held.add(code);
+        e.preventDefault();
+        button.setPointerCapture(e.pointerId);
+        press();
       };
       button.onlostpointercapture = () => session.held.delete(code);
+      button.onpointercancel = () => session.held.delete(code);
+      button.oncontextmenu = e => e.preventDefault();
       button.onclick = e => { if (!e.detail && !session.blocked && !session.panel) {
-        session.held.add(code); setTimeout(() => session.held.delete(code),180);
+        press(); setTimeout(() => session.held.delete(code),180);
       }};
     }
     for(const [name,action] of Object.entries({interact,toggleWeapon,fireWeapon,reload})){
@@ -1504,7 +1641,7 @@ async function boot() {
   }
   if (/[?&]debug\b/.test(location.search)) {
     window.__nc.jobs = jobs; // jobs-economy
-    Object.assign(window.__nc, { wanted, police, wantedUI, gameEvents, toasts, juice, venues, tickets, heists, director, nano, heistUI, saveGame, loadGame, story, openHeists, closeHeists, session, controls, interact, keys, vehicleSystem, combat, playerVehicles, player, camera, renderer, world, peds, traffic });
+    Object.assign(window.__nc, { wanted, police, wantedUI, gameEvents, toasts, juice, venues, tickets, heists, director, nano, heistUI, saveGame, loadGame, story, openHeists, closeHeists, session, controls, interact, keys, vehicleSystem, combat, playerVehicles, player, camera, renderer, world, peds, traffic, platform });
   }
   frame();
 }

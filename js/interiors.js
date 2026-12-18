@@ -12,6 +12,7 @@ import { CASINO, casinoStationAt } from './casino.js';
 import * as THREE from './three.module.js';
 import { createWorldRegistry, registerWorldTile } from './render-budget.js';
 import { approachFor } from './route-approach.js';
+import { findClearSpot } from './unstick.js';
 
 // Sidewalk points outside the V2.1 signs, not the centres of solid buildings.
 export const doors = [
@@ -217,9 +218,24 @@ export class Interiors {
     return Math.abs(x)>this.width || Math.abs(z)>this.depth || this.boxes.some(b => x>=b.min.x && x<=b.max.x && z>=b.min.z && z<=b.max.z) ||
       this.pieceBoxes.some(b => b.id !== ignorePiece && x>=b.minX && x<=b.maxX && z>=b.minZ && z<=b.maxZ);
   }
+  // If a saved furniture layout or a collision edit left the player inside a solid, ordinary
+  // axis-separated movement can never get out: every small step is still inside. Move to the
+  // nearest clear point first (and never while seated on a sofa). The entry spawn is the fallback.
+  keepPlayerClear() {
+    if (this.seated) return false;
+    const p = this.camera.position;
+    if (!this.blocked(p.x, p.z)) return false;
+    const spawn = this.current?.spawn;
+    const spot = findClearSpot((x, z) => this.blocked(x, z), p.x, p.z) ||
+      (spawn && findClearSpot((x, z) => this.blocked(x, z), spawn.x, spawn.z, { maxRadius: 2 }));
+    if (!spot) return false;
+    p.x = spot.x; p.z = spot.z;
+    return true;
+  }
   move(x,z) {
     if (this.seated) return;
     const p = this.camera.position;
+    this.keepPlayerClear();
     const steps = Math.ceil(Math.hypot(x,z)/0.14);
     for (let i=0;i<steps;i++) {
       if (!this.blocked(p.x+x/steps,p.z)) p.x += x/steps;
@@ -370,6 +386,9 @@ export class Interiors {
       if (action) this.pieceStations.push({...action, pieceId: piece.id, pose: piece.pose,
         bounds: furnitureFootprint(piece.type, piece.pose)});
     }
+    // A restored layout can overlap where the player is standing. Free them now, not on the
+    // first movement key (which would otherwise look like "the game froze").
+    this.keepPlayerClear();
   }
   removePlacedFurniture() {
     this.pieceModel?.removeFromParent();

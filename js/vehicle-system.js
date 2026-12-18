@@ -67,20 +67,34 @@ export function createVehicleSystem({ onCrime = () => {}, onCollision = () => {}
 function performanceNow() { return globalThis.performance?.now?.() || Date.now(); }
 
 // Three overlapping discs follow the chassis, including during turns.
-export function blockedPose(v, walls, parked, traffic) {
+// Collision penalty is 0 for a clear pose and grows with penetration depth otherwise. Keeping
+// the depth (instead of a boolean) lets a car that started a frame inside another vehicle or a
+// wall drive *out* of the overlap; the old boolean blocked every direction and felt like the
+// controls had died until the player got out.
+export function collisionPenalty(v, walls, parked, traffic) {
+  let penalty = 0;
   for (const d of [-1.25,0,1.25]) {
     const x=v.x+d*Math.sin(v.heading), z=v.z+d*Math.cos(v.heading);
-    if (Math.max(Math.abs(x),Math.abs(z))>109) return true;
+    const outside = Math.max(Math.abs(x),Math.abs(z)) - 109;
+    if (outside > 0) penalty += outside;
     for (const c of walls) {
-      const dx=Math.max(0,Math.abs(x-c.x)-c.hx), dz=Math.max(0,Math.abs(z-c.z)-c.hz);
-      if (dx*dx+dz*dz<1.21) return true;
+      const qx=Math.abs(x-c.x)-c.hx, qz=Math.abs(z-c.z)-c.hz;
+      // Signed distance from the disc centre to the box, negative inside. Using the nearest
+      // face for an inside point makes the gradient point out of the wall.
+      const signed = qx <= 0 && qz <= 0 ? -Math.min(-qx, -qz) : Math.hypot(Math.max(qx,0),Math.max(qz,0));
+      if (signed < 1.1) penalty += 1.1 - signed;
     }
     for (const group of [parked,traffic]) for (const c of group) {
       if (c===v || Math.abs(x-c.x)>4 || Math.abs(z-c.z)>4) continue;
       const hx=c.hx??Math.sin(c.heading), hz=c.hz??Math.cos(c.heading);
       const t=Math.max(-1.25,Math.min(1.25,(x-c.x)*hx+(z-c.z)*hz));
-      if (Math.hypot(x-c.x-t*hx,z-c.z-t*hz)<2.18) return true;
+      const gap=Math.hypot(x-c.x-t*hx,z-c.z-t*hz);
+      if (gap < 2.18) penalty += 2.18 - gap;
     }
   }
-  return false;
+  return penalty;
+}
+
+export function blockedPose(v, walls, parked, traffic) {
+  return collisionPenalty(v, walls, parked, traffic) > 1e-9;
 }

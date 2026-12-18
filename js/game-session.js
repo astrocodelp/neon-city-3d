@@ -138,6 +138,7 @@ export function createGameSession({ controls, canvas, story, heists, start, help
   controls.addEventListener('lock', () => { panelUnlockPending = false; keyboardOnly = false; sync(); });
   controls.addEventListener('unlock', () => {
     held.clear();
+    fireGuard = false;
     if (panelUnlockPending) {
       // This unlock was requested to open a panel; the pause decision belongs
       // to the panel that is open now, not to this late event.
@@ -268,7 +269,12 @@ export function createGameSession({ controls, canvas, story, heists, start, help
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) return;
     held.clear();
-    if (started && !panel()) { blocked = true; start.hidden = false; sync(); }
+    if (started && !panel()) {
+      // Leaving the tab can strand a browser lock without a useful unlock event. Clear our
+      // state too so returning does not leave a free cursor over a "playing" game.
+      if (controls.isLocked) controls.unlock();
+      blocked = true; start.hidden = false; sync();
+    }
   });
   canvas.addEventListener('mousedown', event => {
     if (event.button !== 0 || !controls.isLocked || blocked || panel() || visible(start)) return;
@@ -276,13 +282,18 @@ export function createGameSession({ controls, canvas, story, heists, start, help
     fireWeapon();
   });
   canvas.addEventListener('click', () => {
-    if (fireGuard) { fireGuard = false; return; }
+    // A click that re-captures the mouse is not a shot. fireGuard is set by resume(), so
+    // checking it first used to swallow exactly the click that should call lock(): the
+    // player saw a free cursor and the first click appeared to do nothing.
     if (started && !blocked && !panel() && !visible(start) && !controls.isLocked && !globalThis.matchMedia?.('(pointer: coarse)').matches) {
+      fireGuard = false;
       canvas.focus({ preventScroll: true });
       // A direct canvas click is the explicit opt back into mouse capture.
       keyboardOnly = false;
       controls.lock();
+      return;
     }
+    fireGuard = false;
   });
   help.querySelector('#help-close').addEventListener('click', close);
 

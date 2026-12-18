@@ -29,7 +29,10 @@
   background: rgba(10,10,24,0.94); border: 1px solid var(--pink); border-radius: 10px;
   overflow: hidden; box-shadow: 0 10px 40px rgba(255,45,123,0.25);
   animation: ai-slide 0.35s ease-out; transition: opacity 0.4s, transform 0.4s;
+  /* The card is informational and must not swallow taps meant for the touch controls. */
+  pointer-events: none;
 }
+.ai-brief .ai-skip { pointer-events: auto; }
 .ai-brief.leaving { opacity: 0; transform: translateX(30px); }
 .ai-brief video, .ai-brief img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #000; }
 .ai-brief > div { padding: 12px 14px 14px; }

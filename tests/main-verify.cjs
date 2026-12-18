@@ -31,6 +31,10 @@ const BASE = process.env.BASE_URL || 'http://127.0.0.1:8193';
       // tiles stream in asynchronously; wait for real city geometry
       await page.waitForFunction(() => (window.__nc?.world?.tileCount ?? 0) > 0, null, { timeout: 120000 });
       await page.waitForFunction(() => window.__nc.renderer.info.render.triangles > 5000, null, { timeout: 120000 });
+      // Software GL can lose/restore the context while tiles upload, which resets
+      // renderer.info.render.frame. Wait for frames again after the scene is loaded,
+      // otherwise the assertion below can observe the reset counter at 1.
+      await page.waitForFunction(() => window.__nc.renderer.info.render.frame > 3, null, { timeout: 90000 });
 
       const info = await page.evaluate(() => {
         const nc = window.__nc;
