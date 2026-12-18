@@ -1,0 +1,13 @@
+// Upload the unpacked Electron app, not the NSIS installer.
+"DepotBuildConfig"
+{
+  "DepotID" "YOUR_WINDOWS_DEPOT_ID"
+  "contentroot" "/absolute/path/to/neon-city-3d/release/win-unpacked/"
+  "FileMapping"
+  {
+    "LocalPath" "*"
+    "DepotPath" "."
+    "recursive" "1"
+  }
+  "FileExclusion" "*.pdb"
+}

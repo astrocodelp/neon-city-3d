@@ -9,7 +9,7 @@
 //   PIT       a moving player within PIT_DIST (2.5 m) of a cruiser loses speed and HP (1.2 s cooldown)
 //   busted    >= 2 stars and stopped within 6 m of a cruiser for 2 s, or >= 3 stars and on foot within 4 m at low HP
 //   leave     at 0 stars (or surplus) cruisers drive away and despawn
-import { LINES } from './traffic-sim.js';
+import { LINES, ROAD_HALF } from './traffic-sim.js';
 import { roadRoute as defaultRoadRoute } from './heist-route.js';
 import { SEARCH_AFTER } from './wanted-system.js';
 
@@ -24,7 +24,31 @@ export const BUST_FOOT_DIST = 4;
 export const BUST_LOW_HP = 30;
 export const SPAWN_MIN = 60, SPAWN_MAX = 90;
 export const REPLAN_EVERY = 0.5;
+export const CRUISER_GAP = 3.6;
 const WORLD_LIMIT = 96;
+const ROAD_END = 90;
+const CRUISER_INSET = 0.9;
+
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+// A pursuit target is a point on the road surface, never a point through a building. When the
+// player is on the road or at the kerb this returns their own position; deeper inside a block
+// it returns the nearest kerbside point, so the cruiser pulls up instead of driving through walls.
+export function roadPoint(p, inset = CRUISER_INSET) {
+  const limit = Math.max(0.5, ROAD_HALF - inset), along = v => clamp(v, -ROAD_END, ROAD_END);
+  let best = null;
+  for (const L of LINES) {
+    const candidates = [
+      { x: L + clamp(p.x - L, -limit, limit), z: along(p.z) },
+      { x: along(p.x), z: L + clamp(p.z - L, -limit, limit) },
+    ];
+    for (const q of candidates) {
+      const d = Math.hypot(q.x - p.x, q.z - p.z);
+      if (!best || d < best.d) best = { ...q, d };
+    }
+  }
+  return best || { x: p.x, z: p.z };
+}
 
 export const cruisersForStars = stars => (stars >= 2 ? Math.min(MAX_CRUISERS, stars - 1) : 0);
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -73,37 +97,78 @@ export function createPolice({
   let nextId = 1, spawnTimer = 0, unseen = 99, lastKnown = null, stoppedFor = 0, time = 0, lastSeen = false;
 
   function plan(c, target) {
-    const route = roadRoute({ x: c.x, z: c.z }, target);
+    // Plan to the road surface. The old route's final waypoint was the raw player position,
+    // so a cruiser on the last leg would cut through sidewalks, courtyards and buildings.
+    const destination = roadPoint(target);
+    const route = roadRoute({ x: c.x, z: c.z }, destination);
     c.route = route; c.routeIdx = Math.min(1, route.length - 1);
   }
-  function steer(c, target, dt, { stars, playerSpeed, playerMoving, onFoot }) {
+  function steer(c, target, dt, ctx) {
+    const { stars, playerSpeed, playerMoving, onFoot, obstacles = [] } = ctx;
     let goal = target;
     if (c.mode === 'chase' && c.route?.length) {
       while (c.routeIdx < c.route.length - 1 && dist(c, c.route[c.routeIdx]) < 3) c.routeIdx++;
       goal = c.route[c.routeIdx];
-    }
-    const final = c.mode === 'leave' ? false : goal === c.route?.[c.route.length - 1] || !c.route?.length;
-    // The last leg leaves the road and drives straight at the target.
-    if (final) goal = target;
+    } else if (c.mode === 'leave') goal = roadPoint(target);
     const dx = goal.x - c.x, dz = goal.z - c.z, d = Math.hypot(dx, dz);
+    // Distance left along the planned route, not just to the next waypoint. Without this a
+    // cruiser arrives at the last corner at full speed and brakes too late to avoid the player.
+    let remaining = d;
+    if (c.mode === 'chase' && c.route?.length) {
+      for (let i = c.routeIdx; i < c.route.length - 1; i++) remaining += dist(c.route[i], c.route[i + 1]);
+    }
     const want = Math.atan2(dx, dz); // heading 0 = +z, pi/2 = +x (vehicle-system convention)
     const err = wrap(want - c.heading);
     const turn = Math.sign(err) * Math.min(Math.abs(err), (1.4 + Math.min(c.speed, 12) * 0.08) * dt * 2.2);
     c.heading = wrap(c.heading + turn);
-    const vmax = Math.min(25, (c.mode === 'leave' ? 14 : 14 + 2.2 * stars));
-    let vt = vmax * Math.max(0.3, Math.cos(Math.min(Math.abs(err), 1.4)));
-    if (c.mode === 'chase' && final) {
-      // Arrive: stop 3.5 m from a stopped target, but keep contact speed on a moving one.
-      const arrive = vmax * Math.max(0, Math.min(1, (d - 3.5) / 18));
-      vt = Math.min(vt, Math.max(arrive, playerMoving && !onFoot ? Math.min(vmax, playerSpeed * 1.1) : 0));
+    const vmax = c.mode === 'leave' ? 12 : Math.min(20, 12 + 1.6 * stars);
+    let vt = vmax * Math.max(0.25, Math.cos(Math.min(Math.abs(err), 1.4)));
+    if (c.mode === 'chase') {
+      // Arrive instead of ramming: a cruiser pulls up behind a moving car, stops short of a
+      // parked one, and never drives into a pedestrian. The close-in bust/PIT rules still
+      // apply when the player closes the last metres themselves.
+      const stop = onFoot ? 4.5 : playerMoving ? 6 : 3.5;
+      let arrive = vmax * Math.max(0, Math.min(1, (remaining - stop) / 16));
+      if (playerMoving && !onFoot) arrive = Math.min(arrive, Math.max(0, playerSpeed + Math.max(0, remaining - stop) * 0.35));
+      if (onFoot && remaining < 14) arrive = Math.min(arrive, 4);
+      vt = Math.min(vt, arrive);
     }
-    c.speed += Math.sign(vt - c.speed) * Math.min(Math.abs(vt - c.speed), (vt > c.speed ? 9 : 16) * dt);
-    c.x += Math.sin(c.heading) * c.speed * dt;
-    c.z += Math.cos(c.heading) * c.speed * dt;
+    // Traffic and parked cars are solid. Look ahead along the chassis and brake to a following
+    // gap instead of driving through them; same-direction traffic may keep rolling.
+    const sin = Math.sin(c.heading), cos = Math.cos(c.heading);
+    for (const o of obstacles) {
+      const ox = o.x - c.x, oz = o.z - c.z;
+      const forward = ox * sin + oz * cos;
+      if (forward <= 0 || forward > 26) continue;
+      const lateral = Math.abs(ox * cos - oz * sin);
+      if (lateral > 2.5) continue;
+      const oh = o.hx !== undefined ? Math.atan2(o.hx, o.hz ?? 0) : (o.heading ?? 0);
+      const sameWay = Math.sin(oh) * sin + Math.cos(oh) * cos > 0.25;
+      const os = sameWay ? Math.abs(o.speed ?? o.v ?? 0) : 0;
+      vt = Math.min(vt, Math.max(0, os + Math.max(0, forward - 4.5) * 1.3));
+    }
+    c.speed += Math.sign(vt - c.speed) * Math.min(Math.abs(vt - c.speed), (vt > c.speed ? 7 : 13) * dt);
+    c.x += sin * c.speed * dt;
+    c.z += cos * c.speed * dt;
+    const onRoad = roadPoint(c);
+    c.x = onRoad.x; c.z = onRoad.z;
   }
   function despawn(c) { c.view?.dispose?.(); c.view = null; const i = cruisers.indexOf(c); if (i >= 0) cruisers.splice(i, 1); }
 
-  function update(dt, { stars = 0, player, visible = () => false, losBlocked = null } = {}) {
+  function keepOnRoad(c) {
+    const q = roadPoint(c);
+    c.x = q.x; c.z = q.z;
+  }
+  function pushOut(c, x, z, minimum) {
+    let dx = c.x - x, dz = c.z - z, d = Math.hypot(dx, dz);
+    if (d >= minimum) return;
+    if (d < 1e-4) { dx = -Math.sin(c.heading); dz = -Math.cos(c.heading); d = 1; }
+    c.x = x + dx / d * minimum; c.z = z + dz / d * minimum;
+    c.speed *= 0.5;
+    keepOnRoad(c);
+  }
+
+  function update(dt, { stars = 0, player, visible = () => false, losBlocked = null, obstacles = [] } = {}) {
     dt = Math.max(0, Math.min(Number(dt) || 0, 0.1));
     time += dt;
     const result = { seen: false, busted: false, pit: [], count: cruisers.length, state: 'clear' };
@@ -139,7 +204,7 @@ export function createPolice({
     result.state = stars === 0 ? 'clear' : searching ? 'search' : 'pursuit';
 
     const playerSpeed = Math.abs(player.speed || 0);
-    const ctx = { stars, playerSpeed, playerMoving: playerSpeed > 2, onFoot: !player.driving };
+    const ctx = { stars, playerSpeed, playerMoving: playerSpeed > 2, onFoot: !player.driving, obstacles };
     for (const c of [...cruisers]) {
       c.age += dt; c.pitCooldown = Math.max(0, c.pitCooldown - dt);
       if (c.mode === 'leave') {
@@ -154,10 +219,18 @@ export function createPolice({
       if (c.replan <= 0 || !c.route) { c.replan = REPLAN_EVERY; plan(c, target); }
       steer(c, target, dt, ctx);
     }
-    // Keep cruisers from stacking on one point.
+    // Keep cruisers from stacking on one point. The old code moved `a` and then used the
+    // mutated `a` to push `b`, so the pair correction was asymmetric and could leave them
+    // overlapping (or shove one through a kerb). Use the original pair normal for both.
     for (let i = 0; i < cruisers.length; i++) for (let j = i + 1; j < cruisers.length; j++) {
-      const a = cruisers[i], b = cruisers[j], d = dist(a, b);
-      if (d < 3.4 && d > 1e-3) { const push = (3.4 - d) / 2 / d; a.x += (a.x - b.x) * push; a.z += (a.z - b.z) * push; b.x -= (a.x - b.x) * push; b.z -= (a.z - b.z) * push; }
+      const a = cruisers[i], b = cruisers[j];
+      let dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz);
+      if (d >= CRUISER_GAP) continue;
+      if (d < 1e-4) { dx = Math.sin(a.id); dz = Math.cos(a.id); d = 1; }
+      const nx = dx / d, nz = dz / d, push = (CRUISER_GAP - d) / 2;
+      a.x -= nx * push; a.z -= nz * push;
+      b.x += nx * push; b.z += nz * push;
+      keepOnRoad(a); keepOnRoad(b);
     }
 
     // PIT: contact only counts while someone is moving, so a parked player is arrested, not rammed.
@@ -176,6 +249,15 @@ export function createPolice({
       const onFootLowHp = stars >= 3 && !player.driving && nearest <= BUST_FOOT_DIST && (player.health ?? 100) <= BUST_LOW_HP;
       if (stoppedFor >= BUST_STOP_TIME || onFootLowHp) result.busted = true;
     } else stoppedFor = 0;
+
+    // Contact resolution is a last line of defence: the chaser yields, never the player or
+    // traffic. This prevents cruisers visibly overlapping cars they are following.
+    for (const c of cruisers) {
+      for (const o of obstacles) {
+        if (Math.abs(c.x - o.x) < 6 && Math.abs(c.z - o.z) < 6) pushOut(c, o.x, o.z, 3.3);
+      }
+      pushOut(c, player.x, player.z, player.driving ? 3.4 : 1.7);
+    }
 
     for (const c of cruisers) c.view?.sync?.(c, time);
     result.count = cruisers.length;

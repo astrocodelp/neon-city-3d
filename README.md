@@ -26,11 +26,11 @@ controls.
 | Action | Keyboard / mouse | Touch |
 |---|---|---|
 | Walk | <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> | Arrow pad |
-| Sprint / jump | <kbd>Shift</kbd> / <kbd>Space</kbd> | — |
-| Look around | Mouse (pointer lock) or <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> | ↶ ↷ buttons |
+| Sprint / jump | <kbd>Shift</kbd> / <kbd>Space</kbd> | **Jump** button |
+| Look around | Mouse (pointer lock) or <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> | ↶ ↷ turn · ⌃ ⌄ look |
 | Talk, enter or exit a door or car, do the objective | <kbd>E</kbd> | **Use / Car** |
 | Talk to someone near a doorway | <kbd>T</kbd> | **Talk** |
-| Drive | <kbd>W</kbd> / <kbd>S</kbd> accelerate and reverse, <kbd>A</kbd> / <kbd>D</kbd> steer, <kbd>Space</kbd> brake | Arrow pad, ■ brake |
+| Drive | <kbd>W</kbd> / <kbd>S</kbd> accelerate and reverse, <kbd>A</kbd> / <kbd>D</kbd> steer, <kbd>Space</kbd> brake | Arrow pad, **Brake** |
 | Sidearm | <kbd>Q</kbd> equip or holster, <kbd>F</kbd> or left click fire, <kbd>R</kbd> reload | **Equip**, **Fire**, **Reload** |
 | Use a room's service (work a shift, heal at the cafe, change the club lights) | <kbd>R</kbd> inside a venue | **Use** |
 | Heist contracts | <kbd>H</kbd> open or close | **Heists** |
@@ -57,7 +57,12 @@ move and the arrow keys to look.
 - **Living streets.** Cars run on an intelligent-driver model with traffic signals and stop lines.
   Pedestrians follow baked sidewalk paths and react to what happens around them.
 - **Driving.** Enter parked cars or take one from traffic. Driving has chassis collision, braking,
-  safe-exit checks and a chase camera.
+  safe-exit checks and a chase camera. Overlapping a car or wall no longer locks the controls:
+  the chassis can drive back out of the contact.
+- **Witness-based police response.** Patrol officers and cruisers need line of sight, only a few
+  officers respond at once, and cruiser pursuits follow the road grid instead of cutting through
+  buildings. Vehicle theft and gunfire can be missed or called in by a civilian, so a crime does
+  not always mean stars.
 - **Seventeen interiors** with their own services: work a shift at Signal Works, heal at the Nexus
   Cafe, rest at your apartment, change the lights at Violet Hour. Venue state is saved.
 - **Phone.** Open GPS for walking and driving directions to all four homes. Open Properties to view and buy homes and change the sofa upholstery, rug, or wood finish. Finishes are free. Choose Furnish to preview and buy pieces, including beds, sofas, and TVs. Drag in the rotatable 3D room preview or use the floor plan. Choose Save placement to apply the draft. You can also rotate pieces in 90-degree steps or store them. Purchases and layouts save per home. Use E or R next to a purchased bed to sleep, a sofa to sit or stand, or a TV to toggle power. Use the remote next to a TV or from a sofa. Bracket keys change channels, and V faces the TV. Each channel has its own soundtrack or ambience. Adjust volume with the remote slider or minus and plus keys, and use M indoors near a TV or from the sofa to mute it. Each TV remembers its power, channel, volume and mute setting. On Pixel Arena, sit on a sofa and press G to play. Steer with A/D or the left and right arrows, and hold Space to pulse. You can also use the touch controls. Collect green cores, evade or clear drones, and try to beat your saved high score.
@@ -94,6 +99,24 @@ python3 -m http.server 8123  # http://localhost:8123/
 Useful URL flags: `?debug` exposes `window.__nc` for inspection, and `?nogl` runs the full
 simulation without drawing, which is useful on software-only WebGL.
 
+## Desktop and Steam
+
+The same static game can be packaged as a desktop app with the optional Electron shell in
+`desktop/`. The browser build has no runtime dependencies and is unchanged.
+
+```bash
+npm run desktop:install  # once: Electron, electron-builder, optional steamworks.js
+npm run desktop         # play in the desktop shell
+npm run dist:desktop    # build Windows/macOS/Linux artifacts into release/
+```
+
+`js/platform.js` maps the eight in-game achievements to Steam and provides rich presence; it is a
+no-op when the Steam bridge is absent. The package includes a secure preload bridge, optional
+Steamworks initialization, fullscreen handling, Steam Cloud path guidance and SteamPipe depot
+templates. See [docs/STEAM.md](docs/STEAM.md) for AppID replacement, achievement API names, depots,
+SteamPipe upload, signing and the release checklist. The checked-in `steam_appid.txt` is the
+Spacewar test ID and must not be shipped.
+
 ## Tests
 
 ```bash
@@ -103,6 +126,7 @@ npm run lint           # ESLint (vendored three.js code is excluded)
 npm test               # node --test unit and integration suites
 npm run test:e2e       # serves the repo and runs the Playwright boot smoke test
 npm run test:e2e -- all                       # every browser harness in tests/*.cjs
+npm run test:e2e -- browser-mobile            # phone touch controls and interiors
 npm run test:e2e -- browser-keyboard-check    # one harness
 ```
 

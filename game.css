@@ -5,8 +5,8 @@
   --bg: #07071a; --card: rgba(14,14,28,0.88); --text: #f0f0f8; --muted: #b8b8cd;
   --line: rgba(255,255,255,0.16);
 }
-html, body { height: 100%; overflow: hidden; background: #000; color: var(--text); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
-canvas { display: block; }
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; background: #000; color: var(--text); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+canvas { display: block; touch-action: none; }
 [hidden] { display: none !important; }
 button { font: inherit; color: inherit; cursor: pointer; }
 button:disabled { opacity: 0.55; cursor: not-allowed; }
@@ -93,6 +93,8 @@ kbd {
 .action-btn:hover, .choice:hover:not(:disabled) { background: rgba(0,212,255,0.25); }
 .action-btn:focus-visible, .choice:focus-visible, #startBtn:focus-visible, .nano-btn:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
 #narrative { position: fixed; top: 22%; left: 50%; transform: translateX(-50%); z-index: 120; max-width: min(560px, 90vw); text-align: center; padding: 12px 20px; background: var(--card); border: 1px solid var(--pink); border-radius: 8px; }
+/* Read-only overlays never intercept touch input meant for the game or its controls. */
+#narrative, #news-ticker, #hint-line, #ai-subtitle { pointer-events: none; }
 #minimap { position: fixed; bottom: 16px; right: 14px; z-index: 100; border: 1px solid var(--blue); border-radius: 50%; width: 150px; height: 150px; }
 #crosshair { position: fixed; top: 50%; left: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #fff; opacity: 0.8; z-index: 100; pointer-events: none; }
 #interact-prompt { position: fixed; bottom: 22%; left: 50%; transform: translateX(-50%); z-index: 110; padding: 8px 16px; background: var(--card); border: 1px solid var(--yellow); border-radius: 6px; }
@@ -223,8 +225,21 @@ canvas:focus-visible { outline: 2px solid #00d4ff; outline-offset: -2px; }
 .inside #venue { top:12px; }
 .inside :is(#hud,#story-panel,#reputation,#minimap,#actions,#interact-prompt,#crosshair), body:has(:is(#start,#keyboard-help):not([hidden])) :is(#walking,#venue) { display:none!important; }
 #walking { display:none; bottom:calc(76px + env(safe-area-inset-bottom)); }
-@media (pointer:coarse) { #walking { display:block; } #walking button {font-size:21px;} }
-@media (pointer:coarse){
+#walking .street-buttons { display:flex; flex-wrap:wrap; gap:4px; justify-content:center; margin-bottom:4px; }
+.touch-pad { display:flex; gap:12px; justify-content:center; align-items:center; }
+.touch-cluster { display:grid; grid-template-columns:repeat(3,44px); grid-template-rows:repeat(2,44px); gap:4px; }
+#walking .touch-cluster button { min-width:44px; min-height:44px; padding:0; font-size:20px; line-height:1; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+.touch-cluster .up { grid-column:2; grid-row:1; }
+.touch-cluster .left { grid-column:1; grid-row:2; }
+.touch-cluster .down { grid-column:2; grid-row:2; }
+.touch-cluster .right { grid-column:3; grid-row:2; }
+.touch-only { display:none; }
+@media (pointer:coarse), (hover:none) {
+  #walking { display:block; }
+  #walking button {font-size:21px;}
+  .touch-only { display:block; }
+}
+@media (pointer:coarse), (hover:none){
   #actions {width:96vw;max-width:96vw;flex-wrap:nowrap;overflow:auto;justify-content:flex-start;bottom:8px;left:2vw;transform:none}
   #actions button {flex:none}
   #walking {bottom:calc(64px + env(safe-area-inset-bottom));z-index:122}
@@ -233,7 +248,7 @@ canvas:focus-visible { outline: 2px solid #00d4ff; outline-offset: -2px; }
   .inside .street-buttons {display:none}
 }
 /* Keep Use / Car and the brake reachable even when the hint wraps. */
-@media (pointer:coarse) {
+@media (pointer:coarse), (hover:none) {
   #interact-prompt { pointer-events:none; bottom:calc(188px + env(safe-area-inset-bottom)); background:#102741; color:#fff; }
   #walking .street-buttons button {font-size:14px;padding:5px}
   #walking [data-walk] {min-width:44px;padding:5px}
@@ -246,9 +261,9 @@ canvas:focus-visible { outline: 2px solid #00d4ff; outline-offset: -2px; }
 #heist-open kbd {color:inherit;border-color:currentColor}
 .case-file video {width:100%;max-height:32vh;margin-top:8px}
 .case-file :focus-visible {outline:3px solid #71faff;outline-offset:3px}
-@media(pointer:coarse){#heist-hud.active-phone{bottom:190px;pointer-events:none}body:has(#interact-prompt:not([hidden])) #heist-hud.active-phone{bottom:255px}}
+@media (pointer:coarse), (hover:none){#heist-hud.active-phone{bottom:190px;pointer-events:none}body:has(#interact-prompt:not([hidden])) #heist-hud.active-phone{bottom:255px}}
 #minimap {pointer-events:none}
-@media(pointer:coarse){
+@media (pointer:coarse), (hover:none){
   #minimap {top:104px;right:8px;bottom:auto;width:88px;height:88px}
   body:has(#venue:not([hidden])) #heist-hud.active-phone {display:none}
   #venue {z-index:124;top:32%;max-height:42vh;overflow:auto}
@@ -330,7 +345,7 @@ canvas:focus-visible { outline: 2px solid #00d4ff; outline-offset: -2px; }
 #pixel-pad button { touch-action: none; user-select: none; }
 #pixel-pad button[data-held] { background: #8de4ff; color: #172539; }
 body.pixel-playing #tv-remote .tv-volume { display: none; }
-@media (pointer: coarse) {
+@media (pointer: coarse), (hover: none) {
   body.pixel-playing :is(#walking, #door, #service, #venue-phone, #venue-status, #tv-channel, [data-tv="face"]) { display: none; }
   body.pixel-playing #venue { top: auto; bottom: .5rem; max-height: 44vh; }
   #pixel-help { display: none; }

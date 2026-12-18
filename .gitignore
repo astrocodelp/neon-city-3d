@@ -10,3 +10,9 @@ node_modules
 !.env.example
 __pycache__/
 .claude/
+desktop/game/
+release/
+steam/app_build.vdf
+steam/depot_*.vdf
+steam/output/
+steam/content/

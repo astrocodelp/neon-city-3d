@@ -19,7 +19,13 @@ export default [
       // Ad-hoc Playwright harnesses: most of their code runs inside page.evaluate().
       'tests/**/*.cjs',
       'tests/browser-check.mjs',
+      'desktop/game/**',
+      'release/**',
     ],
+  },
+  {
+    files: ['desktop/**/*.cjs'],
+    languageOptions: { ecmaVersion: 2023, sourceType: 'commonjs', globals: { ...globals.node } },
   },
   js.configs.recommended,
   {

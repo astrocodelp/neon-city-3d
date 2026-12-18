@@ -25,24 +25,52 @@ function crossing(pos, goal) {
   return exit;
 }
 
+// Unit separation vector away from neighbours inside personal space. Deterministic even when
+// two actors occupy exactly the same point (their id picks the direction).
+function crowdPush(actor, x, z, neighbors) {
+  let ax = 0, az = 0;
+  for (const other of neighbors) {
+    if (other === actor) continue;
+    const op = (other.holder || other.obj)?.position;
+    if (!op) continue;
+    const ox = x-op.x, oz = z-op.z, d = Math.hypot(ox,oz);
+    if (d >= 1.05) continue;
+    if (d > 1e-3) { ax += ox/d*(1.05-d)/1.05; az += oz/d*(1.05-d)/1.05; }
+    else {
+      const label = String(actor.id ?? (actor.police ? 'officer' : 'civilian'));
+      let hash = 0; for (let i = 0; i < label.length; i++) hash = (hash*31 + label.charCodeAt(i)) | 0;
+      const angle = (Math.abs(hash) % 628) / 100;
+      ax += Math.cos(angle); az += Math.sin(angle);
+    }
+  }
+  const magnitude = Math.hypot(ax,az);
+  if (magnitude > 1) { ax /= magnitude; az /= magnitude; }
+  return [ax, az];
+}
+
 // Reactions temporarily own the actor's position, then guide them back to their route.
 export function react(actor, random = Math.random) {
   actor.intent = actor.police || random() < .35 ? 'fight' : 'run';
+  actor.provoked = true; // a direct hit is not the same as the heat-based patrol response
   actor.remaining = 5 + random()*4;
 }
-export function moveActor(actor, home, player, heat, dt, collide, cars = []) {
+export function moveActor(actor, home, player, heat, dt, collide, cars = [], neighbors = []) {
   const pos = (actor.holder || actor.obj).position;
   const dx = player.x-pos.x, dz = player.z-pos.z;
   const distance = Math.hypot(dx,dz);
   if (actor.police && actor.ticketing && heat < 10) { actor.intent = 'citation'; actor.remaining = 1; }
-  if (actor.police && heat >= 10 && distance < 68) {
+  // Only the officers the game assigned to this incident close in. Without this every patrol
+  // within 68 m ran at the same point and they stacked into one another around the player.
+  if (actor.police && heat >= 10 && distance < 68 && actor.engage !== false) {
     actor.intent = 'fight'; actor.remaining = 2;
+  } else if (actor.police && actor.engage === false && actor.intent === 'fight' && !actor.provoked) {
+    actor.intent = 'return'; actor.remaining = 0;
   }
   // A wounded fixer flees first (intent 'run'), then hunts the player until actor.hostile runs out.
   if (actor.hostile > 0 && actor.intent !== 'run' && distance < 40) { actor.intent = 'fight'; actor.remaining = 2; }
   if (!actor.intent && onStreet(pos)) { actor.intent = 'return'; actor.remaining = 0; }
   if (!actor.intent) return false;
-  if ((actor.remaining -= dt) <= 0) actor.intent = 'return';
+  if ((actor.remaining -= dt) <= 0) { actor.intent = 'return'; actor.provoked = false; }
   const back = actor.intent === 'return', flee = actor.intent === 'run';
   if (!actor.crossing && back && Math.hypot(home.x-pos.x,home.z-pos.z) < .3) {
     actor.intent = null; pos.x=home.x; pos.z=home.z;
@@ -63,12 +91,28 @@ export function moveActor(actor, home, player, heat, dt, collide, cars = []) {
   const x = dest.x-pos.x, z = dest.z-pos.z, len = Math.hypot(x,z);
   let moving = !!(actor.crossing || wantsMove) && len > .001;
   if (moving) {
-    const step = Math.min(len, dt*(back ? 2.7 : flee ? 4.6 : 3.6));
-    const [nx,nz] = collide(pos.x+x/len*step,pos.z+z/len*step);
+    // Police approach at a walk, not a sprint. They still catch a walking player but a
+    // sprint or a car breaks contact; close range is slower still.
+    const pace = back ? 2.7 : flee ? 4.6 : actor.police ? (distance < 10 ? 2.0 : 2.9) : 3.6;
+    const step = Math.min(len, dt*pace);
+    let [nx,nz] = collide(pos.x+x/len*step,pos.z+z/len*step);
+    // Local separation: officers converging on the same target used to occupy the same
+    // coordinates. Nudge away from nearby people before committing the step.
+    if (neighbors.length) {
+      const [ax,az] = crowdPush(actor,nx,nz,neighbors);
+      if (ax || az) [nx,nz] = collide(nx+ax*Math.min(step,.25), nz+az*Math.min(step,.25));
+    }
     // Yield before stepping off the kerb, never after entering the road.
     if (!actor.crossing && onStreet({x:nx,z:nz}) && cars.some(car => Math.hypot(car.x-nx,car.z-nz)<12)) {
       moving = false;
     } else {
+      pos.x=nx; pos.z=nz;
+    }
+  } else if (neighbors.length) {
+    // Even when standing at the arrest/standoff point, do not let people occupy one spot.
+    const [ax,az] = crowdPush(actor,pos.x,pos.z,neighbors);
+    if (ax || az) {
+      const [nx,nz] = collide(pos.x+ax*Math.min(dt*2,.25), pos.z+az*Math.min(dt*2,.25));
       pos.x=nx; pos.z=nz;
     }
   }
@@ -90,5 +134,5 @@ export function moveActor(actor, home, player, heat, dt, collide, cars = []) {
 
 /** Calm every NPC after an arrest or a death: hostile fixers stop hunting and nobody keeps fighting or fleeing. */
 export function calmNpcs(list) {
-  for (const npc of list || []) { npc.hostile = 0; npc.intent = null; npc.remaining = 0; }
+  for (const npc of list || []) { npc.hostile = 0; npc.intent = null; npc.remaining = 0; npc.provoked = false; }
 }

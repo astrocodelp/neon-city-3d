@@ -206,7 +206,9 @@ async function walk(page, key = 'w', milliseconds = 220) {
     await denied.goto(`${base}/?debug&nogl`);
     await denied.waitForFunction(() => window.__nc?.session && !document.querySelector('#startBtn').disabled);
     await denied.evaluate(() => {
-      window.__nc.renderer.domElement.requestPointerLock = () => Promise.reject(new DOMException('Denied by test', 'NotAllowedError'));
+      const canvas = window.__nc.renderer.domElement;
+      window.__nativePointerLock = canvas.requestPointerLock;
+      canvas.requestPointerLock = () => Promise.reject(new DOMException('Denied by test', 'NotAllowedError'));
     });
     await denied.locator('#startBtn').click(); await settle(denied);
     assert.equal(await denied.locator('#startBtn').textContent(), 'Continue without mouse');
@@ -220,6 +222,14 @@ async function walk(page, key = 'w', milliseconds = 220) {
     await denied.keyboard.down('ArrowRight'); await denied.waitForTimeout(180); await denied.keyboard.up('ArrowRight');
     assert.notEqual(await denied.evaluate(() => window.__nc.camera.rotation.y), deniedYaw);
     passed('pointer-lock refusal offers a keyboard fallback; H, WASD, and arrows still work');
+    // The first click after a refusal must not be eaten by the weapon fire guard.
+    await denied.evaluate(() => {
+      const canvas = window.__nc.renderer.domElement;
+      canvas.requestPointerLock = window.__nativePointerLock;
+    });
+    await denied.locator('canvas').first().click();
+    await denied.waitForFunction(() => window.__nc.controls.isLocked);
+    passed('one canvas click re-captures the mouse after a refusal');
     await denied.close();
     assert.deepEqual(errors, [], 'no uncaught browser errors');
     passed('no uncaught browser exceptions');

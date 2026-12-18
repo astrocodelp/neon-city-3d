@@ -1,0 +1,12 @@
+// Upload the .app bundle produced by electron-builder. Keep the bundle intact.
+"DepotBuildConfig"
+{
+  "DepotID" "YOUR_MACOS_DEPOT_ID"
+  "contentroot" "/absolute/path/to/neon-city-3d/release/mac-arm64/"
+  "FileMapping"
+  {
+    "LocalPath" "Neon City.app"
+    "DepotPath" "Neon City.app"
+    "recursive" "1"
+  }
+}
