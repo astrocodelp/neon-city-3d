@@ -1,0 +1,21 @@
+{
+  "name": "neon-city-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Optional Electron shell for Neon City. The browser game itself has no runtime dependencies.",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist": "node build.cjs && electron-builder --config electron-builder.json"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0"
+  },
+  "optionalDependencies": {
+    "steamworks.js": "^0.4.0"
+  },
+  "allowScripts": {
+    "electron@33.4.11": true
+  }
+}

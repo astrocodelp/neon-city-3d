@@ -1,0 +1,18 @@
+// Copy this file to app_build.vdf and replace the placeholders. Do not commit the copy.
+// Run from the Steamworks SDK tools/ContentBuilder directory, for example:
+//   builder_osx/steamcmd +login YOUR_BUILD_ACCOUNT +run_app_build /absolute/path/steam/app_build.vdf +quit
+"appbuild"
+{
+  "appid" "YOUR_APP_ID"
+  "desc" "Neon City Steam build"
+  "buildoutput" "/absolute/path/to/steam-build-output/"
+  "setlive" ""                 // empty = uploaded but not live; set a branch only after testing
+  "preview" "0"
+  "local" ""
+  "depots"
+  {
+    "YOUR_WINDOWS_DEPOT_ID" "depot_windows.vdf"
+    "YOUR_MACOS_DEPOT_ID"   "depot_macos.vdf"
+    "YOUR_LINUX_DEPOT_ID"   "depot_linux.vdf"
+  }
+}

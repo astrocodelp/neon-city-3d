@@ -15,6 +15,9 @@
   },
   "scripts": {
     "start": "node tools/serve.mjs",
+    "desktop": "npm --prefix desktop start",
+    "desktop:install": "npm --prefix desktop install",
+    "dist:desktop": "npm --prefix desktop run dist",
     "test": "node --test tests/*.test.mjs tests/game-session-check.mjs",
     "test:e2e": "node tools/run-e2e.mjs",
     "check": "node tools/check-syntax.mjs",

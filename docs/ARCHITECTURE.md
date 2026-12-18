@@ -9,6 +9,11 @@ This page describes the code as of December 2026. `js/game.js` is still the comp
 and the frame loop. The plan is to split it into `core/`, `player/`, `ui/` and `app/` modules,
 and this page will be updated when that lands.
 
+The optional Steam package is not part of the browser module graph. `desktop/main.cjs` loads the
+same static files in Electron, `desktop/preload.cjs` exposes a narrow `window.neonDesktop` bridge,
+and `js/platform.js` turns native Steam calls into no-ops when that bridge is absent. Gameplay,
+saves and tests do not depend on Electron or Steamworks.
+
 ## Module layer map
 
 Arrows point from the importing module to the module it imports. They come from the `import`
@@ -38,6 +43,8 @@ flowchart TB
     heists["heists.js<br/>5 contracts, state machine"]
     route["heist-route.js<br/>grid router, guidance"]
     combat["combat-system.js"]
+    witness["witness-system.js"]
+    platform["platform.js<br/>optional Steam bridge"]
     vsys["vehicle-system.js"]
     vacc["vehicle-access.js"]
     venue["venue-state.js"]
@@ -95,7 +102,7 @@ flowchart TB
 
   game --> gs & hui & cf & plc & input
   game --> story & director & gemini
-  game --> heists & route & combat & vsys & vacc & venue & slife & budget & mfix
+  game --> heists & route & combat & witness & platform & vsys & vacc & venue & slife & budget & mfix
   game --> world & agents & pveh & interiors & hview & sfx & gear
   game --> three & gltf
   game --> gev & aim

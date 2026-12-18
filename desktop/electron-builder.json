@@ -1,0 +1,28 @@
+{
+  "appId": "com.astrocodelp.neoncity",
+  "productName": "Neon City",
+  "asar": true,
+  "directories": {
+    "output": "../release"
+  },
+  "files": [
+    "main.cjs",
+    "preload.cjs",
+    "game/**/*"
+  ],
+  "win": {
+    "target": ["nsis"]
+  },
+  "nsis": {
+    "oneClick": false,
+    "allowToChangeInstallationDirectory": true
+  },
+  "mac": {
+    "target": ["dmg"],
+    "category": "public.app-category.games"
+  },
+  "linux": {
+    "target": ["AppImage"],
+    "category": "Game"
+  }
+}

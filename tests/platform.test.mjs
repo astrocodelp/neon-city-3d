@@ -1,0 +1,64 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { createPlatform, presenceText, STEAM_ACHIEVEMENTS } from '../js/platform.js';
+
+const fakeNative = () => {
+  const calls = [];
+  return {
+    calls,
+    steam: {
+      available: async () => true,
+      unlock: id => { calls.push(['unlock', id]); return true; },
+      setRichPresence: text => { calls.push(['presence', text]); return true; },
+    },
+  };
+};
+
+test('the browser build is inert and safe without a native bridge', async () => {
+  const platform = createPlatform({ native: null });
+  assert.equal(platform.kind, 'web');
+  assert.equal(await platform.init(), false);
+  assert.equal(platform.available, false);
+  assert.equal(platform.unlockAchievement('explorer'), false);
+  assert.equal(platform.setRichPresence('anything'), false);
+  assert.equal(platform.syncAchievements({ earned: { explorer: 1 } }), 0);
+});
+
+test('desktop init enables achievements once and ignores duplicate unlocks', async () => {
+  const native = fakeNative();
+  const platform = createPlatform({ native });
+  assert.equal(platform.kind, 'desktop');
+  assert.equal(await platform.init(), true);
+  assert.equal(platform.available, true);
+  assert.equal(platform.syncAchievements({ earned: { explorer: 1, shift: 1 } }), 2);
+  assert.equal(platform.syncAchievements({ earned: { explorer: 1, shift: 1 } }), 0, 'Steam is not spammed');
+  assert.deepEqual(native.calls.slice(0, 2).map(call => call[1]).sort(),
+    [STEAM_ACHIEVEMENTS.explorer, STEAM_ACHIEVEMENTS.shift].sort());
+});
+
+test('unknown achievement ids and native failures do not throw', async () => {
+  const native = fakeNative();
+  native.steam.unlock = () => { throw new Error('Steam client closed'); };
+  const platform = createPlatform({ native });
+  await platform.init();
+  assert.equal(platform.unlockAchievement('not-a-real-achievement'), false);
+  assert.equal(platform.unlockAchievement('explorer'), false);
+});
+
+test('rich presence describes district, driving and wanted state', () => {
+  assert.equal(presenceText({ district: 'The Harbor', driving: true, stars: 2 }), 'Driving · The Harbor · 2 stars wanted');
+  assert.equal(presenceText({ district: 'Neon Strip', driving: false, stars: 1 }), 'On foot · Neon Strip · 1 star wanted');
+  assert.equal(presenceText({}), 'On foot · Neon City');
+});
+
+test('desktop packaging is isolated from the browser build', async () => {
+  const pkg = JSON.parse(await readFile(new URL('../desktop/package.json', import.meta.url), 'utf8'));
+  assert.equal(pkg.private, true);
+  assert.equal(pkg.main, 'main.cjs');
+  const builder = JSON.parse(await readFile(new URL('../desktop/electron-builder.json', import.meta.url), 'utf8'));
+  assert.equal(builder.appId, 'com.astrocodelp.neoncity');
+  assert.deepEqual(builder.files.includes('game/**/*'), true);
+  const appid = (await readFile(new URL('../steam_appid.txt', import.meta.url), 'utf8')).trim();
+  assert.match(appid, /^\d+$/, 'a numeric Steam app id placeholder is present');
+});
