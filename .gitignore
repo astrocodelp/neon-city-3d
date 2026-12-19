@@ -12,6 +12,7 @@ __pycache__/
 .claude/
 desktop/game/
 desktop/models/
+desktop/ai-config.json
 /models/
 release/
 steam/app_build.vdf

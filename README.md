@@ -108,8 +108,9 @@ The same static game can be packaged as a desktop app with the optional Electron
 npm run desktop:install  # once: Electron, electron-builder, optional steamworks.js/node-llama-cpp
 npm run desktop         # play in the desktop shell
 npm run ai:model        # optional: download Gemma 4 E2B for offline desktop AI (3.35 GB)
-npm run dist:desktop    # build Windows/macOS/Linux artifacts into release/
-npm run steam:build     # stage depot folders + VDFs for SteamCMD
+npm run dist:desktop    # base Windows/macOS/Linux artifacts into release/
+npm run dist:desktop:ai # standalone test package with the model bundled
+npm run steam:build     # stage base depot folders + VDFs for SteamCMD
 ```
 
 `js/platform.js` maps the eight in-game achievements to Steam and provides rich presence; it is a
@@ -117,9 +118,10 @@ no-op when the Steam bridge is absent. The package includes a secure preload bri
 Steamworks initialization, fullscreen handling, Steam Cloud path guidance and SteamPipe depot
 templates. See [docs/STEAM.md](docs/STEAM.md) for AppID replacement, achievement API names, depots,
 SteamPipe upload, signing and the release checklist. The checked-in `steam_appid.txt` is the
-Spacewar test ID and must not be shipped. The desktop build can also run Gemma 4 E2B locally through
-`node-llama-cpp` when the model has been downloaded; the browser build keeps Chrome's Prompt API.
-The implementation and packaging plan is in [docs/STEAM_LOCAL_AI.md](docs/STEAM_LOCAL_AI.md).
+Spacewar test ID and must not be shipped. The desktop build can run Gemma 4 E2B locally through
+`node-llama-cpp`; Steam players get it as an optional free DLC/model depot so the base download stays
+small. The browser build keeps Chrome's Prompt API. The implementation and packaging plan is in
+[docs/STEAM_LOCAL_AI.md](docs/STEAM_LOCAL_AI.md).
 
 ## Tests
 
@@ -172,7 +174,7 @@ shipped to the browser.
 
 | Feature | Model / tool | How it works | Fallback |
 |---|---|---|---|
-| Story director: city news, NPC replies, heist briefs | Chrome built-in **Gemini Nano** (Prompt API) in the browser; optional **Gemma 4 E2B** local model in the desktop/Steam build | `js/director.js` sends the current game state with a JSON schema. `js/gemini.js` validates every field and caps its length, and the text is rendered as text, never HTML. The source label says **GEMINI NANO**, **LOCAL AI** or **SCRIPTED** | Pre-written story content for every moment, so the game plays the same without the model |
+| Story director: city news, NPC replies, heist briefs | Chrome built-in **Gemini Nano** (Prompt API) in the browser; optional **Gemma 4 E2B** local model in the desktop build (free DLC on Steam) | `js/director.js` sends the current game state with a JSON schema. `js/gemini.js` validates every field and caps its length, and the text is rendered as text, never HTML. The source label says **GEMINI NANO**, **LOCAL AI** or **SCRIPTED** | Pre-written story content for every moment, so the game plays the same without the model |
 | Voiced characters, police dispatch and Neon Radio | **ElevenLabs** voices, pre-generated as static audio | Lines are generated offline and shipped as audio files, so every player hears them without a key ([docs/AI_PIPELINE.md](docs/AI_PIPELINE.md)) | Text on screen |
 
 The model only writes words. Rewards, prices, dialogue choices and heist steps are decided by

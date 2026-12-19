@@ -87,6 +87,22 @@ ipcMain.handle('steam:rich-presence', (_event, text) => {
 });
 
 let aiHandler = null;
+let aiConfig = { dlcAppId: '' };
+
+function readAiConfig() {
+  let file = {};
+  try { file = JSON.parse(fs.readFileSync(path.join(__dirname, 'ai-config.json'), 'utf8')); } catch { /* optional */ }
+  const value = String(
+    process.env.NEON_AI_DLC_APP_ID || process.env.STEAM_DLC_APP_ID || process.env.STEAM_DEPOT_MODEL || file.dlcAppId || '',
+  ).trim();
+  return { dlcAppId: /^\d+$/.test(value) ? value : '' };
+}
+
+function installRoot() {
+  if (!app.isPackaged) return path.join(__dirname, '..');
+  const exeDir = path.dirname(process.execPath);
+  return process.platform === 'darwin' ? path.resolve(exeDir, '..', '..', '..') : exeDir;
+}
 
 function clearLocalAIEnv() {
   delete process.env.NEON_LOCAL_AI_ACTIVE;
@@ -100,6 +116,8 @@ function startLocalAI() {
     resourcesPath: process.resourcesPath,
     // Development: <repo>/models. Packaged: <resources>/models (app.asar's parent).
     appPath: path.join(__dirname, '..'),
+    // Free DLC depots install under the game root, so the model lands in <install>/models.
+    dlcPath: path.join(installRoot(), 'models'),
   });
   if (config.requested && !config.enabled) {
     console.warn('Local AI model not found or disabled:', config.requested);
@@ -135,7 +153,7 @@ function startLocalAI() {
     // The preload uses these to label the model accurately. No model path is exposed.
     process.env.NEON_LOCAL_AI_ACTIVE = '1';
     process.env.NEON_LOCAL_AI_NAME = config.modelName;
-    console.log('Local AI enabled:', config.modelName);
+    console.log('Local AI enabled:', config.modelName, '(' + config.source + ')');
     return child;
   } catch (error) {
     console.warn('Local AI could not start; continuing with scripted dialogue:', error?.message || error);
@@ -144,8 +162,16 @@ function startLocalAI() {
   }
 }
 
+ipcMain.handle('ai:install-dlc', async () => {
+  const id = aiConfig.dlcAppId;
+  if (!/^\d+$/.test(id)) return false;
+  try { await shell.openExternal(`steam://install/${id}`); return true; } catch { return false; }
+});
+
 app.whenReady().then(() => {
   initSteam();
+  aiConfig = readAiConfig();
+  process.env.NEON_AI_DLC_APP_ID = aiConfig.dlcAppId;
   aiHandler = startLocalAI();
   createWindow(aiHandler);
   app.on('activate', () => {

@@ -1,0 +1,13 @@
+// Optional free AI model DLC depot. Associate this depot with the DLC app in Steamworks.
+// The depot installs into the base game's root, so the model lands in <install>/models/.
+"DepotBuild"
+{
+  "DepotID" "YOUR_MODEL_DEPOT_ID"
+  "contentroot" "/absolute/path/to/neon-city-3d/steam/content/model/"
+  "FileMapping"
+  {
+    "LocalPath" "*"
+    "DepotPath" "."
+    "recursive" "1"
+  }
+}

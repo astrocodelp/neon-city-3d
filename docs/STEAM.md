@@ -18,9 +18,9 @@ The game continues to run when Electron, Steam, or `steamworks.js` is missing. `
 platform object as `window.__nc.platform` for checking `available` and mapped achievement calls.
 
 For the offline AI plan, see [Local AI in the Steam build](STEAM_LOCAL_AI.md). Short version: Chrome's
-Gemini Nano cannot be bundled as a supported Steam dependency; the proposed Steam implementation uses
-an explicitly redistributable Gemma model and a local runtime, while the browser build keeps the
-Chrome Prompt API.
+Gemini Nano cannot be bundled as a supported Steam dependency; the Steam implementation uses an
+explicitly redistributable Gemma model and a local runtime, delivered as an optional free DLC so the
+base download stays small. The browser build keeps the Chrome Prompt API.
 
 ## Development
 
@@ -30,6 +30,7 @@ npm run desktop:install   # installs Electron, electron-builder, steamworks.js a
 npm run desktop           # opens the local game in Electron
 NEON_NO_STEAM=1 npm run desktop
 npm run ai:model          # optional: download the 3.35 GB Gemma 4 E2B local AI model
+npm run dist:desktop:ai   # standalone macOS/Windows/Linux package with the model bundled
 ```
 
 Useful environment switches:
@@ -46,25 +47,30 @@ Useful environment switches:
 - `NEON_NO_LOCAL_AI=1` disables local AI. `NEON_LOCAL_AI_MODEL_NAME`, `NEON_LOCAL_AI_CONTEXT`,
   `NEON_LOCAL_AI_MAX_TOKENS` and `NEON_LOCAL_AI_TIMEOUT_MS` tune the local handler.
 - `NEON_DEBUG=1` opens the game with `?debug` for local testing.
+- `NEON_AI_DLC_APP_ID=YOUR_DLC_APP_ID` overrides the AI DLC AppID at runtime. At build time,
+  `STEAM_DLC_APP_ID` (or `STEAM_DEPOT_MODEL`) is written to `desktop/ai-config.json` for the
+  Install AI Pack button. `NEON_BUNDLE_LOCAL_AI=1` is the standalone-build equivalent of
+  `npm run dist:desktop:ai`.
 
 Local AI is off when no model file exists or `node-llama-cpp` is unavailable. When both are present,
-Electron 45 exposes the
-standard `LanguageModel` API to the renderer and a utility process runs Gemma locally. The renderer
-labels it with the configured model name (Gemma 4 E2B by default), loads it only after a click, and
-keeps the scripted story as fallback. See [Local AI in the Steam build](STEAM_LOCAL_AI.md).
+Electron 45 exposes the standard `LanguageModel` API to the renderer and a utility process runs Gemma
+locally. The renderer labels it with the configured model name (Gemma 4 E2B by default), loads it
+only after a click, and keeps the scripted story as fallback. The model can come from the optional
+DLC install folder, a standalone AI package, or the development `models/` folder. See
+[Local AI in the Steam build](STEAM_LOCAL_AI.md).
 
 ## Build
 
 ```bash
-npm run dist:desktop
+npm run dist:desktop       # base game: no AI model bundled
+npm run dist:desktop:ai    # standalone test build: model bundled from models/
 ```
 
 `desktop/build.cjs` copies `index.html`, the root stylesheets, `js/`, `utils/`, `assets/`,
-`data/` and `steam_appid.txt` into `desktop/game/`, then electron-builder writes to `release/`. The generated
-`desktop/game/` and `release/` directories are git-ignored. If the git-ignored
-`models/gemma-4-E2B_q4_0-it.gguf` exists, a per-OS build copies it into the app's
-`resources/models/` folder and includes it in that platform's depot; otherwise the package stays
-scripted.
+`data/` and `steam_appid.txt` into `desktop/game/`, then electron-builder writes to `release/`. The
+generated `desktop/game/`, `desktop/models/`, `desktop/ai-config.json` and `release/` paths are
+git-ignored. The base build does not bundle the 3.35 GB model; it is delivered as optional DLC. The
+standalone AI build copies the model into `resources/models/` for local testing only.
 
 Build each operating system on that operating system (or a CI runner for it). Steamworks is a
 native module, so a Windows depot needs a Windows build, a macOS depot a macOS build, and so on.
@@ -89,7 +95,10 @@ unpacked game on each OS, then upload those folders with the SDK's `ContentBuild
    - Linux: the executable in the Linux depot root.
 4. In **Depots**, create Windows, macOS and Linux depots (or one all-OS depot). Note their depot IDs.
    Add those depots to your Developer Comp package and publish the changes.
-5. Download the [Steamworks SDK](https://partner.steamgames.com/doc/sdk) on the upload machine. Its
+5. For the optional AI model, create a **free DLC** app and note its AppID. Create a depot associated
+   with that DLC; Steam uses the DLC AppID as the depot ID. Build the base app with
+   `STEAM_DLC_APP_ID=<DLC AppID>` so the Install AI Pack button knows which DLC to open.
+6. Download the [Steamworks SDK](https://partner.steamgames.com/doc/sdk) on the upload machine. Its
    `tools/ContentBuilder` directory contains SteamCMD and the upload scripts.
 
 ### Build the depot content
@@ -115,10 +124,23 @@ x64, then `steam/prepare.mjs` stages the output into `steam/content/<platform>/`
 ready-to-use VDFs into `steam/generated/`. Run `npm run steam:prepare` alone to restage after a
 per-OS build, or set `STEAM_WINDOWS_DIR`, `STEAM_MACOS_DIR` / `STEAM_LINUX_DIR` for a different
 architecture. Without depot IDs it uses harmless local placeholders; the checked-in `480` AppID is
-also only for local checks. The cross-platform `steam:build` intentionally excludes the local AI model
-because native `node-llama-cpp` binaries must be built on each target OS. Use a per-OS
-`npm --prefix desktop run dist -- --dir` (with `models/gemma-4-E2B_q4_0-it.gguf` present) for
-AI-enabled depot folders.
+also only for local checks. The cross-platform `steam:build` intentionally excludes the AI model
+and DLC environment because native `node-llama-cpp` binaries must be built on each target OS.
+
+For the optional AI model, build the base depots per OS, then stage the model depot on the upload
+machine with the real DLC AppID:
+
+```bash
+STEAM_APP_ID=YOUR_APP_ID \
+STEAM_DEPOT_WINDOWS=... STEAM_DEPOT_MACOS=... STEAM_DEPOT_LINUX=... \
+STEAM_DEPOT_MODEL=YOUR_DLC_APP_ID \
+STEAM_MODEL_DIR=/path/to/models \
+npm run steam:prepare
+```
+
+This adds `steam/content/model/models/` and `depot_model.vdf`, and includes the model depot in
+`app_build.vdf`. The model depot installs into `<game install>/models/`; the game finds it on the
+next launch. If `STEAM_DEPOT_MODEL` is omitted, no model depot is staged.
 
 Use the **unpacked** output as depot content, not the NSIS/DMG/AppImage installers:
 
@@ -135,10 +157,11 @@ as described in the SDK and `steamworks.js` docs.
 
 ### Upload
 
-1. Use the generated `steam/generated/app_build.vdf` and `depot_*.vdf` from `npm run steam:build`.
-   They already contain your AppID, depot IDs and absolute content paths, and `setlive` is empty so
-   the first upload is not public. If you prepare VDFs by hand instead, copy the `steam/*.example`
-   templates and replace the placeholders.
+1. Use the generated `steam/generated/app_build.vdf` and `depot_*.vdf` from `npm run steam:build`
+   (plus `npm run steam:prepare` with `STEAM_DEPOT_MODEL` for the optional AI DLC). They already
+   contain your AppID, depot IDs and absolute content paths, and `setlive` is empty so the first
+   upload is not public. Associate the model depot with the free DLC in Steamworks. If you prepare
+   VDFs by hand instead, copy the `steam/*.example` templates and replace the placeholders.
 2. From the SDK `tools/ContentBuilder` directory, run SteamCMD with a build account that has
    **Edit App Metadata** and **Publish App Changes To Steam** permissions. Examples:
 

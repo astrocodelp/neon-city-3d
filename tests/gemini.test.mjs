@@ -120,7 +120,7 @@ test('desktop local AI failures do not send players to Chrome flags', async () =
   assert.doesNotMatch(nano.status().message, /chrome:\/\/flags/);
   assert.match(unavailableReason(root), /local AI model/);
 
-  const noModel = new GeminiNano({ root: { neonDesktop: { ai: null }, navigator: { userAgent: 'Electron' } } });
+  const noModel = new GeminiNano({ root: { neonDesktop: { ai: { local: false, dlcAppId: '444' } }, navigator: { userAgent: 'Electron' } } });
   assert.equal(noModel.status().label, 'On-device AI');
   assert.equal(noModel.status().local, true);
   assert.equal(await noModel.init(), false);

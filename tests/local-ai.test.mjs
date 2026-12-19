@@ -25,7 +25,12 @@ test('local AI config finds bundled models and respects explicit paths and disab
   assert.equal(explicit.source, 'environment');
   assert.equal(explicit.enabled, true);
 
-  const missing = resolveLocalAIConfig({ env: { NEON_LOCAL_AI_MODEL: '/missing.gguf' }, resourcesPath: '/resources', exists });
+  const dlc = resolveLocalAIConfig({ env: {}, dlcPath: '/game/models', exists: file => file === '/game/models/gemma-4-E2B_q4_0-it.gguf' });
+  assert.equal(dlc.enabled, true);
+  assert.equal(dlc.source, 'dlc');
+  assert.equal(dlc.modelPath, '/game/models/gemma-4-E2B_q4_0-it.gguf');
+
+  const missing = resolveLocalAIConfig({ env: { NEON_LOCAL_AI_MODEL: '/missing.gguf' }, resourcesPath: '/resources', dlcPath: '/game/models', exists });
   assert.equal(missing.enabled, false);
   assert.equal(missing.modelPath, '');
   assert.equal(missing.requested, '/missing.gguf');

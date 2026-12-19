@@ -34,6 +34,9 @@ A throwaway macOS arm64 probe (not a shipped game feature) verified the critical
 - Built and launched the packaged macOS `.app` with the model in `resources/models`. The same lazy
   load, `LOCAL AI` label and generated story worked from the packaged app, with no page errors. This
   verifies the asar/unpacked native runtime layout on macOS.
+- Verified the optional-DLC flow on macOS: a base package with no model showed **Install AI Pack**
+  when given a DLC AppID, and a simulated `<game install>/models/` DLC folder was discovered on the
+  next launch, loaded lazily, and generated a story with `source: "nano"` and no page errors.
 - `node-llama-cpp` is ESM with top-level await, so a CommonJS handler must load it with
   `await import('node-llama-cpp')`, not `require()`.
 - Electron's message content uses `{ type: 'text', value: '...' }`. The adapter must read that
@@ -76,7 +79,8 @@ Electron LanguageModelUtility adapter
 node-llama-cpp (main/utility process, never the sandboxed renderer)
         │
         ▼
-resources/models/gemma-4-E2B_q4_0-it.gguf (Steam depot content, offline)
+Standalone: resources/models/gemma-4-E2B_q4_0-it.gguf
+Steam DLC:  <game install>/models/gemma-4-E2B_q4_0-it.gguf
 ```
 
 The renderer already uses the standard `LanguageModel` API in `js/gemini.js`, so the local AI
@@ -134,35 +138,51 @@ vary; the scripted fallback must remain a first-class experience.
 - `NEON_LOCAL_AI_MODEL=/path/to/model.gguf` overrides discovery. `NEON_LOCAL_AI_MODEL_NAME`,
   `NEON_LOCAL_AI_CONTEXT`, `NEON_LOCAL_AI_MAX_TOKENS` and `NEON_LOCAL_AI_TIMEOUT_MS` tune the
   desktop handler. `NEON_NO_LOCAL_AI=1` disables it.
-- Ordinary `npm run desktop` and the browser verification suite work without model files. In that
-  case the shell does not enable the Prompt API bridge and the story stays scripted.
+- `npm run desktop` uses a model in the git-ignored `models/` folder. Ordinary desktop runs and the
+  browser suite work without model files; the shell stays scripted.
+- `npm run dist:desktop:ai` builds a standalone desktop package with the model bundled for local
+  testing. Normal `npm run dist:desktop` builds do not bundle the model.
 
-### Release
+### Release: base game and optional model DLC
 
-- Put the model in the read-only app resources, for example
-  `resources/models/gemma-4-E2B_q4_0-it.gguf`. Add the native runtime packages to `asarUnpack` and
-  keep only the target platform's binaries. The node-llama-cpp Electron template uses
-  `node_modules/node-llama-cpp/bins`, `node_modules/node-llama-cpp/llama/localBuilds` and
-  `node_modules/@node-llama-cpp/*` for this.
-- Build AI-enabled Windows, macOS and Linux packages **on their own OS/CI runner**. node-llama-cpp
-  explicitly does not support cross-packaging because `npm install` only fetches the current
-  platform's binaries. The existing `steam:build` one-machine cross-build therefore sets
-  `NEON_STEAM_CROSS_BUILD=1` and excludes the model, so it cannot produce a broken AI depot by
-  accident. Use a CI matrix with `npm --prefix desktop run dist -- --dir` on each OS and upload the
-  three artifacts to SteamPipe.
-- Include the model in depot content, not in the git repository. `desktop/build.cjs` copies the
-  git-ignored `models/` folder into `desktop/models/`, and electron-builder places it in
-  `resources/models/`. SteamPipe will chunk and update it; an unchanged model should not be
-  downloaded again on every game patch. At present it is included in each platform's depot only
-  when the build machine has the model file.
-- Prefer a separate **model depot** or free, non-auto-downloaded DLC if the 3.35 GB download should be
-  optional. Steam supports DLC that is only downloaded for owners and on-demand DLC installation via
-  `ISteamApps::InstallDLC` / `GetDlcDownloadProgress`. A base-game depot is simpler but makes every
-  player download the model.
-- Test Windows x64, macOS arm64 and Linux x64 independently: model load, offline launch, memory
-  pressure, generation timeout, Steam overlay and fallback when the model depot is absent.
-- Publish a checksum and the exact model revision. Do not silently swap models; re-run content and
-  gameplay tests for each model update.
+The base game and the 3.35 GB model are separate downloads:
+
+1. Build the base Windows/macOS/Linux packages **on their own OS/CI runner** with
+   `npm --prefix desktop run dist -- --dir`. These do not include the model. node-llama-cpp does not
+   support cross-packaging, so the one-machine `npm run steam:build` is not AI-ready and clears the
+   DLC/model environment variables.
+2. Create a **free DLC** app in Steamworks and note its AppID. Steam uses the DLC AppID as its depot
+   ID. Build the base app with `STEAM_DLC_APP_ID=<DLC AppID>` so `desktop/ai-config.json` records it;
+   the renderer then shows an **Install AI Pack** button when the model is absent.
+3. On the upload machine, stage the platform depots and the optional model depot:
+
+   ```bash
+   STEAM_APP_ID=YOUR_APP_ID \
+   STEAM_DEPOT_WINDOWS=... STEAM_DEPOT_MACOS=... STEAM_DEPOT_LINUX=... \
+   STEAM_DEPOT_MODEL=YOUR_DLC_APP_ID \
+   STEAM_MODEL_DIR=/path/to/models \
+   npm run steam:prepare
+   ```
+
+   This writes `steam/content/model/models/` and `steam/generated/depot_model.vdf`, and adds the
+   model depot to `app_build.vdf`. The model depot installs into `<game install>/models/`, which the
+   desktop shell discovers on the next launch. `STEAM_DEPOT_MODEL` is the DLC AppID; it is not a
+   separate base-game depot.
+4. Associate the model depot with the free DLC in Steamworks and add it to the appropriate package.
+   Upload the generated VDFs with SteamCMD, set the build live on a private branch, and test both
+   with and without the DLC installed.
+5. The model depot includes `LICENSE.gemma.txt` and `NOTICE.gemma.txt`. SteamPipe chunks the 3.35 GB
+   file, so an unchanged model is not downloaded again on every game patch.
+
+Runtime discovery order is the explicit `NEON_LOCAL_AI_MODEL` path, standalone
+`resources/models`, the development `models/` folder, then the DLC install folder `<game>/models`.
+The renderer never receives the model path. The DLC install button opens `steam://install/<DLC AppID>`
+through the main process; players can also install the free DLC from their Steam library.
+
+Test Windows x64, macOS arm64 and Linux x64 independently: base install without the DLC, DLC
+install and restart, model load, offline launch, memory pressure, generation timeout, Steam overlay
+and fallback when the model depot is absent. Publish the model checksum and exact revision with each
+release; do not silently swap models.
 
 ### License and store compliance
 
@@ -184,12 +204,14 @@ change game rules. The Steam disclosure must say **Gemma**, not "Gemini Nano", f
    unchanged when no model is present.
 3. **Done:** integrate honest labels, lazy loading, cleanup, error handling and tests. Verify the
    full `npm run verify` suite and desktop boot with no model present.
-4. **Done on macOS:** package the model in resources and verify lazy loading, labels, generation and
-   the asar/unpacked native runtime in the packaged `.app`. Repeat on Windows/Linux and then decide
-   whether the model belongs in the base depot or optional DLC. Steam depot staging with the real
-   AppID remains blocked on Steamworks verification.
-5. Measure cold model load, first-token latency, tokens/second, peak RSS and a complete 20-minute
-   play session on minimum-spec hardware. Tune context/output limits before shipping.
+4. **Done on macOS:** verify the standalone packaged `.app`, then make the model an optional free
+   DLC with a separate model depot and an in-game install hook. The base package showed the DLC
+   install path, and a simulated `<game install>/models/` DLC folder was discovered and generated
+   without rebundling the model into the app. Real Steam DLC delivery remains blocked on Steamworks
+   verification.
+5. Repeat the base and DLC install tests on Windows/Linux. Measure cold model load, first-token
+   latency, tokens/second, peak RSS and a complete 20-minute play session on minimum-spec hardware.
+   Tune context/output limits before shipping.
 
 ## Sources
 

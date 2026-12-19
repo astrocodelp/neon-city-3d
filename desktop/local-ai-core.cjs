@@ -41,7 +41,7 @@ function splitMessages(input, initialPrompts = []) {
   return { system, prompt };
 }
 
-function resolveLocalAIConfig({ env = process.env, resourcesPath = '', appPath = '', exists = fs.existsSync } = {}) {
+function resolveLocalAIConfig({ env = process.env, resourcesPath = '', appPath = '', dlcPath = '', exists = fs.existsSync } = {}) {
   const requested = typeof env.NEON_LOCAL_AI_MODEL === 'string' && env.NEON_LOCAL_AI_MODEL.trim();
   const disabled = env.NEON_NO_LOCAL_AI === '1';
   const config = found => ({
@@ -61,6 +61,7 @@ function resolveLocalAIConfig({ env = process.env, resourcesPath = '', appPath =
   const candidates = [
     resourcesPath ? { modelPath: path.join(resourcesPath, 'models', DEFAULT_MODEL_FILE), source: 'resources' } : null,
     appPath ? { modelPath: path.join(appPath, 'models', DEFAULT_MODEL_FILE), source: 'app' } : null,
+    dlcPath ? { modelPath: path.join(dlcPath, DEFAULT_MODEL_FILE), source: 'dlc' } : null,
   ].filter(Boolean);
   return config(candidates.find(candidate => exists(candidate.modelPath)) || null);
 }
