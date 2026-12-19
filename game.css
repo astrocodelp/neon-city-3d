@@ -17,6 +17,7 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   background: radial-gradient(ellipse at 50% 40%, #141433 0%, #07071a 70%);
   text-align: center; padding: 24px; overflow-y: auto;
 }
+#loading { z-index: 1001; }
 #loading h1, #start h1 {
   font-size: clamp(2.4rem, 8vw, 5.5rem); font-weight: 900; letter-spacing: 0.18em;
   background: linear-gradient(135deg, var(--blue), var(--pink));

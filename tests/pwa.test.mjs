@@ -91,3 +91,15 @@ test('server and Vercel serve manifest and service worker with correct headers',
   const serve = await readFile(new URL('tools/serve.mjs', rootUrl), 'utf8');
   assert.match(serve, /\.webmanifest': 'application\/manifest\+json/);
 });
+
+test('Vercel ignores only root build folders and keeps nested game assets', async () => {
+  const ignore = await readFile(new URL('.vercelignore', rootUrl), 'utf8');
+  const patterns = ignore.split(/\r?\n/).map(line => line.trim()).filter(line => line && !line.startsWith('#'));
+  for (const pattern of patterns) {
+    if (['models', 'play', 'docs', 'vendor', 'android', 'release', 'desktop', 'steam', 'tests', 'tools'].includes(pattern)) {
+      assert.fail(`.vercelignore pattern "${pattern}" is not root-anchored and would exclude nested assets`);
+    }
+  }
+  assert.ok(patterns.includes('/models'), 'root models folder stays excluded');
+  assert.ok(patterns.includes('/play'), 'root Play listing assets stay excluded');
+});

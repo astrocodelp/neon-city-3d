@@ -1,17 +1,18 @@
-# Not needed by the deployed static site.
-node_modules
-.github
-tests
-tools
-models
-desktop
-steam
-mobile-expo
-android
-release
-play
-docs
-vendor
-browser-check
-.vercel
+# Not needed by the deployed static site. Anchor root-only exclusions so nested
+# game assets such as assets/models stay in the deployment.
+/node_modules
+/.github
+/tests
+/tools
+/models
+/desktop
+/steam
+/mobile-expo
+/android
+/release
+/play
+/docs
+/vendor
+/browser-check
+/.vercel
 *.log
