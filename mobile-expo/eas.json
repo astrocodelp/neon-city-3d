@@ -1,0 +1,41 @@
+{
+  "cli": {
+    "appVersionSource": "local"
+  },
+  "build": {
+    "preview": {
+      "distribution": "internal",
+      "env": {
+        "EXPO_ACCOUNT": "stellarfirm.ai"
+      },
+      "android": {
+        "buildType": "apk"
+      }
+    },
+    "preview-ai": {
+      "distribution": "internal",
+      "env": {
+        "EXPO_ACCOUNT": "stellarfirm-ai"
+      },
+      "android": {
+        "buildType": "apk"
+      }
+    },
+    "production": {
+      "env": {
+        "EXPO_ACCOUNT": "stellarfirm.ai"
+      },
+      "android": {
+        "buildType": "app-bundle"
+      }
+    },
+    "production-ai": {
+      "env": {
+        "EXPO_ACCOUNT": "stellarfirm-ai"
+      },
+      "android": {
+        "buildType": "app-bundle"
+      }
+    }
+  }
+}

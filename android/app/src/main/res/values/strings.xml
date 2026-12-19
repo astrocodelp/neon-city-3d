@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Neon City</string>
+    <string name="title_activity_main">Neon City</string>
+    <string name="package_name">com.astrocodelp.neoncity</string>
+    <string name="custom_url_scheme">com.astrocodelp.neoncity</string>
+</resources>

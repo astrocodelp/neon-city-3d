@@ -21,6 +21,10 @@ export default [
       'tests/browser-check.mjs',
       'desktop/game/**',
       'release/**',
+      'www/**',
+      'android/**',
+      'screenshots/**',
+      'mobile-expo/**',
     ],
   },
   {
@@ -31,6 +35,10 @@ export default [
   {
     files: ['js/**/*.js'],
     languageOptions: { ecmaVersion: 2023, sourceType: 'module', globals: { ...globals.browser } },
+  },
+  {
+    files: ['sw.js'],
+    languageOptions: { ecmaVersion: 2023, sourceType: 'script', globals: { ...globals.serviceworker } },
   },
   {
     files: ['tests/**/*.mjs', 'tools/**/*.mjs', 'steam/**/*.mjs', '*.js'],

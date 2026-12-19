@@ -46,6 +46,7 @@ import { createPerf, benchSeconds, BENCH_SEED } from './perf-hud.js';
 import { createColliderGrid } from './collider-grid.js';
 import { createGameEvents } from './game-events.js';
 import { createPlatform, presenceText } from './platform.js';
+import { registerPWA } from './pwa.js';
 import { createEasterEggSystem } from './easter-eggs.js';
 import { attachAiMedia } from './ai-media.js';
 // wanted-police: stars, cruisers, DETAINED / FLATLINED (js/wanted-system.js, police-system.js, wanted-game.js, wanted-ui.js)
@@ -123,6 +124,7 @@ const state = { money: 500, health: 100, day: 1, minutes: 8 * 60, rep: { trust: 
 // Desktop/Steam hooks are optional; in a browser this is an inert object.
 const platform = createPlatform();
 platform.init();
+registerPWA();
 let scene, camera, renderer, controls, world, traffic, peds, heistMarkers, heistUI, director, session, playerVehicles;
 let combat, vehicleSystem, policeCooldown = 0, pedestrianAccumulator = 0;
 let juice = null, playStart = 0, moved = false; // core-feel

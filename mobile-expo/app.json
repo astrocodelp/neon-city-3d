@@ -1,0 +1,34 @@
+{
+  "expo": {
+    "name": "Neon City",
+    "slug": "neon-city-3d",
+    "version": "1.0.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#07071a",
+    "scheme": "neoncity",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.astrocodelp.neoncity"
+    },
+    "android": {
+      "package": "com.astrocodelp.neoncity",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#07071a",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "2f927f90-aff3-446a-bd2d-df355fb5f4c1"
+      }
+    },
+    "owner": "stellarfirm.ai"
+  }
+}

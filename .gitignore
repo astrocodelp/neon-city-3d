@@ -15,6 +15,16 @@ desktop/models/
 desktop/ai-config.json
 /models/
 release/
+/www/
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/local.properties
+/android/app/src/main/assets/public/
+/android/app/src/main/assets/capacitor.config.json
+/android/app/src/main/assets/capacitor.plugins.json
+/android/capacitor-cordova-plugin-variables.json
+/android/.idea/
 steam/app_build.vdf
 steam/depot_*.vdf
 steam/output/

@@ -29,9 +29,17 @@
     "ai:model:deepseek": "node tools/download-local-model.mjs deepseek",
     "ai:model:gemma": "node tools/download-local-model.mjs gemma",
     "ai:models": "node tools/download-local-model.mjs deepseek gemma",
+    "mobile:build": "node tools/build-mobile.mjs",
+    "android:sync": "node tools/build-mobile.mjs && cap sync android",
+    "android:build": "node tools/build-android.mjs",
+    "android:release": "node tools/build-android.mjs --release",
+    "android:open": "cap open android",
     "verify": "npm run check && npm run lint && npm test"
   },
   "devDependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/cli": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
     "@eslint/js": "^10.0.1",
     "@gltf-transform/core": "^4.5.1",
     "@gltf-transform/extensions": "^4.5.1",

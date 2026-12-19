@@ -242,9 +242,11 @@ output cannot change game rules. The Steam disclosure must name **DeepSeek** and
    full `npm run verify` suite and desktop boot with no model present.
 4. **Done on macOS:** verify the standalone packaged `.app`, then make the model an optional free
    DLC with a separate model depot and an in-game install hook.
-5. **Done in Electron dev and tests on macOS:** add DeepSeek R1 7B as a second optional model/DLC,
-   with the DeepSeek chat wrapper, blank response prefix, JSON grammar and meta-text rejection.
-   Recheck the standalone packaged `.app` with the DeepSeek model after the switch.
+5. **Done on macOS:** add DeepSeek R1 7B as a second optional model/DLC, with the DeepSeek chat
+   wrapper, blank response prefix, JSON grammar and meta-text rejection. The standalone packaged
+   `.app` with the DeepSeek model was rechecked: it showed `DeepSeek R1 7B`, loaded lazily after a
+   click, and `generateJSON()` returned a generated headline/body with `source: "nano"` and no page
+   errors.
 6. Repeat the base and both-DLC install tests on Windows/Linux. Measure cold model load, first-token
    latency, tokens/second, peak RSS and a complete 20-minute play session on minimum-spec hardware
    for both models. Tune context/output limits before shipping. Real Steam DLC delivery remains

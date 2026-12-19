@@ -125,6 +125,26 @@ Spacewar test ID and must not be shipped. The desktop build can run **DeepSeek R
 free DLC/model depot so the base download stays small. The browser build keeps Chrome's Prompt API.
 The implementation and packaging plan is in [docs/STEAM_LOCAL_AI.md](docs/STEAM_LOCAL_AI.md).
 
+## Mobile: PWA and Android
+
+The browser build is also an installable **PWA** (manifest, service worker offline cache, maskable
+icons, screenshots and mobile meta tags) and can be wrapped as an **Android app** with Capacitor.
+Steam Link works with the desktop Steam build without a port; see [docs/MOBILE.md](docs/MOBILE.md)
+for the PWABuilder checklist, Steam Link notes and release/signing guidance.
+
+```bash
+npm run mobile:build      # copy the static game into git-ignored www/
+npm run android:sync      # mobile:build + Capacitor sync
+npm run android:build     # debug APK (needs JDK 21 and the Android SDK)
+npm run android:release   # release AAB (configure signing first)
+npm run android:open      # open the project in Android Studio
+```
+
+Android uses the same static game and scripted story fallback; the desktop local-AI model DLCs are
+not bundled in the mobile app. A thin Expo/EAS cloud-build shell lives in `mobile-expo/` and is
+linked to both `stellarfirm.ai` and `stellarfirm-ai` Expo accounts; see
+[docs/MOBILE.md](docs/MOBILE.md#expo--eas-cloud-build).
+
 ## Tests
 
 ```bash
@@ -134,6 +154,7 @@ npm run lint           # ESLint (vendored three.js code is excluded)
 npm test               # node --test unit and integration suites
 npm run test:e2e       # serves the repo and runs the Playwright boot smoke test
 npm run test:e2e -- all                       # every browser harness in tests/*.cjs
+npm run test:e2e -- pwa-browser               # PWA manifest, service worker and offline boot
 npm run test:e2e -- browser-mobile            # phone touch controls and interiors
 npm run test:e2e -- browser-keyboard-check    # one harness
 ```
