@@ -4,10 +4,11 @@ import { DEALERSHIP } from './commerce.js';
 import { prepareCharacter } from './material-fix.js';
 import { VehicleFactory } from './agents.js';
 import { CAR_FILES, CAR_SPAWNS } from './car-spawns.js'; // jobs-economy: spawn data is shared with jobs.js
+import { versioned } from './asset-version.js';
 export class PlayerVehicles {
  constructor(scene,loader){this.scene=scene;this.loader=loader;this.list=[];this.ready=false;
   this.spawns=CAR_SPAWNS.map(s=>({...s}));this.models=new Map();}
- async init(){const names=CAR_FILES;const loaded=await Promise.all(names.map(n=>this.loader.loadAsync('assets/models/Vehicles/'+n)));
+ async init(){const names=CAR_FILES;const loaded=await Promise.all(names.map(n=>this.loader.loadAsync(versioned('assets/models/Vehicles/'+n))));
   loaded.forEach((model,index)=>this.models.set(names[index].slice(0,-4),model.scene));
   this.spawns.forEach((s,i)=>{const g=loaded[i%loaded.length];let obj;
    if(g){obj=g.scene.clone(true);prepareCharacter?.(obj);}else{obj=new THREE.Group();const m=new THREE.Mesh(new THREE.BoxGeometry(2,1,4),new THREE.MeshStandardMaterial({color:0x00aacc}));m.position.y=1;obj.add(m);}

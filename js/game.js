@@ -49,6 +49,8 @@ import { createPlatform, presenceText } from './platform.js';
 import { registerPWA } from './pwa.js';
 import { createEasterEggSystem } from './easter-eggs.js';
 import { createBlackHoleScene } from './black-hole.js';
+import { versioned } from './asset-version.js';
+import { attachJoystick } from './joystick.js';
 import { attachAiMedia } from './ai-media.js';
 // wanted-police: stars, cruisers, DETAINED / FLATLINED (js/wanted-system.js, police-system.js, wanted-game.js, wanted-ui.js)
 import { createWanted, detainedFine } from './wanted-system.js';
@@ -195,7 +197,7 @@ function ring(color, x, z) {
 }
 async function loadNpcs() {
   await Promise.all(NPCS.map(async (n, i) => {
-    const gltf = await loader.loadAsync('assets/models/Characters/' + n.model);
+    const gltf = await loader.loadAsync(versioned('assets/models/Characters/' + n.model));
     const obj = gltf.scene;
     obj.position.set(n.x, GROUND, n.z);
     obj.rotation.y = Math.PI; // face the street
@@ -1066,7 +1068,7 @@ function setupGameplaySystems() {
       story.updateRep();
     },
   });
-  police = createPolice({ scene, THREE, loadModel: url => loader.loadAsync(url), prepare: prepareCharacter }); // wanted-police
+  police = createPolice({ scene, THREE, loadModel: url => loader.loadAsync(versioned(url)), prepare: prepareCharacter }); // wanted-police
   wantedGame = createWantedGame({ wanted, police, events: gameEvents, story, state, sfx, clamp, onBusted: detain });
   for (const n of npcList) {
     n.nonLethal = true; // core-feel: fixers flee and turn hostile for 3 minutes instead of dying
@@ -1104,7 +1106,7 @@ function enterVehicle(vehicle) {
   vehicle.occupied = false; // The original driver is gone, including on re-entry.
   updateHUD();
   story.showNarrative((result.stolen ? 'Vehicle stolen. ' : 'Driver seat. ') +
-    (matchMedia('(pointer: coarse)').matches ? '↑ / ↓ drive · ↶ / ↷ steer · ■ brake · Use / Car to exit.' : 'W/S accelerate/reverse · A/D steer · Space brake · E exit.'));
+    (matchMedia('(pointer: coarse)').matches ? 'Left stick drives · right stick steers · Jump / Brake brakes · Use / Car to exit.' : 'W/S accelerate/reverse · A/D steer · Space brake · E exit.'));
 }
 function exitPoint(v) {
   const people = [...npcList, ...peds.list].filter(n => !n.incapacitated).map(n => (n.holder || n.obj).position);
@@ -1719,6 +1721,8 @@ async function boot() {
         saveGame();
       },
     });
+    attachJoystick($('stick-move'), 'move', session.held);
+    attachJoystick($('stick-look'), 'look', session.held);
     for (const button of document.querySelectorAll('[data-walk]')) {
       const code = button.dataset.walk;
       const press = () => {

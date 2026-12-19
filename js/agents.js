@@ -10,6 +10,7 @@ import { syncAccessory } from './street-effects.js';
 import { prepareCharacter } from './material-fix.js';
 import { mergeGeometries } from '../utils/BufferGeometryUtils.js';
 import { updateSignalLamps } from './render-budget.js';
+import { versioned } from './asset-version.js';
 
 const loader = new GLTFLoader();
 const ROAD_Y = 0.0;       // asphalt top
@@ -31,7 +32,7 @@ export class Traffic {
   }
   async init() {
     const names = ['Taxi.glb', 'NormalCar1.glb', 'NormalCar2.glb', 'SUV.glb', 'SportsCar.glb', 'SportsCar2.glb', 'Cop.glb'];
-    const scenes = await Promise.all(names.map(n => loader.loadAsync('assets/models/Vehicles/' + n).then(g => { prepareCharacter(g.scene); return g.scene; })));
+    const scenes = await Promise.all(names.map(n => loader.loadAsync(versioned('assets/models/Vehicles/' + n)).then(g => { prepareCharacter(g.scene); return g.scene; })));
     this.sim = new TrafficSim({ seed: this.seed, count: this.count });
     this.sim.cars.forEach((c, i) => {
       c.model = names[i % names.length].slice(0, -4);
@@ -155,7 +156,7 @@ export class Pedestrians {
   async init() {
     const ids = [];
     for (let i = 2; i <= 16; i++) ids.push('NC7_Pedestrian_' + String(i).padStart(2, '0') + '_001.glb');
-    const gltfs = await Promise.all([...ids, "NC7_Police_17_001.glb", "NC7_Police_18_001.glb"].map(n => loader.loadAsync('assets/models/Characters/' + n).catch(() => null)));
+    const gltfs = await Promise.all([...ids, "NC7_Police_17_001.glb", "NC7_Police_18_001.glb"].map(n => loader.loadAsync(versioned('assets/models/Characters/' + n)).catch(() => null)));
     const officers = gltfs.splice(-2).filter(Boolean);
     officers.forEach(g => prepareCharacter(g.scene));
     const ok = gltfs.filter(Boolean);

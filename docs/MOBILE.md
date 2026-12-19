@@ -1,7 +1,9 @@
 # Mobile: PWA, Steam Link and Android
 
 Neon City is still the same static, no-build web game. Mobile support adds install/offline packaging
-and an Android wrapper around that same game; there is no separate game codebase.
+and an Android wrapper around that same game; there is no separate game codebase. On touch devices
+the HUD collapses to a compact top strip and the bottom corners hold two analog thumbsticks: left
+moves/drives, right looks/steers, with action buttons above and a 2x2 menu cluster between them.
 
 ## Progressive Web App (PWA)
 

@@ -2,6 +2,7 @@ import * as THREE from './three.module.js';
 import { buildingName } from './building-names.js';
 import { ARMORY, BARBER, DEALER, MARKET, SALON, SHOPS } from './commerce.js';
 import { drawPortrait } from './portrait.js';
+import { versioned } from './asset-version.js';
 
 export async function createShopRoom(file, loader) {
   const room = new THREE.Group();
@@ -95,7 +96,7 @@ export async function createShopRoom(file, loader) {
     box(accent, 0, 1.08, -3.82, 2.2, .12, .83);
     const {VehicleFactory} = await import('./agents.js');
     const displays = await Promise.allSettled(['NormalCar1', 'SportsCar'].map(model =>
-      loader.loadAsync('assets/models/Vehicles/' + model + '.glb')));
+      loader.loadAsync(versioned('assets/models/Vehicles/' + model + '.glb'))));
     displays.forEach((result, index) => {
       if (result.status !== 'fulfilled') return;
       const car = result.value.scene;

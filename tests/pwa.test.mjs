@@ -65,6 +65,7 @@ test('service worker shell files exist and caching is offline-first for repeat v
   assert.match(sw, /request\.mode === 'navigate'/);
   assert.match(sw, /request\.headers\.has\('range'\)/);
   assert.match(sw, /staleWhileRevalidate/);
+  assert.match(sw, /cache: 'reload'/);
 });
 
 test('service worker registration skips Electron and Capacitor native shells', () => {

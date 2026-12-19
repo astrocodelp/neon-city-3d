@@ -65,3 +65,16 @@
 @media (prefers-reduced-motion: reduce) {
   .ai-brief { animation: none; transition: none; }
 }
+
+@media (pointer: coarse), (hover: none) {
+  .ai-brief {
+    top: calc(env(safe-area-inset-top, 0px) + 78px); left: 8px; right: 8px; width: auto;
+    display: grid; grid-template-columns: 88px minmax(0, 1fr); align-items: stretch; border-radius: 8px;
+  }
+  .ai-brief video, .ai-brief img { width: 88px; height: 100%; aspect-ratio: auto; object-fit: cover; }
+  .ai-brief > div { padding: 7px 9px; }
+  .ai-brief h3 { font-size: 13px; margin: 1px 0 3px; }
+  .ai-brief p { font-size: 11px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .ai-brief .ai-brief-tag { font-size: 9px; }
+  .ai-brief .ai-skip { margin-top: 5px; padding: 3px 8px; font-size: 10px; min-height: 28px; }
+}

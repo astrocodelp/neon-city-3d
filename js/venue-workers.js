@@ -1,6 +1,7 @@
 import * as T from './three.module.js';
 import { prepareCharacter } from './material-fix.js';
 import { SHOPS } from './commerce.js';
+import { versioned } from './asset-version.js';
 
 const WORKERS = {
   BEK_Studios: ['Inez', 'Studio coordinator'], Nexus_Cafe: ['Tara', 'Barista'],
@@ -16,7 +17,7 @@ const WORKERS = {
 
 export async function loadVenueWorker(loader) {
   try {
-    const gltf = await loader.loadAsync('assets/models/Characters/NC7_Pedestrian_04_001.glb');
+    const gltf = await loader.loadAsync(versioned('assets/models/Characters/NC7_Pedestrian_04_001.glb'));
     const model = gltf.scene;
     prepareCharacter(model);
     return {model, idle: gltf.animations.find(clip => /^idle$/i.test(clip.name)) ?? gltf.animations[0]};

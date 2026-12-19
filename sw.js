@@ -1,6 +1,6 @@
 // Neon City service worker: installable PWA + offline shell and runtime asset cache.
 // Bump CACHE_VERSION when changing the shell or caching strategy.
-const CACHE_VERSION = 'v4';
+const CACHE_VERSION = 'v5';
 const CACHE = `neon-city-${CACHE_VERSION}`;
 const SHELL = [
   './',
@@ -58,7 +58,9 @@ async function networkFirst(request, fallbackUrl) {
 async function staleWhileRevalidate(request) {
   const cache = await caches.open(CACHE);
   const cached = await cache.match(request);
-  const update = fetch(request).then(response => {
+  // Bypass the browser HTTP cache for background updates so an earlier bad/404 response cannot
+  // poison a fresh visit. The Cache Storage copy below still serves repeat visits instantly.
+  const update = fetch(request, { cache: 'reload' }).then(response => {
     if (response && response.status === 200 && response.type === 'basic') {
       cache.put(request, response.clone()).catch(() => {});
     }

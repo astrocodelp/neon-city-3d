@@ -2,6 +2,7 @@ import { buildingName } from './building-names.js';
 import { DEFAULT_TV_VOLUME, readTvChannel, readTvVolume, TV_CHANNELS } from './tv-channels.js';
 import { readFurniture } from './furniture.js';
 import { editPieces, readPieces, ORIGINAL_LAYOUT, GARDEN_LAYOUT, SWITCHBACK_LAYOUT } from './furniture-layout.js';
+import { versioned } from './asset-version.js';
 
 export const STARTER_HOME = 'Player_Apartment';
 export const SKYLINE_LOFT = 'Skyline_Loft';
@@ -36,7 +37,7 @@ for (const home of Object.values(APARTMENTS)) {
 }
 
 export const isApartment = file => Object.hasOwn(APARTMENTS, file);
-export const apartmentAssetPath = file => `assets/models/Interiors/${file}.glb?v=3`;
+export const apartmentAssetPath = file => versioned(`assets/models/Interiors/${file}.glb`);
 export const apartmentOwned = (file, homes) => isApartment(file) && (file === STARTER_HOME || homes[APARTMENTS[file].owner]);
 
 export function readApartments(value) {

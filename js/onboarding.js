@@ -24,13 +24,13 @@ export function hintFor(ctx = {}) {
   const { started, panelOpen, indoor, driving, speed = 0, moved, hasContract, nearObjective, elapsed = 0, touch = false } = ctx;
   if (!started || panelOpen || indoor || elapsed > HINT_WINDOW_S) return null;
   if (driving) {
-    if (Math.abs(speed) > FAST) return hasContract ? (touch ? 'Follow the gold chevrons · tap Brake' : 'Follow the gold chevrons · [Space] brake') : null;
+    if (Math.abs(speed) > FAST) return hasContract ? (touch ? 'Follow the gold chevrons · tap Jump / Brake' : 'Follow the gold chevrons · [Space] brake') : null;
     return touch
-      ? 'Accelerate / reverse buttons drive · right pad steers · Brake stops · Use exits'
+      ? 'Left stick drives · right stick steers · Jump / Brake stops · Use exits'
       : '[W] accelerate · [S] reverse · [A][D] steer · [Space] brake · [E] exit';
   }
   if (!moved) return touch
-    ? 'Use the left pad to walk · right pad to look · follow the gold route'
+    ? 'Left stick moves · right stick looks · follow the gold route'
     : '[W][A][S][D] walk · mouse or arrow keys look · follow the gold route';
   if (hasContract && !nearObjective) return elapsed < 60
     ? (touch

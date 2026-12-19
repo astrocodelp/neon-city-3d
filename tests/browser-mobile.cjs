@@ -27,6 +27,16 @@ const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8123').replace(/\/$/, ''
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       await page.waitForTimeout(90);
     };
+    const dragStick = async (selector, dx, dy, ms = 350) => {
+      const box = await page.locator(selector).boundingBox();
+      assert.ok(box, `${selector} should be visible`);
+      const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [center] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: center.x + dx, y: center.y + dy }] });
+      await page.waitForTimeout(ms);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await page.waitForTimeout(90);
+    };
     const tap = selector => page.locator(selector).tap();
 
     await page.goto(`${BASE}/?debug&nogl`);
@@ -39,24 +49,49 @@ const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8123').replace(/\/$/, ''
       'phone start screen shows touch instructions');
     await tap('#startBtn');
     await page.waitForFunction(() => document.querySelector('#start').hidden);
-    await page.waitForFunction(() => /left pad/i.test(document.querySelector('#hint-line')?.textContent || ''),
+    await page.waitForFunction(() => /left stick/i.test(document.querySelector('#hint-line')?.textContent || ''),
       null, { timeout: 10000 });
     assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#walking')).display !== 'none'), true,
       'touch controls are visible on a coarse-pointer phone');
+    assert.equal(await page.locator('#stick-move').isVisible(), true, 'left movement joystick is visible');
+    assert.equal(await page.locator('#stick-look').isVisible(), true, 'right look joystick is visible');
+    const mobileLayout = await page.evaluate(() => {
+      const rect = selector => {
+        const box = document.querySelector(selector)?.getBoundingClientRect();
+        return box ? { left: box.left, top: box.top, right: box.right, bottom: box.bottom, width: box.width, height: box.height } : null;
+      };
+      const overlaps = (a, b) => a && b && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+      const heist = rect('#heist-hud.active-phone');
+      const hud = rect('#hud');
+      const move = rect('#stick-move');
+      const look = rect('#stick-look');
+      const actions = rect('#actions');
+      return {
+        heist, hud, move, look, actions,
+        heistOverlapsHud: overlaps(heist, hud),
+        actionsOverlapSticks: overlaps(actions, move) || overlaps(actions, look),
+        sticksInView: move.left >= 0 && look.right <= innerWidth && move.bottom <= innerHeight && look.bottom <= innerHeight,
+        heistTooTall: heist ? heist.height > 120 : false,
+      };
+    });
+    assert.equal(mobileLayout.heistOverlapsHud, false, 'contract panel does not cover the HUD');
+    assert.equal(mobileLayout.heistTooTall, false, 'contract panel stays compact on a phone');
+    assert.equal(mobileLayout.actionsOverlapSticks, false, 'menu buttons stay between the joysticks');
+    assert.equal(mobileLayout.sticksInView, true, 'both joysticks stay on screen');
     assert.equal(await page.evaluate(() => __nc.session.blocked), false);
     assert.equal(await page.evaluate(() => __nc.controls.isLocked), false, 'phones do not need pointer lock');
 
     const start = await page.evaluate(() => __nc.camera.position.toArray());
-    await hold('[data-walk=KeyW]', 450);
+    await dragStick('#stick-move', 0, -34, 450);
     const moved = await page.evaluate(() => __nc.camera.position.toArray());
-    assert.ok(Math.hypot(moved[0] - start[0], moved[2] - start[2]) > 0.2, 'touch pad walks');
+    assert.ok(Math.hypot(moved[0] - start[0], moved[2] - start[2]) > 0.2, 'left joystick walks');
 
     const yaw = await page.evaluate(() => __nc.camera.rotation.y);
-    await hold('[data-walk=ArrowRight]', 350);
-    assert.notEqual(await page.evaluate(() => __nc.camera.rotation.y), yaw, 'touch look turns');
+    await dragStick('#stick-look', 34, 0, 350);
+    assert.notEqual(await page.evaluate(() => __nc.camera.rotation.y), yaw, 'right joystick turns');
     const pitch = await page.evaluate(() => __nc.camera.rotation.x);
-    await hold('[data-walk=ArrowUp]', 350);
-    assert.notEqual(await page.evaluate(() => __nc.camera.rotation.x), pitch, 'touch look pitches up/down');
+    await dragStick('#stick-look', 0, -34, 350);
+    assert.notEqual(await page.evaluate(() => __nc.camera.rotation.x), pitch, 'right joystick pitches up/down');
 
     await hold('[data-walk=Space]', 180);
     assert.ok(await page.evaluate(() => __nc.camera.position.y) > 2.1, 'touch Jump leaves the ground');
@@ -74,11 +109,11 @@ const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8123').replace(/\/$/, ''
     await page.waitForFunction(() => /enter parked vehicle/.test(document.querySelector('#interact-prompt').textContent));
     await tap('#interact');
     await page.waitForFunction(() => __nc.vehicleSystem.driving?.vehicle.id === 'car-0');
-    await hold('[data-walk=KeyW]', 650);
-    assert.ok(await page.evaluate(() => __nc.vehicleSystem.driving.vehicle.speed) > 1, 'touch accelerates');
+    await dragStick('#stick-move', 0, -34, 650);
+    assert.ok(await page.evaluate(() => __nc.vehicleSystem.driving.vehicle.speed) > 1, 'left joystick accelerates');
     const heading = await page.evaluate(() => __nc.vehicleSystem.driving.vehicle.heading);
-    await hold('[data-walk=ArrowRight]', 450);
-    assert.notEqual(await page.evaluate(() => __nc.vehicleSystem.driving.vehicle.heading), heading, 'touch steers');
+    await dragStick('#stick-look', 34, 0, 450);
+    assert.notEqual(await page.evaluate(() => __nc.vehicleSystem.driving.vehicle.heading), heading, 'right joystick steers');
     const fast = await page.evaluate(() => __nc.vehicleSystem.driving.vehicle.speed);
     await hold('[data-walk=Space]', 450);
     assert.ok(await page.evaluate(() => __nc.vehicleSystem.driving.vehicle.speed) < fast, 'touch Brake slows the car');
@@ -113,9 +148,9 @@ const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8123').replace(/\/$/, ''
     assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#walking')).display !== 'none'), true,
       'touch pad remains available indoors');
     const inside = await page.evaluate(() => __nc.camera.position.toArray());
-    await hold('[data-walk=KeyW]', 450);
+    await dragStick('#stick-move', 0, -34, 450);
     const insideMoved = await page.evaluate(() => __nc.camera.position.toArray());
-    assert.ok(Math.hypot(insideMoved[0] - inside[0], insideMoved[2] - inside[2]) > 0.1, 'touch pad walks inside a venue');
+    assert.ok(Math.hypot(insideMoved[0] - inside[0], insideMoved[2] - inside[2]) > 0.1, 'left joystick walks inside a venue');
 
     assert.deepEqual(errors, [], 'no uncaught browser errors');
     console.log('PASS mobile touch: start, walk, look, jump, drive, brake, menus and interiors');

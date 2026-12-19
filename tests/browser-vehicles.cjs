@@ -33,9 +33,11 @@ const assert = require('node:assert/strict');
       assert.equal(await driving(),'car-4');await p.keyboard.press('Escape');
       await hint('to exit');
       if(touch) {
-        const rect=await p.locator('[data-walk=KeyW]').boundingBox();
+        const rect=await p.locator('#stick-move').boundingBox();
+        const cx=rect.x+rect.width/2, cy=rect.y+rect.height/2;
         const cdp=await p.context().newCDPSession(p);
-        await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:rect.x+15,y:rect.y+15}]});
+        await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:cx,y:cy}]});
+        await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:cx,y:cy-34}]});
         await p.waitForFunction(()=>__nc.vehicleSystem.driving.vehicle.speed>1);
         await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
       } else {

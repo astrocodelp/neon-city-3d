@@ -13,6 +13,7 @@ import * as THREE from './three.module.js';
 import { createWorldRegistry, registerWorldTile } from './render-budget.js';
 import { approachFor } from './route-approach.js';
 import { findClearSpot } from './unstick.js';
+import { versioned } from './asset-version.js';
 
 // Sidewalk points outside the V2.1 signs, not the centres of solid buildings.
 export const doors = [
@@ -125,7 +126,7 @@ export class Interiors {
       const model = door.file === CASINO
         ? (await import('./casino-room.js')).createCasinoRoom()
         : isShop(door.file) ? await createShopRoom(door.file, this.loader)
-        : (await this.loader.loadAsync(isApartment(door.file) ? apartmentAssetPath(door.file) : `assets/models/Interiors/${door.file}.glb`)).scene;
+        : (await this.loader.loadAsync(isApartment(door.file) ? apartmentAssetPath(door.file) : versioned(`assets/models/Interiors/${door.file}.glb`))).scene;
       this.owner = registerWorldTile(this.registry,door.file,model);
       this.owner.releaseOwned();
       const asset = await loadVenueWorker(this.loader);

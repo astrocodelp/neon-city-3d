@@ -226,37 +226,62 @@ canvas:focus-visible { outline: 2px solid #00d4ff; outline-offset: -2px; }
 #venue-status:not(:empty) { display:block; margin:6px; color:white; }
 .inside #venue { top:12px; }
 .inside :is(#hud,#story-panel,#reputation,#minimap,#actions,#interact-prompt,#crosshair), body:has(:is(#start,#keyboard-help):not([hidden])) :is(#walking,#venue) { display:none!important; }
-#walking { display:none; bottom:calc(76px + env(safe-area-inset-bottom)); }
+#walking { display:none; inset:0; z-index:122; width:auto; max-width:none; transform:none; pointer-events:none; }
 #walking .street-buttons { display:flex; flex-wrap:wrap; gap:4px; justify-content:center; margin-bottom:4px; }
 .touch-pad { display:flex; gap:12px; justify-content:center; align-items:center; }
-.touch-cluster { display:grid; grid-template-columns:repeat(3,44px); grid-template-rows:repeat(2,44px); gap:4px; }
-#walking .touch-cluster button { min-width:44px; min-height:44px; padding:0; font-size:20px; line-height:1; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
-.touch-cluster .up { grid-column:2; grid-row:1; }
-.touch-cluster .left { grid-column:1; grid-row:2; }
-.touch-cluster .down { grid-column:2; grid-row:2; }
-.touch-cluster .right { grid-column:3; grid-row:2; }
 .touch-only { display:none; }
 @media (pointer:coarse), (hover:none) {
   #walking { display:block; }
-  #walking button {font-size:21px;}
   .touch-only { display:block; }
   .keyboard-only { display:none !important; }
   /* Chrome's desktop Gemini Nano is not available in phone browsers/WebViews. */
   .nano-box, .nano-row { display:none !important; }
+  /* Mobile HUD: one compact top strip; menus and thumbsticks use the bottom corners. */
+  #reputation, #story-panel, #news-ticker, .hud-location { display:none !important; }
+  #hud { top:calc(env(safe-area-inset-top, 0px) + 6px); left:6px; right:6px; padding:6px 8px; gap:4px 6px; border-radius:8px; max-width:none; background:rgba(7,7,26,.72); backdrop-filter:blur(4px); }
+  #hud .hud-row { gap:4px 6px; }
+  .hud-stat { font-size:11px; padding-right:5px; }
+  .hud-stat.health::before { font-size:9px; }
+  .hud-stat.wanted { font-size:10px; letter-spacing:0; }
+  .hud-button { min-height:28px; padding:3px 6px; font-size:10px; }
+  .hud-button kbd { display:none; }
+  #minimap { top:calc(env(safe-area-inset-top, 0px) + 78px); right:8px; bottom:auto; width:68px; height:68px; }
+  #heist-hud, #heist-hud.active-phone { top:calc(env(safe-area-inset-top, 0px) + 78px); left:8px; bottom:auto; width:min(210px, calc(100vw - 96px)); padding:7px 9px; border-radius:8px; background:rgba(7,7,26,.74); pointer-events:none; }
+  #heist-hud h2 { font-size:12px; margin:2px 0; }
+  #heist-hud .heist-kicker { font-size:8px; }
+  #heist-stage { font-size:10px; line-height:1.35; }
+  #heist-distance { display:none; }
+  #heist-progress { height:5px; margin-top:6px; }
+  #narrative { top:24%; max-width:92vw; padding:8px 12px; font-size:12px; line-height:1.4; }
+  #ai-subtitle { bottom:calc(188px + env(safe-area-inset-bottom, 0px)); max-width:92vw; padding:5px 10px; font-size:12px; }
+  #hint-line { bottom:calc(226px + env(safe-area-inset-bottom, 0px)); max-width:92vw; padding:4px 10px; font-size:11px; }
+  #interact-prompt { bottom:calc(178px + env(safe-area-inset-bottom, 0px)); max-width:92vw; padding:5px 10px; font-size:11px; pointer-events:none; background:#102741; color:#fff; }
+  #actions { display:grid; grid-template-columns:1fr 1fr; gap:4px; left:50%; right:auto; bottom:calc(16px + env(safe-area-inset-bottom, 0px)); transform:translateX(-50%); width:128px; max-width:128px; overflow:visible; justify-content:stretch; z-index:124; }
+  #actions .action-btn { min-height:36px; padding:4px 4px; font-size:10px; white-space:nowrap; border-radius:7px; }
+  #actions kbd { display:none; }
+  #walking .street-buttons { position:fixed; left:8px; right:8px; bottom:calc(132px + env(safe-area-inset-bottom, 0px)); margin:0; gap:4px; flex-wrap:nowrap; justify-content:center; pointer-events:none; }
+  #walking .street-buttons button { pointer-events:auto; min-height:40px; padding:5px 7px; font-size:11px; border-radius:8px; }
+  #walking .touch-pad { position:static; display:block; }
+  .joystick { position:fixed; bottom:calc(14px + env(safe-area-inset-bottom, 0px)); width:112px; height:112px; z-index:123; pointer-events:auto; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+  .joystick-move { left:12px; }
+  .joystick-look { right:12px; }
+  .joystick-base { position:absolute; inset:0; border-radius:50%; background:radial-gradient(circle at 50% 42%, rgba(16,39,65,.62), rgba(7,7,26,.42)); border:2px solid rgba(117,234,255,.55); box-shadow:inset 0 0 20px rgba(0,212,255,.12), 0 0 18px rgba(0,0,0,.35); backdrop-filter:blur(4px); }
+  .joystick-base::before { content:""; position:absolute; inset:18px; border-radius:50%; border:1px dashed rgba(117,234,255,.22); }
+  .joystick-knob { position:absolute; left:50%; top:50%; width:46px; height:46px; margin:-23px; border-radius:50%; background:radial-gradient(circle at 36% 30%, #e6fdff, #65cbe8 45%, #1b4c70 100%); border:2px solid #c6f7ff; box-shadow:0 0 18px rgba(0,212,255,.45); will-change:transform; }
+  .joystick.active .joystick-knob { box-shadow:0 0 24px rgba(0,212,255,.75); }
+  .inside .street-buttons { display:none; }
+  #venue { z-index:124; top:32%; max-height:42vh; overflow:auto; }
+  body:has(#venue:not([hidden])) #heist-hud { display:none; }
 }
-@media (pointer:coarse), (hover:none){
-  #actions {width:96vw;max-width:96vw;flex-wrap:nowrap;overflow:auto;justify-content:flex-start;bottom:8px;left:2vw;transform:none}
-  #actions button {flex:none}
-  #walking {bottom:calc(64px + env(safe-area-inset-bottom));z-index:122}
-  #walking button{font-size:16px;min-width:44px;padding:6px}
-  #interact-prompt {bottom:166px;pointer-events:none;width:max-content;max-width:92vw}
-  .inside .street-buttons {display:none}
-}
-/* Keep Use / Car and the brake reachable even when the hint wraps. */
-@media (pointer:coarse), (hover:none) {
-  #interact-prompt { pointer-events:none; bottom:calc(188px + env(safe-area-inset-bottom)); background:#102741; color:#fff; }
-  #walking .street-buttons button {font-size:14px;padding:5px}
-  #walking [data-walk] {min-width:44px;padding:5px}
+@media (pointer:coarse) and (max-height: 560px) {
+  .joystick { width:92px; height:92px; bottom:calc(8px + env(safe-area-inset-bottom, 0px)); }
+  .joystick-knob { width:38px; height:38px; margin:-19px; }
+  #walking .street-buttons { bottom:calc(106px + env(safe-area-inset-bottom, 0px)); }
+  #walking .street-buttons button { min-height:36px; padding:4px 6px; font-size:10px; }
+  #actions { bottom:calc(8px + env(safe-area-inset-bottom, 0px)); width:110px; }
+  #actions .action-btn { min-height:32px; font-size:9px; }
+  #hint-line { bottom:calc(190px + env(safe-area-inset-bottom, 0px)); }
+  #interact-prompt { bottom:calc(144px + env(safe-area-inset-bottom, 0px)); }
 }
 .case-file {width:min(100%,560px);margin:10px auto;padding:12px;border-left:3px solid #ffe678;background:#10182d;text-align:left;color:white;line-height:1.45}
 .case-file h2 {font-size:19px;color:#ffe678}
@@ -266,13 +291,7 @@ canvas:focus-visible { outline: 2px solid #00d4ff; outline-offset: -2px; }
 #heist-open kbd {color:inherit;border-color:currentColor}
 .case-file video {width:100%;max-height:32vh;margin-top:8px}
 .case-file :focus-visible {outline:3px solid #71faff;outline-offset:3px}
-@media (pointer:coarse), (hover:none){#heist-hud.active-phone{bottom:190px;pointer-events:none}body:has(#interact-prompt:not([hidden])) #heist-hud.active-phone{bottom:255px}}
 #minimap {pointer-events:none}
-@media (pointer:coarse), (hover:none){
-  #minimap {top:104px;right:8px;bottom:auto;width:88px;height:88px}
-  body:has(#venue:not([hidden])) #heist-hud.active-phone {display:none}
-  #venue {z-index:124;top:32%;max-height:42vh;overflow:auto}
-}
 .inside #heist-hud {pointer-events:none}
 
 /* Graphics settings on the start/pause screen (js/graphics.js) */

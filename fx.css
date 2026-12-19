@@ -32,7 +32,8 @@
   color: #fff; background: rgba(10, 10, 18, 0.72); border: 1px solid rgba(255, 225, 86, 0.5); border-radius: 14px; pointer-events: none; }
 #hint-line[hidden] { display: none; }
 #hint-line kbd { margin: 0 2px; }
-@media (pointer: coarse) { #fx-speedo { bottom: 270px; right: 10px; } #hint-line { bottom: 232px; } }
+@media (pointer: coarse) { #fx-speedo { bottom: 270px; right: 10px; } #hint-line { bottom: calc(226px + env(safe-area-inset-bottom, 0px)); } }
+@media (pointer: coarse) and (max-height: 560px) { #hint-line { bottom: calc(190px + env(safe-area-inset-bottom, 0px)); } }
 @media (prefers-reduced-motion: reduce) { #fx-speed { display: none; } #money-pop.go { animation: none; opacity: 1; } }
 .inside :is(#fx-speed, #fx-speedo, #news-ticker, #hint-line, #fx-hitmarker) { display: none !important; }
 

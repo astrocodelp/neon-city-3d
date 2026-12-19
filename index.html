@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="description" content="Neon City: an open-world story driven by Chrome's on-device Gemini Nano, with five heists across seven districts.">
 <title>Neon City</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -38,7 +38,7 @@
   </section>
   <button id="startBtn" type="button" disabled>Loading the city...</button>
   <p class="tip-line keyboard-only">Walk with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> · <kbd>E</kbd> to interact · <kbd>F1</kbd> shows every control. PLAY accepts Mara's contract and marks the route.</p>
-  <p class="tip-line touch-only">Touch: left pad moves, right pad looks and steers, Use / Car interacts, Jump / Brake works on foot and in a car.</p>
+  <p class="tip-line touch-only">Touch: left stick moves, right stick looks and steers, Use / Car interacts, Jump / Brake works on foot and in a car.</p>
   <details class="controls keyboard-only">
     <summary>All controls</summary>
     <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>Shift</kbd> sprint · <kbd>Space</kbd> jump</p>
@@ -49,7 +49,7 @@
   </details>
   <details class="controls touch-only">
     <summary>All touch controls</summary>
-    <p>Left pad moves and steers · right pad looks · Use / Car interacts · Jump / Brake works on foot and in a car.</p>
+    <p>Left stick moves and steers · right stick looks · Use / Car interacts · Jump / Brake works on foot and in a car.</p>
     <p>On-screen action buttons use, equip, fire and open the phone, contracts, photo mode and help.</p>
   </details>
   <section class="nano-box" aria-labelledby="nano-title">
@@ -83,7 +83,7 @@
       <label class="gfx-check"><input type="checkbox" id="gfx-dynres"> Dynamic resolution</label>
     </div>
     <p id="gfx-note" role="status" aria-live="polite"></p>
-    <p class="gfx-links"><kbd>F3</kbd> performance stats · <a href="?bench">Run the 60 s benchmark</a></p>
+    <p class="gfx-links"><span class="keyboard-only"><kbd>F3</kbd> performance stats · </span><a href="?bench">Run the 60 s benchmark</a></p>
   </section>
   <p class="hint" id="start-hint">The city loads the streets around you as you walk. Progress saves in this browser.</p>
 </div>
@@ -126,7 +126,7 @@
   <button type="button" class="action-btn" id="heist-open" aria-haspopup="dialog" aria-controls="heist-journal" aria-keyshortcuts="H"><kbd>H</kbd> Heists</button>
 
   <button type="button" class="action-btn" id="phone-open" aria-haspopup="dialog" aria-controls="phone" aria-keyshortcuts="P"><kbd>P</kbd> Phone</button>
-  <button type="button" class="action-btn" id="photo-open" aria-haspopup="dialog" aria-controls="photo">F2 · Photo</button>
+  <button type="button" class="action-btn" id="photo-open" aria-haspopup="dialog" aria-controls="photo"><kbd>F2</kbd> Photo</button>
   <button type="button" class="action-btn" id="save-game" aria-keyshortcuts="M"><kbd>M</kbd> Save</button>
 </div>
 <div id="narrative" role="status" aria-live="polite" hidden></div>
@@ -365,17 +365,11 @@
     <button data-walk="Space" id="jump-brake" aria-label="Jump">Jump</button>
   </div>
   <div class="touch-pad">
-    <div class="touch-cluster touch-move" role="group" aria-label="Move">
-      <button data-walk="KeyW" class="up" aria-label="Walk forward or accelerate">↑</button>
-      <button data-walk="KeyA" class="left" aria-label="Step left">←</button>
-      <button data-walk="KeyS" class="down" aria-label="Walk back or reverse">↓</button>
-      <button data-walk="KeyD" class="right" aria-label="Step right">→</button>
+    <div id="stick-move" class="joystick joystick-move" role="group" aria-label="Move joystick">
+      <div class="joystick-base"><div class="joystick-knob"></div></div>
     </div>
-    <div class="touch-cluster touch-look" role="group" aria-label="Look and steer">
-      <button data-walk="ArrowLeft" class="left" aria-label="Turn or steer left">↶</button>
-      <button data-walk="ArrowUp" class="up" aria-label="Look up">⌃</button>
-      <button data-walk="ArrowDown" class="down" aria-label="Look down">⌄</button>
-      <button data-walk="ArrowRight" class="right" aria-label="Turn or steer right">↷</button>
+    <div id="stick-look" class="joystick joystick-look" role="group" aria-label="Look and steer joystick">
+      <div class="joystick-base"><div class="joystick-knob"></div></div>
     </div>
   </div>
 </div>
@@ -402,7 +396,7 @@
     <p class="keyboard-only"><kbd>P</kbd> opens your phone for GPS, property purchases, and furniture.</p>
     <p class="keyboard-only"><kbd>F2</kbd> opens photo mode. Use WASD to move the camera, Q and E to lower or raise it, and the arrows to look.</p>
     <p id="help-note" class="keyboard-only">When a menu opens, the mouse is released. Close it to resume mouse look. If the browser declines, choose Resume; arrow-key camera and WASD still work.</p>
-    <p class="touch-only">Touch controls stay available inside buildings. The left pad moves, the right pad looks around, and the action buttons use, equip, fire and jump / brake. Tap Use at a casino table or near home furniture, the kitchen, lamp or terminal. The Phone button opens GPS, property, progress and photo mode.</p>
+    <p class="touch-only">Touch controls stay available inside buildings. The left stick moves, the right stick looks around, and the action buttons use, equip, fire and jump / brake. Tap Use at a casino table or near home furniture, the kitchen, lamp or terminal. The Phone button opens GPS, property, progress and photo mode.</p>
   </section>
 </aside>
 <div id="easter-rainbow" aria-hidden="true"></div>
