@@ -1,7 +1,7 @@
 // Copy this file to app_build.vdf and replace the placeholders. Do not commit the copy.
 // Run from the Steamworks SDK tools/ContentBuilder directory, for example:
 //   builder_osx/steamcmd +login YOUR_BUILD_ACCOUNT +run_app_build /absolute/path/steam/app_build.vdf +quit
-"appbuild"
+"AppBuild"
 {
   "appid" "YOUR_APP_ID"
   "desc" "Neon City Steam build"

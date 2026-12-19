@@ -11,8 +11,12 @@ node_modules
 __pycache__/
 .claude/
 desktop/game/
+desktop/models/
+/models/
 release/
 steam/app_build.vdf
 steam/depot_*.vdf
 steam/output/
 steam/content/
+steam/generated/
+.vercel

@@ -17,21 +17,41 @@ is unchanged.
 The game continues to run when Electron, Steam, or `steamworks.js` is missing. `?debug` exposes the
 platform object as `window.__nc.platform` for checking `available` and mapped achievement calls.
 
+For the offline AI plan, see [Local AI in the Steam build](STEAM_LOCAL_AI.md). Short version: Chrome's
+Gemini Nano cannot be bundled as a supported Steam dependency; the proposed Steam implementation uses
+an explicitly redistributable Gemma model and a local runtime, while the browser build keeps the
+Chrome Prompt API.
+
 ## Development
 
 ```bash
 # From the repository root; the browser game needs neither command.
-npm run desktop:install   # installs Electron and the optional Steamworks package in desktop/
+npm run desktop:install   # installs Electron, electron-builder, steamworks.js and node-llama-cpp
 npm run desktop           # opens the local game in Electron
 NEON_NO_STEAM=1 npm run desktop
+npm run ai:model          # optional: download the 3.35 GB Gemma 4 E2B local AI model
 ```
 
 Useful environment switches:
 
 - `NEON_FULLSCREEN=1` starts fullscreen.
 - `NEON_NO_STEAM=1` skips Steamworks initialization.
+- `NEON_STEAM=1` forces Steamworks initialization outside the Steam client (for development with
+  Steam running). Normally the shell only initializes Steamworks when Steam launches the game, which
+  avoids the native API quitting the app to relaunch it through Steam.
 - `NEON_STEAM_OVERLAY=1` calls `electronEnableSteamOverlay()` before the app is ready.
 - `STEAM_APP_ID=480` overrides the app ID while testing.
+- `NEON_LOCAL_AI_MODEL=/path/to/model.gguf` uses a specific local AI model. Without it, the shell
+  looks in `models/` in development and `resources/models/` in a packaged app.
+- `NEON_NO_LOCAL_AI=1` disables local AI. `NEON_LOCAL_AI_MODEL_NAME`, `NEON_LOCAL_AI_CONTEXT`,
+  `NEON_LOCAL_AI_MAX_TOKENS` and `NEON_LOCAL_AI_TIMEOUT_MS` tune the local handler.
+- `NEON_DEBUG=1` opens the game with `?debug` for local testing.
+
+Local AI is off when no model file exists or `node-llama-cpp` is unavailable. When both are present,
+Electron 45 exposes the
+standard `LanguageModel` API to the renderer and a utility process runs Gemma locally. The renderer
+labels it with the configured model name (Gemma 4 E2B by default), loads it only after a click, and
+keeps the scripted story as fallback. See [Local AI in the Steam build](STEAM_LOCAL_AI.md).
 
 ## Build
 
@@ -41,7 +61,10 @@ npm run dist:desktop
 
 `desktop/build.cjs` copies `index.html`, the root stylesheets, `js/`, `utils/`, `assets/`,
 `data/` and `steam_appid.txt` into `desktop/game/`, then electron-builder writes to `release/`. The generated
-`desktop/game/` and `release/` directories are git-ignored.
+`desktop/game/` and `release/` directories are git-ignored. If the git-ignored
+`models/gemma-4-E2B_q4_0-it.gguf` exists, a per-OS build copies it into the app's
+`resources/models/` folder and includes it in that platform's depot; otherwise the package stays
+scripted.
 
 Build each operating system on that operating system (or a CI runner for it). Steamworks is a
 native module, so a Windows depot needs a Windows build, a macOS depot a macOS build, and so on.
@@ -71,11 +94,31 @@ unpacked game on each OS, then upload those folders with the SDK's `ContentBuild
 
 ### Build the depot content
 
-Run on each target OS (or a CI runner for that OS):
+Run on each target OS (or CI runners for all three):
 
 ```bash
 STEAM_APP_ID=YOUR_APP_ID npm run dist:desktop
 ```
+
+Or build and stage all three depot folders on one machine:
+
+```bash
+STEAM_APP_ID=YOUR_APP_ID \
+STEAM_DEPOT_WINDOWS=YOUR_WINDOWS_DEPOT_ID \
+STEAM_DEPOT_MACOS=YOUR_MACOS_DEPOT_ID \
+STEAM_DEPOT_LINUX=YOUR_LINUX_DEPOT_ID \
+npm run steam:build
+```
+
+`steam:build` runs electron-builder with `--dir` for macOS (Apple Silicon), Windows x64 and Linux
+x64, then `steam/prepare.mjs` stages the output into `steam/content/<platform>/` and renders
+ready-to-use VDFs into `steam/generated/`. Run `npm run steam:prepare` alone to restage after a
+per-OS build, or set `STEAM_WINDOWS_DIR`, `STEAM_MACOS_DIR` / `STEAM_LINUX_DIR` for a different
+architecture. Without depot IDs it uses harmless local placeholders; the checked-in `480` AppID is
+also only for local checks. The cross-platform `steam:build` intentionally excludes the local AI model
+because native `node-llama-cpp` binaries must be built on each target OS. Use a per-OS
+`npm --prefix desktop run dist -- --dir` (with `models/gemma-4-E2B_q4_0-it.gguf` present) for
+AI-enabled depot folders.
 
 Use the **unpacked** output as depot content, not the NSIS/DMG/AppImage installers:
 
@@ -92,24 +135,28 @@ as described in the SDK and `steamworks.js` docs.
 
 ### Upload
 
-1. Copy the templates in `steam/` to `app_build.vdf`, `depot_windows.vdf`, `depot_macos.vdf` and
-   `depot_linux.vdf`. Replace the AppID, depot IDs and absolute content paths. Leave `setlive`
-   empty for the first upload so the build is not public.
+1. Use the generated `steam/generated/app_build.vdf` and `depot_*.vdf` from `npm run steam:build`.
+   They already contain your AppID, depot IDs and absolute content paths, and `setlive` is empty so
+   the first upload is not public. If you prepare VDFs by hand instead, copy the `steam/*.example`
+   templates and replace the placeholders.
 2. From the SDK `tools/ContentBuilder` directory, run SteamCMD with a build account that has
    **Edit App Metadata** and **Publish App Changes To Steam** permissions. Examples:
 
    ```bash
    # Windows
-   builder\\steamcmd.exe +login YOUR_BUILD_ACCOUNT +run_app_build C:\\path\\to\\steam\\app_build.vdf +quit
+   builder\\steamcmd.exe +login YOUR_BUILD_ACCOUNT +run_app_build C:\\path\\to\\steam\\generated\\app_build.vdf +quit
 
    # macOS
-   ./builder_osx/steamcmd +login YOUR_BUILD_ACCOUNT +run_app_build /absolute/path/to/steam/app_build.vdf +quit
+   ./builder_osx/steamcmd +login YOUR_BUILD_ACCOUNT +run_app_build /absolute/path/to/steam/generated/app_build.vdf +quit
 
    # Linux
-   ./builder_linux/steamcmd +login YOUR_BUILD_ACCOUNT +run_app_build /absolute/path/to/steam/app_build.vdf +quit
+   ./builder_linux/steamcmd +login YOUR_BUILD_ACCOUNT +run_app_build /absolute/path/to/steam/generated/app_build.vdf +quit
    ```
 
-   Steam Guard will prompt on first login. Do not put the password in a committed script.
+   Steam Guard will prompt on first login. Do not put the password in a committed script. The
+   generated VDFs were checked with the SDK's ContentBuilder: SteamCMD parses them and starts the
+   depot build, then stops at `Access Denied` for an anonymous account. That is expected; use the
+   authorized build account for the real upload.
 3. In Steamworks, open **Builds**, confirm the upload and its depot manifests, then set it live on a
    private or beta branch first. Install it through the Steam client and test launch, saves, input,
    achievements, overlay and offline mode.

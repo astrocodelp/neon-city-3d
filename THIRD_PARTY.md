@@ -34,3 +34,16 @@ are loaded by the game.
 - **Chrome built-in AI (Gemini Nano, Prompt API).** `js/gemini.js` calls the browser's
   `LanguageModel` API when it is available. The model is downloaded and run by Chrome on the
   player's device under Google's terms. No model weights are included in this repository.
+
+## Desktop/Steam only (not shipped to the browser)
+
+| Component | Used for | License |
+|---|---|---|
+| Electron | Optional desktop shell and local AI bridge | MIT |
+| `node-llama-cpp` / llama.cpp | Optional local GGUF inference in the desktop utility process | MIT |
+| Gemma 4 E2B QAT Q4_0 GGUF | Optional on-device story model, downloaded explicitly with `npm run ai:model` | Apache-2.0 |
+
+The Gemma model is not in git. A desktop/Steam package includes it only when the build machine has
+`models/gemma-4-E2B_q4_0-it.gguf`; otherwise the package uses the scripted story. The package also
+includes `LICENSE.gemma.txt` (Apache 2.0) and a `NOTICE.gemma.txt` with the model source. The Steam UI
+calls this model **Gemma 4 E2B** or **local AI**, never Gemini Nano.

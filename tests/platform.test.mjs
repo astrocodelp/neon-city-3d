@@ -59,6 +59,13 @@ test('desktop packaging is isolated from the browser build', async () => {
   const builder = JSON.parse(await readFile(new URL('../desktop/electron-builder.json', import.meta.url), 'utf8'));
   assert.equal(builder.appId, 'com.astrocodelp.neoncity');
   assert.deepEqual(builder.files.includes('game/**/*'), true);
+  assert.ok(builder.files.includes('local-ai.cjs'), 'local AI utility is packaged');
+  assert.ok(builder.files.includes('local-ai-core.cjs'), 'local AI logic is packaged');
+  assert.ok(builder.asarUnpack.includes('node_modules/steamworks.js/**/*'), 'native Steamworks binaries load outside asar');
+  assert.ok(builder.asarUnpack.includes('node_modules/@node-llama-cpp/*'), 'native llama.cpp binaries load outside asar');
+  assert.ok(builder.extraResources.some(entry => entry.to === 'models'), 'optional model weights are resources, not asar');
+  assert.match(pkg.devDependencies.electron, /45/, 'Electron 45 provides the local AI handler');
+  assert.ok(pkg.optionalDependencies['node-llama-cpp'], 'local inference is optional for the desktop shell');
   const appid = (await readFile(new URL('../steam_appid.txt', import.meta.url), 'utf8')).trim();
   assert.match(appid, /^\d+$/, 'a numeric Steam app id placeholder is present');
 });

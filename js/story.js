@@ -3,8 +3,27 @@ import { shortText } from './gemini.js';
 import { cycleFocus, isTypingTarget, trapTab } from './input.js';
 import { aiChip, createNpcTalk, loadTalkResources } from './ai/npc-talk.js'; // ai-talk
 import { createConversationSystem } from './conversation-system.js';
-// nano.status() reports { mode, ready, ... }; the label table is keyed by mode (it used to read status.status, always undefined).
-export function sourceLabel(status){const mode=status&&typeof status==='object'?status.mode:status;return {unavailable:'Scripted dialogue · Gemini Nano unavailable',downloading:'Scripted choices · Gemini Nano downloading',downloadable:'Scripted choices · Gemini Nano can be enabled',disabled:'Scripted dialogue · Gemini Nano disabled',error:'Scripted dialogue · Gemini Nano error',ready:'Gemini Nano may embellish this scripted line',checking:'Scripted dialogue · Gemini Nano starting',initializing:'Scripted dialogue · Gemini Nano starting'}[mode]||'Scripted dialogue'}
+// nano.status() reports { mode, ready, label, local }. Browser labels stay Gemini Nano;
+// the Steam shell supplies its own model name and never claims to be Gemini Nano.
+export function sourceLabel(status) {
+  const mode = status && typeof status === 'object' ? status.mode : status;
+  const local = status?.local === true;
+  const label = status?.label || (local ? 'On-device AI' : 'Gemini Nano');
+  if (local) {
+    return {
+      unavailable: `Scripted dialogue · ${label} unavailable`,
+      available: `Scripted choices · ${label} can be loaded`,
+      downloading: `Scripted choices · ${label} loading`,
+      downloadable: `Scripted choices · ${label} can be enabled`,
+      disabled: `Scripted dialogue · ${label} disabled`,
+      error: `Scripted dialogue · ${label} error`,
+      ready: `${label} may embellish this scripted line`,
+      checking: `Scripted dialogue · ${label} starting`,
+      initializing: `Scripted dialogue · ${label} starting`,
+    }[mode] || 'Scripted dialogue';
+  }
+  return {unavailable:'Scripted dialogue · Gemini Nano unavailable',available:'Scripted choices · Gemini Nano can be enabled',downloading:'Scripted choices · Gemini Nano downloading',downloadable:'Scripted choices · Gemini Nano can be enabled',disabled:'Scripted dialogue · Gemini Nano disabled',error:'Scripted dialogue · Gemini Nano error',ready:'Gemini Nano may embellish this scripted line',checking:'Scripted dialogue · Gemini Nano starting',initializing:'Scripted dialogue · Gemini Nano starting'}[mode]||'Scripted dialogue';
+}
 export function createStory(ctx) {
  const { $,clamp,state,sfx,setDialogueOpen,isDialogueOpen,updateHUD,getStoryDirector=()=>null,onBeforeOpen=()=>{},onAfterClose=()=>{},onHeist=()=>{},onChoice=()=>{},toasts=null }=ctx;
  let token=0,currentNpc=null,currentTurn=null;
@@ -14,7 +33,7 @@ export function createStory(ctx) {
  let talk=null,talkResources=null,talkLoading=null,lastSay=null,sayBusy=false,sayCloseTimer=0;
  const sayEl=id=>$(id)||document.createElement('div');
  function resetSay(clearInput=true){lastSay=null;for(const id of ['dialogue-you','dialogue-reply']){const e=sayEl(id);e.textContent='';e.hidden=true;delete e.dataset.mood}const i=$('dialogue-say-input');if(clearInput&&i)i.value=''}
- function showChip(){const nano=getStoryDirector()?.nano;const c=aiChip({nanoReady:Boolean(nano?.status?.().ready),hasModel:talkResources?!!talkResources.model:true,result:lastSay});const e=sayEl('dialogue-ai-chip');e.textContent=c.text;e.dataset.tier=c.tier}
+ function showChip(){const nano=getStoryDirector()?.nano;const status=nano?.status?.();const c=aiChip({nanoReady:Boolean(status?.ready),hasModel:talkResources?!!talkResources.model:true,result:lastSay,label:status?.label});const e=sayEl('dialogue-ai-chip');e.textContent=c.text;e.dataset.tier=c.tier}
  function ensureTalk(){
    if(talk)return Promise.resolve(talk);
    talkLoading=talkLoading||loadTalkResources().then(res=>{talkResources=res;talk=createNpcTalk({conversation,model:res.model,lines:res.lines,getNano:()=>getStoryDirector()?.nano||null,director:null});return talk}).catch(()=>null);
@@ -51,8 +70,9 @@ export function createStory(ctx) {
  function closeDialogue(){token++;currentTurn=null;clearTimeout(sayCloseTimer);resetSay();$('dialogue').hidden=true;setDialogueOpen(false);onAfterClose()}
  function setSource(text){$('dialogue-source').textContent=text}
  function embellish(text){const d=getStoryDirector(),t=++token;if(!d||!currentNpc)return;const status=d.nano.status();
+   const label=status.label||'Gemini Nano';
    if(!status.ready){setSource(sourceLabel(status));return}
-   setSource('Gemini Nano · writing an on-device variation…');
+   setSource(label+' · writing an on-device variation…');
    // GeminiNano exposes generateText(), not prompt(): with a ready model the old call
    // threw a TypeError before the catch, so every dialogue render after it broke.
    const request=typeof d.nano.generateText==='function'?d.nano.generateText(`Rewrite one short NPC line for ${currentNpc.def.name}. Preserve all facts, choices and mission instructions. Do not add rewards or claims. Return only one paragraph. Line: ${text}`):null;
@@ -60,9 +80,9 @@ export function createStory(ctx) {
    Promise.resolve(request).then(result=>{
      if(t!==token||!isDialogueOpen())return;
      const line=result&&result.ok?shortText(result.text,700,''):'';
-     if(line){$('dialogue-text').textContent=line;setSource('Gemini Nano · on-device variation · choices are scripted')}
+     if(line){$('dialogue-text').textContent=line;setSource(label+' · on-device variation · choices are scripted')}
      else setSource(sourceLabel(d.nano.status()));
-   }).catch(()=>{if(t===token)setSource('Scripted dialogue · Gemini Nano error')});
+   }).catch(()=>{if(t===token)setSource('Scripted dialogue · '+label+' error')});
  }
  function renderTurn(turn){
    currentTurn=turn;$('dialogue-text').textContent=turn.text;showChip();setSource(sourceLabel(getStoryDirector()?.nano.status()));

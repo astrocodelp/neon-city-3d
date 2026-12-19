@@ -614,16 +614,18 @@ function updateNanoStatus() {
     enable.hidden = s.mode === 'ready' || s.mode === 'checking';
     enable.disabled = s.mode === 'downloading';
     enable.textContent = s.mode === 'downloading'
-      ? (s.progress ? 'Downloading ' + Math.round(s.progress * 100) + '%' : 'Downloading…')
-      : s.mode === 'unavailable' ? 'Check Gemini Nano again' : 'Enable on-device AI';
+      ? (s.progress ? (s.local ? 'Loading ' : 'Downloading ') + Math.round(s.progress * 100) + '%' : (s.local ? 'Loading…' : 'Downloading…'))
+      : s.mode === 'unavailable' ? (s.local ? 'Check local AI again' : 'Check Gemini Nano again')
+        : s.local ? 'Load on-device AI' : 'Enable on-device AI';
   }
+  for (const help of document.querySelectorAll('.nano-help')) help.hidden = s.local;
   const source = $('news-source');
-  if (source) source.textContent = s.ready ? 'GEMINI NANO' : 'SCRIPTED';
+  if (source) source.textContent = s.ready ? (s.local ? 'LOCAL AI' : 'GEMINI NANO') : 'SCRIPTED';
 }
 function onNanoClick() {
   // create() must run inside the click, so enable() is called straight away.
   const run = nano.mode === 'unavailable' ? nano.init() : nano.enable();
-  run.then(ok => { if (ok && director) director.pushNews('Gemini Nano came online', { force: true }); });
+  run.then(ok => { if (ok && director) director.pushNews(nano.status().label + ' came online', { force: true }); });
 }
 function onHeistChange() {
   if (jobs?.active && heists.active()) jobs.abandon(); // jobs-economy: a contract replaces a running street job

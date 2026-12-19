@@ -260,8 +260,8 @@ The rules for this chain:
 - Every generated field is parsed, checked and length-capped before use. Anything invalid falls
   back to the scripted line for the same moment.
 - Output goes into the DOM with `textContent`, so generated text can't inject markup.
-- No API key and no network call: Gemini Nano runs on the player's device. Without it, the game
-  plays the same with scripted content.
+- No API key and no network call: Gemini Nano runs in Chrome, or the optional Gemma 4 E2B model runs
+  in the desktop utility process. Without either, the game plays the same with scripted content.
 
 The ElevenLabs voices, sound and music and the fal.ai art and cinematics that sit on top of this
 chain (the AI media group in the layer map) are described, with their

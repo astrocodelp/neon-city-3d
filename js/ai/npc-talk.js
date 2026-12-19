@@ -224,13 +224,14 @@ export function createNpcTalk({ conversation, model = null, lines = null, getNan
 }
 
 // The chip text. `result` is the last reply, or null before the player has spoken.
-export function aiChip({ nanoReady = false, hasModel = true, result = null } = {}) {
+export function aiChip({ nanoReady = false, hasModel = true, result = null, label = 'Gemini Nano' } = {}) {
+  const name = typeof label === 'string' && label.trim() ? label.trim() : 'Gemini Nano';
   if (result?.ok) {
-    if (result.tier === 'gemini-nano') return { text: 'AI: Gemini Nano (on-device)', tier: 'gemini-nano' };
+    if (result.tier === 'gemini-nano') return { text: `AI: ${name} (on-device)`, tier: 'gemini-nano' };
     if (!hasModel) return { text: 'AI: scripted replies (intent model unavailable)', tier: 'scripted' };
     return { text: 'AI: on-device intent model' + (result.note ? ' · ' + result.note : ''), tier: 'intent-model' };
   }
-  if (nanoReady) return { text: 'AI: Gemini Nano (on-device)', tier: 'gemini-nano' };
+  if (nanoReady) return { text: `AI: ${name} (on-device)`, tier: 'gemini-nano' };
   if (!hasModel) return { text: 'AI: scripted replies (intent model unavailable)', tier: 'scripted' };
   return { text: 'AI: on-device intent model', tier: 'intent-model' };
 }
