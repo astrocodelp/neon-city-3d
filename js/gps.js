@@ -40,7 +40,7 @@ export function ahead(path, p) {
 /** Metres left along a polyline. */
 export const polylineLength = pts => pts.reduce((s, q, i) => (i ? s + dist(pts[i - 1], q) : 0), 0);
 
-export function createGps({ walk, drive }) {
+export function createGps({ walk, drive, blocked = () => false }) {
   let path = [], goalKey = null, last = -Infinity, lastChime = -Infinity, lost = false, revision = 0, target = null;
   return {
     get path() { return path; },
@@ -75,7 +75,7 @@ export function createGps({ walk, drive }) {
     /** Remaining route from the player, ending on the target itself (door or ring centre). */
     ahead(player) {
       const pts = ahead(path, player);
-      if (pts.length && target && dist(pts[pts.length - 1], target) > 0.05) pts.push({ x: target.x, z: target.z });
+      if (!lost && pts.length && target && dist(pts[pts.length - 1], target) > 0.05) pts.push({ x: target.x, z: target.z });
       return pts;
     },
     /** Metres to go along the route; null when there is no route. */
@@ -83,7 +83,15 @@ export function createGps({ walk, drive }) {
     /** The next vertex more than 3 m away along the route (what the compass points at), or null. */
     nextTurn(player) {
       const pts = this.ahead(player);
-      return pts.find(q => dist(q, player) > TURN_AHEAD) || (pts.length ? pts[pts.length - 1] : null);
+      // Never skip a short corner if the shortcut would clip a facade.
+      let safe = null;
+      for (const q of pts) {
+        if (dist(q,player) < .04) continue;
+        if (blocked(player,q)) return safe;
+        safe = q;
+        if (dist(q,player) > TURN_AHEAD) break;
+      }
+      return safe || pts.at(-1) || null;
     },
   };
 }

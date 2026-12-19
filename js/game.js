@@ -1,3 +1,4 @@
+import { witnessed, segmentBlocked } from './patrol.js';
 import { brief, film, bearing } from './case-file.js';
 import { EQUIPMENT, isShop, readCommerce, SHOPS, transact } from './commerce.js';
 import { storefront } from './storefront.js';
@@ -851,10 +852,10 @@ function setupGameplaySystems() {
   vehicleSystem = createVehicleSystem({
     brakingScale: () => progression.has('brake-control') ? 1.2 : 1,
     onCrime: crime => {
-      wanted.addCrime('vehicle-theft'); // wanted-police
+      const reported = reportCrime('vehicle-theft',crime);
       state.rep.notoriety = clamp(state.rep.notoriety + 3, 0, 99);
-      story.showNarrative('VEHICLE THEFT · the driver reported you. Heat and notoriety increased.');
-      gameEvents.emit('crime', { ...crime, type: 'vehicle-theft' });
+      story.showNarrative(reported ? 'VEHICLE THEFT · Patrol spotted you. Keep moving!' : 'VEHICLE THEFT · No patrol report.');
+      if (reported) gameEvents.emit('crime', { ...crime, type: 'vehicle-theft' });
       if (director) director.remember('crime', 'Stole an occupied vehicle.');
       story.updateRep();
     },
@@ -863,13 +864,13 @@ function setupGameplaySystems() {
   gear = createGear(scene,camera);
   combat = createCombatSystem({
     wanted, // wanted-police
-    onCrime: crime => { wanted.addCrime(crime.type); gameEvents.emit('crime', crime); },
+    onCrime: crime => { crime.target.reported = reportCrime(crime.type,crime); if (crime.target.reported) gameEvents.emit('crime', crime); },
     onDefeated: ({ npc }) => {
       npc.fleeing = false;
       state.rep.notoriety = clamp(state.rep.notoriety + 5, 0, 99);
       state.rep.trust = clamp(state.rep.trust - 3, 0, 99);
-      story.showNarrative(npc.name + ' died. Civilians are fleeing; police are responding.');
-      wanted.addCrime('death'); gameEvents.emit('crime', { type: 'death' }); // wanted-police
+      story.showNarrative(npc.name + ' died. Civilians are fleeing.');
+      if (npc.reported) { wanted.addCrime('death'); gameEvents.emit('crime', { type: 'death' }); } // wanted-police
       if (director) director.remember('crime', 'Death of ' + npc.name + '.');
       story.updateRep();
     },
@@ -985,6 +986,12 @@ function inView(x, z) { // cruisers spawn outside this cone, so they never pop i
   const dx = x - camera.position.x, dz = z - camera.position.z, len = Math.hypot(dx, dz) || 1, f = Math.hypot(_fwd.x, _fwd.z) || 1;
   return (dx * _fwd.x + dz * _fwd.z) / (len * f) > 0.4;
 }
+const obscured = (a,b) => segmentBlocked(a,b,colliderGrid);
+function reportCrime(type,point) {
+  if (!witnessed(point,traffic.sim?.cars || [],police?.cruisers || [],obscured)) return false;
+  wanted.addCrime(type);
+  return true;
+}
 function updatePolice(dt) {
   wantedGame?.update(dt, { player, driving: vehicleSystem.driving?.vehicle || null, speed: Math.hypot(vel.x, vel.z), inView });
 }
@@ -1011,7 +1018,7 @@ function updateCitations(dt) {
     heat: wanted.heat, violation: roadViolation, officer, player});
   if (result?.type === 'pull-over') story.showNarrative(result.label + ' · An officer is following you. Pull over and stop.', 'objective');
   if (result?.type === 'evaded') {
-    wanted.set(Math.max(wanted.heat, 22));
+    if (!reportCrime('assault',player)) { story.showNarrative('Traffic stop ended.'); return; }
     story.showNarrative('You evaded a traffic stop. Police are pursuing you.', 'objective');
   }
   if (result?.type === 'ticket') {
@@ -1279,8 +1286,8 @@ async function boot() {
     manifest.tileSet = new Set(manifest.tiles.map(t => t.k));
     await buildColliders();
     const walk = router(colliders), drive = router(colliders, true);
-    gps = createGps({walk, drive});
-    propertyGps = createGps({walk, drive});
+    gps = createGps({walk, drive, blocked:(a,b)=>segmentBlocked(a,b,colliderGrid,PLAYER_RADIUS)});
+    propertyGps = createGps({walk, drive, blocked:(a,b)=>segmentBlocked(a,b,colliderGrid,PLAYER_RADIUS)});
     mapLayer = footprintLayer(colliders, $('minimap').width / 240);
     setP(25, 'Building the streets...');
     world.update(player.x, player.z);
