@@ -42,6 +42,18 @@ test('poker ranks the wheel, royal flush and high pair, and draws only unheld ca
   for (const index of [1, 2, 4]) assert.ok(!cards.includes(hand.cards[index]));
 });
 
+test('onResult reports settled wins and losses for secret triggers', () => {
+  const wins = [];
+  const winner = createCasino({ state: {money: 100}, save: () => true, random: () => 0.99, onResult: result => wins.push(result) });
+  winner.play('slots', 10);
+  assert.equal(wins.at(-1).won, true);
+  const losses = [];
+  const values = [0.5, 0.1, 0.9];
+  const loser = createCasino({ state: {money: 100}, save: () => true, random: () => values.shift(), onResult: result => losses.push(result) });
+  loser.play('slots', 10);
+  assert.equal(losses.at(-1).won, false);
+});
+
 test('storage failure preserves the active hand and wallet', () => {
   let canSave = false;
   const state = {money: 100};

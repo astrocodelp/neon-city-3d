@@ -25,7 +25,7 @@ export function sourceLabel(status) {
   return {unavailable:'Scripted dialogue · Gemini Nano unavailable',available:'Scripted choices · Gemini Nano can be enabled',downloading:'Scripted choices · Gemini Nano downloading',downloadable:'Scripted choices · Gemini Nano can be enabled',disabled:'Scripted dialogue · Gemini Nano disabled',error:'Scripted dialogue · Gemini Nano error',ready:'Gemini Nano may embellish this scripted line',checking:'Scripted dialogue · Gemini Nano starting',initializing:'Scripted dialogue · Gemini Nano starting'}[mode]||'Scripted dialogue';
 }
 export function createStory(ctx) {
- const { $,clamp,state,sfx,setDialogueOpen,isDialogueOpen,updateHUD,getStoryDirector=()=>null,onBeforeOpen=()=>{},onAfterClose=()=>{},onHeist=()=>{},onChoice=()=>{},toasts=null }=ctx;
+ const { $,clamp,state,sfx,setDialogueOpen,isDialogueOpen,updateHUD,getStoryDirector=()=>null,onBeforeOpen=()=>{},onAfterClose=()=>{},onHeist=()=>{},onChoice=()=>{},onSay=()=>{},toasts=null }=ctx;
  let token=0,currentNpc=null,currentTurn=null;
  const conversation=createConversationSystem({onReputation:rep=>{for(const[k,v]of Object.entries(rep))if(Number.isFinite(state.rep[k]))state.rep[k]=clamp(state.rep[k]+v,0,99);updateRep()},onHeist});
  // ai-talk: free-text chat. Intent model and NPC line pools load on the first conversation.
@@ -49,6 +49,7 @@ export function createStory(ctx) {
  async function say(raw){
    const input=$('dialogue-say-input');const text=String(raw??'').trim();
    if(!text||sayBusy||!currentNpc||!isDialogueOpen())return false;
+   onSay(text);
    sayBusy=true;const t=token,npc=currentNpc,name=npc.def.name;
    try{
      const tk=await ensureTalk();

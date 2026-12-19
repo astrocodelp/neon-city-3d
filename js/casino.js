@@ -79,14 +79,18 @@ function readRound(round) {
   return null;
 }
 
-export function createCasino({state, save, random = Math.random}) {
+export function createCasino({state, save, random = Math.random, onResult = () => {}}) {
   let round = null;
 
   function commit(nextRound, change, message, result = {}) {
     const balance = state.money, previous = round;
     round = nextRound;
     state.money = Math.min(cashLimit, balance + change);
-    if (save()) return {message, ...result};
+    if (save()) {
+      const payload = {message, ...result};
+      if (Object.hasOwn(result, 'won')) onResult(payload);
+      return payload;
+    }
     round = previous;
     state.money = balance;
     return {message: 'Progress could not be saved. Cash and cards are unchanged.'};
@@ -108,7 +112,7 @@ export function createCasino({state, save, random = Math.random}) {
     const payout = Math.floor(hand.bet * multiplier);
     const label = player > 21 ? 'Bust' : multiplier === 2.5 ? 'Blackjack'
       : multiplier === 2 ? 'You win' : multiplier === 1 ? 'Push' : 'Dealer wins';
-    return commit(null, payout - debit, label + ' · $' + payout + ' returned', {hand});
+    return commit(null, payout - debit, label + ' · $' + payout + ' returned', {hand, won: multiplier >= 2});
   }
 
   return {
@@ -122,7 +126,7 @@ export function createCasino({state, save, random = Math.random}) {
         const symbols = [reel(random), reel(random), reel(random)];
         const payout = symbols.every(symbol => symbol === symbols[0]) ? bet * SLOT_PAYOUTS[symbols[0]]
           : symbols[0] === 0 && symbols[1] === 0 ? bet : 0;
-        return commit(null, payout - bet, payout ? '$' + payout + ' returned' : 'No payout', {symbols});
+        return commit(null, payout - bet, payout ? '$' + payout + ' returned' : 'No payout', {symbols, won: payout > 0});
       }
       const deck = shuffle(random);
       const hand = {game, bet, deck, cards: [], dealer: []};
@@ -150,7 +154,7 @@ export function createCasino({state, save, random = Math.random}) {
       hand.cards = hand.cards.map((card, index) => held.has(index) ? card : hand.deck.pop());
       const [label, multiplier] = pokerResult(hand.cards);
       const payout = hand.bet * multiplier;
-      return commit(null, payout, label + ' · $' + payout + ' returned', {hand});
+      return commit(null, payout, label + ' · $' + payout + ' returned', {hand, won: multiplier > 0});
     },
   };
 }

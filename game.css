@@ -393,3 +393,31 @@ body.photo-clean :is(#hud, #reputation, #story-panel, #actions, #heist-hud, #ven
   #minimap, #interact-prompt, #crosshair, #hint-line, #narrative, #news-ticker, #phone-navigation, #jobs-hud) {
   visibility: hidden !important;
 }
+
+/* Hidden secrets: subtle until found, then briefly impossible to miss. */
+#easter-rainbow { display: none; position: fixed; inset: 0; z-index: 650; pointer-events: none; mix-blend-mode: hue; background: linear-gradient(120deg, rgba(255,0,128,.35), rgba(0,229,255,.35), rgba(255,238,0,.35), rgba(128,0,255,.35)); background-size: 300% 300%; animation: easter-rainbow 2.4s linear infinite; }
+body.easter-rainbow #easter-rainbow { display: block; }
+body.easter-pixel canvas { image-rendering: pixelated; }
+@keyframes easter-rainbow { to { background-position: 300% 0; } }
+
+#ufo { position: fixed; left: -140px; top: 22%; z-index: 800; width: 110px; height: 36px; border-radius: 50%; pointer-events: none; background: radial-gradient(ellipse at 50% 20%, #e8ffff 0 12%, #7df9ff 18%, #5470a8 48%, #151a38 75%); box-shadow: 0 0 32px #5ff, 0 8px 24px #000; }
+#ufo::before { content: ""; position: absolute; left: 30px; right: 30px; top: -15px; height: 22px; border-radius: 50% 50% 20% 20%; background: radial-gradient(circle at 50% 80%, #baffff, #4b79b8 70%); }
+#ufo::after { content: ""; position: absolute; left: 38px; right: 38px; top: 30px; height: 90px; background: linear-gradient(rgba(140,255,255,.45), transparent); clip-path: polygon(35% 0, 65% 0, 100% 100%, 0 100%); }
+#ufo.go { animation: ufo-fly 6s linear forwards; }
+@keyframes ufo-fly { to { transform: translate(calc(100vw + 280px), -18vh); } }
+
+#galaxy-ending { position: fixed; inset: 0; z-index: 1000; overflow: hidden; display: grid; place-items: center; background: #010108; color: #eef4ff; }
+.galaxy-stars, .galaxy-core { position: absolute; inset: -45%; pointer-events: none; }
+.galaxy-stars { background-image: radial-gradient(#fff 1px, transparent 1.4px), radial-gradient(#8fd8ff 1px, transparent 1.5px), radial-gradient(#ffc7f4 1px, transparent 1.5px); background-size: 97px 97px, 151px 151px, 233px 233px; background-position: 0 0, 31px 53px, 71px 19px; opacity: .85; animation: galaxy-drift 55s linear infinite; }
+.galaxy-core { background: conic-gradient(from 30deg, transparent, rgba(75,45,160,.25), rgba(0,220,255,.4), rgba(255,70,180,.3), transparent 70%); filter: blur(28px); animation: galaxy-spin 48s linear infinite; }
+.galaxy-copy { position: relative; z-index: 1; max-width: 42rem; padding: 2rem; text-align: center; text-shadow: 0 2px 18px #000; }
+.galaxy-kicker { letter-spacing: .22em; text-transform: uppercase; color: #9fdcff; font-size: .78rem; }
+#galaxy-title { margin: .4rem 0; font-size: clamp(2.6rem, 10vw, 6rem); letter-spacing: .12em; color: #fff; }
+.galaxy-win { font-size: clamp(1.4rem, 4vw, 2.2rem); font-weight: 800; letter-spacing: .2em; color: #ffe07a; }
+#galaxy-return { min-height: 44px; margin-top: 1rem; padding: .7rem 1.2rem; border: 1px solid #8de4ff; border-radius: .45rem; background: #142c4a; color: #e8fbff; font: inherit; cursor: pointer; }
+#galaxy-return:focus-visible { outline: 3px solid #ffe07a; outline-offset: 3px; }
+@keyframes galaxy-spin { to { transform: rotate(360deg); } }
+@keyframes galaxy-drift { to { transform: translate3d(4%, 3%, 0) rotate(4deg); } }
+@media (prefers-reduced-motion: reduce) {
+  #easter-rainbow, .galaxy-stars, .galaxy-core, #ufo.go { animation: none; }
+}
