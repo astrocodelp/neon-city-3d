@@ -28,8 +28,22 @@ export function registerPWA({ root = globalThis } = {}) {
   if (!canRegisterServiceWorker({ location: root.location, navigator: root.navigator, root })) {
     return Promise.resolve(null);
   }
-  const start = () => root.navigator.serviceWorker
+  const sw = root.navigator.serviceWorker;
+  const hadController = Boolean(sw.controller);
+  let reloaded = false;
+  if (hadController) {
+    sw.addEventListener?.('controllerchange', () => {
+      if (reloaded) return;
+      reloaded = true;
+      root.location?.reload?.();
+    });
+  }
+  const start = () => sw
     .register('./sw.js', { scope: './' })
+    .then(registration => {
+      registration.update?.().catch(() => {});
+      return registration;
+    })
     .catch(error => {
       console.warn('PWA service worker registration failed', error);
       return null;

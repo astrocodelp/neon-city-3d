@@ -411,18 +411,21 @@ body.easter-pixel canvas { image-rendering: pixelated; }
 #ufo.go { animation: ufo-fly 6s linear forwards; }
 @keyframes ufo-fly { to { transform: translate(calc(100vw + 280px), -18vh); } }
 
-#galaxy-ending { position: fixed; inset: 0; z-index: 1000; overflow: hidden; display: grid; place-items: center; background: #010108; color: #eef4ff; }
-.galaxy-stars, .galaxy-core { position: absolute; inset: -45%; pointer-events: none; }
-.galaxy-stars { background-image: radial-gradient(#fff 1px, transparent 1.4px), radial-gradient(#8fd8ff 1px, transparent 1.5px), radial-gradient(#ffc7f4 1px, transparent 1.5px); background-size: 97px 97px, 151px 151px, 233px 233px; background-position: 0 0, 31px 53px, 71px 19px; opacity: .85; animation: galaxy-drift 55s linear infinite; }
-.galaxy-core { background: conic-gradient(from 30deg, transparent, rgba(75,45,160,.25), rgba(0,220,255,.4), rgba(255,70,180,.3), transparent 70%); filter: blur(28px); animation: galaxy-spin 48s linear infinite; }
-.galaxy-copy { position: relative; z-index: 1; max-width: 42rem; padding: 2rem; text-align: center; text-shadow: 0 2px 18px #000; }
+#galaxy-ending { position: fixed; inset: 0; z-index: 1000; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; background: #010108; color: #eef4ff; }
+#galaxy-ending::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 58%; pointer-events: none; z-index: 0; background: linear-gradient(to top, rgba(1, 1, 8, .94) 0%, rgba(1, 1, 8, .62) 45%, rgba(1, 1, 8, 0) 100%); }
+#galaxy-black-hole { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+.galaxy-copy { position: relative; z-index: 1; width: min(100%, 54rem); max-width: 44rem; padding: 1.25rem 1.5rem clamp(1.4rem, 5vh, 3.2rem); text-align: center; text-shadow: 0 2px 18px #000, 0 0 42px rgba(0, 0, 0, .95); }
 .galaxy-kicker { letter-spacing: .22em; text-transform: uppercase; color: #9fdcff; font-size: .78rem; }
-#galaxy-title { margin: .4rem 0; font-size: clamp(2.6rem, 10vw, 6rem); letter-spacing: .12em; color: #fff; }
+#galaxy-title { margin: .4rem 0; font-size: clamp(2.2rem, 8vw, 5rem); letter-spacing: .12em; color: #fff; }
 .galaxy-win { font-size: clamp(1.4rem, 4vw, 2.2rem); font-weight: 800; letter-spacing: .2em; color: #ffe07a; }
 #galaxy-return { min-height: 44px; margin-top: 1rem; padding: .7rem 1.2rem; border: 1px solid #8de4ff; border-radius: .45rem; background: #142c4a; color: #e8fbff; font: inherit; cursor: pointer; }
 #galaxy-return:focus-visible { outline: 3px solid #ffe07a; outline-offset: 3px; }
-@keyframes galaxy-spin { to { transform: rotate(360deg); } }
-@keyframes galaxy-drift { to { transform: translate3d(4%, 3%, 0) rotate(4deg); } }
+@media (max-height: 620px) {
+  .galaxy-copy { padding-top: .6rem; padding-bottom: .9rem; }
+  #galaxy-title { font-size: clamp(2rem, 9vh, 3.2rem); }
+  .galaxy-win { margin: .4rem 0; }
+  #galaxy-return { margin-top: .5rem; }
+}
 @media (prefers-reduced-motion: reduce) {
-  #easter-rainbow, .galaxy-stars, .galaxy-core, #ufo.go { animation: none; }
+  #easter-rainbow, #ufo.go { animation: none; }
 }

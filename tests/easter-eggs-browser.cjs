@@ -62,7 +62,25 @@ const executablePath = process.env.CHROME_PATH || process.env.CHROME_BIN || unde
     assert.equal(await page.evaluate(() => document.querySelector('#start').hidden), true);
     assert.match(await page.textContent('#galaxy-title'), /INTERSTELLAR/);
     assert.match(await page.textContent('.galaxy-win'), /YOU WIN/);
+    await page.waitForTimeout(250);
+    const blackHole = await page.evaluate(() => {
+      const canvas = document.querySelector('#galaxy-black-hole');
+      const ctx = canvas.getContext('2d');
+      const center = ctx.getImageData(Math.floor(canvas.width / 2), Math.floor(canvas.height * 0.34), 1, 1).data;
+      return {
+        width: canvas.width,
+        height: canvas.height,
+        center: [center[0], center[1], center[2], center[3]],
+        dataUrlLength: canvas.toDataURL('image/png').length,
+        running: Boolean(__nc.galaxyScene?.running),
+      };
+    });
+    assert.ok(blackHole.width > 200 && blackHole.height > 200, 'black hole canvas has a real size');
+    assert.ok(blackHole.dataUrlLength > 5000, 'black hole canvas is not blank');
+    assert.ok(blackHole.center[0] + blackHole.center[1] + blackHole.center[2] < 60, 'event horizon center is dark');
+    assert.equal(blackHole.running, true, 'black hole animation is running');
     await page.click('#galaxy-return');
+    assert.equal(await page.evaluate(() => __nc.galaxyScene?.running), false, 'black hole animation stops when returning');
     await page.waitForFunction(() => document.querySelector('#galaxy-ending').hidden);
     const returned = await page.evaluate(() => ({ blocked: __nc.session.blocked, x: __nc.player.x, z: __nc.player.z }));
     assert.deepEqual(returned, { blocked: false, x: 0, z: 26 });

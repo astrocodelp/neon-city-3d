@@ -48,6 +48,7 @@ import { createGameEvents } from './game-events.js';
 import { createPlatform, presenceText } from './platform.js';
 import { registerPWA } from './pwa.js';
 import { createEasterEggSystem } from './easter-eggs.js';
+import { createBlackHoleScene } from './black-hole.js';
 import { attachAiMedia } from './ai-media.js';
 // wanted-police: stars, cruisers, DETAINED / FLATLINED (js/wanted-system.js, police-system.js, wanted-game.js, wanted-ui.js)
 import { createWanted, detainedFine } from './wanted-system.js';
@@ -140,6 +141,7 @@ const npcList = [];
 let dialogueOpen = false, nearby = null, started = false;
 let easterEggs = null;
 let galaxyEnding = false;
+let galaxyScene = null;
 const keys = { f: false, b: false, l: false, r: false, sprint: false };
 const vel = new THREE.Vector3();
 const moveDir = new THREE.Vector3(), moveRight = new THREE.Vector3(), moveDelta = new THREE.Vector3(), mapDir = new THREE.Vector3();
@@ -781,6 +783,11 @@ function handleEasterEgg(egg) {
 function showGalaxyEnding() {
   galaxyEnding = true;
   $('galaxy-ending').hidden = false;
+  galaxyScene ||= createBlackHoleScene($('galaxy-black-hole'), {
+    reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+  });
+  galaxyScene.start();
+  if (DEBUG) window.__nc.galaxyScene = galaxyScene;
   session?.block();
   document.exitPointerLock?.();
   $('galaxy-return').focus({ preventScroll: true });
@@ -788,6 +795,7 @@ function showGalaxyEnding() {
 function hideGalaxyEnding() {
   if (!galaxyEnding) return;
   galaxyEnding = false;
+  galaxyScene?.stop();
   $('galaxy-ending').hidden = true;
   camera.position.set(PLAYER_SPAWN.x, GROUND + EYE, PLAYER_SPAWN.z);
   player.x = PLAYER_SPAWN.x;
