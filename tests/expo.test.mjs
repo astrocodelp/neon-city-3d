@@ -26,6 +26,8 @@ test('Expo Android shell loads the hosted PWA and has EAS build profiles', async
   assert.equal(eas.build['preview-ai'].env.EXPO_ACCOUNT, 'stellarfirm-ai');
   assert.equal(eas.build.production.android.buildType, 'app-bundle');
   assert.equal(eas.build['production-ai'].env.EXPO_ACCOUNT, 'stellarfirm-ai');
+  assert.equal(eas.submit.production.android.track, 'internal');
+  assert.equal(eas.submit.production.android.serviceAccountKeyPath, './google-play-service-account.json');
 });
 
 test('Expo config is linked to both stellarfirm.ai and stellarfirm-ai accounts', async () => {

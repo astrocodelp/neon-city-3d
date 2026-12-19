@@ -156,7 +156,17 @@ EXPO_ACCOUNT=stellarfirm-ai npx eas-cli upload -p android --build-path /path/to/
 ```
 
 The `preview` profile builds an internal APK; `production` builds an Android App Bundle (AAB).
-Preview builds completed on both accounts:
+For Play submission, create a Google Play Console service account with **Release to testing tracks**
+access for `com.astrocodelp.neoncity`, save its JSON key as
+`mobile-expo/google-play-service-account.json` (git-ignored), and run:
+
+```bash
+cd mobile-expo
+EXPO_ACCOUNT=stellarfirm.ai npx eas-cli submit -p android \
+  --id 2244bcb2-e42a-4cd8-87ee-d3f034af0513 --profile production --non-interactive
+```
+
+The submit profile uploads to the `internal` track as a draft. Preview builds completed on both accounts:
 
 - `stellarfirm.ai`: build `fcd54953-6901-4ff3-a035-c1d91a55df18` —
   <https://expo.dev/accounts/stellarfirm.ai/projects/neon-city-3d/builds/fcd54953-6901-4ff3-a035-c1d91a55df18>
