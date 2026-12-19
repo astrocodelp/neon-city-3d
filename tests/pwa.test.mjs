@@ -1,0 +1,93 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile, stat } from 'node:fs/promises';
+import { canRegisterServiceWorker, isNativeShell } from '../js/pwa.js';
+import { headersFor, loadHeaderRules } from '../tools/serve.mjs';
+
+const rootUrl = new URL('../', import.meta.url);
+const pngSize = async path => {
+  const bytes = await readFile(new URL(path, rootUrl));
+  assert.equal(bytes.toString('ascii', 1, 4), 'PNG', `${path} should be a PNG`);
+  return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
+};
+
+test('web app manifest is installable and references real icons and screenshots', async () => {
+  const manifest = JSON.parse(await readFile(new URL('manifest.webmanifest', rootUrl), 'utf8'));
+  assert.equal(manifest.name, 'Neon City 3D');
+  assert.equal(manifest.short_name, 'Neon City');
+  assert.equal(manifest.start_url, './');
+  assert.equal(manifest.scope, './');
+  assert.equal(manifest.display, 'standalone');
+  assert.equal(manifest.theme_color, '#07071a');
+  assert.equal(manifest.background_color, '#07071a');
+  assert.equal(manifest.prefer_related_applications, false);
+  const icon192 = manifest.icons.find(icon => icon.sizes === '192x192' && icon.purpose === 'any');
+  const icon512 = manifest.icons.find(icon => icon.sizes === '512x512' && icon.purpose === 'any');
+  assert.ok(icon192, 'PWABuilder requires a 192x192 any-purpose icon');
+  assert.ok(icon512, 'PWABuilder requires a 512x512 any-purpose icon');
+  assert.ok(manifest.icons.some(icon => icon.purpose === 'maskable'), 'maskable icon is present');
+  for (const icon of manifest.icons) {
+    assert.equal(icon.type, 'image/png');
+    const [width, height] = icon.sizes.split('x').map(Number);
+    assert.deepEqual(await pngSize(icon.src), { width, height });
+  }
+  for (const shot of manifest.screenshots) {
+    assert.equal(shot.type, 'image/png');
+    const [width, height] = shot.sizes.split('x').map(Number);
+    assert.deepEqual(await pngSize(shot.src), { width, height });
+  }
+  assert.ok(manifest.screenshots.some(shot => shot.form_factor === 'wide'));
+  assert.ok(manifest.screenshots.some(shot => shot.form_factor === 'narrow'));
+});
+
+test('index links the manifest, icons and theme, and registers the PWA', async () => {
+  const html = await readFile(new URL('index.html', rootUrl), 'utf8');
+  assert.match(html, /<link rel="manifest" href="manifest\.webmanifest">/);
+  assert.match(html, /<meta name="theme-color" content="#07071a">/);
+  assert.match(html, /<link rel="apple-touch-icon" href="icons\/apple-touch-icon\.png">/);
+  assert.match(html, /<meta name="mobile-web-app-capable" content="yes">/);
+  const game = await readFile(new URL('js/game.js', rootUrl), 'utf8');
+  assert.match(game, /import \{ registerPWA \} from '\.\/pwa\.js';/);
+  assert.match(game, /registerPWA\(\);/);
+});
+
+test('service worker shell files exist and caching is offline-first for repeat visits', async () => {
+  const sw = await readFile(new URL('sw.js', rootUrl), 'utf8');
+  const block = sw.match(/const SHELL = \[([\s\S]*?)\];/);
+  assert.ok(block, 'SHELL list is present');
+  const shell = [...block[1].matchAll(/'\.\/([^']*)'/g)].map(match => match[1]).filter(Boolean);
+  assert.ok(shell.includes('index.html'));
+  assert.ok(shell.includes('manifest.webmanifest'));
+  for (const path of shell) await stat(new URL(path, rootUrl));
+  assert.match(sw, /addEventListener\('install'/);
+  assert.match(sw, /addEventListener\('activate'/);
+  assert.match(sw, /addEventListener\('fetch'/);
+  assert.match(sw, /request\.mode === 'navigate'/);
+  assert.match(sw, /request\.headers\.has\('range'\)/);
+  assert.match(sw, /staleWhileRevalidate/);
+});
+
+test('service worker registration skips Electron and Capacitor native shells', () => {
+  const navigator = { serviceWorker: {} };
+  assert.equal(canRegisterServiceWorker({ location: { protocol: 'https:' }, navigator, root: {} }), true);
+  assert.equal(canRegisterServiceWorker({ location: { protocol: 'http:' }, navigator, root: {} }), true);
+  assert.equal(canRegisterServiceWorker({ location: { protocol: 'file:' }, navigator, root: {} }), false);
+  assert.equal(canRegisterServiceWorker({ location: { protocol: 'https:' }, navigator: {}, root: {} }), false);
+  assert.equal(isNativeShell({ Capacitor: { isNativePlatform: () => true } }), true);
+  assert.equal(isNativeShell({ Capacitor: { getPlatform: () => 'android' } }), true);
+  assert.equal(isNativeShell({ Capacitor: { isNativePlatform: () => false, getPlatform: () => 'web' } }), false);
+  assert.equal(canRegisterServiceWorker({
+    location: { protocol: 'https:' }, navigator, root: { Capacitor: { isNativePlatform: () => true } },
+  }), false);
+});
+
+test('server and Vercel serve manifest and service worker with correct headers', async () => {
+  const rules = await loadHeaderRules();
+  const sw = headersFor(rules, '/sw.js');
+  assert.match(sw['cache-control'], /no-cache/);
+  assert.equal(sw['service-worker-allowed'], '/');
+  const manifest = headersFor(rules, '/manifest.webmanifest');
+  assert.match(manifest['content-type'], /application\/manifest\+json/);
+  const serve = await readFile(new URL('tools/serve.mjs', rootUrl), 'utf8');
+  assert.match(serve, /\.webmanifest': 'application\/manifest\+json/);
+});

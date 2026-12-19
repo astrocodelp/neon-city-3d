@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Neon City">
+  <defs>
+    <linearGradient id="neon" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#00d4ff"/>
+      <stop offset="0.55" stop-color="#ff3df2"/>
+      <stop offset="1" stop-color="#ffe066"/>
+    </linearGradient>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#120a35"/>
+      <stop offset="1" stop-color="#07071a"/>
+    </linearGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="10" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+  <rect width="512" height="512" fill="url(#sky)"/>
+  <path d="M64 440V334h42v106H64Zm68 0V292h50v148h-50Zm78 0V360h44v80h-44Zm72 0V310h56v130h-56Zm82 0V274h46v166h-46Z" fill="#00d4ff" fill-opacity="0.12"/>
+  <path d="M176 352V160L336 352V160" fill="none" stroke="url(#neon)" stroke-width="42" stroke-linecap="square" stroke-linejoin="miter" filter="url(#glow)"/>
+  <circle cx="176" cy="160" r="8" fill="#00d4ff"/>
+  <circle cx="336" cy="160" r="8" fill="#ffe066"/>
+</svg>

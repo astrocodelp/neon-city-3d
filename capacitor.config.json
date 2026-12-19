@@ -1,0 +1,13 @@
+{
+  "appId": "com.astrocodelp.neoncity",
+  "appName": "Neon City",
+  "webDir": "www",
+  "backgroundColor": "#07071a",
+  "server": {
+    "androidScheme": "https",
+    "cleartext": false
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}

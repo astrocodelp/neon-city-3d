@@ -6,7 +6,7 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const SKIP_DIRS = new Set(['node_modules', 'vendor', '.git', 'browser-check', 'assets']);
+const SKIP_DIRS = new Set(['node_modules', 'vendor', '.git', 'browser-check', 'assets', 'www', 'android', 'release', 'mobile-expo']);
 const SKIP_FILES = new Set(['js/three.module.js', 'js/GLTFLoader.js']);
 const EXT = /\.(?:js|mjs|cjs)$/;
 

@@ -1,0 +1,168 @@
+# Mobile: PWA, Steam Link and Android
+
+Neon City is still the same static, no-build web game. Mobile support adds install/offline packaging
+and an Android wrapper around that same game; there is no separate game codebase.
+
+## Progressive Web App (PWA)
+
+The repository root is already a valid installable PWA:
+
+| Piece | File |
+|---|---|
+| Web app manifest | `manifest.webmanifest` |
+| Service worker | `sw.js` |
+| Registration | `js/pwa.js`, called once from `js/game.js` |
+| Icons | `icons/icon.svg`, `icons/icon-192.png`, `icons/icon-512.png`, `icons/maskable-512.png`, `icons/apple-touch-icon.png` |
+| Store/audit screenshots | `screenshots/desktop.png`, `screenshots/mobile.png` |
+
+Manifest choices:
+
+- `display: "standalone"`, `start_url: "./"`, `scope: "./"`, dark `#07071a` theme/background.
+- 192×192 and 512×512 `purpose: "any"` PNG icons, plus a 512×512 `purpose: "maskable"` icon.
+- Wide and narrow screenshots for PWABuilder/store listing audits.
+- `index.html` links the manifest, icons and theme colour, and sets mobile web-app meta tags.
+
+Service worker behaviour:
+
+- Pre-caches the app shell on install (`index.html`, stylesheets, manifest, icons) and activates
+  immediately (`skipWaiting` + `clients.claim`).
+- Navigation is network-first with a cached `index.html` fallback.
+- Other same-origin GET requests use stale-while-revalidate, so modules, city tiles, audio and other
+  assets work offline after the first play. Range requests (video/audio streaming) are left to the
+  browser, and `sw.js` itself is never cached.
+- Bump `CACHE_VERSION` in `sw.js` when changing the shell or caching strategy.
+- Registration is skipped under Electron (`file://`) and inside the Capacitor Android shell. Browsers
+  need HTTPS (or localhost) for service workers; Vercel serves it over HTTPS.
+
+`vercel.json` sends `Cache-Control: no-cache` and `Service-Worker-Allowed: /` for `/sw.js`, and
+`application/manifest+json` for `/manifest.webmanifest`. `tools/serve.mjs` mirrors those headers and
+MIME types for local testing.
+
+### PWABuilder checklist
+
+The PWA was checked against the public PWABuilder/PWA installability requirements:
+
+- [x] `name` / `short_name`, description, `start_url`, `scope`, `display`.
+- [x] 192×192 and 512×512 `any` icons, fetchable PNGs with correct dimensions and MIME type.
+- [x] Maskable 512×512 icon.
+- [x] Service worker registered, active, controlling the page and serving a repeat visit offline.
+- [x] `theme_color`, `background_color`, apple-touch-icon and manifest link.
+- [x] HTTPS-ready deployment with production headers (`vercel.json`).
+- [x] Wide and narrow screenshots included for store/PWABuilder audits.
+
+You can still run the site through [PWABuilder](https://www.pwabuilder.com/) for an external audit or
+to generate a Trusted Web Activity package. `tests/pwa-browser.cjs` also runs Chrome's own
+`Page.getInstallabilityErrors` audit (ignoring Playwright's incognito flag) in addition to the offline
+reload check. This repository uses Capacitor for Android so the app can also ship a local bundled
+game without depending on a remote origin.
+
+## Steam Link
+
+Steam Link / Remote Play needs no game port. The Steam desktop build already runs the game, so a
+phone or tablet can stream it from a PC with Steam Link:
+
+- Install the Steam Link app on the phone/tablet and pair it with the PC on the same network.
+- Launch the desktop Steam build from the library; use the on-screen touch controls or a controller.
+- Expect network latency and a dependency on the PC staying on. This is a convenience path, not an
+  offline mobile version.
+
+The PWA/Android build is the real offline mobile option. The desktop Steam local-AI DLC models are
+not shipped in the PWA or Android app; mobile uses the scripted story unless a mobile AI backend is
+added later.
+
+## Capacitor Android
+
+The Android project is committed in `android/` and uses Capacitor 9.2.0. Only the static web files are
+copied into the WebView; tests, desktop code, models and docs never enter the APK.
+
+```bash
+npm install                  # also installs @capacitor/core, cli and android
+npm run mobile:build         # copy the static game into git-ignored www/
+npm run android:sync         # mobile:build + cap sync android
+npm run android:build        # sync + Gradle assembleDebug -> debug APK
+npm run android:release      # sync + Gradle bundleRelease -> release AAB (needs signing config)
+npm run android:open         # open the project in Android Studio
+```
+
+Build output:
+
+- Debug APK: `android/app/build/outputs/apk/debug/app-debug.apk`
+- Release AAB: `android/app/build/outputs/bundle/release/app-release.aab`
+
+Install a debug build on a connected device or emulator:
+
+```bash
+adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+Requirements:
+
+- **JDK 21.** Capacitor 9 / Android Gradle Plugin 9 compile with Java 21. `tools/build-android.mjs`
+  uses `JAVA_HOME` first, then Android Studio's bundled JBR, then a registered system JDK 21.
+- **Android SDK** with platform 37 and build-tools. The build script looks at `ANDROID_HOME`,
+  `ANDROID_SDK_ROOT` and common macOS/Linux/Windows SDK paths. `android/local.properties` is
+  git-ignored; Android Studio creates it automatically.
+- Gradle wrapper distribution is downloaded on first build (network needed once).
+
+Project configuration:
+
+- App ID / namespace: `com.astrocodelp.neoncity`; app name: **Neon City**.
+- `capacitor.config.json`: `webDir: "www"`, Android scheme `https`, cleartext disabled, mixed content
+  disabled, dark background `#07071a`.
+- `AndroidManifest.xml`: hardware acceleration and `largeHeap` enabled, cleartext traffic disabled,
+  `INTERNET` permission retained for Capacitor's local server.
+- Launcher icons, adaptive-icon foreground, background colour and portrait/landscape splash images are
+  generated from the Neon City icon assets.
+- Service worker registration is skipped inside the native shell; local files are already packaged.
+
+Release notes:
+
+- Generate a keystore outside git and configure release signing in `android/app/build.gradle` or
+  Android Studio. Never commit `*.jks`/`*.keystore` or passwords.
+- Use `npm run android:release` to produce the Play Store AAB.
+- Test on real Android hardware: WebGL/GPU support, memory pressure, touch controls, audio unlock,
+  rotation, background/resume and save persistence. The current debug APK was installed and launched
+  on the `Galaxy_S22` Android 16 (API 36) emulator: the Neon City start screen rendered with the city
+  background, the activity stayed resumed and there were no fatal logs. Physical-device testing is
+  still required before release.
+- Mobile AI is the scripted fallback. The desktop DeepSeek/Gemma model DLCs and Electron handler are
+  not part of the Android build.
+
+## Expo / EAS cloud build
+
+`mobile-expo/` is a thin Expo SDK 58 Android shell around the hosted PWA. It uses
+`react-native-webview` to load `EXPO_PUBLIC_GAME_URL` (default
+`https://neon-city-3d-khaki.vercel.app/`) with a dark loading/error overlay and no native game code.
+This is the cloud-build/upload path; the Capacitor project in `android/` remains the offline bundled
+build.
+
+EAS projects linked to the account (both owned by the logged-in `hey@stellarfirm.ai` user):
+
+- `https://expo.dev/accounts/stellarfirm.ai/projects/neon-city-3d`
+  (project ID `2f927f90-aff3-446a-bd2d-df355fb5f4c1`, default)
+- `https://expo.dev/accounts/stellarfirm-ai/projects/neon-city-3d`
+  (project ID `dce170f6-5c3f-4f42-bd40-773cfb865cda`, select with `EXPO_ACCOUNT=stellarfirm-ai`)
+
+`mobile-expo/app.config.js` maps `EXPO_ACCOUNT` to the right owner/project ID; default is
+`stellarfirm.ai`. The same code can build or upload to either account:
+
+```bash
+cd mobile-expo
+npm install
+npx eas-cli build -p android --profile preview --non-interactive
+EXPO_ACCOUNT=stellarfirm-ai npx eas-cli build -p android --profile preview-ai --non-interactive
+# or upload an existing APK to the second account:
+EXPO_ACCOUNT=stellarfirm-ai npx eas-cli upload -p android --build-path /path/to/app.apk
+```
+
+The `preview` profile builds an internal APK; `production` builds an Android App Bundle (AAB).
+Preview builds completed on both accounts:
+
+- `stellarfirm.ai`: build `fcd54953-6901-4ff3-a035-c1d91a55df18` —
+  <https://expo.dev/accounts/stellarfirm.ai/projects/neon-city-3d/builds/fcd54953-6901-4ff3-a035-c1d91a55df18>
+- `stellarfirm-ai`: build `82194519-e762-49e6-a55b-c330fddb42be` —
+  <https://expo.dev/accounts/stellarfirm-ai/projects/neon-city-3d/builds/82194519-e762-49e6-a55b-c330fddb42be>
+
+The `stellarfirm.ai` preview APK was installed and launched on the `Galaxy_S22` Android 16 emulator:
+it loaded the hosted Neon City start screen with no fatal logs. The Expo shell requires a network
+connection to load the PWA; use the Capacitor build if the game must run fully offline.
