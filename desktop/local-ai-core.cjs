@@ -2,12 +2,17 @@
 // The Electron-specific wrapper lives in local-ai.cjs; this module has no Electron imports.
 const fs = require('node:fs');
 const path = require('node:path');
+const { MODELS, orderedModels, modelByPath } = require('./model-catalog.cjs');
 
-const DEFAULT_MODEL_FILE = 'gemma-4-E2B_q4_0-it.gguf';
-const DEFAULT_MODEL_NAME = 'Gemma 4 E2B';
+const DEFAULT_MODEL_FILE = MODELS.deepseek.file;
+const DEFAULT_MODEL_NAME = 'On-device AI';
 const DEFAULT_CONTEXT_SIZE = 4096;
 const DEFAULT_MAX_TOKENS = 180;
 const DEFAULT_TIMEOUT_MS = 20000;
+
+function modelKind(modelPath = '') {
+  return modelByPath(modelPath)?.kind || 'generic';
+}
 
 function isTrustedLocalAIOrigin(origin) {
   return origin === 'file://' || origin === 'file:///';
@@ -44,26 +49,44 @@ function splitMessages(input, initialPrompts = []) {
 function resolveLocalAIConfig({ env = process.env, resourcesPath = '', appPath = '', dlcPath = '', exists = fs.existsSync } = {}) {
   const requested = typeof env.NEON_LOCAL_AI_MODEL === 'string' && env.NEON_LOCAL_AI_MODEL.trim();
   const disabled = env.NEON_NO_LOCAL_AI === '1';
-  const config = found => ({
-    enabled: Boolean(found) && !disabled,
-    requested: requested || '',
-    modelPath: found?.modelPath || '',
-    source: found?.source || '',
-    modelName: String(env.NEON_LOCAL_AI_MODEL_NAME || DEFAULT_MODEL_NAME).slice(0, 64),
-    contextSize: clampInt(env.NEON_LOCAL_AI_CONTEXT, DEFAULT_CONTEXT_SIZE, 1024, 32768),
-    maxTokens: clampInt(env.NEON_LOCAL_AI_MAX_TOKENS, DEFAULT_MAX_TOKENS, 32, 1024),
-    timeoutMs: clampInt(env.NEON_LOCAL_AI_TIMEOUT_MS, DEFAULT_TIMEOUT_MS, 1000, 120000),
-  });
+  // Both models can be installed at once (one free DLC each). Explicit env/path wins, then
+  // NEON_LOCAL_AI_PREFER=gemma|deepseek, then the catalog order (DeepSeek, then Gemma).
+  const models = orderedModels(env.NEON_LOCAL_AI_PREFER);
+  const config = found => {
+    const info = found?.modelPath ? modelByPath(found.modelPath) : null;
+    return {
+      enabled: Boolean(found) && !disabled,
+      requested: requested || '',
+      modelPath: found?.modelPath || '',
+      source: found?.source || '',
+      modelId: info?.id || '',
+      modelName: String(env.NEON_LOCAL_AI_MODEL_NAME || info?.name || DEFAULT_MODEL_NAME).slice(0, 64),
+      contextSize: clampInt(env.NEON_LOCAL_AI_CONTEXT, DEFAULT_CONTEXT_SIZE, 1024, 32768),
+      maxTokens: clampInt(env.NEON_LOCAL_AI_MAX_TOKENS, DEFAULT_MAX_TOKENS, 32, 1024),
+      timeoutMs: clampInt(env.NEON_LOCAL_AI_TIMEOUT_MS, DEFAULT_TIMEOUT_MS, 1000, 120000),
+    };
+  };
   // An explicit path is authoritative; never silently load a different model.
   if (requested) {
     return config(exists(requested) ? { modelPath: requested, source: 'environment' } : null);
   }
-  const candidates = [
-    resourcesPath ? { modelPath: path.join(resourcesPath, 'models', DEFAULT_MODEL_FILE), source: 'resources' } : null,
-    appPath ? { modelPath: path.join(appPath, 'models', DEFAULT_MODEL_FILE), source: 'app' } : null,
-    dlcPath ? { modelPath: path.join(dlcPath, DEFAULT_MODEL_FILE), source: 'dlc' } : null,
+  const bases = [
+    resourcesPath ? { dir: path.join(resourcesPath, 'models'), source: 'resources' } : null,
+    appPath ? { dir: path.join(appPath, 'models'), source: 'app' } : null,
+    dlcPath ? { dir: dlcPath, source: 'dlc' } : null,
   ].filter(Boolean);
-  return config(candidates.find(candidate => exists(candidate.modelPath)) || null);
+  let found = null;
+  for (const base of bases) {
+    for (const model of models) {
+      const modelPath = path.join(base.dir, model.file);
+      if (exists(modelPath)) {
+        found = { modelPath, source: base.source };
+        break;
+      }
+    }
+    if (found) break;
+  }
+  return config(found);
 }
 
 const defaultRuntimeLoader = () => import('node-llama-cpp');
@@ -73,6 +96,7 @@ class LocalModelRuntime {
     maxTokens = DEFAULT_MAX_TOKENS, timeoutMs = DEFAULT_TIMEOUT_MS, logger = console,
     exists = fs.existsSync } = {}) {
     this.modelPath = modelPath;
+    this.kind = modelKind(modelPath);
     this.loadRuntime = loadRuntime;
     this.contextSize = contextSize;
     this.maxTokens = maxTokens;
@@ -109,8 +133,10 @@ class LocalModelRuntime {
     const { system } = splitMessages([], options.initialPrompts || []);
     const sessionOptions = { contextSequence: sequence };
     if (system) sessionOptions.systemPrompt = system;
-    // Gemma 4 can emit thought segments. The game wants only the short final line/JSON.
-    if (typeof this.lib.Gemma4ChatWrapper === 'function') {
+    // Reasoning models can emit thought segments. The game wants only the short final line/JSON.
+    if (this.kind === 'deepseek' && typeof this.lib.DeepSeekChatWrapper === 'function') {
+      sessionOptions.chatWrapper = new this.lib.DeepSeekChatWrapper({ keepOnlyLastThought: true });
+    } else if (this.kind === 'gemma' && typeof this.lib.Gemma4ChatWrapper === 'function') {
       sessionOptions.chatWrapper = new this.lib.Gemma4ChatWrapper({ reasoning: false });
     }
     const session = new this.lib.LlamaChatSession(sessionOptions);
@@ -123,6 +149,9 @@ class LocalModelRuntime {
     if (!record?.session) throw new Error('Local AI session is not ready');
     const { prompt } = splitMessages(input);
     if (!prompt) return '';
+    // Every game prompt is self-contained. Clearing the rolling chat prevents one request's
+    // narration from leaking into the next one (small reasoning models are especially prone to it).
+    record.session.resetChatHistory?.();
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(new Error('Local AI timed out')), this.timeoutMs);
     const external = options.signal;
@@ -131,9 +160,12 @@ class LocalModelRuntime {
     else external?.addEventListener?.('abort', abort, { once: true });
     const promptOptions = {
       maxTokens: this.maxTokens,
-      temperature: 0.4,
+      temperature: this.kind === 'deepseek' ? 0.6 : 0.4,
       signal: controller.signal,
     };
+    // DeepSeek-R1 distills otherwise spend the token budget inside <think> before answering.
+    // A blank response prefix makes the model start with the final answer.
+    if (this.kind === 'deepseek') promptOptions.responsePrefix = '\n\n';
     try {
       const constraint = options.responseConstraint;
       if (constraint && typeof constraint === 'object' && !(constraint instanceof RegExp)) {
@@ -217,6 +249,7 @@ module.exports = {
   DEFAULT_TIMEOUT_MS,
   textOf,
   splitMessages,
+  modelKind,
   isTrustedLocalAIOrigin,
   resolveLocalAIConfig,
   LocalModelRuntime,

@@ -41,6 +41,13 @@ export function heistBriefText(heist, result) {
   return shortText(heist.fixer + ': ' + body, 300);
 }
 
+// Small local models sometimes narrate the prompt or the game rules instead of writing in-world
+// copy. Reject those outputs so the curated scripted line wins.
+const META_RE = /\b(the player|player|game state|in this game|open[- ]world|as an ai|language model|system prompt|this prompt|game mechanics|the user|json|headline)\b|\b(i'm sorry|i cannot|i can't)\b|<\/?think>/i;
+export function isInWorldText(value) {
+  return typeof value === 'string' && !META_RE.test(value);
+}
+
 export class StoryDirector {
   constructor({ nano, getState, getHeists, onNews = () => {} }) {
     this.nano = nano;
@@ -100,13 +107,17 @@ export class StoryDirector {
     const makePrompt = prompts[kind] || prompts.news;
     const ask = makePrompt();
     const prompt = `${this.contextText()}\n${ask}\nLimits: headline 70 characters, body 260 characters, tag 32 characters.`;
-    const raw = await this.nano.generateJSON(prompt, fallback);
+    const usedFields = kind === 'news' || kind === 'heist' ? ['headline', 'body', 'tag'] : ['line', 'tag'];
+    const raw = await this.nano.generateJSON(prompt, fallback, { fields: usedFields });
+    const fields = usedFields.map(key => raw[key]).filter(value => typeof value === 'string' && value.trim());
+    const accepted = raw.source === 'nano' && fields.length > 0 && fields.every(isInWorldText);
+    const picked = accepted ? raw : { ...fallback, source: 'scripted' };
     const result = {
-      headline: shortText(raw.headline, 70, fallback.headline),
-      body: shortText(raw.body || raw.line, 260, fallback.body),
-      line: shortText(raw.line || raw.body, 260, fallback.line || fallback.body),
-      tag: shortText(raw.tag, 32, fallback.tag),
-      source: raw.source === 'nano' ? 'nano' : 'scripted',
+      headline: shortText(picked.headline, 70, fallback.headline),
+      body: shortText(picked.body || picked.line, 260, fallback.body),
+      line: shortText(picked.line || picked.body, 260, fallback.line || fallback.body),
+      tag: shortText(picked.tag, 32, fallback.tag),
+      source: picked.source === 'nano' ? 'nano' : 'scripted',
     };
     return result;
   }

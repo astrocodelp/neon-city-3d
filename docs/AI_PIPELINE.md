@@ -160,7 +160,7 @@ scripted choices, exactly as when the player clicks one.
 **Provider chain** (`js/ai/npc-talk.js`), tried in order for each line:
 
 1. **The on-device language model** (`js/gemini.js`) when one is ready: Chrome's Gemini Nano in the
-   browser, or the optional Gemma 4 E2B local model in the desktop/Steam shell. It gets a prompt with
+   browser, or the optional DeepSeek R1 7B / Gemma 4 E2B local model in the desktop/Steam shell. It gets a prompt with
    the NPC, the line it was just saying, the player's last lines and the intent list, and must return
    `{"line","intent","mood"}`. The reply is validated: an unknown intent becomes `small_talk`, HTML is
    stripped, the line is clamped to 220 characters, a line that mentions money, a reward or a link is
@@ -170,8 +170,9 @@ scripted choices, exactly as when the player clicks one.
    per-NPC line pools (`data/npc-lines.json`). This is what almost every player sees.
 
 The AI chip in the dialogue panel shows the tier that answered: `AI: Gemini Nano (on-device)` in
-Chrome, `AI: Gemma 4 E2B (on-device)` in the local desktop build, or `AI: on-device intent model`
-(with a note such as "Gemini Nano timed out" after a fallback).
+Chrome, `AI: DeepSeek R1 7B (on-device)` or `AI: Gemma 4 E2B (on-device)` in the local desktop
+build, or `AI: on-device intent model` (with a note such as "Gemini Nano timed out" after a
+fallback).
 
 **What the AI may do.** It picks an *intent* and writes a *line of speech*. The client maps the
 intent onto the `intent` tag of a choice in the current conversation node (`js/conversation-system.js`

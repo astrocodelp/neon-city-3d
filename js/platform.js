@@ -18,9 +18,32 @@ export function presenceText({ district = 'Neon City', driving = false, stars = 
   return `${driving ? 'Driving' : 'On foot'} · ${district}${wanted}`;
 }
 
+function readAIPacks(ai) {
+  const packs = [];
+  if (Array.isArray(ai?.packs)) {
+    for (const pack of ai.packs) {
+      if (!pack || typeof pack !== 'object') continue;
+      const id = typeof pack.id === 'string' ? pack.id.trim().slice(0, 32) : '';
+      const dlcAppId = String(pack.dlcAppId || '');
+      if (!id || !/^\d+$/.test(dlcAppId)) continue;
+      packs.push({
+        id,
+        name: typeof pack.name === 'string' && pack.name.trim() ? pack.name.trim().slice(0, 64) : 'AI Pack',
+        size: typeof pack.size === 'string' ? pack.size.trim().slice(0, 16) : '',
+        dlcAppId,
+      });
+    }
+  }
+  if (!packs.length && typeof ai?.dlcAppId === 'string' && /^\d+$/.test(ai.dlcAppId)) {
+    return { packs: [{ id: 'default', name: 'AI Pack', size: '', dlcAppId: ai.dlcAppId }], legacy: true };
+  }
+  return { packs, legacy: false };
+}
+
 export function createPlatform({ native = globalThis.neonDesktop ?? null } = {}) {
   const steam = native?.steam || null;
   const ai = native?.ai || null;
+  const { packs: aiPacks, legacy: legacyAIInstall } = readAIPacks(ai);
   const unlocked = new Set();
   let available = false;
   let started = false;
@@ -63,9 +86,18 @@ export function createPlatform({ native = globalThis.neonDesktop ?? null } = {})
     try { steam.setRichPresence(String(text).slice(0, 128)); return true; } catch { return false; }
   }
 
-  function installAIModel() {
+  function installAIModel(id = '') {
     if (!ai || typeof ai.install !== 'function') return Promise.resolve(false);
-    try { return Promise.resolve(ai.install()).then(Boolean).catch(() => false); } catch { return Promise.resolve(false); }
+    const pack = id
+      ? aiPacks.find(entry => entry.id === id)
+      : aiPacks[0];
+    if (id && !pack) return Promise.resolve(false);
+    const argument = legacyAIInstall ? undefined : (pack ? pack.id : '');
+    try {
+      return Promise.resolve(argument === undefined ? ai.install() : ai.install(argument))
+        .then(Boolean)
+        .catch(() => false);
+    } catch { return Promise.resolve(false); }
   }
 
   return {
@@ -77,6 +109,7 @@ export function createPlatform({ native = globalThis.neonDesktop ?? null } = {})
     installAIModel,
     get available() { return available; },
     get steam() { return steam; },
-    get aiDlcAppId() { return typeof ai?.dlcAppId === 'string' ? ai.dlcAppId : ''; },
+    get aiPacks() { return aiPacks.map(pack => ({ ...pack })); },
+    get aiDlcAppId() { return aiPacks[0]?.dlcAppId || ''; },
   };
 }

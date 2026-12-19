@@ -608,35 +608,54 @@ function loadGame() {
     return false;
   }
 }
+function onInstallAIPack(pack) {
+  Promise.resolve(platform.installAIModel(pack.id)).then(opened => {
+    if (opened) toasts.push('news', 'Install the free ' + pack.name + ' pack in Steam, then restart Neon City.');
+  });
+}
+function updateNanoInstall(s) {
+  const packs = s.local && s.mode === 'unavailable' ? (platform.aiPacks || []) : [];
+  for (const id of ['nano-install', 'nano-install-start']) {
+    const box = $(id);
+    if (!box) continue;
+    const signature = packs.map(pack => [pack.id, pack.dlcAppId, pack.name, pack.size].join(':')).join('|');
+    if (box.dataset.signature !== signature) {
+      box.textContent = '';
+      for (const pack of packs) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'nano-btn';
+        button.dataset.aiPack = pack.id;
+        button.textContent = 'Install ' + pack.name + (pack.size ? ' (' + pack.size : '') + (pack.size ? ', restart after)' : '');
+        button.addEventListener('click', () => onInstallAIPack(pack));
+        box.appendChild(button);
+      }
+      box.dataset.signature = signature;
+    }
+    box.hidden = packs.length === 0;
+  }
+}
 function updateNanoStatus() {
   const s = nano.status();
-  const dlcId = platform.aiDlcAppId || '';
-  const canInstall = s.local && s.mode === 'unavailable' && /^\d+$/.test(dlcId);
+  const canInstall = s.local && s.mode === 'unavailable' && (platform.aiPacks || []).length > 0;
   for (const id of ['nano-status', 'nano-status-start']) { const el = $(id); if (el) el.textContent = s.message; }
   for (const id of ['nano-enable', 'nano-enable-start']) {
     const enable = $(id);
     if (!enable) continue;
-    enable.hidden = s.mode === 'ready' || s.mode === 'checking';
+    enable.hidden = s.mode === 'ready' || s.mode === 'checking' || canInstall;
     enable.disabled = s.mode === 'downloading';
-    enable.textContent = canInstall ? 'Install AI Pack (restart after)'
-      : s.mode === 'downloading'
-        ? (s.progress ? (s.local ? 'Loading ' : 'Downloading ') + Math.round(s.progress * 100) + '%' : (s.local ? 'Loading…' : 'Downloading…'))
-        : s.mode === 'unavailable' ? (s.local ? 'Check local AI again' : 'Check Gemini Nano again')
-          : s.local ? 'Load on-device AI' : 'Enable on-device AI';
+    enable.textContent = s.mode === 'downloading'
+      ? (s.progress ? (s.local ? 'Loading ' : 'Downloading ') + Math.round(s.progress * 100) + '%' : (s.local ? 'Loading…' : 'Downloading…'))
+      : s.mode === 'unavailable' ? (s.local ? 'Check local AI again' : 'Check Gemini Nano again')
+        : s.local ? 'Load on-device AI' : 'Enable on-device AI';
   }
+  updateNanoInstall(s);
   for (const help of document.querySelectorAll('.nano-help')) help.hidden = s.local;
   const source = $('news-source');
   if (source) source.textContent = s.ready ? (s.local ? 'LOCAL AI' : 'GEMINI NANO') : 'SCRIPTED';
 }
 function onNanoClick() {
   // create() must run inside the click, so enable() is called straight away.
-  const dlcId = platform.aiDlcAppId || '';
-  if (nano.mode === 'unavailable' && /^\d+$/.test(dlcId)) {
-    Promise.resolve(platform.installAIModel()).then(opened => {
-      if (opened) toasts.push('news', 'Install the free AI Pack in Steam, then restart Neon City.');
-    });
-    return;
-  }
   const run = nano.mode === 'unavailable' ? nano.init() : nano.enable();
   run.then(ok => { if (ok && director) director.pushNews(nano.status().label + ' came online', { force: true }); });
 }
@@ -1509,7 +1528,7 @@ async function boot() {
       onNews: item => {
         $('news-headline').textContent = item.headline;
         $('news-body').textContent = item.body;
-        $('news-source').textContent = (item.source === 'nano' ? 'GEMINI NANO' : 'SCRIPTED') + (item.tag ? ' · ' + item.tag : '');
+        $('news-source').textContent = (item.source === 'nano' ? (nano.status().local ? 'LOCAL AI' : 'GEMINI NANO') : 'SCRIPTED') + (item.tag ? ' · ' + item.tag : '');
         toasts.push('news', item.headline); // core-feel: news never goes through showNarrative
       },
     });

@@ -41,10 +41,16 @@ are loaded by the game.
 |---|---|---|
 | Electron | Optional desktop shell and local AI bridge | MIT |
 | `node-llama-cpp` / llama.cpp | Optional local GGUF inference in the desktop utility process | MIT |
-| Gemma 4 E2B QAT Q4_0 GGUF | Optional on-device story model, downloaded explicitly with `npm run ai:model` | Apache-2.0 |
+| DeepSeek-R1-Distill-Qwen-7B Q4_K_M GGUF | Optional on-device story model, downloaded explicitly with `npm run ai:model` | MIT (DeepSeek weights); Qwen2.5 base model Apache-2.0 |
+| Gemma 4 E2B QAT Q4_0 GGUF | Optional on-device story model, downloaded explicitly with `npm run ai:model:gemma` | Apache-2.0 |
 
-The Gemma model is not in git. Base desktop/Steam packages do not include it; players install it as
-an optional free DLC/model depot. Standalone test packages (`npm run dist:desktop:ai`) include it from
-`models/gemma-4-E2B_q4_0-it.gguf`. Both the standalone package and the model depot include
-`LICENSE.gemma.txt` (Apache 2.0) and `NOTICE.gemma.txt` with the model source. The Steam UI calls
-this model **Gemma 4 E2B** or **local AI**, never Gemini Nano.
+Neither model is in git. Base desktop/Steam packages do not include them; players install each one
+as its own optional free DLC/model depot. Standalone test packages (`npm run dist:desktop:ai`)
+include whichever catalog models are present in `models/` (limit with `NEON_BUNDLE_LOCAL_AI_MODELS`).
+Each standalone package and model depot includes the matching license and notice files:
+
+- DeepSeek: `LICENSE.deepseek.txt` (MIT), `LICENSE.qwen.txt` (Apache 2.0), `NOTICE.deepseek.txt`.
+- Gemma: `LICENSE.gemma.txt` (Apache 2.0), `NOTICE.gemma.txt`.
+
+The Steam UI names the active model **DeepSeek R1 7B** or **Gemma 4 E2B** (or **local AI**), never
+Gemini Nano. The exact model files and checksums are in `desktop/model-catalog.cjs`.
