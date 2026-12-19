@@ -80,57 +80,31 @@ test('search: unseen cruisers head for the last known position, not the live pla
   assert.ok(police.unseenFor >= 6);
 });
 
-test('PIT contact slows the player and hurts, once per cooldown; parked players are not rammed', () => {
-  const police = make();
-  const c = police.add(28, 2, Math.PI);
-  c.speed = 8;
-  const r = police.update(0.05, { stars: 2, player: player(28, 0, { speed: 12 }) });
-  assert.equal(r.pit.length, 1);
-  assert.ok(r.pit[0].slow < 1 && r.pit[0].damage > 0);
-  assert.equal(police.update(0.05, { stars: 2, player: player(28, 0, { speed: 12 }) }).pit.length, 0, 'cooldown');
-  const parked = make(); const p2 = parked.add(28, 2); p2.speed = 0;
-  assert.equal(parked.update(0.05, { stars: 2, player: player(28, 0, { speed: 0 }) }).pit.length, 0);
-  assert.ok(PIT_DIST === 2.5);
-  const farAway = make(); farAway.add(28, 4).speed = 8;
-  assert.equal(farAway.update(0.05, { stars: 2, player: player(28, 0, { speed: 12 }) }).pit.length, 0, '4 m is not contact');
+test('moving contact has grace and one shared cooldown',()=>{
+  const police=make(), c=police.add(28,2), ctx={stars:3,player:player()};
+  assert.equal(police.update(.05,ctx).pit.length,0);
+  step(police,8,{...ctx,stars:2});
+  Object.assign(c,{x:28,z:2,speed:0});
+  assert.equal(police.update(.05,ctx).pit[0].damage,2);
+  assert.equal(police.update(.05,ctx).pit.length,0);
 });
 
-test('busted: >= 2 stars, stopped within 6 m of a cruiser for 2 s', () => {
-  const police = make();
-  police.add(28, 5);
-  const stopped = player(28, 0, { speed: 0.2 });
-  const r = step(police, 1.9, { stars: 3, player: stopped });
-  assert.equal(r.busted, false);
-  assert.equal(step(police, 0.3, { stars: 3, player: stopped }).busted, true);
-  // two stars: standing still near the cruiser also ends the chase (it used to be stuck forever)
-  const two = make(); two.add(28, 5);
-  assert.equal(step(two, 1.9, { stars: 2, player: stopped }).busted, false);
-  assert.equal(step(two, 0.3, { stars: 2, player: stopped }).busted, true);
-  // one star has no cruisers and no arrest
-  const one = make(); one.add(28, 5);
-  assert.equal(step(one, 5, { stars: 1, player: stopped }).busted, false);
-  // moving resets the timer
-  const moving = make(); moving.add(28, 5);
-  step(moving, 1.5, { stars: 3, player: stopped });
-  step(moving, 0.1, { stars: 3, player: { ...stopped, speed: 6 } });
-  assert.equal(moving.stoppedFor, 0);
-  // too far (7 m) is not enough
-  const far = make(); far.add(28, 7).speed = 0;
-  const r7 = far.update(0.05, { stars: 3, player: stopped });
-  assert.equal(r7.busted, false);
-  assert.equal(far.stoppedFor, 0, '7 m does not start the arrest timer');
-});
-
-test('busted on foot: within 4 m at low HP, only at >= 3 stars', () => {
-  const foot = (extra = {}) => player(28, 0, { driving: false, speed: 3, ...extra });
-  const near = make(); near.add(28, 3);
-  assert.equal(near.update(0.05, { stars: 3, player: foot({ health: 20 }) }).busted, true);
-  const healthy = make(); healthy.add(28, 3);
-  assert.equal(healthy.update(0.05, { stars: 3, player: foot({ health: 80 }) }).busted, false);
-  const lowTwo = make(); lowTwo.add(28, 3);
-  assert.equal(lowTwo.update(0.05, { stars: 2, player: foot({ health: 20 }) }).busted, false);
-  const distant = make(); distant.add(28, 5.5);
-  assert.equal(distant.update(0.05, { stars: 3, player: foot({ health: 20 }) }).busted, false);
+test('officer exits, waits eight seconds and needs four uninterrupted seconds even at low HP',()=>{
+  for(const driving of [true,false]) {
+    const police=make(), car=police.add(28,5);
+    const ctx={stars:2,player:player(28,0,{speed:0,health:1,driving})};
+    assert.equal(step(police,7.9,ctx).remaining,0);
+    assert.ok(car.officer && !car.speed);
+    assert.ok(step(police,2,ctx).remaining>0);
+    ctx.player.speed=4;
+    assert.equal(step(police,.1,ctx).remaining,0);
+    ctx.player.speed=0;
+    assert.equal(step(police,3.8,ctx).busted,false);
+    assert.equal(step(police,.35,ctx).busted,true);
+    ctx.player.z=-20;
+    step(police,2,ctx);
+    assert.equal(car.officer,null);
+  }
 });
 
 test('sim: a stationary player on foot at 2 stars is eventually busted, never stuck', () => {

@@ -4,9 +4,9 @@
 export function createWantedGame({ wanted, police, events, story, state, sfx = {}, clamp, onBusted }) {
   return {
     // env: { player:{x,z}, driving: vehicle|null, speed (m/s, on foot), inView(x,z) }
-    update(dt, { player, driving, speed = 0, inView = () => false }) {
+    update(dt, { player, driving, speed = 0, losBlocked, inView = () => false }) {
       const r = police.update(dt, {
-        stars: wanted.stars, visible: inView,
+        stars: wanted.stars, visible: inView, losBlocked,
         player: { x: player.x, z: player.z, speed: driving ? driving.speed : speed, driving: !!driving, health: state.health },
       });
       wanted.update(dt, { seenByPolice: r.seen });

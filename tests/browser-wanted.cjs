@@ -23,6 +23,8 @@ const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8123').replace(/\/$/, ''
       for (const c of traffic.sim.cars) Object.assign(c, { x: 95, z: 95 });
       traffic.update = () => {};
       const car = playerVehicles.list[1]; // occupied curbside car
+      Object.assign(traffic.sim.cars.find(c=>c.model==="Cop"),{x:car.x,z:car.z+6});
+      Math.random=()=>.5;
       camera.position.set(car.x, 2.1, car.z - 2);
     });
     assert.equal(await p.evaluate(() => __nc.wanted.stars), 0);

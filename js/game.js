@@ -1,3 +1,4 @@
+import { createSupport } from './response-views.js';
 import { witnessed, segmentBlocked } from './patrol.js';
 import { brief, film, bearing } from './case-file.js';
 import { EQUIPMENT, isShop, readCommerce, SHOPS, transact } from './commerce.js';
@@ -875,7 +876,12 @@ function setupGameplaySystems() {
       story.updateRep();
     },
   });
-  police = createPolice({ scene, THREE, loadModel: url => loader.loadAsync(url), prepare: prepareCharacter }); // wanted-police
+  police = createPolice({ scene, THREE,
+    support:createSupport(scene,peds,matchMedia('(prefers-reduced-motion: reduce)').matches),
+    blockedCar:c=>blockedPose(c,colliders,playerVehicles.list,traffic.sim?.cars||[]) ||
+      (!vehicleSystem.driving && Math.hypot(c.x-player.x,c.z-player.z)<2.8),
+    blockedStep:(a,b,c)=>segmentBlocked(a,b,colliderGrid,.35) ||
+      [...playerVehicles.list,...(traffic.sim?.cars||[]),...police.cruisers].some(v=>v!==c && Math.hypot(v.x-b.x,v.z-b.z)<2.45), loadModel: url => loader.loadAsync(url), prepare: prepareCharacter }); // wanted-police
   wantedGame = createWantedGame({ wanted, police, events: gameEvents, story, state, sfx, clamp, onBusted: detain });
   for (const n of npcList) {
     n.nonLethal = true; // core-feel: fixers flee and turn hostile for 3 minutes instead of dying
@@ -939,7 +945,7 @@ function updateVehicle(dt) {
     const heading=v.heading;
     const move=vehicleSystem.step(input,Math.min(time,1/60));
     v.x+=move.dx; v.z+=move.dz;
-    if(blockedPose(v,colliders,playerVehicles.list,traffic.sim?.cars||[])){
+    if(blockedPose(v,colliders,playerVehicles.list,[...(traffic.sim?.cars||[]),...police.cruisers])){
       v.x-=move.dx; v.z-=move.dz; v.heading=heading;
       vehicleSystem.collision(Math.abs(v.speed)); break;
     }
@@ -993,7 +999,10 @@ function reportCrime(type,point) {
   return true;
 }
 function updatePolice(dt) {
-  wantedGame?.update(dt, { player, driving: vehicleSystem.driving?.vehicle || null, speed: Math.hypot(vel.x, vel.z), inView });
+  const response=wantedGame?.update(dt, { losBlocked:obscured,player, driving: vehicleSystem.driving?.vehicle || null, speed: Math.hypot(vel.x, vel.z), inView });
+  const status=$('escape-warning');
+  const text=wanted.stars && response?.remaining ? `Move! Arrest in ${response.remaining}s` : '';
+  if(status.textContent!==text) status.textContent=text;
 }
 function updateCitations(dt) {
   const vehicle = vehicleSystem.driving?.vehicle;
@@ -1018,7 +1027,8 @@ function updateCitations(dt) {
     heat: wanted.heat, violation: roadViolation, officer, player});
   if (result?.type === 'pull-over') story.showNarrative(result.label + ' · An officer is following you. Pull over and stop.', 'objective');
   if (result?.type === 'evaded') {
-    if (!reportCrime('assault',player)) { story.showNarrative('Traffic stop ended.'); return; }
+    if (!witnessed(player,traffic.sim?.cars||[],police.cruisers,obscured)) { story.showNarrative('Traffic stop ended.'); return; }
+    wanted.set(Math.max(40,wanted.heat));
     story.showNarrative('You evaded a traffic stop. Police are pursuing you.', 'objective');
   }
   if (result?.type === 'ticket') {
@@ -1053,9 +1063,9 @@ function updateCombat(dt) {
     const pos=(view.holder || view.obj).position;
     pos.y=onStreet(pos) ? 0 : GROUND;
     if (view.ring) view.ring.visible=!view.intent;
-    if (attacking && policeCooldown<=0 && !session.blocked) {
-      const cost=view.police ? 8 : 5;
-      policeCooldown=2.4; state.health=clamp(state.health-cost,0,100);
+    if (attacking && (!view.police || (wanted.stars>=2 && !police.grace && !obscured(pos,player))) && policeCooldown<=0 && !session.blocked) {
+      const cost=view.police ? 3 : 5;
+      policeCooldown=view.police?4:2.4; state.health=clamp(state.health-cost,0,100);
       story.showNarrative((view.police?'Patrol stun pulse':'Counterattack')+' · −'+cost+' HP'); sfx.hurt();
       if (state.health<=0) {
         if (heists.activeId) handleHeistResult(heists.fail('Incapacitated by police'));
@@ -1164,7 +1174,7 @@ function frame(now) {
       jobTick(dt); // jobs-economy
     }
   }
-  traffic.update(dt, vehicleSystem.driving ? null : camera.position, playerVehicles.list);
+  traffic.update(dt, vehicleSystem.driving ? null : camera.position, [...playerVehicles.list,...police.cruisers]);
   pedestrianAccumulator += dt;
   if (pedestrianAccumulator >= 1/20) { peds.update(pedestrianAccumulator, camera.position); pedestrianAccumulator = 0; }
   const previousSpeaker = nearby;

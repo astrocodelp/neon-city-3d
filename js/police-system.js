@@ -6,8 +6,7 @@
 //   chase     each cruiser re-plans every 0.5 s with roadRoute(cruiser, target) and seeks / arrives along it
 //   target    the player while seen in the last SEARCH_AFTER s, otherwise the last known position (search)
 //   seen      a cruiser within SEE_DIST (45 m) and not blocked by `losBlocked` -> result.seen
-//   PIT       a moving player within PIT_DIST (2.5 m) of a cruiser loses speed and HP (1.2 s cooldown)
-//   busted    >= 2 stars and stopped within 6 m of a cruiser for 2 s, or >= 3 stars and on foot within 4 m at low HP
+//   arrest    after grace, an officer must stay beside a stationary player for four seconds
 //   leave     at 0 stars (or surplus) cruisers drive away and despawn
 import { LINES } from './traffic-sim.js';
 import { roadRoute as defaultRoadRoute } from './heist-route.js';
@@ -16,12 +15,12 @@ import { SEARCH_AFTER } from './wanted-system.js';
 export const MAX_CRUISERS = 4;
 export const SEE_DIST = 45;
 export const PIT_DIST = 2.5;
-export const PIT_COOLDOWN = 1.2;
+export const PIT_COOLDOWN = 5;
 export const BUST_STOP_SPEED = 1;
-export const BUST_STOP_DIST = 6;
-export const BUST_STOP_TIME = 2;
-export const BUST_FOOT_DIST = 4;
-export const BUST_LOW_HP = 30;
+export const BUST_STOP_DIST = 3.2;
+export const BUST_STOP_TIME = 4;
+export const BUST_FOOT_DIST = 2.1;
+export const GRACE = 8;
 export const SPAWN_MIN = 60, SPAWN_MAX = 90;
 export const REPLAN_EVERY = 0.5;
 const WORLD_LIMIT = 96;
@@ -64,12 +63,14 @@ export function pickSpawn(player, { random = Math.random, visible = () => false,
 
 export function createPolice({
   roadRoute = defaultRoadRoute, random = Math.random,
+  blockedCar = () => false, blockedStep = () => false, support = null,
   // spawn(cruiser) -> view | null. A view has sync(cruiser, t) and dispose(); omit for headless use.
   spawn = null, scene = null, THREE = null, loadModel = null, prepare = undefined,
 } = {}) {
   let views = null;
   if (!spawn && scene && THREE && loadModel) { views = createCruiserViews({ scene, THREE, loadModel, prepare }); spawn = views.spawn; }
   const cruisers = [];
+  let elapsed = 0, contactDelay = 0;
   let nextId = 1, spawnTimer = 0, unseen = 99, lastKnown = null, stoppedFor = 0, time = 0, lastSeen = false;
 
   function plan(c, target) {
@@ -88,18 +89,49 @@ export function createPolice({
     const dx = goal.x - c.x, dz = goal.z - c.z, d = Math.hypot(dx, dz);
     const want = Math.atan2(dx, dz); // heading 0 = +z, pi/2 = +x (vehicle-system convention)
     const err = wrap(want - c.heading);
-    const turn = Math.sign(err) * Math.min(Math.abs(err), (1.4 + Math.min(c.speed, 12) * 0.08) * dt * 2.2);
+    const old = {x:c.x,z:c.z,heading:c.heading};
+    const turn = Math.sign(err) * Math.min(Math.abs(err), 2.1 * dt);
     c.heading = wrap(c.heading + turn);
-    const vmax = Math.min(25, (c.mode === 'leave' ? 14 : 14 + 2.2 * stars));
-    let vt = vmax * Math.max(0.3, Math.cos(Math.min(Math.abs(err), 1.4)));
+    const vmax = Math.min(25, (c.mode === 'leave' ? 14 : 9 + 2 * stars));
+    let vt = vmax * Math.max(0, Math.cos(err)) ** 2;
     if (c.mode === 'chase' && final) {
       // Arrive: stop 3.5 m from a stopped target, but keep contact speed on a moving one.
       const arrive = vmax * Math.max(0, Math.min(1, (d - 3.5) / 18));
       vt = Math.min(vt, Math.max(arrive, playerMoving && !onFoot ? Math.min(vmax, playerSpeed * 1.1) : 0));
     }
+    if (Math.abs(err)>1.35) c.speed=0;
     c.speed += Math.sign(vt - c.speed) * Math.min(Math.abs(vt - c.speed), (vt > c.speed ? 9 : 16) * dt);
     c.x += Math.sin(c.heading) * c.speed * dt;
     c.z += Math.cos(c.heading) * c.speed * dt;
+    if (blockedCar(c) || cruisers.some(o => o!==c && dist(o,c)<4.8 && dist(o,c)<dist(o,old))) {
+      Object.assign(c,old); c.speed=0;
+    }
+  }
+  function footPatrol(c,player,dt,blockedStepSight=false) {
+    const range=dist(c,player);
+    if (!c.officer && range<=10 && !blockedStepSight && c.speed<1) {
+      for (const sign of [-1,1]) {
+        const door={x:c.x+sign*1.75*Math.cos(c.heading),z:c.z-sign*1.75*Math.sin(c.heading)};
+        if (!blockedStep(c,door,c)) { c.officer={...door,door}; break; }
+      }
+    }
+    const o=c.officer;
+    if(!o) return;
+    c.speed=0;
+    const returning=range>16 || c.mode==='leave';
+    const goal=returning ? o.door : player;
+    const d=dist(o,goal);
+    if(returning && d<.2) { c.officer=null; return; }
+    o.heading=Math.atan2(goal.x-o.x,goal.z-o.z);
+    o.walking=false;
+    if(d<=(returning ? .15 : player.driving?2.55:1.35)) return;
+    for(const angle of [0, .85,-.85, 1.55,-1.55]) {
+      const a=o.heading+angle,step=Math.min(d,dt*3.1);
+      const next={x:o.x+Math.sin(a)*step,z:o.z+Math.cos(a)*step};
+      if (!blockedStep(o,next,c) && (dist(next,c)>1.6 || dist(next,c)>dist(o,c))) {
+        Object.assign(o,next,{walking:true,heading:a}); break;
+      }
+    }
   }
   function despawn(c) { c.view?.dispose?.(); c.view = null; const i = cruisers.indexOf(c); if (i >= 0) cruisers.splice(i, 1); }
 
@@ -108,6 +140,8 @@ export function createPolice({
     time += dt;
     const result = { seen: false, busted: false, pit: [], count: cruisers.length, state: 'clear' };
     if (!player) return result;
+    elapsed = stars>=2 ? elapsed+dt : 0;
+    contactDelay=Math.max(0,contactDelay-dt);
     const want = cruisersForStars(stars);
     spawnTimer = Math.max(0, spawnTimer - dt);
 
@@ -115,7 +149,7 @@ export function createPolice({
     const chasers = cruisers.filter(c => c.mode === 'chase');
     if (chasers.length < want && spawnTimer <= 0) {
       const s = pickSpawn(player, { random, visible, avoid: cruisers });
-      if (s) {
+      if (s && !blockedCar(s) && cruisers.length<MAX_CRUISERS) {
         const c = { id: nextId++, x: s.x, z: s.z, heading: s.heading, speed: 6, mode: 'chase', route: null, routeIdx: 0,
           replan: random() * REPLAN_EVERY, pitCooldown: 0, age: 0, leaveFor: 0, view: null };
         c.view = spawn ? spawn(c) : null;
@@ -130,8 +164,9 @@ export function createPolice({
     // Sighting: line of sight is distance < SEE_DIST, optionally blocked by a collider ray.
     for (const c of cruisers) {
       if (c.mode !== 'chase') continue;
-      if (dist(c, player) < SEE_DIST && !(losBlocked && losBlocked(c, player))) { result.seen = true; break; }
+      if ([c.officer || c].some(o => dist(o, player) < SEE_DIST && !losBlocked?.(o,player))) { result.seen = true; break; }
     }
+    if (support?.update(stars,player,dt,time,losBlocked)) result.seen=true;
     if (result.seen) { unseen = 0; lastKnown = { x: player.x, z: player.z }; } else unseen += dt;
     lastSeen = result.seen;
     const searching = unseen >= SEARCH_AFTER;
@@ -146,46 +181,36 @@ export function createPolice({
         c.leaveFor += dt;
         // Drive away from the player along the road we are on, then vanish once far or hidden.
         if (!c.away) c.away = { x: c.x + (c.x - player.x) * 4, z: c.z + (c.z - player.z) * 4 };
-        steer(c, c.away, dt, ctx);
+        if(c.officer) footPatrol(c,player,dt); else steer(c, c.away, dt, ctx);
         if (dist(c, player) > 100 || (c.leaveFor > 8 && !visible(c.x, c.z)) || c.leaveFor > 20) despawn(c);
         continue;
       }
       c.replan -= dt;
       if (c.replan <= 0 || !c.route) { c.replan = REPLAN_EVERY; plan(c, target); }
-      steer(c, target, dt, ctx);
+      if (!c.officer && (dist(c,player)>9 || playerSpeed>2)) steer(c,target,dt,ctx);
+      else c.speed=Math.max(0,c.speed-18*dt);
+      if(c.officer || playerSpeed<=2) footPatrol(c,player,dt,losBlocked?.(c,player));
     }
-    // Keep cruisers from stacking on one point.
-    for (let i = 0; i < cruisers.length; i++) for (let j = i + 1; j < cruisers.length; j++) {
-      const a = cruisers[i], b = cruisers[j], d = dist(a, b);
-      if (d < 3.4 && d > 1e-3) { const push = (3.4 - d) / 2 / d; a.x += (a.x - b.x) * push; a.z += (a.z - b.z) * push; b.x -= (a.x - b.x) * push; b.z -= (a.z - b.z) * push; }
+    if (elapsed>=GRACE && stars>=3 && !contactDelay && player.driving && playerSpeed>2) {
+      const hit=cruisers.find(c=>c.mode==='chase' && !c.officer && dist(c,player)<=PIT_DIST && !losBlocked?.(c,player));
+      if(hit) { contactDelay=PIT_COOLDOWN; result.pit.push({cruiser:hit,slow:.82,damage:2}); }
     }
-
-    // PIT: contact only counts while someone is moving, so a parked player is arrested, not rammed.
-    for (const c of cruisers) {
-      if (c.mode !== 'chase' || c.pitCooldown > 0 || !player.driving) continue;
-      if (dist(c, player) <= PIT_DIST && (playerSpeed > 2 || c.speed > 3)) {
-        c.pitCooldown = PIT_COOLDOWN;
-        result.pit.push({ cruiser: c, slow: 0.5, damage: 6 });
-      }
-    }
-
-    // Busted.
-    if (stars >= 2) { // 2 stars on foot would otherwise never end: a parked cruiser keeps the player seen forever
-      const nearest = Math.min(Infinity, ...cruisers.filter(c => c.mode === 'chase').map(c => dist(c, player)));
-      if (playerSpeed < BUST_STOP_SPEED && nearest <= BUST_STOP_DIST) stoppedFor += dt; else stoppedFor = 0;
-      const onFootLowHp = stars >= 3 && !player.driving && nearest <= BUST_FOOT_DIST && (player.health ?? 100) <= BUST_LOW_HP;
-      if (stoppedFor >= BUST_STOP_TIME || onFootLowHp) result.busted = true;
-    } else stoppedFor = 0;
-
+    const close = cruisers.some(c=>c.mode==='chase' && c.officer &&
+      dist(c.officer,player)<(player.driving?BUST_STOP_DIST:BUST_FOOT_DIST) && !losBlocked?.(c.officer,player));
+    stoppedFor = elapsed>=GRACE && stars>=2 && close && playerSpeed<BUST_STOP_SPEED ? stoppedFor+dt : 0;
+    result.busted = stoppedFor>=BUST_STOP_TIME;
+    result.remaining = stoppedFor ? Math.ceil(BUST_STOP_TIME-stoppedFor) : 0;
+    support?.sync(cruisers,dt);
     for (const c of cruisers) c.view?.sync?.(c, time);
     result.count = cruisers.length;
     return result;
   }
 
-  function clear() { for (const c of [...cruisers]) despawn(c); spawnTimer = 0; unseen = 99; lastKnown = null; stoppedFor = 0; }
+  function clear() { elapsed=contactDelay=0; support?.clear(); for (const c of [...cruisers]) despawn(c); spawnTimer = 0; unseen = 99; lastKnown = null; stoppedFor = 0; }
   return {
     update, clear, views,
     init: () => (views ? views.init() : Promise.resolve()),
+    get grace() { return elapsed<GRACE; },
     get cruisers() { return cruisers; },
     get count() { return cruisers.length; },
     get unseenFor() { return unseen; },

@@ -157,6 +157,7 @@ export class Pedestrians {
     for (let i = 2; i <= 16; i++) ids.push('NC7_Pedestrian_' + String(i).padStart(2, '0') + '_001.glb');
     const gltfs = await Promise.all([...ids, "NC7_Police_17_001.glb", "NC7_Police_18_001.glb"].map(n => loader.loadAsync('assets/models/Characters/' + n).catch(() => null)));
     const officers = gltfs.splice(-2).filter(Boolean);
+    this.policeRig=officers[0] || gltfs.find(Boolean);
     officers.forEach(g => prepareCharacter(g.scene));
     const ok = gltfs.filter(Boolean);
     ok.forEach(g => prepareCharacter(g.scene));   // clones share these materials

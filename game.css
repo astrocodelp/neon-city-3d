@@ -378,3 +378,4 @@ body.photo-clean :is(#hud, #reputation, #story-panel, #actions, #heist-hud, #ven
   #minimap, #interact-prompt, #crosshair, #hint-line, #narrative, #news-ticker, #phone-navigation, #jobs-hud) {
   visibility: hidden !important;
 }
+#escape-warning:not(:empty){position:fixed;top:24%;left:50%;transform:translateX(-50%);padding:.55rem;color:white;background:#521025;border:1px solid white;border-radius:.4rem;pointer-events:none}
