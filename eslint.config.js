@@ -33,7 +33,7 @@ export default [
     languageOptions: { ecmaVersion: 2023, sourceType: 'module', globals: { ...globals.browser } },
   },
   {
-    files: ['tests/**/*.mjs', 'tools/**/*.mjs', '*.js'],
+    files: ['tests/**/*.mjs', 'tools/**/*.mjs', 'steam/**/*.mjs', '*.js'],
     languageOptions: { ecmaVersion: 2023, sourceType: 'module', globals: { ...globals.node } },
   },
   {

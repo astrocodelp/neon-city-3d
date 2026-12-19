@@ -2,9 +2,10 @@
 // Run from the repository root after `npm --prefix desktop install`:
 //   npm run desktop
 // Steamworks is optional: without the SDK (or without the Steam client) the game still runs.
-const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, utilityProcess } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
+const { resolveLocalAIConfig } = require('./local-ai-core.cjs');
 
 const packaged = () => app.isPackaged;
 const gameRoot = () => (packaged() ? path.join(__dirname, 'game') : path.join(__dirname, '..'));
@@ -17,7 +18,11 @@ if (process.env.NEON_STEAM_OVERLAY === '1') {
 
 let steam = null;
 function initSteam() {
-  if (process.env.NEON_NO_STEAM === '1') return;
+  // Steamworks is only meaningful when Steam launched the game. Outside Steam the native
+  // SteamAPI can quit the process while trying to relaunch it, so make desktop dev safe.
+  // Set NEON_STEAM=1 to force initialization while testing with the Steam client open.
+  const launchedBySteam = Boolean(process.env.SteamAppId || process.env.SteamGameId);
+  if (process.env.NEON_NO_STEAM === '1' || (!launchedBySteam && process.env.NEON_STEAM !== '1')) return;
   try {
     const appIdFile = path.join(gameRoot(), 'steam_appid.txt');
     const appId = Number(process.env.STEAM_APP_ID || fs.readFileSync(appIdFile, 'utf8').trim()) || 480;
@@ -30,7 +35,16 @@ function initSteam() {
   }
 }
 
-function createWindow() {
+function createWindow(aiHandler) {
+  const webPreferences = {
+    preload: path.join(__dirname, 'preload.cjs'),
+    contextIsolation: true,
+    nodeIntegration: false,
+    sandbox: true,
+  };
+  // Electron 45 can route the standard LanguageModel API to our local model. Keep the
+  // experimental Blink surface off unless an actual model was found.
+  if (aiHandler) webPreferences.enableBlinkFeatures = 'AIPromptAPI';
   const win = new BrowserWindow({
     width: 1280,
     height: 800,
@@ -40,13 +54,9 @@ function createWindow() {
     autoHideMenuBar: true,
     fullscreen: process.env.NEON_FULLSCREEN === '1',
     show: false,
-    webPreferences: {
-      preload: path.join(__dirname, 'preload.cjs'),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-    },
+    webPreferences,
   });
+  if (aiHandler) win.webContents.session.registerLocalAIHandler(aiHandler);
   win.once('ready-to-show', () => win.show());
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https:\/\//.test(url)) shell.openExternal(url);
@@ -61,7 +71,8 @@ function createWindow() {
       event.preventDefault();
     }
   });
-  win.loadFile(indexFile());
+  if (process.env.NEON_DEBUG === '1') win.loadFile(indexFile(), { search: '?debug' });
+  else win.loadFile(indexFile());
   return win;
 }
 
@@ -75,12 +86,76 @@ ipcMain.handle('steam:rich-presence', (_event, text) => {
   try { steam.localplayer.setRichPresence('status', text.slice(0, 128)); return true; } catch { return false; }
 });
 
+let aiHandler = null;
+
+function clearLocalAIEnv() {
+  delete process.env.NEON_LOCAL_AI_ACTIVE;
+  delete process.env.NEON_LOCAL_AI_NAME;
+}
+
+function startLocalAI() {
+  clearLocalAIEnv();
+  const config = resolveLocalAIConfig({
+    env: process.env,
+    resourcesPath: process.resourcesPath,
+    // Development: <repo>/models. Packaged: <resources>/models (app.asar's parent).
+    appPath: path.join(__dirname, '..'),
+  });
+  if (config.requested && !config.enabled) {
+    console.warn('Local AI model not found or disabled:', config.requested);
+  }
+  if (!config.enabled) return null;
+  try {
+    require.resolve('node-llama-cpp');
+  } catch {
+    console.warn('Local AI model found but node-llama-cpp is not installed; using scripted dialogue.');
+    clearLocalAIEnv();
+    return null;
+  }
+  if (typeof utilityProcess?.fork !== 'function') {
+    console.warn('Local AI requires Electron 45 or newer; continuing with scripted dialogue.');
+    clearLocalAIEnv();
+    return null;
+  }
+  try {
+    const child = utilityProcess.fork(path.join(__dirname, 'local-ai.cjs'), [], {
+      env: {
+        ...process.env,
+        NEON_LOCAL_AI_MODEL: config.modelPath,
+        NEON_LOCAL_AI_MODEL_NAME: config.modelName,
+        NEON_LOCAL_AI_CONTEXT: String(config.contextSize),
+        NEON_LOCAL_AI_MAX_TOKENS: String(config.maxTokens),
+        NEON_LOCAL_AI_TIMEOUT_MS: String(config.timeoutMs),
+      },
+    });
+    child.on('exit', code => {
+      console.warn('Local AI handler exited:', code);
+      if (aiHandler === child) { aiHandler = null; clearLocalAIEnv(); }
+    });
+    // The preload uses these to label the model accurately. No model path is exposed.
+    process.env.NEON_LOCAL_AI_ACTIVE = '1';
+    process.env.NEON_LOCAL_AI_NAME = config.modelName;
+    console.log('Local AI enabled:', config.modelName);
+    return child;
+  } catch (error) {
+    console.warn('Local AI could not start; continuing with scripted dialogue:', error?.message || error);
+    clearLocalAIEnv();
+    return null;
+  }
+}
+
 app.whenReady().then(() => {
   initSteam();
-  createWindow();
+  aiHandler = startLocalAI();
+  createWindow(aiHandler);
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    if (BrowserWindow.getAllWindows().length === 0) createWindow(aiHandler);
   });
+});
+
+app.on('before-quit', () => {
+  try { aiHandler?.kill(); } catch { /* already stopped */ }
+  aiHandler = null;
 });
 
 app.on('window-all-closed', () => {

@@ -2,13 +2,34 @@
   "appId": "com.astrocodelp.neoncity",
   "productName": "Neon City",
   "asar": true,
+  "asarUnpack": [
+    "node_modules/steamworks.js/**/*",
+    "node_modules/node-llama-cpp/bins",
+    "node_modules/node-llama-cpp/llama/localBuilds",
+    "node_modules/@node-llama-cpp/*"
+  ],
   "directories": {
     "output": "../release"
   },
   "files": [
     "main.cjs",
     "preload.cjs",
-    "game/**/*"
+    "local-ai.cjs",
+    "local-ai-core.cjs",
+    "game/**/*",
+    "!node_modules/node-llama-cpp/bins/**/*",
+    "node_modules/node-llama-cpp/bins/${os}-${arch}*/**/*",
+    "!node_modules/node-llama-cpp/llama/localBuilds/**/*",
+    "node_modules/node-llama-cpp/llama/localBuilds/${os}-${arch}*/**/*",
+    "!node_modules/@node-llama-cpp/*/bins/**/*",
+    "node_modules/@node-llama-cpp/${os}-${arch}*/bins/**/*"
+  ],
+  "extraResources": [
+    {
+      "from": "models",
+      "to": "models",
+      "filter": ["**/*.gguf", "**/*.md", "**/*.txt", "**/*.json"]
+    }
   ],
   "win": {
     "target": ["nsis"]

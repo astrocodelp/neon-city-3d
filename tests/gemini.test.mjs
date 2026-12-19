@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { extractJSON, shortText, GeminiNano, nanoAvailability, unavailableReason, LANG_OPTIONS } from '../js/gemini.js';
+import { extractJSON, shortText, GeminiNano, nanoAvailability, unavailableReason, localAIInfo, LANG_OPTIONS } from '../js/gemini.js';
 import { StoryDirector } from '../js/director.js';
 import { createHeistSystem, HEISTS } from '../js/heists.js';
+import { sourceLabel } from '../js/story.js';
+import { aiChip } from '../js/ai/npc-talk.js';
 
 test('extractJSON handles fenced, wrapped and malformed output', () => {
   assert.deepEqual(extractJSON('```json\n{"line":"ok"}\n```'), { line: 'ok' });
@@ -81,6 +83,48 @@ test('no API gives a visible reason and scripted fallback', async () => {
   assert.match(nano.status().message, /update to Chrome 148\+/);
   assert.match(unavailableReason({ isSecureContext: false }), /https/);
   assert.match(unavailableReason({ navigator: { userAgent: 'Firefox/130' } }), /no built-in Gemini Nano/);
+});
+
+test('desktop local AI is labelled honestly and does not load until the player clicks', async () => {
+  let creates = 0;
+  const root = {
+    neonDesktop: { ai: { local: true, name: 'Gemma 4 E2B' } },
+    LanguageModel: {
+      availability: async () => 'available',
+      create: async () => { creates++; return { prompt: async () => '{"line":"local"}', destroy() {} }; },
+    },
+  };
+  assert.deepEqual(localAIInfo(root), { local: true, name: 'Gemma 4 E2B' });
+  const statuses = [];
+  const nano = new GeminiNano({ root, onStatus: s => statuses.push(s) });
+  assert.equal(nano.status().label, 'Gemma 4 E2B');
+  assert.equal(nano.status().local, true);
+  assert.equal(await nano.init(), false);
+  assert.equal(nano.status().mode, 'available');
+  assert.equal(creates, 0, 'multi-GB model is not loaded during boot');
+  assert.match(nano.status().message, /Gemma 4 E2B: ready to load/);
+  assert.equal(await nano.enable(), true);
+  assert.equal(creates, 1);
+  assert.equal(nano.status().ready, true);
+  assert.match(statuses.at(-1).message, /Gemma 4 E2B: ready/);
+  assert.match(sourceLabel(nano.status()), /Gemma 4 E2B may embellish/);
+  assert.equal(aiChip({ nanoReady: true, label: nano.status().label }).text, 'AI: Gemma 4 E2B (on-device)');
+});
+
+test('desktop local AI failures do not send players to Chrome flags', async () => {
+  const root = { neonDesktop: { ai: { local: true, name: 'Gemma 4 E2B' } }, navigator: { userAgent: 'Electron' } };
+  const nano = new GeminiNano({ root });
+  assert.equal(await nano.init(), false);
+  assert.equal(nano.status().mode, 'unavailable');
+  assert.match(nano.status().message, /Gemma 4 E2B/);
+  assert.doesNotMatch(nano.status().message, /chrome:\/\/flags/);
+  assert.match(unavailableReason(root), /local AI model/);
+
+  const noModel = new GeminiNano({ root: { neonDesktop: { ai: null }, navigator: { userAgent: 'Electron' } } });
+  assert.equal(noModel.status().label, 'On-device AI');
+  assert.equal(noModel.status().local, true);
+  assert.equal(await noModel.init(), false);
+  assert.doesNotMatch(noModel.status().message, /Gemini Nano/);
 });
 
 test('enable reports download progress, needs a click, and never sends temperature or topK', async () => {

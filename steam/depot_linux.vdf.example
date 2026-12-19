@@ -1,5 +1,5 @@
 // Upload the unpacked Linux app directory produced by electron-builder.
-"DepotBuildConfig"
+"DepotBuild"
 {
   "DepotID" "YOUR_LINUX_DEPOT_ID"
   "contentroot" "/absolute/path/to/neon-city-3d/release/linux-unpacked/"

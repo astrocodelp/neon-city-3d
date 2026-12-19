@@ -32,6 +32,14 @@ export const LANG_OPTIONS = {
   expectedOutputs: [{ type: 'text', languages: ['en'] }],
 };
 
+// The Steam shell exposes only a name/flag, never the model path. Browser builds have no
+// neonDesktop object, so they keep the Chrome Gemini Nano behavior and labels.
+export function localAIInfo(root = globalThis) {
+  const ai = root?.neonDesktop?.ai;
+  if (!ai || ai.local !== true) return null;
+  return { local: true, name: typeof ai.name === 'string' && ai.name.trim() ? ai.name.trim().slice(0, 64) : 'On-device AI' };
+}
+
 // Returns "available", "downloadable", "downloading" or "unavailable" for both the
 // current LanguageModel API and the older window.ai.languageModel API.
 export async function nanoAvailability(root = globalThis) {
@@ -61,9 +69,11 @@ export async function nanoAvailability(root = globalThis) {
   return 'unavailable';
 }
 
-// Why Gemini Nano cannot run, in words a player can act on.
+// Why on-device AI cannot run, in words a player can act on.
 export function unavailableReason(root = globalThis) {
   if (root.isSecureContext === false) return 'this page is not on https';
+  if (localAIInfo(root)) return 'the local AI model is not installed or could not start';
+  if (root?.neonDesktop) return 'this desktop build has no local AI model configured';
   const ua = (root.navigator && root.navigator.userAgent) || '';
   if (/Android|iPhone|iPad|Mobile/i.test(ua)) return 'phones are not supported yet, desktop Chrome only';
   const chrome = ua.match(/Chrome\/(\d+)/);
@@ -85,16 +95,31 @@ export class GeminiNano {
   constructor({ onStatus = () => {}, root = globalThis } = {}) {
     this.onStatus = onStatus;
     this.root = root;
+    this.localAI = localAIInfo(root);
+    this.desktop = Boolean(root?.neonDesktop);
+    // Every Electron shell uses the local-AI path; a model may or may not be installed.
+    this.local = this.desktop;
+    this.label = this.localAI?.name || (this.desktop ? 'On-device AI' : 'Gemini Nano');
     this.session = null;
     this.mode = 'checking';
-    this.message = 'Gemini Nano: checking Chrome…';
+    this.message = this.label + (this.local ? ': checking local model…' : ': checking Chrome…');
     this.reason = '';
     this.progress = 0;
     this.queue = Promise.resolve();
     this.generationCount = 0;
   }
 
-  status() { return { mode: this.mode, message: this.message, progress: this.progress, reason: this.reason, ready: this.mode === 'ready' }; }
+  status() {
+    return {
+      mode: this.mode,
+      message: this.message,
+      progress: this.progress,
+      reason: this.reason,
+      ready: this.mode === 'ready',
+      local: this.local,
+      label: this.label,
+    };
+  }
 
   setStatus(mode, message, progress = this.progress) {
     this.mode = mode; this.message = message; this.progress = progress;
@@ -110,21 +135,34 @@ export class GeminiNano {
 
   markUnavailable(reason) {
     this.reason = reason || unavailableReason(this.root);
-    this.setStatus('unavailable', 'Gemini Nano: ' + SCRIPTED + ' (' + this.reason + ')', 0);
+    this.setStatus('unavailable', this.label + ': ' + SCRIPTED + ' (' + this.reason + ')', 0);
     return false;
   }
 
   // Automatic setup never downloads the model. A player click calls enable() for that.
+  // The Steam model is already on disk, so init() only reports it as available; loading the
+  // multi-GB weights waits for a click instead of stalling game boot.
   async init() {
     if (!this.api()) return this.markUnavailable();
     const availability = await nanoAvailability(this.root);
-    if (availability === 'available') return this.enable();
+    if (availability === 'available') {
+      if (this.local) {
+        this.reason = '';
+        this.setStatus('available', this.label + ': ready to load from this computer. Press Enable on-device AI.', 0);
+        return false;
+      }
+      return this.enable();
+    }
     if (availability === 'downloadable') {
       this.reason = '';
-      this.setStatus('downloadable', 'Gemini Nano: ready to download (about 4 GB, once). Press Enable on-device AI.', 0);
+      this.setStatus('downloadable', this.local
+        ? this.label + ': ready to load from this computer. Press Enable on-device AI.'
+        : 'Gemini Nano: ready to download (about 4 GB, once). Press Enable on-device AI.', 0);
     } else if (availability === 'downloading') {
       this.reason = '';
-      this.setStatus('downloadable', 'Gemini Nano: Chrome is downloading it. Press Enable on-device AI to see progress.', 0);
+      this.setStatus('downloadable', this.local
+        ? this.label + ': loading the local model. Press Enable on-device AI to see progress.'
+        : 'Gemini Nano: Chrome is downloading it. Press Enable on-device AI to see progress.', 0);
     } else {
       return this.markUnavailable();
     }
@@ -134,17 +172,17 @@ export class GeminiNano {
   // Must be called straight from a click: create() starts the download and Chrome
   // refuses it (NotAllowedError) without a user gesture.
   async enable() {
-    if (this.session) { this.setStatus('ready', 'Gemini Nano: ready, writing the story on this device', 1); return true; }
+    if (this.session) { this.setStatus('ready', this.label + ': ready, writing the story on this device', 1); return true; }
     const found = this.api();
     if (!found) return this.markUnavailable();
-    this.setStatus('downloading', 'Gemini Nano: starting…', 0);
+    this.setStatus('downloading', this.label + ': starting…', 0);
     const monitor = m => {
       if (m && typeof m.addEventListener === 'function') {
         m.addEventListener('downloadprogress', e => {
           let p = typeof e.loaded === 'number' ? e.loaded : 0;
           if (typeof e.total === 'number' && e.total > 1) p = p / e.total;
           p = Math.max(0, Math.min(1, p));
-          this.setStatus('downloading', 'Gemini Nano: downloading ' + Math.round(p * 100) + '%', p);
+          this.setStatus('downloading', this.label + ': ' + (this.local ? 'loading ' : 'downloading ') + Math.round(p * 100) + '%', p);
         });
       }
     };
@@ -165,18 +203,22 @@ export class GeminiNano {
       } catch (error) {
         lastError = error;
         if (error && error.name === 'NotAllowedError') {
-          this.setStatus('downloadable', 'Gemini Nano: Chrome needs a click to start the download. Press Enable on-device AI again.', 0);
+          this.setStatus('downloadable', this.local
+            ? this.label + ': the desktop shell needs a click to load the local model. Press Enable on-device AI again.'
+            : 'Gemini Nano: Chrome needs a click to start the download. Press Enable on-device AI again.', 0);
           return false;
         }
       }
     }
     if (!this.session) {
-      console.warn('Gemini Nano could not start', lastError);
+      console.warn(this.label + ' could not start', lastError);
       const name = lastError && lastError.name ? lastError.name : 'error';
-      return this.markUnavailable('Chrome refused to start it: ' + name + ', check chrome://on-device-internals');
+      return this.markUnavailable(this.local
+        ? 'the local AI runtime refused to start: ' + name
+        : 'Chrome refused to start it: ' + name + ', check chrome://on-device-internals');
     }
     this.reason = '';
-    this.setStatus('ready', 'Gemini Nano: ready, writing the story on this device', 1);
+    this.setStatus('ready', this.label + ': ready, writing the story on this device', 1);
     return true;
   }
 
