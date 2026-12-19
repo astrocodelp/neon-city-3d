@@ -15,3 +15,10 @@ test('a corner near the player must not be skipped through a wall',()=>{
   gps.update(a,{target},false,0);
   assert.deepEqual(gps.nextTurn(a),corner);
 });
+import {slidePastCar} from '../js/vehicle-access.js';
+test('walking slides along the side, clears the nose and handles traffic headings',()=>{
+  const car={x:0,z:0,heading:0};
+  assert.deepEqual(slidePastCar(1,.6,car),[1.55,.6]);
+  assert.deepEqual(slidePastCar(0,2,car),[0,2.8]);
+  assert.deepEqual(slidePastCar(.5,1,{x:0,z:0,hx:1,hz:0}),[.5,1.55]);
+});

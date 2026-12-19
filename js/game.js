@@ -38,7 +38,7 @@ import { createHeistSystem, heistById } from './heists.js';
 import { HeistMarkers } from './heist-view.js';
 import { createHeistUI } from './heist-ui.js';
 import { prepareCharacter } from './material-fix.js';
-import { restriction, vehicleAt, safeExit, takeTraffic } from './vehicle-access.js';
+import { restriction, vehicleAt, safeExit, takeTraffic, slidePastCar } from './vehicle-access.js';
 import { PlayerVehicles } from './player-vehicles.js';
 import { createVehicleSystem, blockedPose, exitOffsets } from './vehicle-system.js';
 import { createCombatSystem } from './combat-system.js';
@@ -267,7 +267,14 @@ function updatePlayer(dt) {
   vel.x = move.x; vel.z = move.z;
   const p = camera.position;
   let nx = p.x + vel.x * dt, nz = p.z + vel.z * dt;
+  for (const cars of [playerVehicles.list, traffic.sim?.cars || [], police.cruisers]) {
+    for (const car of cars) {
+      if (Math.abs(nx-car.x)<4 && Math.abs(nz-car.z)<4) [nx,nz]=slidePastCar(nx,nz,car,PLAYER_RADIUS);
+    }
+  }
   [nx, nz] = collide(nx, nz);
+  // Pushing against a wall is not an escape.
+  if(dt>0) { vel.x=(nx-p.x)/dt; vel.z=(nz-p.z)/dt; }
   p.x = nx; p.z = nz;
   // gravity and jump
   vy -= 22 * dt;
@@ -923,7 +930,8 @@ function enterVehicle(vehicle) {
 }
 function exitPoint(v) {
   const people = [...npcList, ...peds.list].filter(n => !n.incapacitated).map(n => (n.holder || n.obj).position);
-  return safeExit(v, exitOffsets(v), colliders, playerVehicles.list, traffic.sim?.cars || [], people);
+  for(const c of police.cruisers) if(c.officer) people.push(c.officer);
+  return safeExit(v, exitOffsets(v), colliders, playerVehicles.list, [...(traffic.sim?.cars || []),...police.cruisers], people);
 }
 function exitVehicle(respawn = false) {
   const v = vehicleSystem.driving?.vehicle; if (!v) return;

@@ -12,7 +12,7 @@ export function createWantedGame({ wanted, police, events, story, state, sfx = {
       wanted.update(dt, { seenByPolice: r.seen });
       for (const hit of r.pit) {
         if (driving) driving.speed *= hit.slow;
-        // A PIT can hurt but never kills on its own: low HP is how the player gets detained instead.
+        // A PIT can hurt but never kills on its own; only a sustained stop allows detention.
         state.health = clamp(state.health - hit.damage, Math.min(5, state.health), 100);
         story.showNarrative('Police PIT maneuver · −' + hit.damage + ' HP');
         try { sfx.hurt?.(); } catch (e) { /* sound is optional */ }

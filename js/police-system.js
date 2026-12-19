@@ -187,7 +187,7 @@ export function createPolice({
       }
       c.replan -= dt;
       if (c.replan <= 0 || !c.route) { c.replan = REPLAN_EVERY; plan(c, target); }
-      if (!c.officer && (dist(c,player)>9 || playerSpeed>2)) steer(c,target,dt,ctx);
+      if (!c.officer && (dist(c,player)>7 || playerSpeed>2)) steer(c,target,dt,ctx);
       else c.speed=Math.max(0,c.speed-18*dt);
       if(c.officer || playerSpeed<=2) footPatrol(c,player,dt,losBlocked?.(c,player));
     }

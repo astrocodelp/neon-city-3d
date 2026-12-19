@@ -61,3 +61,15 @@ export function safeExit(vehicle, offsets, walls, parked, traffic, people) {
   }
   return null;
 }
+
+// Resolve pedestrians against the same longitudinal capsule used by blockedPose.
+// A sliding contact keeps the tangent component, rather than freezing both axes.
+export function slidePastCar(x,z,c,radius=.45) {
+  if (Math.abs(x-c.x)>4 || Math.abs(z-c.z)>4) return [x,z];
+  const hx=c.hx??Math.sin(c.heading), hz=c.hz??Math.cos(c.heading);
+  const t=Math.max(-1.25,Math.min(1.25,(x-c.x)*hx+(z-c.z)*hz));
+  const dx=x-c.x-t*hx,dz=z-c.z-t*hz,d=Math.hypot(dx,dz);
+  const gap=1.1+radius-d;
+  if(gap<=0) return [x,z];
+  return [x+gap*(d?dx/d:hz),z+gap*(d?dz/d:-hx)];
+}
