@@ -33,8 +33,14 @@ const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8123').replace(/\/$/, ''
     await page.waitForFunction(() => !document.querySelector('#startBtn').disabled, null, { timeout: 120000 });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true,
       'no horizontal overflow on a phone');
+    assert.equal(await page.locator('.tip-line.keyboard-only').isVisible(), false,
+      'phone start screen does not show WASD keyboard hints');
+    assert.equal(await page.locator('.tip-line.touch-only').isVisible(), true,
+      'phone start screen shows touch instructions');
     await tap('#startBtn');
     await page.waitForFunction(() => document.querySelector('#start').hidden);
+    await page.waitForFunction(() => /left pad/i.test(document.querySelector('#hint-line')?.textContent || ''),
+      null, { timeout: 10000 });
     assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#walking')).display !== 'none'), true,
       'touch controls are visible on a coarse-pointer phone');
     assert.equal(await page.evaluate(() => __nc.session.blocked), false);

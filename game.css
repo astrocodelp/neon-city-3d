@@ -239,6 +239,9 @@ canvas:focus-visible { outline: 2px solid #00d4ff; outline-offset: -2px; }
   #walking { display:block; }
   #walking button {font-size:21px;}
   .touch-only { display:block; }
+  .keyboard-only { display:none !important; }
+  /* Chrome's desktop Gemini Nano is not available in phone browsers/WebViews. */
+  .nano-box, .nano-row { display:none !important; }
 }
 @media (pointer:coarse), (hover:none){
   #actions {width:96vw;max-width:96vw;flex-wrap:nowrap;overflow:auto;justify-content:flex-start;bottom:8px;left:2vw;transform:none}

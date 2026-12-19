@@ -37,15 +37,20 @@
     <button type="button" id="watch">Watch prologue · 8s</button>
   </section>
   <button id="startBtn" type="button" disabled>Loading the city...</button>
-  <p class="tip-line">Walk with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> · <kbd>E</kbd> to interact · <kbd>F1</kbd> shows every control. PLAY accepts Mara's contract and marks the route.</p>
+  <p class="tip-line keyboard-only">Walk with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> · <kbd>E</kbd> to interact · <kbd>F1</kbd> shows every control. PLAY accepts Mara's contract and marks the route.</p>
   <p class="tip-line touch-only">Touch: left pad moves, right pad looks and steers, Use / Car interacts, Jump / Brake works on foot and in a car.</p>
-  <details class="controls">
+  <details class="controls keyboard-only">
     <summary>All controls</summary>
     <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>Shift</kbd> sprint · <kbd>Space</kbd> jump</p>
     <p><kbd>Mouse</kbd> or <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> look</p>
     <p><kbd>E</kbd> enter / exit a car, talk, do the objective · W/S drive · A/D steer · Space brake</p>
     <p><kbd>Q</kbd> equip · <kbd>F</kbd> fire · <kbd>R</kbd> reload</p>
     <p><kbd>H</kbd> contracts · <kbd>M</kbd> save · <kbd>F1</kbd> help · <kbd>Esc</kbd> pause · <kbd>Enter</kbd> start / resume</p>
+  </details>
+  <details class="controls touch-only">
+    <summary>All touch controls</summary>
+    <p>Left pad moves and steers · right pad looks · Use / Car interacts · Jump / Brake works on foot and in a car.</p>
+    <p>On-screen action buttons use, equip, fire and open the phone, contracts, photo mode and help.</p>
   </details>
   <section class="nano-box" aria-labelledby="nano-title">
     <h2 id="nano-title">AI story director</h2>
@@ -376,8 +381,8 @@
 </div>
 <aside id="keyboard-help" hidden>
   <section class="help-panel" role="dialog" aria-modal="true" aria-labelledby="help-title" aria-describedby="help-note" tabindex="-1">
-    <div class="help-heading"><h2 id="help-title">Keyboard controls</h2><button id="help-close" type="button">Close <kbd>Esc</kbd></button></div>
-    <dl>
+    <div class="help-heading"><h2 id="help-title"><span class="keyboard-only">Keyboard controls</span><span class="touch-only">Touch controls</span></h2><button id="help-close" type="button">Close <span class="keyboard-only"><kbd>Esc</kbd></span></button></div>
+    <dl class="keyboard-only">
       <div><dt>Move / sprint / jump</dt><dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> · <kbd>Shift</kbd> · <kbd>Space</kbd></dd></div>
       <div><dt>Sidearm</dt><dd><kbd>Q</kbd> equip or holster · <kbd>F</kbd> fire. Buy arcade equipment at Ionworks Armory and select it in the phone inventory. Blue map squares are patrols.</dd></div>
       <div><dt>Look around</dt><dd>Mouse or <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd></dd></div>
@@ -392,12 +397,12 @@
       <div><dt>Close / release mouse</dt><dd><kbd>Esc</kbd></dd></div>
       <div><dt>This help</dt><dd><kbd>F1</kbd></dd></div>
     </dl>
-    <p>Prism Casino is marked C on the minimap. Press <kbd>E</kbd> at a table or <kbd>R</kbd> anywhere inside to play.</p>
-    <p>Homes are marked H, L, G and S on the minimap. Press <kbd>E</kbd> or <kbd>R</kbd> near furniture, the kitchen, lamp, or terminal.</p>
-    <p><kbd>P</kbd> opens your phone for GPS, property purchases, and furniture.</p>
-    <p><kbd>F2</kbd> opens photo mode. Use WASD to move the camera, Q and E to lower or raise it, and the arrows to look.</p>
-    <p id="help-note">When a menu opens, the mouse is released. Close it to resume mouse look. If the browser declines, choose Resume; arrow-key camera and WASD still work.</p>
-    <p class="touch-only">Touch controls stay available inside buildings. The left pad moves, the right pad looks around, and the action buttons use, equip, fire and jump / brake.</p>
+    <p class="keyboard-only">Prism Casino is marked C on the minimap. Press <kbd>E</kbd> at a table or <kbd>R</kbd> anywhere inside to play.</p>
+    <p class="keyboard-only">Homes are marked H, L, G and S on the minimap. Press <kbd>E</kbd> or <kbd>R</kbd> near furniture, the kitchen, lamp, or terminal.</p>
+    <p class="keyboard-only"><kbd>P</kbd> opens your phone for GPS, property purchases, and furniture.</p>
+    <p class="keyboard-only"><kbd>F2</kbd> opens photo mode. Use WASD to move the camera, Q and E to lower or raise it, and the arrows to look.</p>
+    <p id="help-note" class="keyboard-only">When a menu opens, the mouse is released. Close it to resume mouse look. If the browser declines, choose Resume; arrow-key camera and WASD still work.</p>
+    <p class="touch-only">Touch controls stay available inside buildings. The left pad moves, the right pad looks around, and the action buttons use, equip, fire and jump / brake. Tap Use at a casino table or near home furniture, the kitchen, lamp or terminal. The Phone button opens GPS, property, progress and photo mode.</p>
   </section>
 </aside>
 <div id="easter-rainbow" aria-hidden="true"></div>

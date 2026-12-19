@@ -1,0 +1,96 @@
+# Google Play listing — Neon City
+
+## Release artifact
+
+- Package name: `com.astrocodelp.neoncity`
+- App name: **Neon City**
+- Version: `1.0.0` (versionCode `1`)
+- EAS production build (AAB, `stellarfirm.ai`):
+  - Build page: <https://expo.dev/accounts/stellarfirm.ai/projects/neon-city-3d/builds/2244bcb2-e42a-4cd8-87ee-d3f034af0513>
+  - AAB: <https://expo.dev/artifacts/eas/0kQr2Ie2WnYXkmKMjlA9IBHruIUKIZ8ixahyl2EF8kw.aab>
+- Expo preview APK builds (testing only, not Play upload):
+  - `stellarfirm.ai`: build `fcd54953-6901-4ff3-a035-c1d91a55df18`
+  - `stellarfirm-ai`: build `82194519-e762-49e6-a55b-c330fddb42be`
+
+## Store listing copy
+
+**App name** (30 chars max): `Neon City`
+
+**Short description** (80 chars max):
+`Open-world neon city: drive, take heists, build a life, find secrets.`
+
+**Full description**:
+```text
+Neon City is an open-world neon-noir game in your pocket. Seven districts, five fixers, five story heists, street jobs, driving, apartments, a casino and hidden secrets — all in one compact 3D city.
+
+You arrive with $500, a basic car and a small apartment. Someone bought your debt, and five people know where the money went. Take contracts from Mara Chen and the other fixers, work street jobs to pay the bills, upgrade your cars, buy a better home, and decide who you trust.
+
+WHAT'S INSIDE
+• Seven neon districts to explore on foot or behind the wheel
+• Five story contracts with planning, entry, getaway and handover stages
+• Free-roam driving, traffic, police heat and wanted stars
+• Street jobs: courier runs, car theft, holdouts, tailing and getaways
+• Apartments, furniture placement, TVs and property upgrades
+• Phone with GPS, property listings, progress, perks and achievements
+• Casino games, Pixel Arena arcade, photo mode and hidden easter eggs
+• Touch controls on phone and tablet; no account and no ads
+
+PLAY YOUR WAY
+The game saves progress on your device. It works without an account, without purchases and without ads. The story director uses scripted content on Android/mobile, so the game plays the same offline once loaded.
+
+Neon City is a fictional game. All characters, brands and locations are invented. No real people are depicted. Contains non-graphic action violence, crime themes and simulated gambling with in-game money only.
+```
+
+**Category**: Games → Action (or Adventure)
+
+**Tags**: open world, crime, driving, story, single player, offline, pixel
+
+**Contact email**: `hey@stellarfirm.ai`
+
+**Privacy policy URL** (live; Vercel clean URL):
+`https://neon-city-3d-khaki.vercel.app/privacy`
+
+## Graphics in this folder
+
+| Asset | File | Play requirement |
+|---|---|---|
+| App icon | `play/icon-512.png` | 512×512 PNG |
+| Feature graphic | `play/feature-graphic.png` | 1024×500 PNG |
+| Phone screenshots (landscape) | `play/screenshots/01-start-landscape.png`, `02-gameplay-landscape.png` | 1280×720 PNG |
+| Phone screenshots (portrait) | `play/screenshots/03-start-portrait.png`, `04-gameplay-portrait.png` | 720×1280 PNG |
+
+## Play Console declarations (suggested answers — verify in Console)
+
+- **App access**: All functionality is available without special access; no login required.
+- **Ads**: No ads.
+- **In-app purchases**: None.
+- **Data safety**: No personal data collected or shared by the game. Saves stay on-device. Network
+  requests to the static hosting provider (Vercel) carry standard technical request data; confirm the
+  final Data safety wording in Play Console against the current policy definitions.
+- **Content rating**: Complete the IARC questionnaire honestly. Expected flags: non-graphic violence,
+  crime themes, weapons, simulated gambling with virtual money only (no real-money gambling), no user
+  communication, no location sharing, no personal information sharing.
+- **Target audience**: 13+ / general audience; not primarily child-directed.
+- **Government apps / financial features / health**: No.
+- **News**: No.
+- **COVID-19 / sensitive permissions**: No.
+
+## Release steps
+
+1. Deploy the latest `main` branch to Vercel so the PWA, mobile fixes and `privacy.html` are live, and
+   confirm the privacy policy URL returns 200.
+2. In Play Console, create the app for package `com.astrocodelp.neoncity` (if it does not exist),
+   complete the store listing, graphics, content rating, data safety and privacy policy sections.
+3. Upload the production AAB (`0kQr2Ie2WnYXkmKMjlA9IBHruIUKIZ8ixahyl2EF8kw.aab` or EAS build
+   `2244bcb2-e42a-4cd8-87ee-d3f034af0513`) to **Internal testing** first and test the installed build.
+4. Promote the tested release to production and submit for review.
+
+EAS Submit can automate upload once a Play Console service account with **Release to testing tracks**
+access is created and its JSON key is placed outside git:
+
+```bash
+cd mobile-expo
+EXPO_ACCOUNT=stellarfirm.ai npx eas-cli submit -p android \
+  --id 2244bcb2-e42a-4cd8-87ee-d3f034af0513 \
+  --profile production --non-interactive
+```

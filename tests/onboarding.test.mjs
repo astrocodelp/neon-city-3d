@@ -38,6 +38,25 @@ test('hints are contextual, quiet in panels and venues, and expire', () => {
   assert.equal(hintFor({ ...base, elapsed: HINT_WINDOW_S + 1, moved: true }), null);
 });
 
+test('touch hints use phone controls, not WASD or keyboard keys', () => {
+  const base = { started: true, elapsed: 5, hasContract: true, touch: true };
+  const hints = [
+    hintFor({ ...base, moved: false }),
+    hintFor({ ...base, moved: true }),
+    hintFor({ ...base, moved: true, nearObjective: true }),
+    hintFor({ ...base, driving: true, speed: 0 }),
+    hintFor({ ...base, driving: true, speed: 15 }),
+    hintFor({ ...base, elapsed: 90, moved: true }),
+  ];
+  for (const hint of hints) {
+    assert.ok(hint, 'touch hint is shown');
+    assert.doesNotMatch(hint, /WASD|\[W\]|\[A\]|\[S\]|\[D\]|\[E\]|\[H\]|\[F1\]|\[Space\]|mouse or arrow/i);
+  }
+  assert.match(hintFor({ ...base, moved: false }), /left pad/);
+  assert.match(hintFor({ ...base, nearObjective: true, moved: true }), /Tap Use/);
+  assert.match(hintFor({ ...base, driving: true, speed: 15 }), /Brake/);
+});
+
 test('hint text splits into text and key-cap parts', () => {
   assert.deepEqual(hintParts('Press [E] now'), [{ text: 'Press ' }, { key: 'E' }, { text: ' now' }]);
   assert.deepEqual(hintParts(null), []);

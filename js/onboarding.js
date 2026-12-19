@@ -19,20 +19,28 @@ const FAST = 8;                      // m/s
 
 // One short line for the player's current situation, or null. Text uses [X] for a key cap.
 // ctx: { started, panelOpen, indoor, driving, speed, moved, looked, hasContract, nearObjective,
-//        elapsed (seconds since PLAY), weapon }
+//        elapsed (seconds since PLAY), weapon, touch }
 export function hintFor(ctx = {}) {
-  const { started, panelOpen, indoor, driving, speed = 0, moved, hasContract, nearObjective, elapsed = 0 } = ctx;
+  const { started, panelOpen, indoor, driving, speed = 0, moved, hasContract, nearObjective, elapsed = 0, touch = false } = ctx;
   if (!started || panelOpen || indoor || elapsed > HINT_WINDOW_S) return null;
   if (driving) {
-    if (Math.abs(speed) > FAST) return hasContract ? 'Follow the gold chevrons · [Space] brake' : null;
-    return '[W] accelerate · [S] reverse · [A][D] steer · [Space] brake · [E] exit';
+    if (Math.abs(speed) > FAST) return hasContract ? (touch ? 'Follow the gold chevrons · tap Brake' : 'Follow the gold chevrons · [Space] brake') : null;
+    return touch
+      ? 'Accelerate / reverse buttons drive · right pad steers · Brake stops · Use exits'
+      : '[W] accelerate · [S] reverse · [A][D] steer · [Space] brake · [E] exit';
   }
-  if (!moved) return '[W][A][S][D] walk · mouse or arrow keys look · follow the gold route';
+  if (!moved) return touch
+    ? 'Use the left pad to walk · right pad to look · follow the gold route'
+    : '[W][A][S][D] walk · mouse or arrow keys look · follow the gold route';
   if (hasContract && !nearObjective) return elapsed < 60
-    ? 'Follow the gold route to the marker · a parked car is faster: walk up and press [E]'
-    : 'Follow the gold route · [H] contracts · [F1] all controls';
-  if (hasContract && nearObjective) return 'Press [E] at the marker';
-  return '[H] contracts · [F1] all controls';
+    ? (touch
+      ? 'Follow the gold route to the marker · a parked car is faster: walk up and tap Use'
+      : 'Follow the gold route to the marker · a parked car is faster: walk up and press [E]')
+    : (touch
+      ? 'Follow the gold route · open Heists for contracts · open Help for controls'
+      : 'Follow the gold route · [H] contracts · [F1] all controls');
+  if (hasContract && nearObjective) return touch ? 'Tap Use at the marker' : 'Press [E] at the marker';
+  return touch ? 'Open Heists for contracts · open Help for controls' : '[H] contracts · [F1] all controls';
 }
 
 // Split a hint into text and key-cap parts so it can be rendered without innerHTML.

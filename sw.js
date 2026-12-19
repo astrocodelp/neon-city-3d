@@ -1,6 +1,6 @@
 // Neon City service worker: installable PWA + offline shell and runtime asset cache.
 // Bump CACHE_VERSION when changing the shell or caching strategy.
-const CACHE_VERSION = 'v1';
+const CACHE_VERSION = 'v2';
 const CACHE = `neon-city-${CACHE_VERSION}`;
 const SHELL = [
   './',

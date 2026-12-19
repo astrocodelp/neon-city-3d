@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="500" viewBox="0 0 1024 500">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#07071a"/>
+      <stop offset="0.55" stop-color="#120a35"/>
+      <stop offset="1" stop-color="#2a0b3f"/>
+    </linearGradient>
+    <linearGradient id="title" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#00d4ff"/>
+      <stop offset="0.55" stop-color="#ff3df2"/>
+      <stop offset="1" stop-color="#ffe066"/>
+    </linearGradient>
+    <linearGradient id="neon" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#00d4ff"/>
+      <stop offset="0.55" stop-color="#ff3df2"/>
+      <stop offset="1" stop-color="#ffe066"/>
+    </linearGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="12" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+  <rect width="1024" height="500" fill="url(#bg)"/>
+  <g opacity="0.16" fill="#00d4ff">
+    <path d="M0 410h64V300h58v110h54V240h72v170h62V330h50v80h66V270h74v140h58V210h70v200h60V315h54v95h64V260h68v150h50v-1H0Z"/>
+  </g>
+  <g opacity="0.35" stroke="#ff3df2" stroke-width="2">
+    <path d="M0 430h1024M0 450h1024"/>
+  </g>
+  <rect x="42" y="42" width="940" height="416" rx="34" fill="none" stroke="#00d4ff" stroke-opacity="0.28" stroke-width="4"/>
+  <text x="84" y="226" font-family="Arial Black, Helvetica, sans-serif" font-size="118" font-weight="900" fill="url(#title)" filter="url(#glow)" letter-spacing="2">NEON CITY</text>
+  <text x="88" y="288" font-family="Helvetica, Arial, sans-serif" font-size="31" font-weight="600" fill="#f2f2f2">Seven districts. Five fixers. Your story.</text>
+  <text x="88" y="340" font-family="Helvetica, Arial, sans-serif" font-size="24" fill="#b9b9d6">Open-world driving, heists, street jobs, apartments and hidden secrets.</text>
+  <g transform="translate(800 92)">
+    <rect x="0" y="0" width="140" height="140" rx="32" fill="#0b0b24" stroke="#00d4ff" stroke-opacity="0.5" stroke-width="4"/>
+    <path d="M34 110V30L106 110V30" fill="none" stroke="url(#neon)" stroke-width="17" stroke-linecap="square" filter="url(#glow)"/>
+  </g>
+  <text x="88" y="410" font-family="Helvetica, Arial, sans-serif" font-size="20" font-weight="700" fill="#00d4ff" letter-spacing="3">PLAY FREE · NO ADS · NO ACCOUNTS</text>
+</svg>

@@ -720,7 +720,7 @@ function updateHint(dt) {
   renderHint($('hint-line'), hintFor({
     started, panelOpen: !!(session?.blocked || session?.panel || dialogueOpen || heistUI?.isOpen()), indoor: !!venues?.current,
     driving: !!v, speed: v ? v.vehicle.speed : 0, moved, hasContract: !!heists.active(), nearObjective: streetTask(),
-    elapsed: playStart ? (performance.now() - playStart) / 1000 : Infinity,
+    elapsed: playStart ? (performance.now() - playStart) / 1000 : Infinity, touch: COARSE.matches,
   }));
 }
 function awardRep(rep) {

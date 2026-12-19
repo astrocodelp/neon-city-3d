@@ -3,3 +3,15 @@ node_modules
 .github
 tests
 tools
+models
+desktop
+steam
+mobile-expo
+android
+release
+play
+docs
+vendor
+browser-check
+.vercel
+*.log
