@@ -78,6 +78,18 @@ test('the generated heist brief is used, with the scripted brief as fallback', a
   assert.equal(heistBriefText(h, await scripted.heistHook(h)), h.fixer + ': ' + h.brief);
 });
 
+test('director rejects meta narration from small local models and falls back to script', async () => {
+  const state = { day: 1, minutes: 0, money: 500, health: 100, rep: {} };
+  const meta = { generateJSON: async () => ({ headline: 'Money $500; health 100', body: 'The player starts in an open-world game.', line: 'The player starts.', tag: 'Neon City', source: 'nano' }) };
+  const d = new StoryDirector({ nano: meta, getState: () => state, getHeists: () => null });
+  const result = await d.generate('news');
+  assert.equal(result.source, 'scripted');
+  assert.doesNotMatch(result.body, /player|open-world/i);
+  assert.ok(result.headline.length <= 70);
+  const good = new StoryDirector({ nano: { generateJSON: async () => ({ headline: 'Harbor manifest missing', body: 'A clerk found two versions of the same manifest, both stamped by the same office.', line: 'A clerk found two manifests.', tag: 'Harbor', source: 'nano' }) }, getState: () => state, getHeists: () => null });
+  assert.equal((await good.generate('news')).source, 'nano');
+});
+
 test('dialogue source label follows nano.status().mode', () => {
   assert.match(sourceLabel({ mode: 'ready', ready: true }), /may embellish/);
   assert.match(sourceLabel({ mode: 'downloading' }), /downloading/);

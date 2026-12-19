@@ -2,6 +2,7 @@
 // The browser game remains no-build; this copy only exists for the desktop artifact.
 const fs = require('node:fs');
 const path = require('node:path');
+const { MODELS, MODEL_ORDER } = require('./model-catalog.cjs');
 
 const root = path.join(__dirname, '..');
 const out = path.join(__dirname, 'game');
@@ -18,13 +19,29 @@ copy('utils');
 copy('assets');
 copy('data');
 copy('steam_appid.txt');
-// The AI model is an optional Steam DLC by default. A standalone AI build can opt in with
-// NEON_BUNDLE_LOCAL_AI=1; Steam depot builds stage the model separately.
-const dlcAppId = String(process.env.STEAM_DLC_APP_ID || process.env.STEAM_DEPOT_MODEL || '').trim();
-if (dlcAppId && !/^\d+$/.test(dlcAppId)) throw new Error('STEAM_DLC_APP_ID / STEAM_DEPOT_MODEL must be numeric');
+// The AI models are optional Steam DLCs by default (one free DLC per model). A standalone
+// AI build can opt in with NEON_BUNDLE_LOCAL_AI=1; Steam depot builds stage models separately.
+const dlcAppIds = {};
+for (const id of MODEL_ORDER) {
+  const upper = id.toUpperCase();
+  const value = String(
+    process.env[`STEAM_DLC_APP_ID_${upper}`]
+    || process.env[`STEAM_DEPOT_MODEL_${upper}`]
+    // The original single-DLC variables belonged to Gemma; keep them as a legacy alias.
+    || (id === 'gemma' ? (process.env.STEAM_DLC_APP_ID || process.env.STEAM_DEPOT_MODEL || '') : '')
+    || '',
+  ).trim();
+  if (value && !/^\d+$/.test(value)) {
+    throw new Error(`STEAM_DLC_APP_ID_${upper} / STEAM_DEPOT_MODEL_${upper} must be numeric`);
+  }
+  dlcAppIds[id] = value;
+}
+const preferredModel = String(process.env.STEAM_AI_PREFERRED_MODEL || process.env.NEON_LOCAL_AI_PREFER || 'deepseek').trim().toLowerCase();
+if (!MODELS[preferredModel]) throw new Error(`STEAM_AI_PREFERRED_MODEL must be one of: ${MODEL_ORDER.join(', ')}`);
 fs.writeFileSync(path.join(__dirname, 'ai-config.json'), JSON.stringify({
-  dlcAppId,
-  modelFile: 'gemma-4-E2B_q4_0-it.gguf',
+  dlcAppId: dlcAppIds.gemma || '',
+  dlcAppIds,
+  preferredModel,
 }, null, 2) + '\n');
 
 const models = path.join(__dirname, 'models');
@@ -35,25 +52,34 @@ const crossBuild = process.env.NEON_STEAM_CROSS_BUILD === '1';
 const bundleModel = process.env.NEON_BUNDLE_LOCAL_AI === '1' && !crossBuild;
 let runtimeAvailable = true;
 try { require.resolve('node-llama-cpp', { paths: [__dirname] }); } catch { runtimeAvailable = false; }
-if (bundleModel && fs.existsSync(modelSource) && runtimeAvailable) {
-  fs.cpSync(modelSource, models, { recursive: true });
-} else if (bundleModel && !runtimeAvailable) {
-  console.warn('desktop: model found but node-llama-cpp is not installed; model not bundled');
+const requestedBundle = String(process.env.NEON_BUNDLE_LOCAL_AI_MODELS || '')
+  .split(',').map(value => value.trim().toLowerCase()).filter(Boolean);
+for (const id of requestedBundle) {
+  if (!MODELS[id]) throw new Error(`NEON_BUNDLE_LOCAL_AI_MODELS contains unknown model "${id}"`);
 }
-const modelFile = path.join(models, 'gemma-4-E2B_q4_0-it.gguf');
-if (fs.existsSync(modelFile)) {
-  fs.copyFileSync(path.join(root, 'vendor', 'LICENSE.apache-2.0.txt'), path.join(models, 'LICENSE.gemma.txt'));
-  fs.writeFileSync(path.join(models, 'NOTICE.gemma.txt'),
-    'Gemma 4 E2B QAT Q4_0 GGUF\n'
-    + 'Source: https://huggingface.co/google/gemma-4-E2B-it-qat-q4_0-gguf\n'
-    + 'Model file: gemma-4-E2B_q4_0-it.gguf\n'
-    + 'License: Apache License 2.0 (see LICENSE.gemma.txt)\n'
-    + 'The GGUF file is distributed unmodified by Neon City.\n');
-  console.log('desktop: bundled local AI model', modelFile);
-} else if (crossBuild) {
-  console.log('desktop: cross-platform Steam build; local AI model excluded (use the optional model depot)');
-} else {
-  console.log('desktop: local AI model not bundled (optional DLC)');
+const bundleModels = (requestedBundle.length ? requestedBundle : MODEL_ORDER).map(id => MODELS[id]);
+let bundledModels = 0;
+if (bundleModel && runtimeAvailable) {
+  for (const model of bundleModels) {
+    const sourceFile = path.join(modelSource, model.file);
+    if (!fs.existsSync(sourceFile)) continue;
+    fs.copyFileSync(sourceFile, path.join(models, model.file));
+    for (const license of model.licenses) {
+      fs.copyFileSync(path.join(root, license.from), path.join(models, license.to));
+    }
+    fs.writeFileSync(path.join(models, model.noticeFile), model.notice);
+    bundledModels++;
+    console.log('desktop: bundled local AI model', model.file);
+  }
+}
+if (bundledModels === 0) {
+  if (crossBuild) {
+    console.log('desktop: cross-platform Steam build; local AI models excluded (use the optional model depots)');
+  } else if (bundleModel && !runtimeAvailable) {
+    console.warn('desktop: model found but node-llama-cpp is not installed; model not bundled');
+  } else {
+    console.log('desktop: local AI models not bundled (optional DLCs)');
+  }
 }
 // A release must use the real app id. The checked-in 480 is Spacewar and is only for local tests.
 const appId = String(process.env.STEAM_APP_ID || fs.readFileSync(path.join(out, 'steam_appid.txt'), 'utf8')).trim();

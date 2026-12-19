@@ -6,6 +6,7 @@ const { app, BrowserWindow, ipcMain, shell, utilityProcess } = require('electron
 const path = require('node:path');
 const fs = require('node:fs');
 const { resolveLocalAIConfig } = require('./local-ai-core.cjs');
+const { MODELS, MODEL_ORDER } = require('./model-catalog.cjs');
 
 const packaged = () => app.isPackaged;
 const gameRoot = () => (packaged() ? path.join(__dirname, 'game') : path.join(__dirname, '..'));
@@ -87,15 +88,52 @@ ipcMain.handle('steam:rich-presence', (_event, text) => {
 });
 
 let aiHandler = null;
-let aiConfig = { dlcAppId: '' };
+let aiConfig = { dlcAppIds: {}, preferredModel: '' };
 
 function readAiConfig() {
   let file = {};
   try { file = JSON.parse(fs.readFileSync(path.join(__dirname, 'ai-config.json'), 'utf8')); } catch { /* optional */ }
-  const value = String(
-    process.env.NEON_AI_DLC_APP_ID || process.env.STEAM_DLC_APP_ID || process.env.STEAM_DEPOT_MODEL || file.dlcAppId || '',
-  ).trim();
-  return { dlcAppId: /^\d+$/.test(value) ? value : '' };
+  const fileIds = file && typeof file.dlcAppIds === 'object' && file.dlcAppIds ? file.dlcAppIds : {};
+  const legacyFileId = typeof file?.dlcAppId === 'string' ? file.dlcAppId : '';
+  const firstNumeric = (...values) => {
+    for (const value of values) {
+      const text = String(value || '').trim();
+      if (/^\d+$/.test(text)) return text;
+    }
+    return '';
+  };
+  const dlcAppIds = {};
+  for (const id of MODEL_ORDER) {
+    const upper = id.toUpperCase();
+    // STEAM_DLC_APP_ID / STEAM_DEPOT_MODEL / NEON_AI_DLC_APP_ID and the old single
+    // dlcAppId field belonged to the original Gemma DLC; keep them as a legacy alias.
+    const legacy = id === 'gemma'
+      ? [process.env.NEON_AI_DLC_APP_ID, process.env.STEAM_DLC_APP_ID, process.env.STEAM_DEPOT_MODEL, legacyFileId]
+      : [];
+    dlcAppIds[id] = firstNumeric(process.env[`NEON_AI_DLC_APP_ID_${upper}`], fileIds[id], ...legacy);
+  }
+  const preferredModel = String(file?.preferredModel || '').trim().toLowerCase();
+  return { dlcAppIds, preferredModel };
+}
+
+function aiPacksFor(dlcAppIds = {}) {
+  const packs = [];
+  for (const id of MODEL_ORDER) {
+    const model = MODELS[id];
+    const dlcAppId = String(dlcAppIds[id] || '');
+    if (!model || !/^\d+$/.test(dlcAppId)) continue;
+    packs.push({ id, name: model.name, size: model.size, dlcAppId });
+  }
+  return packs;
+}
+
+function applyAiEnv() {
+  const packs = aiPacksFor(aiConfig.dlcAppIds);
+  process.env.NEON_AI_DLC_PACKS = JSON.stringify(packs);
+  process.env.NEON_AI_DLC_APP_ID = packs[0]?.dlcAppId || '';
+  if (aiConfig.preferredModel && !process.env.NEON_LOCAL_AI_PREFER) {
+    process.env.NEON_LOCAL_AI_PREFER = aiConfig.preferredModel;
+  }
 }
 
 function installRoot() {
@@ -162,16 +200,21 @@ function startLocalAI() {
   }
 }
 
-ipcMain.handle('ai:install-dlc', async () => {
-  const id = aiConfig.dlcAppId;
-  if (!/^\d+$/.test(id)) return false;
-  try { await shell.openExternal(`steam://install/${id}`); return true; } catch { return false; }
+ipcMain.handle('ai:install-dlc', async (_event, requestedId) => {
+  const packs = aiPacksFor(aiConfig.dlcAppIds);
+  const pack = typeof requestedId === 'string' && requestedId
+    ? (packs.find(entry => entry.id === requestedId)
+      || (/^\d+$/.test(requestedId) ? packs.find(entry => entry.dlcAppId === requestedId) : null)
+      || null)
+    : (packs[0] || null);
+  if (!pack) return false;
+  try { await shell.openExternal(`steam://install/${pack.dlcAppId}`); return true; } catch { return false; }
 });
 
 app.whenReady().then(() => {
   initSteam();
   aiConfig = readAiConfig();
-  process.env.NEON_AI_DLC_APP_ID = aiConfig.dlcAppId;
+  applyAiEnv();
   aiHandler = startLocalAI();
   createWindow(aiHandler);
   app.on('activate', () => {

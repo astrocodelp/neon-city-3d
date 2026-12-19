@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { extractJSON, shortText, GeminiNano, nanoAvailability, unavailableReason, localAIInfo, LANG_OPTIONS } from '../js/gemini.js';
+import { extractJSON, shortText, schemaFromFallback, GeminiNano, nanoAvailability, unavailableReason, localAIInfo, LANG_OPTIONS } from '../js/gemini.js';
 import { StoryDirector } from '../js/director.js';
 import { createHeistSystem, HEISTS } from '../js/heists.js';
 import { sourceLabel } from '../js/story.js';
@@ -109,6 +109,32 @@ test('desktop local AI is labelled honestly and does not load until the player c
   assert.match(statuses.at(-1).message, /Gemma 4 E2B: ready/);
   assert.match(sourceLabel(nano.status()), /Gemma 4 E2B may embellish/);
   assert.equal(aiChip({ nanoReady: true, label: nano.status().label }).text, 'AI: Gemma 4 E2B (on-device)');
+});
+
+test('local JSON generation passes a schema derived from the fallback', async () => {
+  const calls = [];
+  const root = {
+    neonDesktop: { ai: { local: true, name: 'DeepSeek R1 7B' } },
+    LanguageModel: {
+      availability: async () => 'available',
+      create: async () => ({ prompt: async (_prompt, options) => { calls.push(options); return '{"headline":"Harbor news","body":"A clerk found two manifests.","tag":"Harbor"}'; }, destroy() {} }),
+    },
+  };
+  const nano = new GeminiNano({ root });
+  assert.equal(await nano.enable(), true);
+  const result = await nano.generateJSON('news', { headline: 'Fallback', body: 'Fallback body', tag: 'Fallback' });
+  assert.equal(result.source, 'nano');
+  assert.equal(result.headline, 'Harbor news');
+  assert.deepEqual(schemaFromFallback({ headline: 'a', body: 'b', tag: 'c', source: 'scripted' }), {
+    type: 'object',
+    properties: { headline: { type: 'string' }, body: { type: 'string' }, tag: { type: 'string' } },
+    required: ['headline', 'body', 'tag'],
+    additionalProperties: false,
+  });
+  assert.equal(calls.at(-1).responseConstraint.type, 'object');
+  const partial = schemaFromFallback({ headline: 'a', body: 'b', tag: 'c' }, ['headline', 'tag']);
+  assert.deepEqual(Object.keys(partial.properties), ['headline', 'tag']);
+  assert.deepEqual(partial.required, ['headline', 'tag']);
 });
 
 test('desktop local AI failures do not send players to Chrome flags', async () => {

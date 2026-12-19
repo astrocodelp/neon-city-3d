@@ -16,6 +16,7 @@
     "preload.cjs",
     "local-ai.cjs",
     "local-ai-core.cjs",
+    "model-catalog.cjs",
     "ai-config.json",
     "game/**/*",
     "!node_modules/node-llama-cpp/bins/**/*",

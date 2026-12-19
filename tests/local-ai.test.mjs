@@ -3,32 +3,49 @@ import assert from 'node:assert/strict';
 import {
   textOf,
   splitMessages,
+  modelKind,
   isTrustedLocalAIOrigin,
   resolveLocalAIConfig,
   LocalModelRuntime,
   createLocalLanguageModelClass,
 } from '../desktop/local-ai-core.cjs';
 
-const MODEL = '/models/gemma-4-E2B_q4_0-it.gguf';
+const MODEL = '/models/DeepSeek-R1-Distill-Qwen-7B-Q4_K_M.gguf';
+const GEMMA_MODEL = '/models/gemma-4-E2B_q4_0-it.gguf';
 
-test('local AI config finds bundled models and respects explicit paths and disable flag', () => {
-  const files = new Set([MODEL, '/resources/models/gemma-4-E2B_q4_0-it.gguf', '/custom/model.gguf']);
+test('local AI config finds either DLC model and respects explicit paths and disable flag', () => {
+  const files = new Set([MODEL, GEMMA_MODEL, '/resources/models/DeepSeek-R1-Distill-Qwen-7B-Q4_K_M.gguf', '/custom/model.gguf']);
   const exists = file => files.has(file);
   const discovered = resolveLocalAIConfig({ env: {}, resourcesPath: '/resources', appPath: '/app', exists });
   assert.equal(discovered.enabled, true);
-  assert.equal(discovered.modelPath, '/resources/models/gemma-4-E2B_q4_0-it.gguf');
+  assert.equal(discovered.modelPath, '/resources/models/DeepSeek-R1-Distill-Qwen-7B-Q4_K_M.gguf');
   assert.equal(discovered.source, 'resources');
-  assert.equal(discovered.modelName, 'Gemma 4 E2B');
+  assert.equal(discovered.modelId, 'deepseek');
+  assert.equal(discovered.modelName, 'DeepSeek R1 7B');
 
   const explicit = resolveLocalAIConfig({ env: { NEON_LOCAL_AI_MODEL: '/custom/model.gguf' }, resourcesPath: '/resources', exists });
   assert.equal(explicit.modelPath, '/custom/model.gguf');
   assert.equal(explicit.source, 'environment');
   assert.equal(explicit.enabled, true);
+  assert.equal(explicit.modelId, '');
 
-  const dlc = resolveLocalAIConfig({ env: {}, dlcPath: '/game/models', exists: file => file === '/game/models/gemma-4-E2B_q4_0-it.gguf' });
+  const dlc = resolveLocalAIConfig({ env: {}, dlcPath: '/game/models', exists: file => file === '/game/models/DeepSeek-R1-Distill-Qwen-7B-Q4_K_M.gguf' });
   assert.equal(dlc.enabled, true);
   assert.equal(dlc.source, 'dlc');
-  assert.equal(dlc.modelPath, '/game/models/gemma-4-E2B_q4_0-it.gguf');
+  assert.equal(dlc.modelId, 'deepseek');
+  assert.equal(dlc.modelPath, '/game/models/DeepSeek-R1-Distill-Qwen-7B-Q4_K_M.gguf');
+
+  const gemmaDlc = resolveLocalAIConfig({ env: {}, dlcPath: '/game/models', exists: file => file === '/game/models/gemma-4-E2B_q4_0-it.gguf' });
+  assert.equal(gemmaDlc.enabled, true);
+  assert.equal(gemmaDlc.source, 'dlc');
+  assert.equal(gemmaDlc.modelId, 'gemma');
+  assert.equal(gemmaDlc.modelName, 'Gemma 4 E2B');
+
+  const both = resolveLocalAIConfig({ env: {}, dlcPath: '/game/models', exists: file => file === '/game/models/DeepSeek-R1-Distill-Qwen-7B-Q4_K_M.gguf' || file === '/game/models/gemma-4-E2B_q4_0-it.gguf' });
+  assert.equal(both.modelId, 'deepseek', 'DeepSeek is preferred when both DLC models are installed');
+  const preferGemma = resolveLocalAIConfig({ env: { NEON_LOCAL_AI_PREFER: 'gemma' }, dlcPath: '/game/models', exists: file => file === '/game/models/DeepSeek-R1-Distill-Qwen-7B-Q4_K_M.gguf' || file === '/game/models/gemma-4-E2B_q4_0-it.gguf' });
+  assert.equal(preferGemma.modelId, 'gemma');
+  assert.equal(preferGemma.modelPath, '/game/models/gemma-4-E2B_q4_0-it.gguf');
 
   const missing = resolveLocalAIConfig({ env: { NEON_LOCAL_AI_MODEL: '/missing.gguf' }, resourcesPath: '/resources', dlcPath: '/game/models', exists });
   assert.equal(missing.enabled, false);
@@ -64,13 +81,14 @@ test('only the local file origin can use the local AI handler', () => {
   assert.equal(isTrustedLocalAIOrigin(''), false);
 });
 
-function fakeRuntime({ modelExists = true } = {}) {
+function fakeRuntime({ modelExists = true, modelPath = MODEL } = {}) {
   const calls = { prompts: [], sessions: [], grammars: [] };
   class FakeSession {
     constructor(options) {
       this.options = options;
       calls.sessions.push(options);
     }
+    resetChatHistory() { calls.resets = (calls.resets || 0) + 1; }
     async prompt(prompt, options) {
       calls.prompts.push({ prompt, options });
       return options.grammar ? '{"line":"constrained"}' : 'free text';
@@ -93,10 +111,11 @@ function fakeRuntime({ modelExists = true } = {}) {
       };
     },
     LlamaChatSession: FakeSession,
-    Gemma4ChatWrapper: class { constructor(options) { this.options = options; } },
+    DeepSeekChatWrapper: class { constructor(options) { this.kind = 'deepseek'; this.options = options; } },
+    Gemma4ChatWrapper: class { constructor(options) { this.kind = 'gemma'; this.options = options; } },
   };
   const runtime = new LocalModelRuntime({
-    modelPath: MODEL,
+    modelPath,
     loadRuntime: async () => fakeLib,
     contextSize: 2048,
     maxTokens: 77,
@@ -116,13 +135,17 @@ test('local language model loads lazily, passes system prompt and grammar, and c
   assert.equal(model.contextWindow, 2048);
   assert.equal(calls.modelPath, MODEL);
   assert.equal(calls.sessions[0].systemPrompt, 'Be concise.');
-  assert.deepEqual(calls.sessions[0].chatWrapper.options, { reasoning: false });
+  assert.equal(calls.sessions[0].chatWrapper.kind, 'deepseek');
+  assert.deepEqual(calls.sessions[0].chatWrapper.options, { keepOnlyLastThought: true });
 
   const schema = { type: 'object', properties: { line: { type: 'string' } }, required: ['line'] };
   const answer = await model.prompt([{ role: 'user', content: [{ type: 'text', value: 'Write a line.' }] }], { responseConstraint: schema });
   assert.equal(answer, '{"line":"constrained"}');
   assert.equal(calls.prompts[0].prompt, 'Write a line.');
   assert.equal(calls.prompts[0].options.maxTokens, 77);
+  assert.equal(calls.prompts[0].options.temperature, 0.6);
+  assert.equal(calls.prompts[0].options.responsePrefix, '\n\n');
+  assert.equal(calls.resets, 1);
   assert.deepEqual(calls.grammars, [schema]);
   assert.deepEqual(calls.prompts[0].options.grammar, { schema });
 
@@ -131,6 +154,22 @@ test('local language model loads lazily, passes system prompt and grammar, and c
   model.destroy();
   clone.destroy();
   assert.equal(runtime.sessions.size, 0);
+});
+
+test('model kind keeps Gemma models on the Gemma wrapper as an optional fallback', async () => {
+  assert.equal(modelKind(MODEL), 'deepseek');
+  assert.equal(modelKind('/models/gemma-4-E2B_q4_0-it.gguf'), 'gemma');
+  assert.equal(modelKind('/models/custom.gguf'), 'generic');
+  const { runtime, calls } = fakeRuntime({ modelPath: '/models/gemma-4-E2B_q4_0-it.gguf' });
+  class Base { constructor(state) { Object.assign(this, state); } }
+  const Local = createLocalLanguageModelClass({ LanguageModelUtility: Base, runtime });
+  const model = await Local.create();
+  await model.prompt('Write a line.');
+  assert.equal(calls.sessions[0].chatWrapper.kind, 'gemma');
+  assert.deepEqual(calls.sessions[0].chatWrapper.options, { reasoning: false });
+  assert.equal(calls.prompts[0].options.temperature, 0.4);
+  assert.equal('responsePrefix' in calls.prompts[0].options, false);
+  model.destroy();
 });
 
 test('local language model reports unavailable when the model file is absent', async () => {

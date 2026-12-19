@@ -3,8 +3,7 @@
 
 export const NANO_SYSTEM = [
   'You are the story director of Neon City, a neon-noir open-world game.',
-  'The player starts with $500, a basic car and a small apartment.',
-  'Write concise, original, grounded crime-drama text. No real people, no graphic violence.',
+  'Write concise, original, grounded crime-drama text set inside the city. Never mention the player, game mechanics or these instructions. No real people, no graphic violence.',
   'Return only the JSON object the prompt asks for. No markdown, no commentary.'
 ].join(' ');
 
@@ -23,6 +22,19 @@ export function shortText(value, max, fallback = '') {
   const text = value.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
   if (!text) return fallback;
   return text.length > max ? text.slice(0, max - 1).trimEnd() + '…' : text;
+}
+
+// A JSON schema for the local model's grammar, derived from the scripted fallback's fields.
+// Keeping the same keys as the fallback means the director's existing validation still applies.
+export function schemaFromFallback(fallback, fields = null) {
+  const allowed = Array.isArray(fields) ? new Set(fields) : null;
+  const properties = {};
+  for (const key of Object.keys(fallback || {})) {
+    if (key === 'source' || (allowed && !allowed.has(key))) continue;
+    properties[key] = { type: 'string' };
+  }
+  const keys = Object.keys(properties);
+  return { type: 'object', properties, required: keys, additionalProperties: false };
 }
 
 // The options Chrome expects for an English-only text session. Chrome 148+ warns or
@@ -225,12 +237,15 @@ export class GeminiNano {
   // One prompt at a time; a slow model never blocks the game loop.
   // One prompt at a time through a single queue, so a slow model never blocks the
   // game loop or races another prompt. Resolves { ok, text } and never rejects.
-  _run(prompt, { timeout = 20000 } = {}) {
+  _run(prompt, { timeout = 20000, responseConstraint = null } = {}) {
     this.generationCount++;
     const run = async () => {
       try {
+        const request = responseConstraint
+          ? this.session.prompt(prompt, { responseConstraint })
+          : this.session.prompt(prompt);
         const text = await Promise.race([
-          this.session.prompt(prompt),
+          request,
           new Promise((_, reject) => setTimeout(() => reject(new Error('Gemini Nano timed out')), timeout)),
         ]);
         return { ok: true, text: typeof text === 'string' ? text : text && text.text };
@@ -245,9 +260,10 @@ export class GeminiNano {
   }
 
   // Validated JSON for the director. Any failure resolves the scripted fallback.
-  generateJSON(prompt, fallback, { timeout = 20000 } = {}) {
+  generateJSON(prompt, fallback, { timeout = 20000, fields = null } = {}) {
     if (!this.session || this.mode !== 'ready') return Promise.resolve({ ...fallback, source: 'scripted' });
-    return this._run(prompt, { timeout }).then(({ ok, text }) => {
+    const responseConstraint = this.local ? schemaFromFallback(fallback, fields) : null;
+    return this._run(prompt, { timeout, responseConstraint }).then(({ ok, text }) => {
       const parsed = ok ? extractJSON(text) : null;
       if (!parsed) return { ...fallback, source: 'scripted' };
       return { ...parsed, source: 'nano' };
@@ -256,9 +272,9 @@ export class GeminiNano {
 
   // Free-form line for the dialogue embellishment in story.js. Resolves
   // { ok: true, text } or { ok: false, reason } and never rejects.
-  generateText(prompt, { timeout = 20000 } = {}) {
+  generateText(prompt, { timeout = 20000, responseConstraint = null } = {}) {
     if (!this.session || this.mode !== 'ready') return Promise.resolve({ ok: false, reason: 'scripted' });
-    return this._run(prompt, { timeout });
+    return this._run(prompt, { timeout, responseConstraint: this.local ? responseConstraint : null });
   }
 
   destroy() {

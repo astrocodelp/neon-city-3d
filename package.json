@@ -25,7 +25,10 @@
     "test:e2e": "node tools/run-e2e.mjs",
     "check": "node tools/check-syntax.mjs",
     "lint": "eslint .",
-    "ai:model": "node tools/download-local-model.mjs",
+    "ai:model": "node tools/download-local-model.mjs deepseek",
+    "ai:model:deepseek": "node tools/download-local-model.mjs deepseek",
+    "ai:model:gemma": "node tools/download-local-model.mjs gemma",
+    "ai:models": "node tools/download-local-model.mjs deepseek gemma",
     "verify": "npm run check && npm run lint && npm test"
   },
   "devDependencies": {

@@ -1,24 +1,41 @@
-// Explicit download for the optional Steam local AI model. Nothing runs this automatically:
-// the model is 3.35 GB and stays out of git. curl is used when available for fast, resumable
-// downloads; a dependency-free fetch fallback keeps the script portable.
+// Explicit download for the optional Steam local AI models. Nothing runs this automatically:
+// the GGUF files stay out of git. curl is used when available for fast, resumable downloads;
+// a dependency-free fetch fallback keeps the script portable.
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
 import { mkdir, rename, rm, stat } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { Readable } from 'node:stream';
 import { finished } from 'node:stream/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+const require = createRequire(import.meta.url);
+const { MODELS, MODEL_ORDER, modelById } = require('../desktop/model-catalog.cjs');
+
 const root = fileURLToPath(new URL('..', import.meta.url));
-const MODEL_FILE = 'gemma-4-E2B_q4_0-it.gguf';
-const MODEL_URL = process.env.NEON_LOCAL_AI_MODEL_URL ||
-  `https://huggingface.co/google/gemma-4-E2B-it-qat-q4_0-gguf/resolve/main/${MODEL_FILE}`;
-const EXPECTED_BYTES = 3349516256;
-const EXPECTED_SHA256 = 'fa401b55b07ee70a54c6dae3903c783a6e65064312529ea57175cb5f8dec6634';
 const outDir = path.join(root, 'models');
-const outFile = path.join(outDir, MODEL_FILE);
-const partial = path.join(outDir, `${MODEL_FILE}.download`);
+
+const requestedIds = process.argv.slice(2).map(value => value.trim().toLowerCase()).filter(Boolean);
+const ids = requestedIds.length === 0
+  ? ['deepseek']
+  : requestedIds.includes('all')
+    ? [...MODEL_ORDER]
+    : requestedIds;
+for (const id of ids) {
+  if (!modelById(id)) {
+    console.error(`Unknown model "${id}". Choose from: ${MODEL_ORDER.join(', ')}, all`);
+    process.exit(1);
+  }
+}
+
+function modelUrl(model, single) {
+  const specific = process.env[`NEON_LOCAL_AI_MODEL_URL_${model.id.toUpperCase()}`];
+  if (specific) return specific;
+  if (single && process.env.NEON_LOCAL_AI_MODEL_URL) return process.env.NEON_LOCAL_AI_MODEL_URL;
+  return model.url;
+}
 
 async function digest(file) {
   const hash = createHash('sha256');
@@ -26,15 +43,15 @@ async function digest(file) {
   return hash.digest('hex');
 }
 
-async function verify(file) {
+async function verify(file, model) {
   const info = await stat(file);
-  if (info.size !== EXPECTED_BYTES) return false;
-  console.log('Verifying model checksum…');
-  return await digest(file) === EXPECTED_SHA256;
+  if (info.size !== model.bytes) return false;
+  console.log(`Verifying ${model.name} checksum…`);
+  return await digest(file) === model.sha256;
 }
 
-async function downloadWithCurl() {
-  const args = ['-L', '--fail', '--retry', '3', '-C', '-', '--progress-bar', '-o', partial, MODEL_URL];
+async function downloadWithCurl(url, partial) {
+  const args = ['-L', '--fail', '--retry', '3', '-C', '-', '--progress-bar', '-o', partial, url];
   console.log('Downloading with curl (resume supported)…');
   const child = spawn('curl', args, { stdio: 'inherit' });
   const code = await new Promise((resolve, reject) => {
@@ -44,11 +61,11 @@ async function downloadWithCurl() {
   if (code !== 0) throw new Error(`curl exited with ${code}`);
 }
 
-async function downloadWithFetch() {
+async function downloadWithFetch(url, partial, expectedBytes) {
   console.log('Downloading with Node fetch…');
-  const response = await fetch(MODEL_URL, { redirect: 'follow' });
+  const response = await fetch(url, { redirect: 'follow' });
   if (!response.ok || !response.body) throw new Error(`Model download failed: HTTP ${response.status}`);
-  const total = Number(response.headers.get('content-length')) || EXPECTED_BYTES;
+  const total = Number(response.headers.get('content-length')) || expectedBytes;
   let downloaded = 0;
   let lastPercent = -1;
   const output = createWriteStream(partial);
@@ -71,34 +88,41 @@ async function downloadWithFetch() {
   }
 }
 
-if (await verify(outFile).catch(() => false)) {
-  console.log(`Local AI model ready: ${outFile}`);
-  process.exit(0);
-}
-
-await mkdir(outDir, { recursive: true });
-if (await verify(partial).catch(() => false)) {
-  await rename(partial, outFile);
-  console.log(`Local AI model ready: ${outFile}`);
-  process.exit(0);
-}
 const hasCurl = spawnSync('curl', ['--version'], { stdio: 'ignore' }).status === 0;
-try {
-  if (hasCurl) {
-    try { await downloadWithCurl(); }
-    catch (error) {
-      console.warn('curl download failed; retrying with Node fetch:', error.message);
-      await rm(partial, { force: true });
-      await downloadWithFetch();
-    }
-  } else {
-    await rm(partial, { force: true });
-    await downloadWithFetch();
+await mkdir(outDir, { recursive: true });
+
+for (const id of ids) {
+  const model = MODELS[id];
+  const outFile = path.join(outDir, model.file);
+  const partial = path.join(outDir, `${model.file}.download`);
+  if (await verify(outFile, model).catch(() => false)) {
+    console.log(`${model.name} ready: ${outFile}`);
+    continue;
   }
-  if (!await verify(partial)) throw new Error('Downloaded model failed size/checksum verification');
-  await rename(partial, outFile);
-  console.log(`Local AI model ready: ${outFile}`);
-} catch (error) {
-  await rm(partial, { force: true });
-  throw error;
+  if (await verify(partial, model).catch(() => false)) {
+    await rename(partial, outFile);
+    console.log(`${model.name} ready: ${outFile}`);
+    continue;
+  }
+  const url = modelUrl(model, ids.length === 1);
+  console.log(`Downloading ${model.name} (${model.size})…`);
+  try {
+    if (hasCurl) {
+      try { await downloadWithCurl(url, partial); }
+      catch (error) {
+        console.warn('curl download failed; retrying with Node fetch:', error.message);
+        await rm(partial, { force: true });
+        await downloadWithFetch(url, partial, model.bytes);
+      }
+    } else {
+      await rm(partial, { force: true });
+      await downloadWithFetch(url, partial, model.bytes);
+    }
+    if (!await verify(partial, model)) throw new Error(`${model.name} failed size/checksum verification`);
+    await rename(partial, outFile);
+    console.log(`${model.name} ready: ${outFile}`);
+  } catch (error) {
+    await rm(partial, { force: true });
+    throw error;
+  }
 }

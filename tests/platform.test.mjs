@@ -52,14 +52,28 @@ test('rich presence describes district, driving and wanted state', () => {
   assert.equal(presenceText({}), 'On foot · Neon City');
 });
 
-test('desktop can offer the optional AI model DLC without exposing Node', async () => {
+test('desktop can offer both optional AI model DLCs without exposing Node', async () => {
+  const calls = [];
   const native = {
-    ai: { dlcAppId: '444', install: async () => true },
+    ai: {
+      packs: [
+        { id: 'deepseek', name: 'DeepSeek R1 7B', size: '4.68 GB', dlcAppId: '444' },
+        { id: 'gemma', name: 'Gemma 4 E2B', size: '3.35 GB', dlcAppId: '555' },
+      ],
+      install: async id => { calls.push(id); return true; },
+    },
     steam: null,
   };
   const platform = createPlatform({ native });
   assert.equal(platform.aiDlcAppId, '444');
+  assert.deepEqual(platform.aiPacks.map(pack => pack.id), ['deepseek', 'gemma']);
+  assert.equal(await platform.installAIModel('gemma'), true);
   assert.equal(await platform.installAIModel(), true);
+  assert.deepEqual(calls, ['gemma', 'deepseek']);
+  assert.equal(await platform.installAIModel('unknown'), false);
+  const legacy = createPlatform({ native: { ai: { dlcAppId: '444', install: async () => true } } });
+  assert.equal(legacy.aiDlcAppId, '444');
+  assert.equal(await legacy.installAIModel(), true);
   const noDlc = createPlatform({ native: { ai: { dlcAppId: '', install: async () => false } } });
   assert.equal(noDlc.aiDlcAppId, '');
   assert.equal(await noDlc.installAIModel(), false);
@@ -76,6 +90,7 @@ test('desktop packaging is isolated from the browser build', async () => {
   assert.deepEqual(builder.files.includes('game/**/*'), true);
   assert.ok(builder.files.includes('local-ai.cjs'), 'local AI utility is packaged');
   assert.ok(builder.files.includes('local-ai-core.cjs'), 'local AI logic is packaged');
+  assert.ok(builder.files.includes('model-catalog.cjs'), 'model catalog is packaged');
   assert.ok(builder.files.includes('ai-config.json'), 'DLC app id is packaged');
   assert.ok(builder.asarUnpack.includes('node_modules/steamworks.js/**/*'), 'native Steamworks binaries load outside asar');
   assert.ok(builder.asarUnpack.includes('node_modules/@node-llama-cpp/*'), 'native llama.cpp binaries load outside asar');

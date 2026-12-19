@@ -3,12 +3,29 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 const active = process.env.NEON_LOCAL_AI_ACTIVE === '1';
-const dlcAppId = String(process.env.NEON_AI_DLC_APP_ID || '');
+let packs = [];
+try {
+  const parsed = JSON.parse(process.env.NEON_AI_DLC_PACKS || '[]');
+  if (Array.isArray(parsed)) {
+    packs = parsed
+      .filter(pack => pack && typeof pack.id === 'string' && /^\d+$/.test(String(pack.dlcAppId || '')))
+      .map(pack => ({
+        id: pack.id.slice(0, 32),
+        name: String(pack.name || 'AI Pack').slice(0, 64),
+        size: String(pack.size || '').slice(0, 16),
+        dlcAppId: String(pack.dlcAppId),
+      }));
+  }
+} catch { packs = []; }
+const dlcAppIds = Object.fromEntries(packs.map(pack => [pack.id, pack.dlcAppId]));
+const legacyDlcAppId = String(process.env.NEON_AI_DLC_APP_ID || '');
 const localAI = {
   local: active,
-  name: String(process.env.NEON_LOCAL_AI_NAME || 'Gemma 4 E2B'),
-  dlcAppId: /^\d+$/.test(dlcAppId) ? dlcAppId : '',
-  install: () => ipcRenderer.invoke('ai:install-dlc'),
+  name: String(process.env.NEON_LOCAL_AI_NAME || 'On-device AI'),
+  packs,
+  dlcAppIds,
+  dlcAppId: packs[0]?.dlcAppId || (/^\d+$/.test(legacyDlcAppId) ? legacyDlcAppId : ''),
+  install: id => ipcRenderer.invoke('ai:install-dlc', typeof id === 'string' ? id : ''),
 };
 
 contextBridge.exposeInMainWorld('neonDesktop', {
