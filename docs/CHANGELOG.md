@@ -1,5 +1,6 @@
 # Collision, pursuit and desktop release hardening
 
+- Added a hidden easter-egg system with eleven secrets: the interstellar ending beyond the city, classic cheat codes, movement and timing challenges, casino and arcade feats, a harbor encounter, and a secret phrase. Found secrets persist separately in local storage and are exposed through `?debug` for testing.
 - Police cruisers now plan to the road surface instead of cutting the final leg through sidewalks and buildings, brake for a standoff instead of ramming, yield to traffic and parked cars, and use a symmetric separation pass so they no longer stack. The traffic simulation also sees cruisers as obstacles.
 - On-foot patrols no longer all rush the player: only the nearest few officers with line of sight respond, they approach at a walk, keep personal space, and a directly provoked officer can still defend themselves. The shared stun cooldown remains.
 - Stealing an occupied vehicle, shooting somebody and a resulting death now go through a witness check (`js/witness-system.js`). An officer with a clear view gives full heat, a civilian report gives reduced heat, and no witness means no wanted level at all. Officer assaults are always official.

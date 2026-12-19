@@ -1,10 +1,11 @@
 import { cycleFocus, focusFirst, isTypingTarget, trapTab } from './input.js';
 
 // Single owner for gameplay keyboard input, modal focus and pointer-lock recovery.
-export function createGameSession({ controls, canvas, story, heists, start, help, casino, shop, phone, photo, onPhoto = () => {}, onPhotoClose = () => {}, photoKey = () => {}, onPhone = () => {}, onPhoneClose = () => {}, interact, talk = () => {}, indoor = () => false, service = () => {}, tvRemote = () => {}, arcadeKey = () => {}, jump, save, reload = () => {}, toggleWeapon = () => {}, fireWeapon = () => {}, stats = () => {} }) {
+export function createGameSession({ controls, canvas, story, heists, start, help, casino, shop, phone, photo, onPhoto = () => {}, onPhotoClose = () => {}, photoKey = () => {}, onPhone = () => {}, onPhoneClose = () => {}, interact, talk = () => {}, indoor = () => false, service = () => {}, tvRemote = () => {}, arcadeKey = () => {}, jump, save, reload = () => {}, toggleWeapon = () => {}, fireWeapon = () => {}, stats = () => {}, onKey = () => {} }) {
   const held = new Set();
   let started = false;
   let blocked = false;
+  let hardBlocked = false;
   let opener = null;
   const movement = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight']);
   const look = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
@@ -44,6 +45,7 @@ export function createGameSession({ controls, canvas, story, heists, start, help
 
   function resume(capture = true) {
     cancelUnlockPrompt();
+    hardBlocked = false;
     held.clear();
     fireGuard = true;
     blocked = false;
@@ -139,6 +141,12 @@ export function createGameSession({ controls, canvas, story, heists, start, help
   controls.addEventListener('unlock', () => {
     held.clear();
     fireGuard = false;
+    if (hardBlocked) {
+      blocked = true;
+      start.hidden = true;
+      sync();
+      return;
+    }
     if (panelUnlockPending) {
       // This unlock was requested to open a panel; the pause decision belongs
       // to the panel that is open now, not to this late event.
@@ -179,6 +187,7 @@ export function createGameSession({ controls, canvas, story, heists, start, help
     if (active && event.key === 'Tab') { trapTab(event, active); return; }
     if (isTypingTarget(event.target) && !(activity && event.key === 'Escape')) return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
+    onKey(event);
     if (event.code === 'F1' || (event.key === '?' && !active)) {
       event.preventDefault();
       if (!event.repeat) openHelp();
@@ -297,8 +306,17 @@ export function createGameSession({ controls, canvas, story, heists, start, help
   });
   help.querySelector('#help-close').addEventListener('click', close);
 
+  function block() {
+    hardBlocked = true;
+    held.clear();
+    blocked = true;
+    fireGuard = true;
+    start.hidden = true;
+    sync();
+  }
+
   return {
-    held, clear, close,
+    held, clear, close, block,
     get fireGuard() { return fireGuard; }, openHeists, openHelp, openCasino, openShop, openPhone, openPhoto, beforeDialogue, resume, sync,
     get blocked() { return blocked; },
     get panel() { const value = panel(); return value === help ? 'help' : value === story.root ? 'dialogue' : value === heists.root ? 'heists' : value && value === casino ? 'casino' : value && value === shop ? 'shop' : value && value === phone ? 'phone' : value && value === photo ? 'photo' : null; },

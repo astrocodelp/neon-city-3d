@@ -46,6 +46,7 @@ import { createPerf, benchSeconds, BENCH_SEED } from './perf-hud.js';
 import { createColliderGrid } from './collider-grid.js';
 import { createGameEvents } from './game-events.js';
 import { createPlatform, presenceText } from './platform.js';
+import { createEasterEggSystem } from './easter-eggs.js';
 import { attachAiMedia } from './ai-media.js';
 // wanted-police: stars, cruisers, DETAINED / FLATLINED (js/wanted-system.js, police-system.js, wanted-game.js, wanted-ui.js)
 import { createWanted, detainedFine } from './wanted-system.js';
@@ -135,6 +136,8 @@ const heists = createHeistSystem({ onChange: onHeistChange, wanted });
 let saveTimer = 0, noticeT = 0, platformTimer = 0;
 const npcList = [];
 let dialogueOpen = false, nearby = null, started = false;
+let easterEggs = null;
+let galaxyEnding = false;
 const keys = { f: false, b: false, l: false, r: false, sprint: false };
 const vel = new THREE.Vector3();
 const moveDir = new THREE.Vector3(), moveRight = new THREE.Vector3(), moveDelta = new THREE.Vector3(), mapDir = new THREE.Vector3();
@@ -273,7 +276,7 @@ function updatePlayer(dt) {
   [nx, nz] = collide(nx, nz);
   p.x = nx; p.z = nz;
   // gravity and jump
-  vy -= 22 * dt;
+  vy -= 22 * dt * (easterEggs?.lowGravity() ? 0.35 : 1);
   p.y += vy * dt;
   const floor = GROUND + EYE;
   if (p.y <= floor) { p.y = floor; vy = 0; }
@@ -498,7 +501,7 @@ const commerce = readCommerce();
 const tickets = createTickets();
 let citations = [], roadViolation = null;
 const progression = createProgression();
-const casino = createCasino({state, save: () => {
+const casino = createCasino({state, onResult: result => easterEggs?.casinoResult(result), save: () => {
   const saved = saveGame();
   if (saved) updateHUD();
   return saved;
@@ -702,6 +705,85 @@ function updateHint(dt) {
 function awardRep(rep) {
   for (const [k, v] of Object.entries(rep || {})) if (Number.isFinite(state.rep[k])) state.rep[k] = clamp(state.rep[k] + v, 0, 99);
 }
+function handleEasterEgg(egg) {
+  toasts.push('objective', 'Secret found: ' + egg.title);
+  gameEvents.emit('easter:unlock', { id: egg.id, title: egg.title });
+  switch (egg.id) {
+    case 'interstellar':
+      showGalaxyEnding();
+      break;
+    case 'konami':
+      state.health = 100;
+      sfx.unlock();
+      break;
+    case 'rosebud':
+      state.money += 500;
+      sfx.money();
+      break;
+    case 'iddqd':
+      state.health = 100;
+      break;
+    case 'time-tourist':
+      state.money += 111;
+      sfx.money();
+      break;
+    case 'studio-secrets':
+      state.money += 250;
+      sfx.money();
+      story.showNarrative('Astrocode after hours: the night shift left the lights on for you. The studio says thanks for playing.');
+      break;
+    case 'lucky-seven':
+      state.money += 777;
+      sfx.money();
+      break;
+    case 'pixel-legend':
+      state.money += 77;
+      sfx.money();
+      break;
+    case 'close-encounter':
+      state.money += 300;
+      sfx.money();
+      showUfo();
+      break;
+    case 'secret-handshake':
+      state.money += 50;
+      awardRep({ community: 2 });
+      story.updateRep();
+      sfx.money();
+      break;
+    default:
+      break;
+  }
+  updateHUD();
+  saveGame();
+}
+function showGalaxyEnding() {
+  galaxyEnding = true;
+  $('galaxy-ending').hidden = false;
+  session?.block();
+  document.exitPointerLock?.();
+  $('galaxy-return').focus({ preventScroll: true });
+}
+function hideGalaxyEnding() {
+  if (!galaxyEnding) return;
+  galaxyEnding = false;
+  $('galaxy-ending').hidden = true;
+  camera.position.set(PLAYER_SPAWN.x, GROUND + EYE, PLAYER_SPAWN.z);
+  player.x = PLAYER_SPAWN.x;
+  player.z = PLAYER_SPAWN.z;
+  vy = 0;
+  session?.resume();
+}
+function showUfo() {
+  const ufo = $('ufo');
+  if (!ufo) return;
+  clearTimeout(showUfo.timer);
+  ufo.hidden = false;
+  ufo.classList.remove('go');
+  void ufo.offsetWidth;
+  ufo.classList.add('go');
+  showUfo.timer = setTimeout(() => { ufo.hidden = true; ufo.classList.remove('go'); }, 6500);
+}
 function handleHeistResult(result) {
   if (!result) return;
   gameEvents.emit('heist:' + result.type, result);
@@ -797,6 +879,7 @@ function jump() {
   if (venues?.current || venues?.loading) return;
   if (!started || session?.blocked || vehicleSystem?.driving || camera.position.y > GROUND + EYE + 0.05) return;
   vy = 7;
+  easterEggs?.jump();
 }
 function syncPlayerInput(dt) {
   const held = session?.held || new Set();
@@ -1176,7 +1259,7 @@ function updateCombat(dt) {
     if (view.ring) view.ring.visible=!view.intent;
     if (attacking && policeCooldown<=0 && !session.blocked) {
       const cost=view.police ? 8 : 5;
-      policeCooldown=2.4; state.health=clamp(state.health-cost,0,100);
+      policeCooldown=2.4; if (!easterEggs?.godMode()) state.health=clamp(state.health-cost,0,100);
       story.showNarrative((view.police?'Patrol stun pulse':'Counterattack')+' · −'+cost+' HP'); sfx.hurt();
       if (state.health<=0) {
         if (heists.activeId) handleHeistResult(heists.fail('Incapacitated by police'));
@@ -1210,7 +1293,11 @@ const story = createStory({
       saveGame();
     }
   },
+  onSay: text => easterEggs?.phrase(text),
 });
+let easterStorage = null;
+try { easterStorage = localStorage; } catch { /* storage is optional */ }
+easterEggs = createEasterEggSystem({ storage: easterStorage, onUnlock: handleEasterEgg });
 // Dialogue reads the director lazily, so it is ready before the player enters.
 const CUR = String.fromCharCode(36);
 // core-feel: the free 1-4 work/hustle/scavenge/rest actions were removed; money comes from contracts.
@@ -1222,6 +1309,9 @@ let tileT = 0, timeAcc = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   perf.beginFrame(now);
+  document.body.classList.toggle('easter-rainbow', Boolean(easterEggs?.rainbow()));
+  document.body.classList.toggle('easter-pixel', Boolean(easterEggs?.pixelParty()));
+  if (galaxyEnding) return;
   const dt = Math.min(clock.getDelta(), 0.1);
   // ?nogl: run every update but skip the WebGL draw (software-GL test machines).
   const draw = !NOGL;
@@ -1236,6 +1326,20 @@ function frame(now) {
   if (venues.loading) return;
   syncPlayerInput(dt);
   updatePlayer(dt);
+  easterEggs?.tick({
+    started,
+    active: started && !session?.blocked && !session?.panel && !dialogueOpen,
+    dt,
+    outdoors: !venues?.current && !venues?.loading,
+    onFoot: !vehicleSystem?.driving,
+    outsideMap: world?.hasTileAt ? !world.hasTileAt(camera.position.x, camera.position.z) : false,
+    distance: Math.hypot(camera.position.x, camera.position.z),
+    moving: Boolean(keys.f || keys.b || keys.l || keys.r),
+    minutes: state.minutes,
+    venue: venues?.current?.door?.file || null,
+    harborDistance: Math.hypot(camera.position.x - 75.4, camera.position.z + 62.5),
+    pixelScore: pixelArena?.view?.run?.score || 0,
+  });
   jobs?.syncVenue(venues.current?.door.file ?? null); // jobs-economy: garage and bank menus
   // ?bench drives the camera along a fixed route (js/perf-hud.js); streaming follows it.
   if (perf.driveBench(camera, now, world.pending.size === 0)) { player.x = camera.position.x; player.z = camera.position.z; }
@@ -1275,6 +1379,7 @@ function frame(now) {
     updateVehicle(dt);
     if (propertyTarget) updatePropertyRoute();
     updateCombat(dt);
+    if (easterEggs?.godMode()) state.health = 100;
     if (!simulationPaused({ blocked: session?.blocked, panel: session?.panel, dialogueOpen })) { // paused or in a panel: police, wanted, contracts and jobs hold still
       const district = districtAt(player.x, player.z);
       if (district && progression.award('district', district.name, state.day)) saveGame();
@@ -1344,7 +1449,7 @@ function frame(now) {
   if (venues.near && !vehicleSystem.driving && !streetTask()) prompt.hidden = true;
   tileT += dt;
   if (tileT > 0.5) { tileT = 0; world.update(player.x, player.z); }
-  if (started && !dialogueOpen) { timeAcc += dt; if (timeAcc > 1) { timeAcc = 0; advanceTime(1); } }
+  if (started && !dialogueOpen && !easterEggs?.timeFrozen()) { timeAcc += dt; if (timeAcc > 1) { timeAcc = 0; advanceTime(1); } }
   if (started) {
     updateHUD();
     mapT += dt; if (mapT >= 1 / 15) { mapT = 0; drawMinimap(); } // minimap at 15 Hz
@@ -1397,6 +1502,7 @@ async function boot() {
       onPhoneClose: () => phoneUI?.close(),
       stats: () => perf.toggle(),
       interact, talk, tvRemote, arcadeKey: (...args) => pixelArena?.key(...args), indoor: () => venues?.current || venues?.loading, service: () => venues.activate(), jump, save: () => saveGame(true), toggleWeapon, fireWeapon, reload,
+      onKey: event => easterEggs?.key(event.code, event.key),
     });
     director = new StoryDirector({
       nano, getState: () => state, getHeists: () => heists,
@@ -1411,6 +1517,7 @@ async function boot() {
     nano.init().catch(e => { console.warn('Gemini Nano check failed', e); nano.markUnavailable(); });
     for (const id of ['nano-enable', 'nano-enable-start']) { const b = $(id); if (b) b.addEventListener('click', onNanoClick); }
     $('heist-open').addEventListener('click', openHeists);
+    $('galaxy-return').addEventListener('click', hideGalaxyEnding);
     $('help-open').addEventListener('click', () => session.openHelp());
     $('save-game').addEventListener('click', () => saveGame(true));
     addEventListener('beforeunload', () => { if (started) saveGame(); });
@@ -1653,7 +1760,7 @@ async function boot() {
   }
   if (/[?&]debug\b/.test(location.search)) {
     window.__nc.jobs = jobs; // jobs-economy
-    Object.assign(window.__nc, { wanted, police, wantedUI, gameEvents, toasts, juice, venues, tickets, heists, director, nano, heistUI, saveGame, loadGame, story, openHeists, closeHeists, session, controls, interact, keys, vehicleSystem, combat, playerVehicles, player, camera, renderer, world, peds, traffic, platform });
+    Object.assign(window.__nc, { wanted, police, wantedUI, gameEvents, toasts, juice, venues, tickets, heists, director, nano, easterEggs, heistUI, saveGame, loadGame, story, openHeists, closeHeists, session, controls, interact, keys, vehicleSystem, combat, playerVehicles, player, camera, renderer, world, peds, traffic, platform });
   }
   frame();
 }

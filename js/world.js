@@ -58,6 +58,10 @@ export class World {
       tick();
     });
   }
+  hasTileAt(x, z) {
+    if (!manifest) return true;
+    return manifest.tileSet.has(tileKey(Math.floor(x / manifest.tile), Math.floor(z / manifest.tile)));
+  }
   update(x, z) {
     const tx = Math.floor(x / manifest.tile), tz = Math.floor(z / manifest.tile);
     // 0_0 owns the continuous road surface, even in distant blocks.
