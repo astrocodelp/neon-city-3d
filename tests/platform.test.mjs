@@ -52,6 +52,21 @@ test('rich presence describes district, driving and wanted state', () => {
   assert.equal(presenceText({}), 'On foot · Neon City');
 });
 
+test('desktop can offer the optional AI model DLC without exposing Node', async () => {
+  const native = {
+    ai: { dlcAppId: '444', install: async () => true },
+    steam: null,
+  };
+  const platform = createPlatform({ native });
+  assert.equal(platform.aiDlcAppId, '444');
+  assert.equal(await platform.installAIModel(), true);
+  const noDlc = createPlatform({ native: { ai: { dlcAppId: '', install: async () => false } } });
+  assert.equal(noDlc.aiDlcAppId, '');
+  assert.equal(await noDlc.installAIModel(), false);
+  const broken = createPlatform({ native: { ai: { install: () => { throw new Error('no steam'); } } } });
+  assert.equal(await broken.installAIModel(), false);
+});
+
 test('desktop packaging is isolated from the browser build', async () => {
   const pkg = JSON.parse(await readFile(new URL('../desktop/package.json', import.meta.url), 'utf8'));
   assert.equal(pkg.private, true);
@@ -61,6 +76,7 @@ test('desktop packaging is isolated from the browser build', async () => {
   assert.deepEqual(builder.files.includes('game/**/*'), true);
   assert.ok(builder.files.includes('local-ai.cjs'), 'local AI utility is packaged');
   assert.ok(builder.files.includes('local-ai-core.cjs'), 'local AI logic is packaged');
+  assert.ok(builder.files.includes('ai-config.json'), 'DLC app id is packaged');
   assert.ok(builder.asarUnpack.includes('node_modules/steamworks.js/**/*'), 'native Steamworks binaries load outside asar');
   assert.ok(builder.asarUnpack.includes('node_modules/@node-llama-cpp/*'), 'native llama.cpp binaries load outside asar');
   assert.ok(builder.extraResources.some(entry => entry.to === 'models'), 'optional model weights are resources, not asar');

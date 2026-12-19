@@ -18,6 +18,7 @@
     "desktop": "npm --prefix desktop start",
     "desktop:install": "npm --prefix desktop install",
     "dist:desktop": "npm --prefix desktop run dist",
+    "dist:desktop:ai": "node tools/build-ai-desktop.mjs",
     "steam:prepare": "node steam/prepare.mjs",
     "steam:build": "node tools/steam-build.mjs",
     "test": "node --test tests/*.test.mjs tests/game-session-check.mjs",

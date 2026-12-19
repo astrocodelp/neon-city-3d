@@ -607,16 +607,19 @@ function loadGame() {
 }
 function updateNanoStatus() {
   const s = nano.status();
+  const dlcId = platform.aiDlcAppId || '';
+  const canInstall = s.local && s.mode === 'unavailable' && /^\d+$/.test(dlcId);
   for (const id of ['nano-status', 'nano-status-start']) { const el = $(id); if (el) el.textContent = s.message; }
   for (const id of ['nano-enable', 'nano-enable-start']) {
     const enable = $(id);
     if (!enable) continue;
     enable.hidden = s.mode === 'ready' || s.mode === 'checking';
     enable.disabled = s.mode === 'downloading';
-    enable.textContent = s.mode === 'downloading'
-      ? (s.progress ? (s.local ? 'Loading ' : 'Downloading ') + Math.round(s.progress * 100) + '%' : (s.local ? 'Loading…' : 'Downloading…'))
-      : s.mode === 'unavailable' ? (s.local ? 'Check local AI again' : 'Check Gemini Nano again')
-        : s.local ? 'Load on-device AI' : 'Enable on-device AI';
+    enable.textContent = canInstall ? 'Install AI Pack (restart after)'
+      : s.mode === 'downloading'
+        ? (s.progress ? (s.local ? 'Loading ' : 'Downloading ') + Math.round(s.progress * 100) + '%' : (s.local ? 'Loading…' : 'Downloading…'))
+        : s.mode === 'unavailable' ? (s.local ? 'Check local AI again' : 'Check Gemini Nano again')
+          : s.local ? 'Load on-device AI' : 'Enable on-device AI';
   }
   for (const help of document.querySelectorAll('.nano-help')) help.hidden = s.local;
   const source = $('news-source');
@@ -624,6 +627,13 @@ function updateNanoStatus() {
 }
 function onNanoClick() {
   // create() must run inside the click, so enable() is called straight away.
+  const dlcId = platform.aiDlcAppId || '';
+  if (nano.mode === 'unavailable' && /^\d+$/.test(dlcId)) {
+    Promise.resolve(platform.installAIModel()).then(opened => {
+      if (opened) toasts.push('news', 'Install the free AI Pack in Steam, then restart Neon City.');
+    });
+    return;
+  }
   const run = nano.mode === 'unavailable' ? nano.init() : nano.enable();
   run.then(ok => { if (ok && director) director.pushNews(nano.status().label + ' came online', { force: true }); });
 }

@@ -20,6 +20,7 @@ export function presenceText({ district = 'Neon City', driving = false, stars = 
 
 export function createPlatform({ native = globalThis.neonDesktop ?? null } = {}) {
   const steam = native?.steam || null;
+  const ai = native?.ai || null;
   const unlocked = new Set();
   let available = false;
   let started = false;
@@ -62,13 +63,20 @@ export function createPlatform({ native = globalThis.neonDesktop ?? null } = {})
     try { steam.setRichPresence(String(text).slice(0, 128)); return true; } catch { return false; }
   }
 
+  function installAIModel() {
+    if (!ai || typeof ai.install !== 'function') return Promise.resolve(false);
+    try { return Promise.resolve(ai.install()).then(Boolean).catch(() => false); } catch { return Promise.resolve(false); }
+  }
+
   return {
     kind: native ? 'desktop' : 'web',
     init,
     unlockAchievement,
     syncAchievements,
     setRichPresence,
+    installAIModel,
     get available() { return available; },
     get steam() { return steam; },
+    get aiDlcAppId() { return typeof ai?.dlcAppId === 'string' ? ai.dlcAppId : ''; },
   };
 }

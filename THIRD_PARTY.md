@@ -43,7 +43,8 @@ are loaded by the game.
 | `node-llama-cpp` / llama.cpp | Optional local GGUF inference in the desktop utility process | MIT |
 | Gemma 4 E2B QAT Q4_0 GGUF | Optional on-device story model, downloaded explicitly with `npm run ai:model` | Apache-2.0 |
 
-The Gemma model is not in git. A desktop/Steam package includes it only when the build machine has
-`models/gemma-4-E2B_q4_0-it.gguf`; otherwise the package uses the scripted story. The package also
-includes `LICENSE.gemma.txt` (Apache 2.0) and a `NOTICE.gemma.txt` with the model source. The Steam UI
-calls this model **Gemma 4 E2B** or **local AI**, never Gemini Nano.
+The Gemma model is not in git. Base desktop/Steam packages do not include it; players install it as
+an optional free DLC/model depot. Standalone test packages (`npm run dist:desktop:ai`) include it from
+`models/gemma-4-E2B_q4_0-it.gguf`. Both the standalone package and the model depot include
+`LICENSE.gemma.txt` (Apache 2.0) and `NOTICE.gemma.txt` with the model source. The Steam UI calls
+this model **Gemma 4 E2B** or **local AI**, never Gemini Nano.

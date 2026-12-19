@@ -18,19 +18,26 @@ copy('utils');
 copy('assets');
 copy('data');
 copy('steam_appid.txt');
-// Optional local AI weights. The folder is git-ignored and populated by `npm run ai:model`.
+// The AI model is an optional Steam DLC by default. A standalone AI build can opt in with
+// NEON_BUNDLE_LOCAL_AI=1; Steam depot builds stage the model separately.
+const dlcAppId = String(process.env.STEAM_DLC_APP_ID || process.env.STEAM_DEPOT_MODEL || '').trim();
+if (dlcAppId && !/^\d+$/.test(dlcAppId)) throw new Error('STEAM_DLC_APP_ID / STEAM_DEPOT_MODEL must be numeric');
+fs.writeFileSync(path.join(__dirname, 'ai-config.json'), JSON.stringify({
+  dlcAppId,
+  modelFile: 'gemma-4-E2B_q4_0-it.gguf',
+}, null, 2) + '\n');
+
 const models = path.join(__dirname, 'models');
 fs.rmSync(models, { recursive: true, force: true });
 fs.mkdirSync(models, { recursive: true });
 const modelSource = path.join(root, 'models');
 const crossBuild = process.env.NEON_STEAM_CROSS_BUILD === '1';
+const bundleModel = process.env.NEON_BUNDLE_LOCAL_AI === '1' && !crossBuild;
 let runtimeAvailable = true;
 try { require.resolve('node-llama-cpp', { paths: [__dirname] }); } catch { runtimeAvailable = false; }
-if (crossBuild) {
-  console.log('desktop: cross-platform Steam build; local AI model excluded (build AI per OS)');
-} else if (fs.existsSync(modelSource) && runtimeAvailable) {
+if (bundleModel && fs.existsSync(modelSource) && runtimeAvailable) {
   fs.cpSync(modelSource, models, { recursive: true });
-} else if (fs.existsSync(modelSource) && !runtimeAvailable) {
+} else if (bundleModel && !runtimeAvailable) {
   console.warn('desktop: model found but node-llama-cpp is not installed; model not bundled');
 }
 const modelFile = path.join(models, 'gemma-4-E2B_q4_0-it.gguf');
@@ -43,8 +50,10 @@ if (fs.existsSync(modelFile)) {
     + 'License: Apache License 2.0 (see LICENSE.gemma.txt)\n'
     + 'The GGUF file is distributed unmodified by Neon City.\n');
   console.log('desktop: bundled local AI model', modelFile);
+} else if (crossBuild) {
+  console.log('desktop: cross-platform Steam build; local AI model excluded (use the optional model depot)');
 } else {
-  console.log('desktop: no local AI model (scripted story fallback)');
+  console.log('desktop: local AI model not bundled (optional DLC)');
 }
 // A release must use the real app id. The checked-in 480 is Spacewar and is only for local tests.
 const appId = String(process.env.STEAM_APP_ID || fs.readFileSync(path.join(out, 'steam_appid.txt'), 'utf8')).trim();
