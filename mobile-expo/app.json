@@ -10,7 +10,8 @@
     "scheme": "neoncity",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.astrocodelp.neoncity"
+      "bundleIdentifier": "com.astrocodelp.neoncity",
+      "buildNumber": "1"
     },
     "android": {
       "package": "com.astrocodelp.neoncity",

@@ -33,6 +33,22 @@ async function run(browser, { missingManifest }) {
   await page.evaluate(() => window.__ncAiMedia.ready);
   await page.mouse.click(5, 5);                       // first gesture: unlocks Web Audio
   await page.waitForFunction(() => window.__ncAiMedia.audio.unlocked, null, { timeout: 10000 });
+  await page.waitForFunction(() => window.__nc?.gameEvents, null, { timeout: 60000 });
+
+  await page.evaluate(() => {
+    const audio = window.__ncAiMedia.audio;
+    window.__audioCalls = [];
+    const loop = audio.loop;
+    audio.loop = (id, opts) => { window.__audioCalls.push('loop:' + id); return loop(id, opts); };
+    const play = audio.play;
+    audio.play = (id, opts) => { window.__audioCalls.push('play:' + id); return play(id, opts); };
+  });
+  await page.evaluate(() => window.__nc.gameEvents.emit('game:start'));
+  await page.evaluate(() => window.__nc.gameEvents.emit('crime', { type: 'assault' }));
+  await page.waitForTimeout(150);
+  const audioCalls = await page.evaluate(() => window.__audioCalls);
+  assert.ok(!audioCalls.includes('loop:sfx.rain-city'), `${tag} no looping rain-city hiss`);
+  assert.ok(!audioCalls.includes('play:sfx.radio-static'), `${tag} no harsh radio-static burst`);
 
   await page.evaluate(() => window.__ncAiMedia.playIntro());
   assert.equal(await page.locator('.ai-cine-full').count(), 1, `${tag} intro overlay opens`);

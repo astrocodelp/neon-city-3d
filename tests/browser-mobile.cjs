@@ -55,6 +55,16 @@ const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8123').replace(/\/$/, ''
       'touch controls are visible on a coarse-pointer phone');
     assert.equal(await page.locator('#stick-move').isVisible(), true, 'left movement joystick is visible');
     assert.equal(await page.locator('#stick-look').isVisible(), true, 'right look joystick is visible');
+    await page.waitForTimeout(700);
+    const dialogueOverlays = await page.evaluate(() => {
+      const style = selector => {
+        const el = document.querySelector(selector);
+        return el ? getComputedStyle(el).display : 'none';
+      };
+      return { subtitle: style('#ai-subtitle'), brief: style('.ai-brief') };
+    });
+    assert.equal(dialogueOverlays.subtitle, 'none', 'AI voice subtitles do not cover the phone screen');
+    assert.equal(dialogueOverlays.brief, 'none', 'incoming voicemail cards do not cover the phone screen');
     const mobileLayout = await page.evaluate(() => {
       const rect = selector => {
         const box = document.querySelector(selector)?.getBoundingClientRect();

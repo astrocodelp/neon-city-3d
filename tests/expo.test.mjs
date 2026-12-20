@@ -19,6 +19,11 @@ test('Expo Android shell loads the hosted PWA and has EAS build profiles', async
   assert.ok(pkg.dependencies['react-native']);
   assert.ok(pkg.dependencies['react-native-webview']);
   assert.ok(pkg.scripts['build:android']);
+  assert.ok(pkg.scripts.ios);
+  const appConfig = JSON.parse(await read('mobile-expo/app.json')).expo;
+  assert.equal(appConfig.ios.bundleIdentifier, 'com.astrocodelp.neoncity');
+  assert.equal(appConfig.ios.supportsTablet, true);
+  assert.equal(appConfig.ios.buildNumber, '1');
   const eas = JSON.parse(await read('mobile-expo/eas.json'));
   assert.equal(eas.build.preview.android.buildType, 'apk');
   assert.equal(eas.build.preview.env.EXPO_ACCOUNT, 'stellarfirm.ai');

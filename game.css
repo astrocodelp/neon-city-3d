@@ -15,7 +15,9 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   position: fixed; inset: 0; z-index: 1000;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   background: radial-gradient(ellipse at 50% 40%, #141433 0%, #07071a 70%);
-  text-align: center; padding: 24px; overflow-y: auto;
+  text-align: center;
+  padding: calc(24px + env(safe-area-inset-top, 0px)) 24px calc(24px + env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
 }
 #loading { z-index: 1001; }
 #loading h1, #start h1 {
@@ -447,4 +449,8 @@ body.easter-pixel canvas { image-rendering: pixelated; }
 }
 @media (prefers-reduced-motion: reduce) {
   #easter-rainbow, #ufo.go { animation: none; }
+}
+@media (pointer: coarse) {
+  /* WKWebView with the status bar hidden can report a zero top inset; clear the notch/Island. */
+  #loading, #start { padding-top: max(72px, calc(24px + env(safe-area-inset-top, 0px))); }
 }

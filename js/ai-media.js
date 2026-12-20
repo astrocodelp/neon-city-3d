@@ -47,7 +47,7 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
     if (!unlocked) return;
     ready.then(() => {
       if (!getState().started && has('music.title') && !titleMusic) titleMusic = audio.loop('music.title', { bus: 'music', fadeIn: 2 });
-      audio.preload(['sfx.ui-click', 'sfx.cash', 'sfx.hurt', 'sfx.pulse-shot', 'sfx.impact', 'sfx.reload', 'sfx.radio-static']);
+      audio.preload(['sfx.ui-click', 'sfx.cash', 'sfx.hurt', 'sfx.pulse-shot', 'sfx.impact', 'sfx.reload']);
     });
   }
   for (const type of ['pointerdown', 'keydown', 'touchend']) win.addEventListener(type, unlock, { capture: true, passive: true });
@@ -193,8 +193,8 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
     if (!id || !has(id)) return false;
     lastDispatch = nowS();
     recentDispatch.push(id); if (recentDispatch.length > 12) recentDispatch.shift();
-    audio.play('sfx.radio-static', { bus: 'voice', gain: 0.5 });
-    setTimeout(() => audio.say([id], { priority: 'dispatch', radio: true, gain: 0.9 }), 350);
+    // Play the dispatch voice with its radio colour, without a harsh static burst.
+    audio.say([id], { priority: 'dispatch', radio: true, gain: 0.9 });
     return true;
   }
   function bark(ctx, delay = 0) {
@@ -236,10 +236,8 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
   events?.on('game:start', () => {
     unlock();
     titleMusic?.stop(1.5); titleMusic = null;
-    ready.then(() => { if (has('sfx.rain-city')) ambience ||= audio.loop('sfx.rain-city', { bus: 'ambience', gain: 1, fadeIn: 3 }); });
     scheduleIdleBark();
   });
-  let ambience = null;
   events?.on('heist:accept', h => showBriefing(h));
   // An arrest, death or load wipes the heat: that is not an escape, so no "all clear" dispatch for it.
   events?.on('wanted:change', c => { if (isWantedReset(c?.reason)) peakHeat = 0; });

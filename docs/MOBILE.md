@@ -158,6 +158,28 @@ EXPO_ACCOUNT=stellarfirm-ai npx eas-cli upload -p android --build-path /path/to/
 ```
 
 The `preview` profile builds an internal APK; `production` builds an Android App Bundle (AAB).
+
+### iOS simulator
+
+The Expo shell also has an iOS target (`com.astrocodelp.neoncity`, iPhone and iPad). From
+`mobile-expo/`:
+
+```bash
+npm run ios
+# or a standalone Release build for a booted simulator:
+npx expo run:ios --configuration Release --device "iPhone 17 Pro" --no-bundler
+```
+
+This runs `expo prebuild`, installs CocoaPods, builds `NeonCity.app` and launches it in the selected
+simulator. Verified locally on an iPhone 17 Pro simulator running iOS 26.0: the shell launched, loaded
+the live PWA start screen and rendered the touch layout. `mobile-expo/ios/` is generated and
+git-ignored; App Store distribution still needs an Apple Developer account, signing certificate and
+App Store Connect metadata.
+
+Screenshots from the phone layout and the iOS simulator are in `screenshots/mobile/`:
+`ios-start.png` (iPhone 17 Pro simulator), `mobile-start.png`, `mobile-gameplay.png`,
+`mobile-driving.png` and `mobile-galaxy.png`.
+
 For Play submission, create a Google Play Console service account with **Release to testing tracks**
 access for `com.astrocodelp.neoncity`, save its JSON key as
 `mobile-expo/google-play-service-account.json` (git-ignored), and run:
