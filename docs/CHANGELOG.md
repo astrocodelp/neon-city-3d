@@ -1,5 +1,6 @@
 # Collision, pursuit and desktop release hardening
 
+- Bumped the Expo app to 1.1.1 (Android versionCode 3, iOS build 2) so a fresh production AAB can be uploaded to Google Play after versionCode 2 was already used.
 - Added iOS simulator support to the Expo shell: `expo prebuild` iOS project, `npm run ios`, bundle ID `com.astrocodelp.neoncity`, iPhone/iPad support, and safe-area padding on the start/loading screens. Built and launched a Release simulator app on iPhone 17 Pro (iOS 26.0); screenshots are in `screenshots/mobile/`.
 - Removed the harsh looping rain-city ambience hiss and the loud police-radio static burst; dispatch voices still use the radio FX chain. This clears the broken-radio shhhhh sound on web, Android, and iOS.
 - Phone touch layouts now hide the AI voicemail card and voice subtitle overlays so they no longer cover the world, HUD, or joysticks; desktop keeps them. Added a mobile browser regression check.

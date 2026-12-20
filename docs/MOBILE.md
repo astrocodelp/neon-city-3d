@@ -187,7 +187,7 @@ access for `com.astrocodelp.neoncity`, save its JSON key as
 ```bash
 cd mobile-expo
 EXPO_ACCOUNT=stellarfirm.ai npx eas-cli submit -p android \
-  --id 2244bcb2-e42a-4cd8-87ee-d3f034af0513 --profile production --non-interactive
+  --id 80fadc6b-af9b-4bf1-aff7-451794917c8c --profile production --non-interactive
 ```
 
 The submit profile uploads to the `internal` track as a draft. Preview builds completed on both accounts:
@@ -195,7 +195,11 @@ The submit profile uploads to the `internal` track as a draft. Preview builds co
 - `stellarfirm.ai` 1.1.0 preview APK: build `6463143e-7108-4b8c-a5d2-fec538ca0f09` —
   <https://expo.dev/accounts/stellarfirm.ai/projects/neon-city-3d/builds/6463143e-7108-4b8c-a5d2-fec538ca0f09>
   (APK: <https://expo.dev/artifacts/eas/Hn0motDOeJ7fLwddQHUsiLZtKtVzukoyN7X2AaJv9nI.apk>)
-- `stellarfirm.ai` 1.1.0 production AAB: build `d0a4942b-d6fc-4683-b186-4e99d19ad494` —
+- `stellarfirm.ai` 1.1.1 production AAB (versionCode 3): build `80fadc6b-af9b-4bf1-aff7-451794917c8c` —
+  <https://expo.dev/accounts/stellarfirm.ai/projects/neon-city-3d/builds/80fadc6b-af9b-4bf1-aff7-451794917c8c>
+  (AAB: <https://expo.dev/artifacts/eas/K5d2Sw7DE3shZfEcrYyq1Vt3rLqL85Ze89F3Aql7FFs.aab>)
+- `stellarfirm.ai` 1.1.0 production AAB (versionCode 2, already used on Play):
+  build `d0a4942b-d6fc-4683-b186-4e99d19ad494` —
   <https://expo.dev/accounts/stellarfirm.ai/projects/neon-city-3d/builds/d0a4942b-d6fc-4683-b186-4e99d19ad494>
 - Earlier 1.0.0 previews: `stellarfirm.ai` build `fcd54953-6901-4ff3-a035-c1d91a55df18`,
   `stellarfirm-ai` build `82194519-e762-49e6-a55b-c330fddb42be`.

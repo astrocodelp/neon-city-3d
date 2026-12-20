@@ -4,10 +4,11 @@
 
 - Package name: `com.astrocodelp.neoncity`
 - App name: **Neon City**
-- Version: `1.1.0` (versionCode `2`)
+- Version: `1.1.1` (versionCode `3`)
 - EAS production build (AAB, `stellarfirm.ai`):
-  - Build page: <https://expo.dev/accounts/stellarfirm.ai/projects/neon-city-3d/builds/d0a4942b-d6fc-4683-b186-4e99d19ad494>
-  - AAB: <https://expo.dev/artifacts/eas/Nh8aBZaYNuVuNnSauwwjO7dvH6_Oe0KlvqNT4ToU1DQ.aab>
+  - Build page: <https://expo.dev/accounts/stellarfirm.ai/projects/neon-city-3d/builds/80fadc6b-af9b-4bf1-aff7-451794917c8c>
+  - AAB: <https://expo.dev/artifacts/eas/K5d2Sw7DE3shZfEcrYyq1Vt3rLqL85Ze89F3Aql7FFs.aab>
+  - Earlier `1.1.0` (versionCode `2`, already consumed on Play): build `d0a4942b-d6fc-4683-b186-4e99d19ad494`
 - Expo preview APK builds (testing only, not Play upload):
   - `stellarfirm.ai`: build `fcd54953-6901-4ff3-a035-c1d91a55df18`
   - `stellarfirm-ai`: build `82194519-e762-49e6-a55b-c330fddb42be`

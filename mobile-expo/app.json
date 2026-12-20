@@ -2,7 +2,7 @@
   "expo": {
     "name": "Neon City",
     "slug": "neon-city-3d",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -11,11 +11,11 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.astrocodelp.neoncity",
-      "buildNumber": "1"
+      "buildNumber": "2"
     },
     "android": {
       "package": "com.astrocodelp.neoncity",
-      "versionCode": 2,
+      "versionCode": 3,
       "adaptiveIcon": {
         "backgroundColor": "#07071a",
         "foregroundImage": "./assets/android-icon-foreground.png",
