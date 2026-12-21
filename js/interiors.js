@@ -65,8 +65,8 @@ const standStation = {id: 'stand', label: 'Stand up'};
 const tvLabel = powered => powered ? 'Turn TV off' : 'Turn TV on';
 
 export class Interiors {
-  constructor({city,loader,camera,session,canvas,use,allowed,talk,venueState,homes,commerce,permitted,task,busy,touch=()=>false,refused=()=>false}) {
-    Object.assign(this,{city,loader,camera,session,canvas,use,allowed,talk,venueState,homes,commerce,permitted,task,busy,touch,refused});
+  constructor({quality,city,loader,camera,session,canvas,use,allowed,talk,venueState,homes,commerce,permitted,task,busy,touch=()=>false,refused=()=>false}) {
+    Object.assign(this,{quality,city,loader,camera,session,canvas,use,allowed,talk,venueState,homes,commerce,permitted,task,busy,touch,refused});
     this.registry = createWorldRegistry();
     this.pieceBoxes = [];
     this.pieceStations = [];
@@ -126,7 +126,7 @@ export class Interiors {
     this.session.held.clear();
     try {
       const model = door.file === CASINO
-        ? (await import('./casino-room.js')).createCasinoRoom()
+        ? (await import('./casino-room.js')).createCasinoRoom({quality: this.quality?.()})
         : isShop(door.file) ? await createShopRoom(door.file, this.loader)
         : (await this.loader.loadAsync(isApartment(door.file) ? apartmentAssetPath(door.file) : versioned(`assets/models/Interiors/${door.file}.glb`))).scene;
       this.owner = registerWorldTile(this.registry,door.file,model);
@@ -145,6 +145,7 @@ export class Interiors {
       const fill = new THREE.PointLight(0xffddbe,21,12); fill.position.set(2,2.6,3);
       const apartment = isApartment(door.file);
       room.add(model,key,fill,new THREE.HemisphereLight(0xe8edff,0x785880,apartment ? .85 : 2.15));
+      model.userData.light?.(room, key, fill);
       if (apartment) {
         const windowLight = new THREE.PointLight(0x68a3ff, 18, 11);
         windowLight.position.set(0, 2.55, -3.95);
@@ -152,7 +153,7 @@ export class Interiors {
       }
       const hq = door.file === 'Astrocode_HQ';
       this.width = hq ? 6.56 : 5.56; this.depth = hq ? 6.56 : 4.56;
-      this.boxes = obstacles(model);
+      this.boxes = obstacles(model.userData.solids ?? model); // detailed rooms bring plain boxes
       const spawn = new THREE.Vector3(0,1.7,this.depth-(apartment ? 0.72 : 0.33));
       for (let i=0; this.blocked(spawn.x,spawn.z); i++) {
         if (i>90) throw Error('No clear entry');
@@ -208,6 +209,7 @@ export class Interiors {
   updateEntrance(dt) {
     const worker = this.current.worker;
     worker.mixer?.update(dt);
+    this.current.model.userData.stage?.update(dt, this.camera);
     if (!this.canExit && document.activeElement === this.toggle) this.canvas.focus({preventScroll:true});
     this.toggle.hidden = !this.canExit;
     const nearby = this.workerNearby();
@@ -445,7 +447,7 @@ export class Interiors {
   exit() {
     this.seated = null;
     this.camera.position.copy(this.saved.position); this.camera.rotation.copy(this.saved.rotation);
-    this.session.held.clear(); this.removePlacedFurniture(); this.extrasOwner?.release(); this.extrasOwner = null; this.owner.release(); this.owner = this.current = this.boxes = null;
+    this.session.held.clear(); this.removePlacedFurniture(); this.extrasOwner?.release(); this.extrasOwner = null; this.current.model.userData.dispose?.(); this.owner.release(); this.owner = this.current = this.boxes = null;
     document.body.classList.remove('inside');
     this.service.hidden = this.remote.hidden = true; this.status.textContent = '';
     this.speak.hidden = true; this.toggle.hidden = false;

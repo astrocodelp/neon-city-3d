@@ -80,7 +80,7 @@ move and the arrow keys to look.
 - **Photo mode.** F2 opens a separate free camera. Set the field of view, preview the city at another time of day outdoors, hide the HUD, and save a PNG. Closing photo mode restores the gameplay camera and lighting.
 - **Changing city light.** Dawn, daylight, sunset and night blend through the in-game clock, including when you sleep.
 - **Apartments.** Find your starter home (H) and Glassline Loft (L) on the minimap. Use the bed to recover, cook at the kitchen, switch the lighting, or save at the terminal. Tour any home for free. Juniper Flat ($425), Glassline Loft ($850), and Apex Suite ($1,400) can be bought from the phone or at their terminals.
-- **Prism Casino.** Look for C on the minimap near Violet Hour. Enter the casino and press E at a table, or R anywhere inside, to play slots, blackjack or five-card draw video poker. Games use in-game cash, and open hands resume from your save.
+- **Prism Casino.** Look for C on the minimap near Violet Hour. Enter the casino and press E at a table, or R anywhere inside, to play slots, blackjack or European roulette. The camera moves to the machine or table and the reels, cards, ball and chips play out there. Games use in-game cash, results are saved before anything moves, and open blackjack hands resume from your save.
 - **Arcade sidearm and heat.** Non-graphic combat with range, cooldown and police attention. Walls
   stop shots.
 - **An AI story director.** News, replies and heist briefs come from the current game state. See
