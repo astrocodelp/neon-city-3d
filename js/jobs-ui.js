@@ -2,12 +2,15 @@
 // screen inside the contracts panel (H), the debt goal and the garage / bank menus. The rules live
 // in jobs.js and garage.js (both node-tested); this file only connects them to the DOM and to the
 // game through the hooks below, so game.js stays thin.
-import { createJobRunner, createJobStore, offerJobs, generateJob, refineJobText, TEMPLATES, modelLabel } from './jobs.js';
+import { createJobRunner, createJobStore, offerJobs, generateJob, refineJobText, retryJob, canReplay, TEMPLATES, modelLabel } from './jobs.js';
 import { createEconomy, UPGRADES, UPGRADE_IDS, DEBT_GOAL, PAYMENTS, describeUpgrade } from './garage.js';
 import { rng } from './traffic-sim.js';
 import { isTypingTarget } from './input.js';
 
-export const money = n => '$' + Math.round(n).toLocaleString('en-US');
+// One shared formatter: toLocaleString builds a new one on every call.
+const NUMBER = new Intl.NumberFormat('en-US');
+export const fmt = n => NUMBER.format(Math.round(n));
+export const money = n => '$' + fmt(n);
 const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const MEDAL_TEXT = { gold: 'GOLD', silver: 'SILVER', bronze: 'BRONZE' };
@@ -37,6 +40,8 @@ export function createJobsGame({
   let board = [], boardKey = '', tail = null, lastJob = null, lastTemplate = null;
   let pending = null;                 // the finished run waiting for its results screen
   let shownResults = false, shownCongrats = false;
+  let confirmAbandon = false;         // second press needed to give up the contract
+  let debtKey = '', debtText = '';
   const texts = new Map();            // job id -> { title, pitch, source } from Gemini Nano
 
   // ---- DOM: debt HUD, job HUD, garage menu --------------------------------------------------
@@ -66,10 +71,12 @@ export function createJobsGame({
   doc.body.append(hud);
 
   function updateHud() {
-    setText(debtEl, economy.cleared ? 'DEBT PAID' : `${money(economy.debt)} / ${money(DEBT_GOAL)}`);
+    const key = economy.cleared ? 'paid' : String(economy.debt);
+    if (key !== debtKey) { debtKey = key; debtText = economy.cleared ? 'DEBT PAID' : `${money(economy.debt)} / ${money(DEBT_GOAL)}`; }
+    setText(debtEl, debtText);
     debtEl.classList.toggle('paid', economy.cleared);
     const v = runner.active ? runner.view() : null;
-    hud.hidden = !v;
+    if (hud.hidden !== !v) hud.hidden = !v;
     if (!v) return;
     const p = getPlayer();
     setText(hudKicker, `STREET JOB · ${v.label.toUpperCase()}`);
@@ -77,11 +84,13 @@ export function createJobsGame({
     setText(hudObjective, `${v.stageIndex + 1}/${v.stageCount} · ${v.objective}${v.holdSeconds ? ` (${Math.ceil(v.holdSeconds * (1 - v.progress))} s)` : ''}`);
     setText(hudTime, `${clock(v.elapsed)} / ${clock(runner.job.limit)}`);
     setText(hudPace, v.medalNow ? `${MEDAL_TEXT[v.medalNow]} pace` : 'No medal pace');
-    hudPace.className = v.medalNow ? 'medal-' + v.medalNow : '';
+    const pace = v.medalNow ? 'medal-' + v.medalNow : '';
+    if (hudPace.className !== pace) hudPace.className = pace;
     const t = markerTarget();
     setText(hudDist, v.lostFor > 1 ? `Lost it · ${Math.max(0, 10 - Math.floor(v.lostFor))} s` : t ? `${Math.round(dist(p, t))} m` : '');
-    hudBar.hidden = !v.holdSeconds;
-    hudFill.style.width = Math.round(v.progress * 100) + '%';
+    if (hudBar.hidden !== !v.holdSeconds) hudBar.hidden = !v.holdSeconds;
+    const width = Math.round(v.progress * 100) + '%';
+    if (hudFill.style.width !== width) hudFill.style.width = width;
   }
 
   // ---- garage / bank menu inside #venue ------------------------------------------------------
@@ -173,7 +182,7 @@ export function createJobsGame({
     const why = canStart() || (runner.active ? 'Finish or abandon the current job first.' : null);
     if (why) { notify(why); return false; }
     const live = { ...job };
-    if (!runner.start(live)) { notify('That job is not available.'); return false; }
+    if (!runner.start(live, { ...getPlayer(), ...getContext() })) { notify('That job is not available.'); return false; }
     tail = live.template === 'tail' ? nearestTraffic() : null;
     if (live.template === 'tail' && !tail) { runner.abandon(); runner.clear(); notify('No traffic to follow right now.'); return false; }
     store.nextSeed();
@@ -190,7 +199,7 @@ export function createJobsGame({
     const template = options[Math.floor(rand() * options.length)];
     return start(generateJob(page * 10 + 3, { origin: { x: p.x, z: p.z }, template, estimate }));
   }
-  const retry = () => (lastJob ? start(lastJob) : nextJob());
+  const retry = () => (lastJob ? start(retryJob(lastJob, getPlayer(), store.peekSeed() * 10 + 3, { estimate })) : nextJob());
   function abandon() {
     const r = runner.abandon();
     if (!r) return false;
@@ -274,7 +283,7 @@ export function createJobsGame({
     const next = h.button('Next job', 'choice', () => { if (nextJob()) h.hide(); else h.rerender(); }, FIRST_JOB_KEY);
     next.dataset.autofocus = '';
     actions.append(next);
-    actions.append(h.button('Retry this job', 'choice', () => { if (retry()) h.hide(); else h.rerender(); }, FIRST_JOB_KEY + 1));
+    actions.append(h.button(!lastJob || canReplay(lastJob, getPlayer()) ? 'Retry this job' : 'Another job like this', 'choice', () => { if (retry()) h.hide(); else h.rerender(); }, FIRST_JOB_KEY + 1));
     s.append(actions);
     shownResults = true;
     return s;
@@ -310,6 +319,7 @@ export function createJobsGame({
     card.append(row);
     return card;
   }
+  let confirmButton = null;
   function boardSection(h) {
     const s = make('section', 'job-section');
     s.setAttribute('aria-label', 'Street jobs');
@@ -328,7 +338,15 @@ export function createJobsGame({
       s.append(make('p', '', why));
       if (hooks.contractActive?.()) { // a running contract locks street jobs: offer the way out
         const row = make('div', 'job-actions');
-        row.append(h.button('Abandon contract to take street jobs', 'choice danger', () => { hooks.abandonContract?.(); h.rerender(); }, FIRST_JOB_KEY));
+        // Two presses: a stray 6 or tap must not throw away a contract's progress.
+        const button = h.button(confirmAbandon ? 'Abandon? Progress is lost' : 'Abandon contract to take street jobs', 'choice danger', () => {
+          if (confirmAbandon) { confirmAbandon = false; hooks.abandonContract?.(); h.rerender(); return; }
+          confirmAbandon = true;
+          h.rerender();
+          confirmButton?.focus?.({ preventScroll: true });
+        }, FIRST_JOB_KEY);
+        confirmButton = button;
+        row.append(button);
         s.append(row);
       }
     } else {
@@ -344,8 +362,9 @@ export function createJobsGame({
     },
     // While results or the debt ending show, their buttons own keys 6-7: the board would repeat those digits.
     bottom(dialog, h) { if (!pending && !economy.congratsPending) dialog.append(boardSection(h)); },
-    opened() { boardKey = ''; },
+    opened() { boardKey = ''; confirmAbandon = false; },
     closed() {
+      confirmAbandon = false;
       if (shownResults) pending = null;
       if (shownCongrats) economy.takeCongrats();
       shownResults = shownCongrats = false;

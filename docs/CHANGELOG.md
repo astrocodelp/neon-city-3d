@@ -1,3 +1,40 @@
+# Heists, prompts, pause and performance (unreleased)
+
+**Heists**
+
+- The last task of every contract raises an alarm (two or three stars). The getaway needs a car, no stars and a stop in the gold ring; the handover needs no stars.
+- An arrest or defeat during the getaway or handover resumes at the getaway. Abandoning or failing a contract no longer lowers heat.
+- Contracts end in a results screen with a Ghost, Clean or Loud rating, time against par, a 20% or 10% bonus on the first payout, reputation gained and a button for the next contract.
+- Abandoning takes two presses, here and for street jobs. A fixer whose contract is finished no longer offers it again.
+- A free getaway car was added on the west side.
+
+**Prompts and guidance**
+
+- One writer decides the on-screen prompt each frame. It names the action, says why it is blocked (no car, police, still moving) and uses touch wording on touch.
+- Toasts, hints, the contract card, the route and the venue panel say what to do next, including progress indoors on touch.
+
+**Pause and input**
+
+- Esc pause, open panels and conversations now stop the clock, police, contracts, jobs and combat. Touch has a Pause button.
+- A mouse capture that the browser refuses straight after Esc no longer switches to keyboard only. Esc on the Interstellar ending returns to the city.
+
+**Fixes**
+
+- A cheat code typed on the loading screen no longer overwrites the save.
+- Retrying a street job can no longer be completed from where it already stands, so it cannot be repeated for free money.
+- Parked cars no longer stand in traffic lanes, and cars left there are cleared when out of sight. Before this, four parked cars alone could jam most of the traffic.
+- The sidearm no longer hits through buildings.
+- Hiding indoors lets stars clear, and doors refuse you while the police are watching.
+- AI briefings are built from the contract's own facts and rejected if they add amounts or names. Typed lines and hand-edited save memory stay out of director prompts.
+- Sound stops in a hidden tab and quietens while paused. The service worker no longer re-downloads models and media on each visit (cache v6).
+
+**Performance**
+
+- Characters and vehicles load beside the city tiles, with a 90 s tile timeout.
+- Fewer per-frame DOM writes, collision and traffic scans, and number formatting.
+
+---
+
 # Collision, pursuit and desktop release hardening
 
 - Bumped the Expo app to 1.1.1 (Android versionCode 3, iOS build 2) so a fresh production AAB can be uploaded to Google Play after versionCode 2 was already used.

@@ -219,6 +219,16 @@ export async function refineJobText(job, nano) {
   } catch { return fallback; }
 }
 
+// ---- retry ---------------------------------------------------------------------------------
+export const RETRY_RANGE = 15;   // m from where the job was taken
+/** True when "Retry" may replay the same job: a tail has no fixed target, otherwise be near its start. */
+export const canReplay = (job, at) => job.template === 'tail' || dist(at, job.origin) <= RETRY_RANGE;
+/** The job "Retry" starts: far from its start, a fresh one of the same kind with real distances from here. */
+export function retryJob(job, at, seed, { estimate } = {}) {
+  if (canReplay(job, at)) return job;
+  return generateJob(seed, { origin: { x: at.x, z: at.z }, template: job.template, estimate });
+}
+
 // ---- runtime state machine -----------------------------------------------------------------
 /**
  * One job at a time. update(dt, ctx) with ctx = { x, z, inVehicle, vehicleModel, health,
@@ -229,12 +239,17 @@ export async function refineJobText(job, nano) {
 export function createJobRunner({ getStars = () => 0 } = {}) {
   let job = null, status = 'idle', stage = 0, elapsed = 0, damage = 0, peak = 0, evaded = 0, prevStars = 0;
   let held = 0, lost = 0, result = null, stars = 0;
-  const reset = () => { stage = 0; elapsed = 0; damage = 0; peak = 0; evaded = 0; prevStars = 0; held = 0; lost = 0; result = null; stars = 0; };
-  function start(next) {
+  let parked = false, riding = false; // conditions already met at the start do not count
+  const reset = () => { stage = 0; elapsed = 0; damage = 0; peak = 0; evaded = 0; prevStars = 0; held = 0; lost = 0; result = null; stars = 0; parked = false; riding = false; };
+  /** `from` is where the player is now ({x, z, inVehicle, vehicleModel}), so a restart at the drop pays nothing. */
+  function start(next, from) {
     if (status === 'active') return false;
     const problems = validateJob(next);
     if (problems.length) return false;
     job = next; reset(); status = 'active';
+    const first = job.stages[0];
+    parked = first.kind === 'reach' && Number.isFinite(from?.x) && dist(from, first) <= first.radius;
+    riding = first.kind === 'steal' && Boolean(from?.inVehicle) && from.vehicleModel === first.model;
     return true;
   }
   function finish(outcome, reason) {
@@ -267,11 +282,13 @@ export function createJobRunner({ getStars = () => 0 } = {}) {
     if (elapsed > job.limit) return { type: 'fail', reason: 'Out of time.', result: finish('failed', 'time') };
     const s = job.stages[stage];
     const inside = Number.isFinite(ctx.x) && s.kind !== 'tail' && dist(ctx, s) <= s.radius;
+    if (parked && Number.isFinite(ctx.x) && !inside) parked = false;
+    if (riding && !ctx.inVehicle) riding = false;
     if (s.kind === 'reach') {
       const calm = stars === 0;
-      if (inside && (!s.needVehicle || ctx.inVehicle) && (!s.needModel || ctx.vehicleModel === s.needModel) && (!s.needCalm || calm)) return advance();
+      if (!parked && inside && (!s.needVehicle || ctx.inVehicle) && (!s.needModel || ctx.vehicleModel === s.needModel) && (!s.needCalm || calm)) return advance();
     } else if (s.kind === 'steal') {
-      if (ctx.inVehicle && ctx.vehicleModel === s.model) return advance();
+      if (!riding && ctx.inVehicle && ctx.vehicleModel === s.model) return advance();
     } else if (s.kind === 'hold') {
       held = inside ? held + dt : Math.max(0, held - dt * 0.5);
       if (held >= s.seconds) return advance();
@@ -323,6 +340,7 @@ export function createJobRunner({ getStars = () => 0 } = {}) {
 
 // ---- persistence ---------------------------------------------------------------------------
 const STORE_KEY = 'neon-city-jobs-v1';
+const MIN_TIME = 3; // s; no real run is shorter, so a faster stored best came from the old retry exploit
 function memoryStorage() {
   const data = new Map();
   return { getItem: k => (data.has(k) ? data.get(k) : null), setItem: (k, v) => { data.set(k, String(v)); }, removeItem: k => { data.delete(k); } };
@@ -341,7 +359,7 @@ export function createJobStore(storage, { key = STORE_KEY, random = Math.random 
       data.seed = Number.isInteger(raw.seed) && raw.seed > 0 ? raw.seed : data.seed;
       for (const t of TEMPLATES) {
         const b = raw.best?.[t];
-        if (b && Number.isFinite(b.score) && b.score > 0 && Number.isFinite(b.time)) data.best[t] = { score: b.score, time: b.time, medal: MEDALS.includes(b.medal) ? b.medal : null, seed: b.seed | 0 };
+        if (b && Number.isFinite(b.score) && b.score > 0 && b.time >= MIN_TIME) data.best[t] = { score: b.score, time: b.time, medal: MEDALS.includes(b.medal) ? b.medal : null, seed: b.seed | 0 };
       }
       for (const k of ['completed', 'failed', 'earned']) data[k] = Math.max(0, Number(raw[k]) || 0);
     }

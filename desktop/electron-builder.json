@@ -2,6 +2,7 @@
   "appId": "com.astrocodelp.neoncity",
   "productName": "Neon City",
   "asar": true,
+  "icon": "../icons/icon-512.png",
   "asarUnpack": [
     "node_modules/steamworks.js/**/*",
     "node_modules/node-llama-cpp/bins",
@@ -17,6 +18,8 @@
     "local-ai.cjs",
     "local-ai-core.cjs",
     "model-catalog.cjs",
+    "save-file.cjs",
+    "shell-rules.cjs",
     "ai-config.json",
     "game/**/*",
     "!node_modules/node-llama-cpp/bins/**/*",
@@ -24,14 +27,20 @@
     "!node_modules/node-llama-cpp/llama/localBuilds/**/*",
     "node_modules/node-llama-cpp/llama/localBuilds/${os}-${arch}*/**/*",
     "!node_modules/@node-llama-cpp/*/bins/**/*",
-    "node_modules/@node-llama-cpp/${os}-${arch}*/bins/**/*"
+    "node_modules/@node-llama-cpp/${os}-${arch}*/bins/**/*",
+    "!node_modules/@node-llama-cpp/*cuda*/**/*"
   ],
   "extraResources": [
     {
       "from": "models",
       "to": "models",
       "filter": ["**/*.gguf", "**/*.md", "**/*.txt", "**/*.json"]
-    }
+    },
+    { "from": "game/build-appid.txt", "to": "build-appid.txt" },
+    { "from": "../LICENSE", "to": "licenses/LICENSE" },
+    { "from": "../THIRD_PARTY.md", "to": "licenses/THIRD_PARTY.md" },
+    { "from": "../CREDITS.md", "to": "licenses/CREDITS.md" },
+    { "from": "../vendor", "to": "licenses/vendor" }
   ],
   "win": {
     "target": ["nsis"]

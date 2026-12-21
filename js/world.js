@@ -43,7 +43,7 @@ export class World {
   }
   // asset-pipeline: resolves once every tile in the current spawn ring has loaded (or failed once),
   // so the loading screen never reveals missing tiles. onProgress(loadedBytes, totalBytes).
-  ready(onProgress, timeoutMs = 45000) {
+  ready(onProgress, timeoutMs = 90000) { // the models share the line with the tiles
     const t0 = performance.now();
     return new Promise(resolve => {
       const tick = () => {

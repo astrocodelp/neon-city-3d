@@ -65,8 +65,8 @@ const standStation = {id: 'stand', label: 'Stand up'};
 const tvLabel = powered => powered ? 'Turn TV off' : 'Turn TV on';
 
 export class Interiors {
-  constructor({city,loader,camera,session,canvas,use,allowed,talk,venueState,homes,commerce,permitted,task,busy}) {
-    Object.assign(this,{city,loader,camera,session,canvas,use,allowed,talk,venueState,homes,commerce,permitted,task,busy});
+  constructor({city,loader,camera,session,canvas,use,allowed,talk,venueState,homes,commerce,permitted,task,busy,touch=()=>false,refused=()=>false}) {
+    Object.assign(this,{city,loader,camera,session,canvas,use,allowed,talk,venueState,homes,commerce,permitted,task,busy,touch,refused});
     this.registry = createWorldRegistry();
     this.pieceBoxes = [];
     this.pieceStations = [];
@@ -89,13 +89,15 @@ export class Interiors {
     this.service.onclick = () => this.activate();
     this.markers = doors.map(door => ({door, ...mark(city,door)}));
   }
+  // Key names are for keyboards; a touch button already is the control.
+  key(prefix) { return this.touch?.() ? '' : prefix; }
   refresh(player, speaker) {
     if (this.current || this.loading) return;
     const next = this.allowed() && doors.find(d => this.permitted(d) && Math.hypot(d.x-player.x,d.z-player.z)<2.4);
     for (const {door,tag} of this.markers) {
       tag.visible = door !== next && Math.hypot(door.x-player.x,door.z-player.z) < 24;
     }
-    const label = speaker ? `T · Talk to ${speaker}` : '';
+    const label = speaker ? `${this.key('T · ')}Talk to ${speaker}` : '';
     if (label !== this.speakerLabel) {
       this.speakerLabel = label;
       this.speak.textContent = label;
@@ -105,7 +107,7 @@ export class Interiors {
       this.near = next;
       this.panel.hidden = !next;
       this.status.textContent = '';
-      if (next) this.toggle.textContent = `E · Enter ${next.name}`;
+      if (next) this.toggle.textContent = `${this.key('E · ')}Enter ${next.name}`;
     }
   }
   async interact() {
@@ -116,7 +118,7 @@ export class Interiors {
       return;
     }
     const door = this.near;
-    if (!door || !this.allowed()) return;
+    if (!door || !this.allowed() || this.refused?.()) return;
     this.loading = true;
     this.speak.hidden = true;
     this.speakerLabel = null;
@@ -176,8 +178,8 @@ export class Interiors {
         this.updatePlacedFurniture();
       }
       document.body.classList.add('inside');
-      this.toggle.textContent = 'E · Exit '+door.name;
-      this.service.hidden = false; this.service.textContent = 'R · '+(this.task(door) ? 'Task: '+this.task(door) : door.action);
+      this.toggle.textContent = this.key('E · ')+'Exit '+door.name;
+      this.service.hidden = false; this.service.textContent = this.key('R · ')+(this.task(door) ? 'Task: '+this.task(door) : door.action);
       this.status.textContent = door.name;
       if (door.file === 'After_Dark_Nightclub') {
         if (this.venueState.ice) key.color.setHex(0x20ffff);
@@ -211,7 +213,7 @@ export class Interiors {
     const nearby = this.workerNearby();
     this.speak.hidden = !nearby;
     if (nearby) {
-      const label = 'T · Talk to ' + nearby.name;
+      const label = this.key('T · ') + 'Talk to ' + nearby.name;
       if (this.speak.textContent !== label) this.speak.textContent = label;
     }
   }
@@ -283,7 +285,7 @@ export class Interiors {
       this.faceTv(tv);
     }
     this.session.held.clear();
-    return 'Seated · Press E or R to stand';
+    return this.touch?.() ? 'Seated · Tap Stand up' : 'Seated · Press E or R to stand';
   }
   stand() {
     this.camera.position.copy(this.seated.standing);
@@ -421,8 +423,8 @@ export class Interiors {
     this.lastServiceRoom = this.current;
     if (!station && document.activeElement === this.service) this.canvas.focus({preventScroll:true});
     this.service.hidden = !station;
-    this.toggle.textContent = 'E · Exit ' + this.current.door.name;
-    if (station) this.service.textContent = 'E / R · ' + station.label;
+    this.toggle.textContent = this.key('E · ') + 'Exit ' + this.current.door.name;
+    if (station) this.service.textContent = this.key('E / R · ') + station.label;
     if (!station || previousRoom !== this.current) {
       this.status.textContent = apartmentOwned(this.current.door.file, this.homes)
         ? 'Walk up to furniture or a home station to use it.'
@@ -434,7 +436,7 @@ export class Interiors {
     if (station === this.lastStation && this.lastServiceRoom === this.current) return;
     this.lastStation = station;
     this.lastServiceRoom = this.current;
-    this.service.textContent = station ? 'E / R · Play ' + station.label : 'R · Casino games';
+    this.service.textContent = station ? this.key('E / R · ') + 'Play ' + station.label : this.key('R · ') + 'Casino games';
     this.status.textContent = station ? '' : 'Walk up to a table or open Casino games.';
   }
   activate() {
@@ -447,7 +449,7 @@ export class Interiors {
     document.body.classList.remove('inside');
     this.service.hidden = this.remote.hidden = true; this.status.textContent = '';
     this.speak.hidden = true; this.toggle.hidden = false;
-    this.toggle.textContent = 'E · Enter '+this.near.name;
+    this.toggle.textContent = this.key('E · ')+'Enter '+this.near.name;
     const focus = this.saved.focus;
     (focus?.isConnected && focus !== document.body ? focus : this.canvas).focus({preventScroll:true});
     this.saved = this.lastServiceRoom = null;

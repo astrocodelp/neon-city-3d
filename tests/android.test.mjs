@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, stat } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 
 const rootUrl = new URL('../', import.meta.url);
 const read = path => readFile(new URL(path, rootUrl), 'utf8');
@@ -33,6 +34,13 @@ test('Android project has Neon City manifest, activity, icons and splash', async
   assert.match(strings, /<string name="app_name">Neon City<\/string>/);
   const activity = await read('android/app/src/main/java/com/astrocodelp/neoncity/MainActivity.java');
   assert.match(activity, /extends BridgeActivity/);
+  assert.match(activity, /FLAG_KEEP_SCREEN_ON/);
+  assert.match(activity, /OnBackPressedCallback/);
+  assert.match(activity, /onRenderProcessGone[\s\S]*?return true/);
+  assert.match(activity, /CRASH_LIMIT = 3/);
+  // The Java copy of the Back rule must list the same panels as the Expo shell.
+  const { PANEL_IDS } = createRequire(import.meta.url)('../mobile-expo/shell-logic.js');
+  for (const id of PANEL_IDS) assert.ok(activity.includes(`#${id}:not([hidden])`), id);
   const gradle = await read('android/app/build.gradle');
   assert.match(gradle, /applicationId "com\.astrocodelp\.neoncity"/);
   const wrapper = await read('android/gradle/wrapper/gradle-wrapper.properties');
@@ -56,6 +64,7 @@ test('mobile staging and Android build scripts cover the static game and toolcha
   for (const entry of ["'index.html'", "'manifest.webmanifest'", "'sw.js'", "'js'", "'utils'", "'assets'", "'data'", "'icons'"]) {
     assert.ok(mobile.includes(entry), `build-mobile copies ${entry}`);
   }
+  assert.ok(!mobile.includes("'screenshots'"), 'store screenshots stay out of the app');
   const android = await read('tools/build-android.mjs');
   assert.match(android, /\['sync', 'android'\]/);
   assert.match(android, /assembleDebug/);

@@ -99,3 +99,15 @@ test('renderer keeps news in its own ticker and never touches the narrative elem
   assert.equal(narrative.hidden, true);
   toasts.dispose();
 });
+
+test('a long dialogue toast stays long enough to read, up to a cap; other kinds keep their ttl', () => {
+  const q = createToastQueue();
+  q.push('dialogue', 'x'.repeat(130), 0);
+  assert.equal(q.current.until, 1500 + 130 * 55);
+  q.tick(60000);
+  q.push('dialogue', 'y'.repeat(400), 60000);
+  assert.equal(q.current.until, 60000 + 12000);
+  const o = createToastQueue();
+  o.push('objective', 'z'.repeat(200), 0);
+  assert.equal(o.current.until, TTL.objective);
+});

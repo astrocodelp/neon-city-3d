@@ -5,13 +5,17 @@
 // Queue rules (all times in ms, passed in explicitly so the logic is deterministic):
 //  - A toast stays on screen at least `minMs`; after that a queued toast of equal or higher
 //    priority replaces it. A higher-priority push waits for the minimum, then preempts.
-//  - Otherwise a toast stays for its `ttl` (per-kind default) and the best queued one follows.
+//  - Otherwise a toast stays for its `ttl` (per-kind default; dialogue grows with its length, so a
+//    long briefing can be read) and the best queued one follows.
 //  - Identical kind+text is dropped while on screen, queued, or shown within `dedupeMs`
 //    (a repeat of the live toast just refreshes its time on screen).
 //  - Queued toasts that wait longer than `maxWaitMs` are stale and dropped; the queue is capped.
 export const PRIORITY = { objective: 4, money: 3, dialogue: 2, news: 1 };
 export const TTL = { objective: 5200, money: 3600, dialogue: 4500, news: 7000 };
 export const DEFAULTS = { minMs: 1400, dedupeMs: 5000, maxWaitMs: 7000, maxQueue: 6 };
+export const MAX_DIALOGUE_TTL = 12000;
+// Only dialogue stretches: a long objective would outlast maxWaitMs and starve the queue behind it.
+export const ttlFor = (kind, text) => (kind === 'dialogue' ? Math.min(MAX_DIALOGUE_TTL, Math.max(TTL.dialogue, 1500 + text.length * 55)) : TTL[kind]);
 
 export function createToastQueue(options = {}) {
   const cfg = { ...DEFAULTS, ...options };
@@ -54,13 +58,13 @@ export function createToastQueue(options = {}) {
     text = text.trim();
     const key = keyOf(kind, text);
     if (current && current.kind === kind && current.text === text) {
-      current.until = Math.max(current.until, now + (opts.ttl || TTL[kind]));
+      current.until = Math.max(current.until, now + (opts.ttl || ttlFor(kind, text)));
       return false;
     }
     if (queue.some(t => t.kind === kind && t.text === text)) return false;
     const seen = recent.get(key);
     if (seen !== undefined && now - seen < cfg.dedupeMs) return false;
-    queue.push({ id: ++seq, kind, text, priority: PRIORITY[kind], queuedAt: now, ttl: opts.ttl || TTL[kind] });
+    queue.push({ id: ++seq, kind, text, priority: PRIORITY[kind], queuedAt: now, ttl: opts.ttl || ttlFor(kind, text) });
     if (queue.length > cfg.maxQueue) {
       const worst = queue.reduce((w, t) => (better(t, w) < 0 ? t : w));
       queue = queue.filter(t => t !== worst);

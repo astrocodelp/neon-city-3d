@@ -2,15 +2,18 @@
 // generator (js/jobs.js) can name a car model and a place without loading three.js.
 export const CAR_FILES = ['NormalCar1.glb', 'SUV.glb', 'SportsCar.glb'];
 export const CAR_SPAWNS = [
-  { x: 4, z: 23.6, heading: Math.PI / 2, occupied: false },
-  { x: -32.4, z: 4, heading: 0, occupied: true },
-  { x: 44, z: 32.4, heading: -Math.PI / 2, occupied: false },
-  { x: -56, z: -23.6, heading: Math.PI / 2, occupied: true },
+  // Kerbside, at least CAR_WID from the lane centre: a car parked any closer stops all traffic behind it.
+  { x: 4, z: 22.5, heading: Math.PI / 2, occupied: false },
+  { x: -33.5, z: 4, heading: 0, occupied: true },
+  { x: 44, z: 33.5, heading: -Math.PI / 2, occupied: false },
+  { x: -56, z: -22.5, heading: Math.PI / 2, occupied: true },
   // Curbside cars in the outer districts live outside streamed tile roots.
   { x: -65, z: 89.6, heading: Math.PI / 2, occupied: false },
   { x: 89.6, z: -65, heading: 0, occupied: false },
   { x: 66, z: -89.6, heading: -Math.PI / 2, occupied: false },
   { x: -89.6, z: 65, heading: 0, occupied: false },
+  // A free getaway car for the west-side contracts. Append only: ids and models follow the index.
+  { x: -89.6, z: -50, heading: 0, occupied: false },
 ];
 export const carModel = index => CAR_FILES[index % CAR_FILES.length].slice(0, -4);
 export const CAR_MODELS = CAR_FILES.map(f => f.slice(0, -4));

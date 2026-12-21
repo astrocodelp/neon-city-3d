@@ -79,6 +79,7 @@ export function collisionPenalty(v, walls, parked, traffic) {
     if (outside > 0) penalty += outside;
     for (const c of walls) {
       const qx=Math.abs(x-c.x)-c.hx, qz=Math.abs(z-c.z)-c.hz;
+      if (qx >= 1.1 || qz >= 1.1) continue; // at least 1.1 away: no penalty, skip the square root
       // Signed distance from the disc centre to the box, negative inside. Using the nearest
       // face for an inside point makes the gradient point out of the wall.
       const signed = qx <= 0 && qz <= 0 ? -Math.min(-qx, -qz) : Math.hypot(Math.max(qx,0),Math.max(qz,0));

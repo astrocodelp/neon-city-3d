@@ -13,6 +13,11 @@ export const STEAM_ACHIEVEMENTS = Object.freeze({
   skill: 'NEON_PRACTICE_PAYS',
 });
 
+// The same limit the desktop main process enforces on the save file.
+const SAVE_LIMIT = 1024 * 1024;
+// A name Steam keeps refusing (not yet created in Steamworks) is not retried for ever.
+const UNLOCK_ATTEMPTS = 5;
+
 export function presenceText({ district = 'Neon City', driving = false, stars = 0 } = {}) {
   const wanted = stars > 0 ? ` · ${stars} star${stars === 1 ? '' : 's'} wanted` : '';
   return `${driving ? 'Driving' : 'On foot'} · ${district}${wanted}`;
@@ -45,6 +50,7 @@ export function createPlatform({ native = globalThis.neonDesktop ?? null } = {})
   const ai = native?.ai || null;
   const { packs: aiPacks, legacy: legacyAIInstall } = readAIPacks(ai);
   const unlocked = new Set();
+  const failures = new Map();
   let available = false;
   let started = false;
 
@@ -56,16 +62,27 @@ export function createPlatform({ native = globalThis.neonDesktop ?? null } = {})
     return available;
   }
 
+  function failed(apiName) {
+    unlocked.delete(apiName);
+    failures.set(apiName, (failures.get(apiName) || 0) + 1);
+    return false;
+  }
+
   function unlockAchievement(id) {
     const apiName = STEAM_ACHIEVEMENTS[id];
     if (!apiName || !available || !steam) return false;
     if (unlocked.has(apiName)) return true;
+    if (failures.get(apiName) >= UNLOCK_ATTEMPTS) return false;
     try {
-      const ok = steam.unlock(apiName);
-      if (ok === false) return false;
+      const result = steam.unlock(apiName);
+      if (result === false) return failed(apiName);
       unlocked.add(apiName);
+      // The desktop bridge answers with a promise: a late refusal is retried on the next sync.
+      if (typeof result?.then === 'function') {
+        result.then(ok => { if (ok === false) failed(apiName); }, () => failed(apiName));
+      }
       return true;
-    } catch { return false; }
+    } catch { return failed(apiName); }
   }
 
   // `progressionData` is the object from createProgression().data.
@@ -100,6 +117,28 @@ export function createPlatform({ native = globalThis.neonDesktop ?? null } = {})
     } catch { return Promise.resolve(false); }
   }
 
+  // The calls below are safe no-ops in the browser, where there is no native bridge.
+  function quit() {
+    try { native?.app?.quit?.(); } catch { /* the shell is closing */ }
+  }
+
+  function toggleFullscreen() {
+    try { native?.app?.toggleFullscreen?.(); } catch { /* optional */ }
+  }
+
+  function readSave() {
+    try {
+      const text = native?.save?.read?.();
+      return typeof text === 'string' && text ? text : null;
+    } catch { return null; }
+  }
+
+  function writeSave(json) {
+    if (typeof native?.save?.write !== 'function') return false;
+    if (typeof json !== 'string' || !json || json.length > SAVE_LIMIT) return false;
+    try { native.save.write(json); return true; } catch { return false; }
+  }
+
   return {
     kind: native ? 'desktop' : 'web',
     init,
@@ -107,6 +146,10 @@ export function createPlatform({ native = globalThis.neonDesktop ?? null } = {})
     syncAchievements,
     setRichPresence,
     installAIModel,
+    quit,
+    toggleFullscreen,
+    readSave,
+    writeSave,
     get available() { return available; },
     get steam() { return steam; },
     get aiPacks() { return aiPacks.map(pack => ({ ...pack })); },

@@ -142,6 +142,8 @@ scripted fallback must remain a first-class experience.
 ### Development
 
 - `node-llama-cpp` is an optional desktop dependency; the browser runtime has no new dependencies.
+- Packages leave out the CUDA builds (`@node-llama-cpp/*cuda*`, about 540 MB on Linux). Inference
+  uses the CPU or Vulkan. Test on an NVIDIA machine before release.
 - `desktop/local-ai.cjs` is the Electron utility-process adapter. `desktop/local-ai-core.cjs` holds
   testable config, message conversion, runtime lifecycle and JSON-grammar logic. Tests cover
   availability, caller-origin rejection, lazy loading, system prompts, grammar constraints, cloning,

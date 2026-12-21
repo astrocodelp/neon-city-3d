@@ -16,5 +16,6 @@ copy('sw.js');
 for (const entry of fs.readdirSync(root)) {
   if (entry.endsWith('.css')) copy(entry);
 }
-for (const dir of ['js', 'utils', 'assets', 'data', 'icons', 'screenshots']) copy(dir);
+// screenshots/ is left out: only the web install prompt and store pages use it.
+for (const dir of ['js', 'utils', 'assets', 'data', 'icons']) copy(dir);
 console.log('mobile: copied static game to www/');

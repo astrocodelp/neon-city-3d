@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, stat } from 'node:fs/promises';
+import { runInNewContext } from 'node:vm';
 import { canRegisterServiceWorker, isNativeShell } from '../js/pwa.js';
 import { headersFor, loadHeaderRules } from '../tools/serve.mjs';
 
@@ -103,4 +104,31 @@ test('Vercel ignores only root build folders and keeps nested game assets', asyn
   }
   assert.ok(patterns.includes('/models'), 'root models folder stays excluded');
   assert.ok(patterns.includes('/play'), 'root Play listing assets stay excluded');
+});
+
+test('a cached binary asset is served without a request; other cached files are revalidated', async () => {
+  const listeners = {}, stored = new Map(), requests = [];
+  const cache = { match: async r => stored.get(r.url), put: async (r, response) => { stored.set(r.url, response); }, addAll: async () => {} };
+  const response = { status: 200, type: 'basic', clone() { return this; } };
+  runInNewContext(await readFile(new URL('sw.js', rootUrl), 'utf8'), {
+    URL, Request: class {}, Response: class {},
+    caches: { open: async () => cache },
+    fetch: async (request, init) => { requests.push([request.url, init?.cache]); return response; },
+    self: { location: { origin: 'https://x.test' }, addEventListener: (type, fn) => { listeners[type] = fn; } },
+  });
+  const get = async path => {
+    let answer;
+    listeners.fetch({ request: { method: 'GET', url: 'https://x.test' + path, mode: 'cors', headers: { has: () => false } }, respondWith: p => { answer = p; } });
+    await answer;
+    await new Promise(resolve => setImmediate(resolve));
+  };
+  for (const path of ['/assets/models/Vehicles/Taxi.glb?v=5', '/assets/city/tex/ab12.webp', '/js/game.js', '/assets/ai/manifest.json']) {
+    requests.length = 0;
+    await get(path);
+    assert.deepEqual(requests, [['https://x.test' + path, 'reload']], 'a miss is fetched in full');
+    requests.length = 0;
+    await get(path);
+    const binary = /\.(glb|webp)/.test(path);
+    assert.deepEqual(requests, binary ? [] : [['https://x.test' + path, 'no-cache']], path);
+  }
 });

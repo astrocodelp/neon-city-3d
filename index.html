@@ -50,7 +50,7 @@
   <details class="controls touch-only">
     <summary>All touch controls</summary>
     <p>Left stick moves and steers · right stick looks · Use / Car interacts · Jump / Brake works on foot and in a car.</p>
-    <p>On-screen action buttons use, equip, fire and open the phone, contracts, photo mode and help.</p>
+    <p>On-screen action buttons use, equip, fire, pause and open the phone, contracts, photo mode and help.</p>
   </details>
   <section class="nano-box" aria-labelledby="nano-title">
     <h2 id="nano-title">AI story director</h2>
@@ -128,6 +128,7 @@
   <button type="button" class="action-btn" id="phone-open" aria-haspopup="dialog" aria-controls="phone" aria-keyshortcuts="P"><kbd>P</kbd> Phone</button>
   <button type="button" class="action-btn" id="photo-open" aria-haspopup="dialog" aria-controls="photo"><kbd>F2</kbd> Photo</button>
   <button type="button" class="action-btn" id="save-game" aria-keyshortcuts="M"><kbd>M</kbd> Save</button>
+  <button type="button" class="action-btn" id="pause-game" aria-keyshortcuts="Escape"><kbd>Esc</kbd> Pause</button>
 </div>
 <div id="narrative" role="status" aria-live="polite" hidden></div>
 <div id="news-ticker" aria-live="off" hidden></div>
@@ -262,6 +263,7 @@
   <div class="dialogue-head"><div id="dialogue-speaker"></div><button id="dialogue-close" class="close-button" type="button" aria-label="Close conversation (Escape)">Close <kbd>Esc</kbd></button></div>
   <p id="dialogue-guide" class="panel-guide">↑ ↓ navigate · number keys choose · Enter select · Tab to type · Esc close</p>
   <div id="dialogue-text"></div>
+  <div id="dialogue-note" hidden></div>
   <div id="dialogue-source"></div>
   <div id="dialogue-you" hidden></div>
   <div id="dialogue-reply" role="status" aria-live="polite" hidden></div>
@@ -324,15 +326,15 @@
   <button id="door" type="button">Enter</button>
   <button id="speak" type="button" hidden>Talk</button>
   <button id="service" type="button" hidden>Use</button>
-  <button type="button" id="venue-photo" aria-haspopup="dialog" aria-controls="photo">F2 · Photo</button>
-  <button type="button" id="venue-phone" aria-haspopup="dialog" aria-controls="phone">P · Phone</button>
+  <button type="button" id="venue-photo" aria-haspopup="dialog" aria-controls="photo"><span class="keyboard-only">F2 · </span>Photo</button>
+  <button type="button" id="venue-phone" aria-haspopup="dialog" aria-controls="phone"><span class="keyboard-only">P · </span>Phone</button>
   <div id="tv-remote" role="group" aria-label="TV remote" hidden>
     <output id="tv-channel" aria-live="polite"></output>
     <div class="tv-controls">
       <button type="button" data-tv="previous" aria-keyshortcuts="[">[ Prev</button>
       <button type="button" data-tv="power">TV power</button>
       <button type="button" data-tv="next" aria-keyshortcuts="]">Next ]</button>
-      <button type="button" data-tv="face" aria-keyshortcuts="V">V · Face TV</button>
+      <button type="button" data-tv="face" aria-keyshortcuts="V"><span class="keyboard-only">V · </span>Face TV</button>
     </div>
     <div class="tv-volume">
       <label for="tv-volume">Volume</label>
@@ -354,6 +356,10 @@
       <button type="button" data-pixel="fire" aria-label="Fire pulse">Pulse</button>
     </div>
   </section>
+  <div id="venue-progress" class="touch-only" hidden>
+    <p id="venue-task"></p>
+    <progress id="venue-bar" aria-label="Task progress" max="100" value="0" hidden></progress>
+  </div>
   <output id="venue-status" aria-live="polite"></output>
 </section>
 <div id="walking" role="group" aria-label="Touch controls">
@@ -388,7 +394,7 @@
       <div><dt>Heists</dt><dd><kbd>H</kbd> open / close</dd></div>
       <div><dt>Save progress</dt><dd><kbd>M</kbd></dd></div>
       <div><dt>Menus</dt><dd><kbd>↑</kbd><kbd>↓</kbd> navigate · <kbd>1</kbd>–<kbd>9</kbd> option · <kbd>Enter</kbd> select</dd></div>
-      <div><dt>Close / release mouse</dt><dd><kbd>Esc</kbd></dd></div>
+      <div><dt>Pause / close / release mouse</dt><dd><kbd>Esc</kbd></dd></div>
       <div><dt>This help</dt><dd><kbd>F1</kbd></dd></div>
     </dl>
     <p class="keyboard-only">Prism Casino is marked C on the minimap. Press <kbd>E</kbd> at a table or <kbd>R</kbd> anywhere inside to play.</p>
@@ -396,7 +402,7 @@
     <p class="keyboard-only"><kbd>P</kbd> opens your phone for GPS, property purchases, and furniture.</p>
     <p class="keyboard-only"><kbd>F2</kbd> opens photo mode. Use WASD to move the camera, Q and E to lower or raise it, and the arrows to look.</p>
     <p id="help-note" class="keyboard-only">When a menu opens, the mouse is released. Close it to resume mouse look. If the browser declines, choose Resume; arrow-key camera and WASD still work.</p>
-    <p class="touch-only">Touch controls stay available inside buildings. The left stick moves, the right stick looks around, and the action buttons use, equip, fire and jump / brake. Tap Use at a casino table or near home furniture, the kitchen, lamp or terminal. The Phone button opens GPS, property, progress and photo mode.</p>
+    <p class="touch-only">Touch controls stay available inside buildings. The left stick moves, the right stick looks around, and the action buttons use, equip, fire and jump / brake. Tap Use at a casino table or near home furniture, the kitchen, lamp or terminal. The Phone button opens GPS, property, progress and photo mode. Pause stops the city and shows the graphics and sound settings.</p>
   </section>
 </aside>
 <div id="easter-rainbow" aria-hidden="true"></div>

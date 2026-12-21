@@ -1,6 +1,9 @@
 // Story director: turns game state into short news, dialogue and heist hooks.
 // Every generated field is validated and rendered as text, never HTML.
 import { shortText } from './gemini.js';
+import { hasAmount, isInjection, isInWorldText } from './ai/story-guard.js';
+import { HEISTS } from './heists.js';
+export { isInWorldText };
 
 export const FALLBACK_NEWS = [
   { headline: 'Neon Strip curfew debate', body: 'Club owners and residents are arguing over a proposed midnight curfew. Mara Chen has not commented.' },
@@ -35,17 +38,49 @@ function fallbackFor(kind, context) {
   return { ...item, line: item.body, tag: 'Neon City Wire' };
 }
 
+// A save can be edited by hand: restored memory passes the same checks as new entries.
+export const restoreMemory = saved => (Array.isArray(saved) ? saved : [])
+  .filter(m => typeof m?.type === 'string' && typeof m.text === 'string' && !isInjection(m.text))
+  .slice(0, 8)
+  .map(m => ({ day: Number.isFinite(m.day) ? m.day : 1, type: shortText(m.type, 20), text: shortText(m.text, 140) }));
+
 // Text shown when a contract is accepted: the generated (or scripted) briefing, never discarded.
 export function heistBriefText(heist, result) {
   const body = shortText(result && (result.body || result.line), 260, '') || heist.brief;
   return shortText(heist.fixer + ': ' + body, 300);
 }
 
-// Small local models sometimes narrate the prompt or the game rules instead of writing in-world
-// copy. Reject those outputs so the curated scripted line wins.
-const META_RE = /\b(the player|player|game state|in this game|open[- ]world|as an ai|language model|system prompt|this prompt|game mechanics|the user|json|headline)\b|\b(i'm sorry|i cannot|i can't)\b|<\/?think>/i;
-export function isInWorldText(value) {
-  return typeof value === 'string' && !META_RE.test(value);
+const VOICES = {
+  'Mara Chen': 'a nightclub owner: poised, strategic, a little dangerous',
+  'Patch': 'a gruff harbor mechanic: blunt, honest, few words',
+  'Dex Holloway': 'an information broker: smooth, wry, always weighing the angle',
+  'Victor Sato': 'a corporate executive: cold, precise, principled',
+  'Luna Reyes': 'a street artist and organiser: warm, direct, protective of her neighbours',
+};
+
+// The whole briefing request. The scripted brief is the only source of facts, so the model is
+// never asked to keep a premise it was not given.
+export function heistPrompt(heist, { attempt = 1, checkpoint = 0 } = {}) {
+  const steps = (heist.stages || []).map((stage, i) => `${i + 1}. ${stage.title}`).join('\n');
+  return [
+    `You are ${heist.fixer}, ${VOICES[heist.fixer] || 'a Neon City fixer'}. Brief your new hire on "${heist.title}" in ${heist.district}.`,
+    `Facts, and the only facts: ${JSON.stringify(heist.brief)}`,
+    steps && `Steps, in order:\n${steps}`,
+    'The getaway needs a car, and the handover needs the police off their back.',
+    checkpoint > 0 ? 'They have the goods already and are resuming at the getaway; acknowledge it briefly.'
+      : attempt > 1 ? 'This is another try after the last one went wrong; acknowledge it briefly.' : '',
+    'Write two sentences, first person, at most 35 words, no amounts, no names or places beyond those given.',
+    'Return only JSON: {"body":"..."}',
+  ].filter(Boolean).join('\n');
+}
+
+// A briefing may not quote money, or bring in another fixer or another district. Fixer names are
+// case-sensitive ("patch the cameras" is fine); districts match by full name only.
+export function isFaithfulBrief(heist, text) {
+  if (!isInWorldText(text) || hasAmount(text)) return false;
+  const given = [heist.fixer, heist.district, heist.title, heist.brief, ...(heist.stages || []).map(stage => stage.title)].join(' ');
+  const foreign = (name, flags) => { const re = new RegExp(`\\b${name}\\b`, flags); return re.test(text) && !re.test(given); };
+  return !HEISTS.some(other => (other.fixer !== heist.fixer && foreign(other.fixer.split(' ')[0], '')) || foreign(other.district, 'i'));
 }
 
 export class StoryDirector {
@@ -83,6 +118,13 @@ export class StoryDirector {
     this.memory = this.memory.slice(0, 12);
   }
 
+  // What the player typed never reaches a director prompt as fact ('say' events are left out),
+  // and entries restored from a save are checked like new ones.
+  recentEvents() {
+    return this.memory.filter(m => typeof m?.type === 'string' && m.type !== 'say' && !isInjection(m.text))
+      .slice(0, 5).map(m => shortText(m.text, 140)).filter(Boolean);
+  }
+
   contextText() {
     const s = this.getState();
     const h = this.getHeists ? this.getHeists() : null;
@@ -92,26 +134,40 @@ export class StoryDirector {
       `Money $${s.money}; health ${Math.round(s.health)}; heat ${h ? Math.round(h.heat) : 0}.`,
       `Reputation ${Object.entries(s.rep).map(([k, v]) => `${k} ${v}`).join(', ')}.`,
       active ? `Active heist: ${active.title}, objective ${h.stage() ? h.stage().title : 'complete'}.` : 'No active heist.',
-      `Recent events: ${this.memory.slice(0, 5).map(m => m.text).join(' | ') || 'none'}.`,
+      `Recent events: ${this.recentEvents().join(' | ') || 'none'}.`,
     ].join('\n');
   }
 
   async generate(kind, context = {}) {
     const fallback = fallbackFor(kind, context);
+    // Only heist and contract triggers are passed on; other reasons talk about the player.
+    const reason = /heist|contract/i.test(context.reason || '') && isInWorldText(context.reason) ? shortText(context.reason, 80) : '';
+    const limit = 'Calm and concrete, at most 35 words. Use only the facts given; no amounts, no rewards, no new names or places.';
     const prompts = {
-      dialogue: () => `Write one line of dialogue for ${context.npc.name}, ${context.npc.personality}. Base line: "${context.baseLine}". Keep the same intent. Return {"line":"...","tag":"..."}`,
-      reply: () => `Write ${context.npc.name}'s reply to "${context.choiceText}". Base reply: "${context.baseResponse}". Keep the same gameplay meaning. Return {"line":"...","tag":"..."}`,
-      heist: () => `Write a 45-word fixer briefing for the heist "${context.heist.title}" in ${context.heist.district}. Keep the title and premise. Return {"headline":"...","body":"...","tag":"..."}`,
-      news: () => 'Write one 35-word city news item that reacts to the current state and recent events. Return {"headline":"...","body":"...","tag":"..."}',
+      dialogue: () => `${this.contextText()}\nWrite one line spoken by ${context.npc.name}, ${context.npc.personality}. Say the same thing as this line, first person: ${JSON.stringify(context.baseLine)}\n${limit}\nReturn only JSON: {"line":"..."}`,
+      reply: () => `${this.contextText()}\nWrite ${context.npc.name}'s reply, first person, to ${JSON.stringify(context.choiceText)}. It must mean the same as: ${JSON.stringify(context.baseResponse)}\n${limit}\nReturn only JSON: {"line":"..."}`,
+      heist: () => heistPrompt(context.heist, context),
+      news: () => [
+        this.contextText(),
+        reason && `Lead with this: ${reason}.`,
+        'Write one city wire item about what people in Neon City would notice. Third person, two sentences at most, calm, at most 35 words. No amounts, no invented names, never mention money or health.',
+        'Limits: headline 70 characters, body 260 characters, tag 32 characters.',
+        'Return only JSON: {"headline":"...","body":"...","tag":"..."}',
+      ].filter(Boolean).join('\n'),
     };
-    const makePrompt = prompts[kind] || prompts.news;
-    const ask = makePrompt();
-    const prompt = `${this.contextText()}\n${ask}\nLimits: headline 70 characters, body 260 characters, tag 32 characters.`;
-    const usedFields = kind === 'news' || kind === 'heist' ? ['headline', 'body', 'tag'] : ['line', 'tag'];
+    const prompt = (prompts[kind] || prompts.news)();
+    // Request only what is shown: a brief's headline and tag are never displayed.
+    const usedFields = kind === 'heist' ? ['body'] : kind === 'dialogue' || kind === 'reply' ? ['line'] : ['headline', 'body', 'tag'];
     const raw = await this.nano.generateJSON(prompt, fallback, { fields: usedFields });
-    const fields = usedFields.map(key => raw[key]).filter(value => typeof value === 'string' && value.trim());
-    const accepted = raw.source === 'nano' && fields.length > 0 && fields.every(isInWorldText);
-    const picked = accepted ? raw : { ...fallback, source: 'scripted' };
+    const text = kind === 'heist' ? raw.body || raw.line : null;
+    const has = value => typeof value === 'string' && value.trim();
+    // A tag is judged on its own below, so a bad one never throws away a good item.
+    const accepted = raw.source === 'nano' && (kind === 'heist'
+      ? Boolean(has(text)) && isFaithfulBrief(context.heist, text)
+      : usedFields.some(key => has(raw[key])) && usedFields.every(key => key === 'tag' || !has(raw[key]) || isInWorldText(raw[key])));
+    const picked = !accepted ? { ...fallback, source: 'scripted' }
+      : kind === 'heist' ? { body: text, source: 'nano' }
+      : { ...raw, tag: isInWorldText(raw.tag) ? raw.tag : fallback.tag };
     const result = {
       headline: shortText(picked.headline, 70, fallback.headline),
       body: shortText(picked.body || picked.line, 260, fallback.body),
@@ -129,7 +185,7 @@ export class StoryDirector {
     if (!force && Date.now() - this.lastNewsAt < 12000) return null;
     this.pending = true;
     try {
-      const item = await this.generate('news');
+      const item = await this.generate('news', { reason });
       const entry = { ...item, day: this.getState().day, reason };
       this.newsFeed.unshift(entry);
       this.newsFeed = this.newsFeed.slice(0, 6);
@@ -149,7 +205,8 @@ export class StoryDirector {
     return this.generate('reply', { npc, choiceText, baseResponse });
   }
 
-  async heistHook(heist) {
-    return this.generate('heist', { heist });
+  async heistHook(heist, { attempt, checkpoint } = {}) {
+    const progress = this.getHeists?.()?.get?.(heist.id);
+    return this.generate('heist', { heist, attempt: attempt ?? progress?.attempt, checkpoint: checkpoint ?? progress?.checkpoint });
   }
 }

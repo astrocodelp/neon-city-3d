@@ -41,7 +41,9 @@ export function rng(seed) {      // mulberry32
 // ---------- road network ----------
 function nodeAt(i, j) { return (i >= 0 && i < 4 && j >= 0 && j < 4) ? { i, j, x: LINES[i], z: LINES[j] } : null; }
 function step(n, d) { return nodeAt(n.i + DIRS[d][0], n.j + DIRS[d][1]); }
-function degree(n) { let k = 0; for (let d = 0; d < 4; d++) if (step(n, d)) k++; return k; }
+// Roads per junction never change (one side is missing per outer index), so no lookups per call.
+const DEG = [0, 1, 2, 3].map(i => [0, 1, 2, 3].map(j => (i > 0) + (i < 3) + (j > 0) + (j < 3)));
+function degree(n) { return DEG[n.i][n.j]; }
 const laneOff = d => [DIRS[right(d)][0] * LANE, DIRS[right(d)][1] * LANE];
 
 function edgePiece(n, d) {        // from junction n heading d, kerb-of-box to kerb-of-box
@@ -78,6 +80,12 @@ function allowedExits(n, dIn) {
   if (step(n, right(dIn))) out.push(right(dIn));
   if (!out.length && step(n, left(dIn))) out.push(left(dIn)); // outer corners only
   return out;
+}
+
+function allEdges() {
+  const edges = [];
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) for (let d = 0; d < 4; d++) { const n = nodeAt(i, j); if (step(n, d)) edges.push([n, d]); }
+  return edges;
 }
 
 // ---------- traffic lights ----------
@@ -119,8 +127,7 @@ export class Lights {
 export class TrafficSim {
   constructor({ seed = 1, count = 20 } = {}) {
     this.rand = rng(seed); this.t = 0; this.lights = new Lights(this.rand); this.cars = [];
-    const edges = [];
-    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) for (let d = 0; d < 4; d++) { const n = nodeAt(i, j); if (step(n, d)) edges.push([n, d]); }
+    const edges = allEdges();
     for (let k = edges.length - 1; k > 0; k--) { const r = Math.floor(this.rand() * (k + 1)); [edges[k], edges[r]] = [edges[r], edges[k]]; }
     for (let k = 0; k < Math.min(count, edges.length); k++) {
       const [n, d] = edges[k];
@@ -133,6 +140,22 @@ export class TrafficSim {
     const e = car.piece, ex = allowedExits(e.to, e.d);
     const dOut = ex[Math.floor(this.rand() * ex.length)];
     car.turn = turnPiece(e.to, e.d, dOut); car.next = edgePiece(e.to, dOut); car.committed = false;
+  }
+  // Puts a recycled car back on a stretch of lane that passes clear(x, z) (js/car-recycle.js).
+  // Returns the new car, or null when no stretch passes.
+  respawn({ id, model }, clear) {
+    const edges = allEdges(), first = Math.floor(this.rand() * edges.length);
+    for (let k = 0; k < edges.length; k++) {
+      const [n, d] = edges[(first + k) % edges.length], piece = edgePiece(n, d);
+      for (const s of [6, 18, 30]) {
+        const p = piece.at(s);
+        if (!clear(p.x, p.z)) continue;
+        const car = { id, model, occupied: true, piece, s, v: 0, vPref: V_MAX * (0.85 + 0.15 * this.rand()), a: 0, committed: false };
+        this.plan(car); this.cars.push(car); this.place();
+        return car;
+      }
+    }
+    return null;
   }
   route(car) { return car.piece.kind === 'edge' ? [car.piece, car.turn, car.next] : [car.piece, car.next]; }
   // distance from car to the rear-relevant centre of the nearest thing ahead on its route
@@ -167,7 +190,9 @@ export class TrafficSim {
         acc += p.len;
       }
     }
-    if (player) { // the player standing in the lane ahead
+    // The player standing in the lane ahead. A hit needs at most 30 m of route and 1.9 m off it,
+    // so anyone further than 32 m in a straight line cannot match; skip the sampling.
+    if (player && Math.hypot(car.x - player.x, car.z - player.z) <= 32) {
       let acc = -car.s;
       outer: for (const p of route) {
         for (let s = Math.max(0, car.s * (p === car.piece)); s <= p.len; s += 1) {
@@ -254,7 +279,8 @@ export class PedSim {
       for (const o of this.peds) if (o !== p && o.loop === p.loop) {
         const g = ((((o.s - p.s) * L.dir) % L.len) + L.len) % L.len; if (g > 0 && g < gap) gap = g;
       }
-      if (player) for (let s = 0.3; s <= 2.5; s += 0.3) { const q = this.at(L, p.s + s * L.dir); if (Math.hypot(q.x - player.x, q.z - player.z) < 0.7) { gap = Math.min(gap, s); break; } }
+      // probes reach 2.4 m with a 0.7 m radius, so nobody 3.3 m away can match
+      if (player && Math.hypot(p.x - player.x, p.z - player.z) < 3.3) for (let s = 0.3; s <= 2.5; s += 0.3) { const q = this.at(L, p.s + s * L.dir); if (Math.hypot(q.x - player.x, q.z - player.z) < 0.7) { gap = Math.min(gap, s); break; } }
       const want = p.resting || gap < 1.4 ? 0 : gap < 3 ? p.vPref * (gap - 1.4) / 1.6 : p.vPref;
       p.v += Math.max(-3 * dt, Math.min(1.5 * dt, want - p.v));
       p.s = (((p.s + p.v * dt * L.dir) % L.len) + L.len) % L.len;

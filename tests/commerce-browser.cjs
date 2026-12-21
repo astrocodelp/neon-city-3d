@@ -27,7 +27,7 @@ const assert = require('node:assert/strict');
         const door = await page.evaluate(async id => (await import('/js/interiors.js')).doors.find(door => door.file===id), file);
         await page.evaluate(({x,z}) => __nc.camera.position.set(x,__nc.camera.position.y,z),door);
         await page.waitForFunction(id => __nc.venues.near?.file===id,file);
-        assert.equal(await page.locator('#door').textContent(),'E · Enter '+name);
+        assert.equal(await page.locator('#door').textContent(),(touch?'':'E · ')+'Enter '+name);
         assert(await page.evaluate(file => !__nc.venues.markers.find(marker => marker.door.file===file).tag.visible, file));
         await action('#door','e');
         await page.waitForFunction(id => __nc.venues.current?.door.file===id,file);

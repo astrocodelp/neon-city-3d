@@ -25,12 +25,12 @@ controls.
 
 | Action | Keyboard / mouse | Touch |
 |---|---|---|
-| Walk | <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> | Arrow pad |
+| Walk | <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> | Left stick |
 | Sprint / jump | <kbd>Shift</kbd> / <kbd>Space</kbd> | **Jump** button |
-| Look around | Mouse (pointer lock) or <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> | ↶ ↷ turn · ⌃ ⌄ look |
+| Look around | Mouse (pointer lock) or <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> | Right stick |
 | Talk, enter or exit a door or car, do the objective | <kbd>E</kbd> | **Use / Car** |
 | Talk to someone near a doorway | <kbd>T</kbd> | **Talk** |
-| Drive | <kbd>W</kbd> / <kbd>S</kbd> accelerate and reverse, <kbd>A</kbd> / <kbd>D</kbd> steer, <kbd>Space</kbd> brake | Arrow pad, **Brake** |
+| Drive | <kbd>W</kbd> / <kbd>S</kbd> accelerate and reverse, <kbd>A</kbd> / <kbd>D</kbd> steer, <kbd>Space</kbd> brake | Left stick drives, right stick steers, **Jump** brakes |
 | Sidearm | <kbd>Q</kbd> equip or holster, <kbd>F</kbd> or left click fire, <kbd>R</kbd> reload | **Equip**, **Fire**, **Reload** |
 | Use a room's service (work a shift, heal at the cafe, change the club lights) | <kbd>R</kbd> inside a venue | **Use** |
 | Heist contracts | <kbd>H</kbd> open or close | **Heists** |
@@ -39,7 +39,7 @@ controls.
 | Save | <kbd>M</kbd> (also saves automatically) | **Save** |
 | Menus | <kbd>↑</kbd> <kbd>↓</kbd> move, <kbd>1</kbd>–<kbd>9</kbd> pick (dialogue and contracts), <kbd>Enter</kbd> select | Tap |
 | Help | <kbd>F1</kbd> or <kbd>?</kbd> | **Help** |
-| Pause, close a panel, release the mouse | <kbd>Esc</kbd> | Close button |
+| Pause, close a panel, release the mouse | <kbd>Esc</kbd> (again to resume) | **Pause**, or a panel's Close button |
 | Start or resume | <kbd>Enter</kbd> | **PLAY** (accepts the first contract and marks the route for a new player) |
 
 If the browser declines mouse capture, the game keeps working with the keyboard alone: WASD to
@@ -50,12 +50,20 @@ move and the arrow keys to look.
 - **A streamed 3D city.** 37 glTF city tiles across seven districts load and unload around the
   player, so the whole city is never in memory at once.
 - **Five story heists.** Each contract has a fixer, a brief, objectives in the street and inside
-  buildings, a getaway and a handover. Contracts move your Trust, Prestige, Notoriety, Influence
-  and Community.
+  buildings, a getaway and a handover. The last task trips an alarm: take a car, lose every star and
+  stop in the gold ring, then hand over unseen. An arrest during the getaway or handover resumes at
+  the getaway; earlier, the contract starts over. A results screen rates the run Ghost (in time, no
+  failures, no more stars than the alarm gave) or Clean (no failures, three stars at most), with a
+  20% or 10% bonus on the first payout, or Loud. Contracts move your Trust, Prestige, Notoriety,
+  Influence and Community.
+- **A pause that holds the city.** Esc or the Pause button, an open panel or a conversation stops
+  the clock, police, contracts and jobs. The pause screen also holds the graphics and sound
+  settings.
 - **Route guidance.** The minimap and markers lead you to the next objective, door, car or
   handover on the street grid.
 - **Living streets.** Cars run on an intelligent-driver model with traffic signals and stop lines.
-  Pedestrians follow baked sidewalk paths and react to what happens around them.
+  Pedestrians follow baked sidewalk paths and react to what happens around them. A car you leave
+  in a lane is cleared away once you are far off and not looking.
 - **Driving.** Enter parked cars or take one from traffic. Driving has chassis collision, braking,
   safe-exit checks and a chase camera. Overlapping a car or wall no longer locks the controls:
   the chassis can drive back out of the contact.
@@ -73,7 +81,8 @@ move and the arrow keys to look.
 - **Changing city light.** Dawn, daylight, sunset and night blend through the in-game clock, including when you sleep.
 - **Apartments.** Find your starter home (H) and Glassline Loft (L) on the minimap. Use the bed to recover, cook at the kitchen, switch the lighting, or save at the terminal. Tour any home for free. Juniper Flat ($425), Glassline Loft ($850), and Apex Suite ($1,400) can be bought from the phone or at their terminals.
 - **Prism Casino.** Look for C on the minimap near Violet Hour. Enter the casino and press E at a table, or R anywhere inside, to play slots, blackjack or five-card draw video poker. Games use in-game cash, and open hands resume from your save.
-- **Arcade sidearm and heat.** Non-graphic combat with range, cooldown and police attention.
+- **Arcade sidearm and heat.** Non-graphic combat with range, cooldown and police attention. Walls
+  stop shots.
 - **An AI story director.** News, replies and heist briefs come from the current game state. See
   [How we used AI](#how-we-used-ai).
 - **Saves and accessibility.** Progress saves in the browser. The game can be played with the

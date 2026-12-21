@@ -6,6 +6,7 @@ import { spawnSync } from 'node:child_process';
 if (process.env.STEAM_DEPOT_MODEL || process.env.STEAM_DEPOT_MODEL_DEEPSEEK || process.env.STEAM_DEPOT_MODEL_GEMMA) {
   console.log('note: cross-platform build skips the AI model depots; stage them with npm run steam:prepare and STEAM_DEPOT_MODEL_DEEPSEEK / STEAM_DEPOT_MODEL_GEMMA after per-OS builds.');
 }
+console.log('note: a local packaging check. Build release depots on one runner per operating system (docs/STEAM.md).');
 const env = {
   ...process.env,
   NEON_STEAM_CROSS_BUILD: '1',

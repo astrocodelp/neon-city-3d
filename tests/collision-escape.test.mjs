@@ -38,3 +38,16 @@ test('vehicle overlap penalty also covers other cars and the world edge', () => 
   assert.ok(collisionPenalty({ ...car, z: 3 }, [], [other], []) < collisionPenalty(car, [], [other], []));
   assert.ok(collisionPenalty({ x: 110, z: 0, heading: 0 }, [], [], []) > 0);
 });
+test('the early wall skip gives the same penalty as testing every footprint', async () => {
+  const { collisionPenalty } = await import('../js/vehicle-system.js');
+  const walls = [{ x: 0, z: 0, hx: 5, hz: 3 }, { x: 14, z: -4, hx: 2, hz: 8 }];
+  const full = v => [-1.25, 0, 1.25].reduce((sum, d) => walls.reduce((n, c) => {
+    const x = v.x + d * Math.sin(v.heading), z = v.z + d * Math.cos(v.heading), qx = Math.abs(x - c.x) - c.hx, qz = Math.abs(z - c.z) - c.hz;
+    const signed = qx <= 0 && qz <= 0 ? -Math.min(-qx, -qz) : Math.hypot(Math.max(qx, 0), Math.max(qz, 0));
+    return n + (signed < 1.1 ? 1.1 - signed : 0);
+  }, sum), 0);
+  for (let x = -9; x <= 20; x += 0.7) for (let z = -14; z <= 8; z += 0.7) {
+    const v = { x, z, heading: x + z };
+    assert.ok(Math.abs(collisionPenalty(v, walls, [], []) - full(v)) < 1e-9);
+  }
+});

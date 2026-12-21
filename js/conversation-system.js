@@ -47,16 +47,40 @@ const SCRIPTS = {
    work:{text:'Mara runs contracts from Neon Strip. Patch has harbor work, Dex knows the airwaves, Victor pays Heights rates, and Luna needs help in Eastside. H opens the journal.',choices:[{text:'I will talk to them.',intent:'goodbye',next:'close'}]},
  }},
 };
+// Recorded lines still say "below 45"; this unvoiced note states the rule the game enforces.
+const HANDOVER_NOTE = 'Handover needs 0 stars. Stay out of sight and they clear.';
+const NOTE_NODES = { 'Patch':['getaway'], 'Dex Holloway':['getaway'], 'Victor Sato':['contract','getaway'], 'Luna Reyes':['getaway'] };
+/** The note to show under a dialogue line, or null. */
+export const HANDOVER_NOTES = (npcName, nodeId) => (NOTE_NODES[npcName]?.includes(nodeId) ? HANDOVER_NOTE : null);
+// Same words as the voiced completion line (COMPLETE_PREFIX in js/voice-script.js).
+const DONE_LINE = 'You finished the contract. The handover is logged, and I will not ask you to do it twice.';
+// A finished fixer's script for one visit: nothing that offers the paid contract, or leads to an offer.
+// Kept outside SCRIPTS, so every scripted line still has its recorded clip.
+function finished(script) {
+  const offers = new Set(Object.keys(script.nodes).filter(k => script.nodes[k].choices.some(c => c.heist)));
+  const leave = [{ text:'Return to free roam.', intent:'goodbye', next:'close' }];
+  const nodes = {};
+  for (const [id, node] of Object.entries(script.nodes)) {
+    const choices = node.choices.filter(c => !c.heist && !offers.has(c.next));
+    nodes[id] = { ...node, choices: choices.length ? choices : leave };
+  }
+  // Mara has a voiced outcome node with its own follow-ups; the others share this one.
+  nodes.outcome ||= { text: DONE_LINE + ' ' + script.opening, choices: leave };
+  return { ...script, nodes };
+}
 export function createConversationSystem({ onReputation=()=>{}, onHeist=()=>{} }={}) {
  const memories=new Map(); let current=null;
  function memory(name){if(!memories.has(name))memories.set(name,{visits:0,node:null,choices:[],heistResults:[]});return memories.get(name)}
  function open(name,heistStatus=null){
-   const script=SCRIPTS[name];if(!script)return null;const m=memory(name);m.visits++;
-   let text=script.opening;
-   if(m.visits>1){const last=m.choices[m.choices.length-1];text=`${name.split(' ')[0]} remembers you${last?`—especially “${last.text}”`:''}. ${m.heistResults.length?m.heistResults[m.heistResults.length-1]+' ':''}${script.nodes[m.node]?.text||script.nodes.trust.text}`;}
-   if(heistStatus==='complete'&&!m.heistResults.includes('The contract is complete. Good work.')){m.heistResults.push('The contract is complete. Good work.');text='You finished the contract. The handover is logged, and I will not ask you to do it twice. '+text;m.node='outcome';current={name,script,node:'outcome',history:[{speaker:name,text,source:'scripted'}]};return {name,role:script.role,text,source:'scripted',choices:script.nodes.outcome.choices.map((c,i)=>({...c,index:i})),history:current.history,visits:m.visits};}
-   current={name,script,node:'trust',history:[{speaker:name,text,source:'scripted'}]};m.node='trust';
-   return {name,role:script.role,text,source:'scripted',choices:script.nodes.trust.choices.map((c,i)=>({...c,index:i})),history:current.history,visits:m.visits};
+   let script=SCRIPTS[name];if(!script)return null;const m=memory(name);m.visits++;
+   if(heistStatus)m.done=heistStatus==='complete';
+   let text=script.opening,node='trust';
+   if(m.done){
+     script=finished(script);node='outcome';text=DONE_LINE+' '+script.opening;
+     if(!m.heistResults.includes('The contract is complete. Good work.'))m.heistResults.push('The contract is complete. Good work.');
+   }else if(m.visits>1){const last=m.choices[m.choices.length-1];text=`${name.split(' ')[0]} remembers you${last?`—especially “${last.text}”`:''}. ${m.heistResults.length?m.heistResults[m.heistResults.length-1]+' ':''}${script.nodes[m.node]?.text||script.nodes.trust.text}`;}
+   current={name,script,node,history:[{speaker:name,text,source:'scripted'}]};m.node=node;
+   return {name,role:script.role,text,source:'scripted',choices:script.nodes[node].choices.map((c,i)=>({...c,index:i})),history:current.history,visits:m.visits};
  }
  function choose(index){
    if(!current)return null;const node=current.script.nodes[current.node];const c=node?.choices[index];if(!c)return null;

@@ -61,3 +61,30 @@ test('hint text splits into text and key-cap parts', () => {
   assert.deepEqual(hintParts('Press [E] now'), [{ text: 'Press ' }, { key: 'E' }, { text: ' now' }]);
   assert.deepEqual(hintParts(null), []);
 });
+
+test('task, door, block and getaway hints replace the wrong directions', () => {
+  const base = { started: true, elapsed: 5, hasContract: true, moved: true };
+  for (const touch of [false, true]) {
+    const hint = extra => hintFor({ ...base, touch, ...extra });
+    assert.equal(hint({ busy: true }), 'Stay in the ring until the bar fills');
+    assert.match(hint({ atDoor: true }), /Task|\[R\]/);
+    assert.match(hint({ stageKind: 'getaway', block: 'need-car' }), /car/);
+    assert.match(hint({ block: 'wanted', wantedState: 'pursuit' }), /line of sight/);
+    assert.match(hint({ block: 'wanted', wantedState: 'search' }), /hidden/);
+    assert.match(hint({ block: 'moving', driving: true }), /gold ring/);
+    assert.match(hint({ driving: true, speed: 0, nearObjective: true }), /at the marker/);
+    assert.match(hint({ stageKind: 'getaway' }), /car for the getaway/);
+    assert.match(hint({ stageKind: 'getaway', driving: true, wantedState: 'pursuit' }), /star/);
+    if (touch) for (const extra of [{ atDoor: true }, { atDoor: true, driving: true }, { block: 'moving' }]) {
+      assert.doesNotMatch(hint(extra), /\[|\bPress\b/);
+    }
+  }
+});
+
+test('the first contract keeps its hints past the window, without control lessons', () => {
+  const late = { started: true, elapsed: HINT_WINDOW_S + 50, hasContract: true, moved: true, firstContract: true };
+  assert.match(hintFor(late), /gold route/);
+  assert.match(hintFor({ ...late, nearObjective: true }), /marker/);
+  assert.equal(hintFor({ ...late, driving: true, speed: 0 }), null);
+  assert.equal(hintFor({ ...late, hasContract: false }), null);
+});

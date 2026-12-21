@@ -113,7 +113,10 @@ the URL says otherwise, so the browser harnesses see the same scene every run.
   like `window.__nc`.
 - **Caching.** `vercel.json` serves binary assets (GLB, textures, films) and `js/three.module.js`
   with a one-year immutable cache; asset JSON (manifest, colliders) always revalidates. A binary
-  asset must get a new file name when its content changes.
+  asset must get a new file name when its content changes. The service worker (`sw.js`) serves a
+  cached binary asset without any request and revalidates everything else, so replacing a binary
+  asset under the same name needs a `CACHE_VERSION` bump in `sw.js` (and `ASSET_VERSION` in
+  `js/asset-version.js` for models).
 
 ### Headless numbers at the spawn (SwiftShader, 1280x720, camera at the spawn facing -z)
 

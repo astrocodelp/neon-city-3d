@@ -178,8 +178,9 @@ async function walk(page, key = 'w', milliseconds = 220) {
         'resuming must leave no panel open');
       await page.evaluate(() => { if (window.__nc.controls.isLocked) document.exitPointerLock(); });
       await settle(page);
-      await page.evaluate(() => document.querySelector('#start').hidden = true);
-      await page.evaluate(() => window.__nc.session.sync());
+      // A pause now keeps input blocked, so hiding the overlay is not enough: resume without capture,
+      // which leaves the free cursor a mouse player has after a refused capture.
+      await page.evaluate(() => window.__nc.session.resume(false));
       await page.locator(selector).click(); await settle(page);
       assert.equal(await page.evaluate(() => window.__nc.session.panel), expected,
         `${selector} must open its panel`);

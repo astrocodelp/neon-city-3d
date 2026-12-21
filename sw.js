@@ -1,6 +1,8 @@
 // Neon City service worker: installable PWA + offline shell and runtime asset cache.
-// Bump CACHE_VERSION when changing the shell or caching strategy.
-const CACHE_VERSION = 'v5';
+// Bump CACHE_VERSION when changing the shell or caching strategy, AND when replacing any binary
+// asset (models, textures, city tiles, films): those are served from the cache without refetching,
+// and most have no ?v= query, so ASSET_VERSION alone does not reach them.
+const CACHE_VERSION = 'v6';
 const CACHE = `neon-city-${CACHE_VERSION}`;
 const SHELL = [
   './',
@@ -55,12 +57,17 @@ async function networkFirst(request, fallbackUrl) {
   }
 }
 
+// Same set vercel.json serves as immutable.
+const IMMUTABLE = /\/assets\/.*\.(glb|gltf|bin|png|jpe?g|webp|ktx2|mp4|webm)$/;
+
 async function staleWhileRevalidate(request) {
   const cache = await caches.open(CACHE);
   const cached = await cache.match(request);
-  // Bypass the browser HTTP cache for background updates so an earlier bad/404 response cannot
-  // poison a fresh visit. The Cache Storage copy below still serves repeat visits instantly.
-  const update = fetch(request, { cache: 'reload' }).then(response => {
+  // Refetching a cached binary would download the whole game again on every visit.
+  if (cached && IMMUTABLE.test(new URL(request.url).pathname)) return cached;
+  // Always ask the server, so an earlier bad/404 response cannot poison a fresh visit: a cached
+  // file is revalidated (304 when unchanged), a missing one is fetched in full.
+  const update = fetch(request, { cache: cached ? 'no-cache' : 'reload' }).then(response => {
     if (response && response.status === 200 && response.type === 'basic') {
       cache.put(request, response.clone()).catch(() => {});
     }

@@ -74,7 +74,8 @@ export function createJuice({ events, camera, doc = document, reducedQuery = glo
     lines = approach(lines, motion && driving ? speedLineAlpha(speed) : 0, dt, 6);
     el['fx-speed'].style.opacity = lines > 0.01 ? lines.toFixed(3) : '0';
     const speedo = el['fx-speedo'];
-    speedo.hidden = !driving;
+    const hide = !driving;
+    if (speedo.hidden !== hide) speedo.hidden = hide; // an unchanged write still restyles the page
     if (driving) {
       const text = toKmh(speed) + ' km/h';
       if (text !== lastSpeedText) { speedo.textContent = text; lastSpeedText = text; }
@@ -90,7 +91,8 @@ export function createJuice({ events, camera, doc = document, reducedQuery = glo
     if (r.popping) {
       const text = '+$' + r.gain.toLocaleString('en-US');
       if (pop.textContent !== text) { pop.textContent = text; pop.classList.remove('go'); void pop.offsetWidth; }
-      pop.hidden = false; pop.classList.add('go');
+      if (pop.hidden) pop.hidden = false;
+      pop.classList.add('go');
     } else if (!pop.hidden) { pop.hidden = true; pop.classList.remove('go'); }
     return r.display;
   }

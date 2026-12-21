@@ -30,7 +30,7 @@ Service worker behaviour:
   immediately (`skipWaiting` + `clients.claim`).
 - Navigation is network-first with a cached `index.html` fallback.
 - Other same-origin GET requests use stale-while-revalidate, so modules, city tiles, audio and other
-  assets work offline after the first play. Range requests (video/audio streaming) are left to the
+  assets work offline after the first full online visit. Range requests (video/audio streaming) are left to the
   browser, and `sw.js` itself is never cached.
 - Bump `CACHE_VERSION` in `sw.js` when changing the shell or caching strategy.
 - Registration is skipped under Electron (`file://`) and inside the Capacitor Android shell. Browsers
@@ -65,10 +65,12 @@ phone or tablet can stream it from a PC with Steam Link:
 
 - Install the Steam Link app on the phone/tablet and pair it with the PC on the same network.
 - Launch the desktop Steam build from the library; use the on-screen touch controls or a controller.
+  The game reads a standard-layout gamepad itself; keyboard and mouse also work.
 - Expect network latency and a dependency on the PC staying on. This is a convenience path, not an
   offline mobile version.
 
-The PWA/Android build is the real offline mobile option. The desktop Steam local-AI DLC models are
+For offline play on a phone, use the Capacitor build, or the web app and the Expo Android app after one
+full online visit. The desktop Steam local-AI DLC models are
 not shipped in the PWA or Android app; mobile uses the scripted story unless a mobile AI backend is
 added later.
 
@@ -116,6 +118,13 @@ Project configuration:
 - Launcher icons, adaptive-icon foreground, background colour and portrait/landscape splash images are
   generated from the Neon City icon assets.
 - Service worker registration is skipped inside the native shell; local files are already packaged.
+  Store screenshots are not copied into `www/`.
+- `MainActivity.java` keeps the screen on, sends Back to the game (close the open panel, else pause;
+  from the title or pause screen the app goes to the background) and restarts the activity when
+  Android kills the WebView renderer. The third kill within a minute shows a message with 'Try again'.
+  A kill while the app is not in front waits for the return and is not counted. These changes have not been compiled or run on a device.
+- `versionCode 4` / `versionName 1.1.2` match the Expo app. Both apps share one application ID, so
+  Play accepts only one upload per version code: raise it before uploading the second one.
 
 Release notes:
 
@@ -123,20 +132,49 @@ Release notes:
   Android Studio. Never commit `*.jks`/`*.keystore` or passwords.
 - Use `npm run android:release` to produce the Play Store AAB.
 - Test on real Android hardware: WebGL/GPU support, memory pressure, touch controls, audio unlock,
-  rotation, background/resume and save persistence. The current debug APK was installed and launched
+  rotation, background/resume and save persistence. An earlier debug APK was installed and launched
   on the `Galaxy_S22` Android 16 (API 36) emulator: the Neon City start screen rendered with the city
-  background, the activity stayed resumed and there were no fatal logs. Physical-device testing is
-  still required before release.
+  background, the activity stayed resumed and there were no fatal logs. The current `MainActivity.java`
+  has not been compiled or run. Emulator and physical-device testing are required before release.
 - Mobile AI is the scripted fallback. The desktop DeepSeek/Gemma model DLCs and Electron handler are
   not part of the Android build.
 
 ## Expo / EAS cloud build
 
-`mobile-expo/` is a thin Expo SDK 58 Android shell around the hosted PWA. It uses
+`mobile-expo/` is a thin Expo SDK 58 shell (Android and iOS) around the hosted PWA. It uses
 `react-native-webview` to load `EXPO_PUBLIC_GAME_URL` (default
-`https://neon-city-3d-khaki.vercel.app/`) with a dark loading/error overlay and no native game code.
-This is the cloud-build/upload path; the Capacitor project in `android/` remains the offline bundled
-build.
+`https://neon-city-3d-khaki.vercel.app/`). This is the cloud-build/upload path; the Capacitor project
+in `android/` remains the bundled build. Rules without React Native code live in
+`mobile-expo/shell-logic.js` and are tested by `tests/mobile-shell.test.mjs`.
+
+What the shell does:
+
+- Failed load: 'Neon City could not load. Check your connection.' with 'Try again'. It also retries
+  when the app returns to the foreground.
+- A killed web process remounts the page. The third within 60 s shows 'Neon City ran out of memory.
+  Close other apps and try again.' A kill while the app is hidden is not counted; the page is
+  loaded again on return.
+- Android Back closes the open panel, else pauses; from the title or pause screen it leaves the app.
+- Only the game's own origin loads inside the app. Other `https` links and `/privacy` open in the
+  system browser; other schemes are dropped.
+- Sets `window.NEON_SHELL = { version: 1, photo: true }`. A photo posted by the page is written to the
+  cache and passed to the system share sheet; the page receives a `neon-shell-photo` event with `ok`.
+  `ok` means the sheet opened and closed, not that the player saved the file.
+- Keeps the screen awake while the game is loaded, shows a dark splash screen, and blocks the storage,
+  overlay and vibrate permissions.
+
+### What needs a store build
+
+The app loads the live site, so a fix to the game (HTML, CSS, JavaScript, assets) reaches installed
+apps when the site is deployed. A fix to the shell (`mobile-expo/`: errors, Back, permissions, splash,
+photo sharing, versions) reaches players only through a new store build. Deploy changes that depend on
+a new shell only after that build is out, or make the page check `window.NEON_SHELL`.
+
+### Offline
+
+The Android app and browsers keep an offline copy through the service worker, so they work offline
+after the first full online visit. This has not been checked on a physical device. Do not claim offline
+play for the iOS app: WKWebView service worker support is not set up or tested.
 
 EAS projects linked to the account (both owned by the logged-in `hey@stellarfirm.ai` user):
 
@@ -171,7 +209,7 @@ npx expo run:ios --configuration Release --device "iPhone 17 Pro" --no-bundler
 ```
 
 This runs `expo prebuild`, installs CocoaPods, builds `NeonCity.app` and launches it in the selected
-simulator. Verified locally on an iPhone 17 Pro simulator running iOS 26.0: the shell launched, loaded
+simulator. An earlier shell was verified on an iPhone 17 Pro simulator running iOS 26.0: it launched, loaded
 the live PWA start screen and rendered the touch layout. `mobile-expo/ios/` is generated and
 git-ignored; App Store distribution still needs an Apple Developer account, signing certificate and
 App Store Connect metadata.
@@ -187,10 +225,11 @@ access for `com.astrocodelp.neoncity`, save its JSON key as
 ```bash
 cd mobile-expo
 EXPO_ACCOUNT=stellarfirm.ai npx eas-cli submit -p android \
-  --id 80fadc6b-af9b-4bf1-aff7-451794917c8c --profile production --non-interactive
+  --id <build-id-of-the-1.1.2-AAB> --profile production --non-interactive
 ```
 
-The submit profile uploads to the `internal` track as a draft. Preview builds completed on both accounts:
+The submit profile uploads to the `internal` track as a draft. No `1.1.2` build exists yet. The builds
+below predate the current shell and are kept as a record:
 
 - `stellarfirm.ai` 1.1.0 preview APK: build `6463143e-7108-4b8c-a5d2-fec538ca0f09` —
   <https://expo.dev/accounts/stellarfirm.ai/projects/neon-city-3d/builds/6463143e-7108-4b8c-a5d2-fec538ca0f09>
@@ -205,5 +244,5 @@ The submit profile uploads to the `internal` track as a draft. Preview builds co
   `stellarfirm-ai` build `82194519-e762-49e6-a55b-c330fddb42be`.
 
 The `stellarfirm.ai` preview APK was installed and launched on the `Galaxy_S22` Android 16 emulator:
-it loaded the hosted Neon City start screen with no fatal logs. The Expo shell requires a network
-connection to load the PWA; use the Capacitor build if the game must run fully offline.
+it loaded the hosted Neon City start screen with no fatal logs. That was an older build; the current
+shell has not been run on an emulator or device.

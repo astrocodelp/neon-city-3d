@@ -4,8 +4,12 @@ import { CASINO } from './casino.js';
 
 // Tiny pure gates for game.js, node-tested (tests/world-gates.test.mjs).
 
-/** True while the world must hold still: pause overlay, a panel (help, dialogue, contracts) or a conversation. */
-export const simulationPaused = ({ blocked = false, panel = null, dialogueOpen = false } = {}) => Boolean(blocked || panel || dialogueOpen);
+/**
+ * True while the world must hold still: pause or start screen, a panel (help, dialogue, contracts) or a
+ * conversation. startVisible is a second guard for a path that shows the screen without blocking input.
+ */
+export const simulationPaused = ({ blocked = false, panel = null, dialogueOpen = false, startVisible = false } = {}) =>
+  Boolean(blocked || panel || dialogueOpen || startVisible);
 
 // Economy and service venues stay open whatever contract is running.
 export const FREE_VENUES = ['Neon_Motors_Garage', 'Neon_Bank', 'Nexus_Cafe', ...Object.keys(APARTMENTS), ...Object.keys(SHOPS), CASINO];

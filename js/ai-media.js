@@ -52,6 +52,12 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
   }
   for (const type of ['pointerdown', 'keydown', 'touchend']) win.addEventListener(type, unlock, { capture: true, passive: true });
 
+  // A hidden tab or a backgrounded app must be silent.
+  doc.addEventListener('visibilitychange', () => {
+    if (doc.hidden) audio.suspend();
+    else if (unlocked) audio.resume();
+  });
+
   // ---------- key art and the loading-screen cinematic ----------
   function decorate() {
     const loading = $('loading'), start = $('start');
@@ -251,7 +257,8 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
     audio.play('sfx.heist-sting', { gain: 0.9 });
     notify(`heist:${r.heist.id}:complete`);
   });
-  events?.on('heist:failed', () => audio.play('sfx.ui-error', { gain: 0.6 }));
+  events?.on('heist:failed', () => { briefing?.close(); audio.play('sfx.ui-error', { gain: 0.6 }); });
+  events?.on('heist:abandon', () => briefing?.close());
   events?.on('crime', crime => {
     const type = crime?.type || 'assault';
     notify('crime:' + type);
@@ -296,7 +303,10 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
         radio?.stop();
       }
     }
-    if (engine) {
+    const paused = !!st.paused;
+    audio.setLevel('radio', paused ? 0.3 : 1);
+    if (engine && paused) { engine.idle.setGain(0); engine.rev.setGain(0); }
+    else if (engine) {
       const s = Math.min(1, Math.abs(st.speed || 0) / 22);
       engine.idle.setGain(0.35 * (1 - s) + 0.05);
       engine.rev.setGain(0.4 * s);
@@ -305,9 +315,9 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
     }
     const heat = st.heat || 0;
     const sirenGain = heat >= 40 ? Math.min(0.55, 0.2 + (heat - 40) / 100) : 0;
-    if (sirenGain > 0 && !siren) siren = audio.loop('sfx.siren', { bus: 'ambience', gain: sirenGain, fadeIn: 1.5 });
+    if (sirenGain > 0 && !siren && !paused) siren = audio.loop('sfx.siren', { bus: 'ambience', gain: sirenGain, fadeIn: 1.5 });
     else if (siren && sirenGain === 0 && heat < 30) { siren.stop(2); siren = null; }
-    else siren?.setGain(sirenGain);
+    else siren?.setGain(paused ? 0 : sirenGain);
     if (heatBand(heat) > heatBand(lastHeat) && heat >= 40) dispatch('pursuit');
     if (heat >= 40 && nowS() - lastHeatNote > 90) { lastHeatNote = nowS(); notify('heat'); }
     peakHeat = Math.max(peakHeat, heat);
