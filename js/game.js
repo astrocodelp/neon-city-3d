@@ -188,7 +188,7 @@ function setupScene() {
   peds = new Pedestrians(scene, gfx.pedOptions(BENCH ? BENCH_SEED.peds : null, camera));
   gfx.attachPeds(peds);
   // ?debug exposes the scene for automated screenshots and checks
-  if (/[?&]debug\b/.test(location.search)) window.__nc = { THREE, renderer, scene, camera, traffic, peds, state, npcs: npcList, freeze: false };
+  if (/[?&]debug\b/.test(location.search)) window.__nc = { THREE, renderer, scene, camera, traffic, peds, state, npcs: npcList, freeze: false, gfx, look: gfx.look };
 }
 
 // ---- story characters ----
@@ -509,7 +509,7 @@ function updateHUD() {
 function advanceTime(min) {
   state.minutes += min;
   if (state.minutes >= 24 * 60) { state.minutes -= 24 * 60; state.day++; }
-  lightCity?.(state.minutes);
+  lightCity?.(state.minutes, state.day);
 }
 
 // ---- heist system and persistence ----
@@ -1449,6 +1449,7 @@ function frame(now) {
   if (venues.loading) return;
   // One answer per frame for the clock, police, contracts, jobs and combat.
   const paused = simulationPaused({ blocked: session.blocked, panel: session.panel, dialogueOpen, startVisible: !$('start').hidden });
+  gfx.setPlaying(started && !paused); // city-look: video screens hold while paused
   syncPlayerInput(dt);
   updatePlayer(dt);
   easterEggs?.tick({
@@ -1785,6 +1786,7 @@ async function boot() {
       world: () => venues.current?.room ?? scene,
       inside: () => Boolean(venues.current),
       getMinutes: () => state.minutes, setLight: lightCity,
+      render: (room, view) => gfx.render(room, view, { playing: false }), // city-look: same picture as the game
     });
     $('photo-open').onclick = $('venue-photo').onclick = session.openPhoto;
     $('photo-close').onclick = session.close;

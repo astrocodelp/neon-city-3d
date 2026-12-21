@@ -226,3 +226,13 @@ trained from.
 `tools/train-intent-model.mjs`, `data/intent-training.json`, `data/npc-lines.json`
 (6 NPCs × 12 intents, written in each character's voice), `assets/ai/intent-model.json`,
 `tests/npc-talk.test.mjs`, `tests/npc-talk-browser.cjs` (`npm run test:e2e -- npc-talk-browser`).
+
+## Films inside the city
+
+Billboards play the shipped films. `assets/city/video-screens.json` lists the clips (a video and a
+poster), the billboards (place, size, which clips) and what the casino's video wall shows. To add a
+film, put the `.mp4` and its `.webp` poster in `assets/ai/video`, add it under `clips` and name it in
+a billboard. No code changes. Films are muted, load only when the player is close and facing the
+screen, and are released when the player leaves. A missing file falls back to the next clip, then
+to the poster. The films of the last two contracts are left out on purpose, so the streets do not
+give the ending away.

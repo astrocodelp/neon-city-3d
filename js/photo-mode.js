@@ -7,7 +7,7 @@ const KEY_MAP = {
 };
 const UP = new THREE.Vector3(0, 1, 0);
 
-export function photoMode(root, {renderer, playerCamera, world, setLight, getMinutes, inside}) {
+export function photoMode(root, {renderer, playerCamera, world, setLight, getMinutes, inside, render = (scene, camera) => renderer.render(scene, camera)}) {
   const camera = new THREE.PerspectiveCamera();
   const relativeX = new THREE.Vector3(), forward = new THREE.Vector3();
   const keys = new Set(), pointers = new Map();
@@ -88,7 +88,7 @@ export function photoMode(root, {renderer, playerCamera, world, setLight, getMin
       camera.fov = Number(fov.value);
       camera.updateProjectionMatrix();
     }
-    renderer.render(scene, camera);
+    render(scene, camera);
     if (capturePending) {
       capturePending = false;
       const {calls, triangles} = renderer.info.render;

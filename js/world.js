@@ -5,6 +5,7 @@ import { GLTFLoader } from './GLTFLoader.js';
 
 const loader = new GLTFLoader();
 import { createWorldRegistry, registerWorldTile } from './render-budget.js';
+import { createCityLook } from './city-look.js';
 let manifest = null;
 
 
@@ -123,6 +124,7 @@ export class World {
           }
         }
       });
+      group.userData.cityTile = true;
       this.scene.add(group);
       this.tiles.set(key,{group,owner});
       this.failed.delete(key);
@@ -139,48 +141,15 @@ export class World {
   }
 }
 
-export const SKY_COLOR = 0x293458;
+// The sky, the lights and everything else that sets the mood live in city-look.js.
+// Returns (minutes, day) => void, which moves the light to that time.
 export function addSkyAndFog(scene, renderer) {
-  scene.background = new THREE.Color(SKY_COLOR);
-  scene.fog = new THREE.Fog(SKY_COLOR, 90, 340);
-  const hemisphere = new THREE.HemisphereLight(0xa9b8eb, 0x593f69, 2.2);
-  const ambient = new THREE.AmbientLight(0x5a5a80, 0.8);
-  const key = new THREE.DirectionalLight(0xb8d0ff, 2.4);
-  key.position.set(60, 120, 40);
-  scene.add(hemisphere, ambient, key);
-  const rim = new THREE.DirectionalLight(0xff95bb, 0.78);
-  rim.position.set(-30, 15, -40);
-  scene.add(rim);
-  if (renderer) scene.environment = makeNeonEnvironment(renderer);
-
-  const phases = [
-    // Hour, sky, directional color, directional intensity, hemisphere intensity, rim intensity.
-    [0, 0x131a36, 0xa3baf8, 1.5, 1.65, 1.05],
-    [5, 0x171f44, 0xb9bbfa, 1.6, 1.7, 0.95],
-    [7, 0x704b68, 0xffbb9a, 2.45, 2.05, 0.85],
-    [11, 0x627a9d, 0xffeadc, 2.8, 2.6, 0.48],
-    [16, 0x465b80, 0xffd3ad, 2.65, 2.35, 0.58],
-    [19, 0x583b63, 0xffae98, 2.25, 1.95, 0.82],
-    [24, 0x131a36, 0xa3baf8, 1.5, 1.65, 1.05],
-  ].map(([hour, sky, light, directional, diffuse, edge]) =>
-    ({hour, sky: new THREE.Color(sky), light: new THREE.Color(light), directional, diffuse, edge}));
-  const lerp = THREE.MathUtils.lerp;
-
-  return minutes => {
-    const hour = (minutes % 1440) / 60;
-    const next = phases.findIndex(phase => hour < phase.hour);
-    const a = phases[next - 1], b = phases[next];
-    const t = THREE.MathUtils.smoothstep(hour, a.hour, b.hour);
-    scene.background.copy(a.sky).lerp(b.sky, t);
-    scene.fog.color.copy(scene.background);
-    key.color.copy(a.light).lerp(b.light, t);
-    key.intensity = lerp(a.directional, b.directional, t);
-    hemisphere.intensity = lerp(a.diffuse, b.diffuse, t);
-    rim.intensity = lerp(a.edge, b.edge, t);
-  };
+  const look = createCityLook(scene, renderer, makeNeonEnvironment);
+  scene.userData.look = look;
+  return look.setLight;
 }
 
-// A small procedural environment: a dusk gradient dome with a few pink and cyan neon panels,
+// A small procedural environment: a dusk gradient dome with a few pink and cyan neon panels for the interiors,
 // pre-filtered once with PMREM. No texture download, about 1 ms to build.
 export function makeNeonEnvironment(renderer) {
   const env = new THREE.Scene();

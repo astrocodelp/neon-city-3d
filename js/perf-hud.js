@@ -152,12 +152,12 @@ export function createPerf({ renderer, graphics = null, search = location.search
       last = now;
       if (visible && now - hudT > 250) { hudT = now; paint(); }
     },
-    // renderer.render with CPU and GPU timing around it.
+    // One frame through graphics.render (city look and glow pass) with CPU and GPU timing around it.
     render(scene, camera) {
       const measureGpu = timer && (visible || bench?.state === 'running');
       if (measureGpu) timer.begin();
       const t0 = performance.now();
-      renderer.render(scene, camera);
+      if (graphics?.render) graphics.render(scene, camera); else renderer.render(scene, camera);
       const ms = performance.now() - t0;
       if (measureGpu) timer.end();
       cpu.push(ms);
