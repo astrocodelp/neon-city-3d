@@ -1500,7 +1500,7 @@ function frame(now) {
       if (heists.active() || result) onHeistChange();
     }
     updateVenueTask();
-    if (draw) perf.render(venues.current.room,camera);
+    if (draw) perf.render(venues.current.room, venues.current.model.userData.stage?.view ?? camera);
     return;
   }
   if (heistMarkers) heistMarkers.update(performance.now() / 1000, guide?.target);
@@ -1661,7 +1661,8 @@ async function boot() {
     setP(90, 'Almost there...');
     setupGameplaySystems();
     await police.init().catch(e => console.warn('police', e)); // wanted-police
-    const casinoScreen = casinoPanel($('casino'), casino, () => state.money);
+    const casinoScreen = casinoPanel($('casino'), casino, () => state.money, {
+      stage: () => venues?.current?.model.userData.stage, eyes: camera, audio: () => media?.audio});
     $('casino-close').onclick = () => session.close();
     const shopScreen = storefront($('shop'), {commerce, balance: () => state.money, purchase: shopPurchase});
     $('shop-close').onclick = session.close;
@@ -1709,7 +1710,7 @@ async function boot() {
     const tvVolume = $('tv-volume');
     tvVolume.oninput = () => { $('tv-volume-value').textContent = tvVolume.value + '%'; };
     tvVolume.onchange = () => tvRemote('volume', tvVolume.valueAsNumber);
-    venues = new Interiors({city:scene,camera,session,loader,canvas:renderer.domElement,
+    venues = new Interiors({quality: () => gfx.preset.id, city:scene,camera,session,loader,canvas:renderer.domElement,
       touch: () => COARSE.matches,
       // A door is not an escape: hiding starts only once no officer is watching.
       refused: () => {
