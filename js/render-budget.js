@@ -3,6 +3,12 @@ export function pixelRatioForWidth(width, devicePixelRatio = 1) {
   return Math.min(devicePixelRatio || 1, width < 600 ? 1.25 : 1.5);
 }
 
+// The same, but High is really as sharp as the screen (up to 2) where there is room for it.
+export function baseRatio(width, devicePixelRatio, presetId) {
+  const sharp = (presetId === 'high' || presetId === 'ultra') && width >= 600;
+  return sharp ? Math.min(devicePixelRatio || 1, 2) : pixelRatioForWidth(width, devicePixelRatio);
+}
+
 // GLTFLoader can reuse materials, textures and geometries across tiles. Every
 // in-flight request and every visible tile has its own ownership record. Keying
 // requests by world tile keys also lets cancellation include a late callback.

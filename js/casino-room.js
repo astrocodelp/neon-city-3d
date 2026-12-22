@@ -2,6 +2,7 @@
 // ceiling) carries its light in vertex colours, so the warm pools cost nothing on a phone.
 import * as THREE from './three.module.js';
 import { CASINO_STATIONS } from './casino.js';
+import { isLowEnd } from './settings.js';
 import * as art from './casino-art.js';
 import { createKit, runBulbs } from './casino-kit.js';
 import { createSlots } from './casino-slots.js';
@@ -269,7 +270,7 @@ function buildLounge(kit) {
 
 export function createCasinoRoom({quality = 'medium'} = {}) {
   const room = new THREE.Group(), solids = new THREE.Group();
-  const low = quality === 'low', q = low ? .5 : 1;
+  const low = isLowEnd(quality), q = low ? .5 : 1;
   const signs = art.signTexture(q), chips = art.chipTexture(q, [5, 10, 25, 50]);
   const tile = texture => { texture.wrapS = texture.wrapT = THREE.RepeatWrapping; return texture; };
   const bulbs = tile(art.bulbTexture());

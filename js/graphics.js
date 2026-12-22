@@ -6,10 +6,13 @@ import {
   pixelRatio, createDynamicResolution,
 } from './settings.js';
 import { percentile } from './perf-stats.js';
-import { pixelRatioForWidth } from './render-budget.js';
+import { baseRatio } from './render-budget.js';
+import { createPacer, createCoverGate } from './frame-governor.js';
 
 const WARMUP_SKIP = 45;      // frames of shader compiles and first uploads, not representative
 const WARMUP_MS = 2000;      // then about two seconds of frames decide the auto preset
+const UNPLAYABLE_MS = 60;    // slower than this, a change of preset cannot wait for the next pause
+const MENU_FPS = 30;         // the menu covers the city; the phone may cool down meanwhile
 
 // The unmasked GPU name when the browser exposes it, else the masked one.
 export function gpuName(gl) {
@@ -28,13 +31,24 @@ export function createGraphics({ search = location.search, storage = safeStorage
   let renderer = null, camera = null, scene = null, look = null, playing = false, peds = null, gpu = 'unknown';
   let preset = presetFor(settings.choice === 'auto' ? settings.autoPreset || 'medium' : settings.choice);
   let warm = settings.choice === 'auto' && !settings.autoPreset && !fixed ? { frames: 0, start: 0, ms: [] } : null;
+  // Tests and the benchmark count frames, so they get every one.
+  const pacer = webdriver || fixed || /[?&]nogl\b/.test(search) ? null : createPacer();
+  const gate = createCoverGate();
+  let covered = false, picked = null;      // picked: the warm-up's preset, waiting for the menu
   const listeners = new Set();
   const notify = () => listeners.forEach(fn => fn(api));
 
   function applyPixelRatio() {
     if (!renderer) return;
-    renderer.setPixelRatio(pixelRatio(pixelRatioForWidth(innerWidth, devicePixelRatio), preset, dyn.scale, { mobile }));
+    const cssPixels = innerWidth * innerHeight / 1e6;
+    renderer.setPixelRatio(pixelRatio(baseRatio(innerWidth, devicePixelRatio, preset.id), preset, dyn.scale, { mobile, cssPixels }));
     renderer.setSize(innerWidth, innerHeight);
+    gate.wake();
+  }
+  function usePick() {
+    preset = presetFor(picked);
+    picked = null;
+    applyLive();
   }
   // Everything that can change without rebuilding the scene.
   function applyLive() {
@@ -57,6 +71,8 @@ export function createGraphics({ search = location.search, storage = safeStorage
     attach(r, cam, sc) {
       renderer = r; camera = cam; scene = sc; look = sc.userData.look ?? null;
       gpu = gpuName(r.getContext());
+      if (look) look.onArrive = gate.wake;
+      r.domElement.addEventListener('webglcontextrestored', gate.wake);
       preset = presetFor(bootPreset(settings, gpu, { mobile }));
       applyLive();
       return preset;
@@ -68,6 +84,16 @@ export function createGraphics({ search = location.search, storage = safeStorage
     get look() { return look; },
     /** The game tells it once per frame whether the world runs; video screens hold while it does not. */
     setPlaying(value) { playing = value; },
+    /** Once per animation frame, before any work: false when this frame should be skipped. */
+    pace(now = performance.now(), menuCovers = false) {
+      covered = menuCovers;
+      if (covered && picked) usePick();
+      if (!pacer) return true;
+      pacer.setLimit(covered ? MENU_FPS : 0);
+      return pacer.ready(now);
+    },
+    /** False while the opaque menu hides the city, after a few frames. */
+    shouldDraw(menuCovers) { return gate.draw(menuCovers); },
     /** Draws the city or a room with the preset's effects, or directly without them. */
     render(target, cam, options) {
       if (look) look.render(target, cam, options ?? { playing });
@@ -75,18 +101,20 @@ export function createGraphics({ search = location.search, storage = safeStorage
     },
     // Per rendered frame, from the perf HUD's frame clock.
     onFrame(frameMs, now) {
+      if (covered) return;                 // nothing is drawn, so the time says nothing about the graphics
       if (warm) {
         if (++warm.frames > WARMUP_SKIP) {
           if (!warm.start) warm.start = now;
           warm.ms.push(frameMs);
           if (now - warm.start >= WARMUP_MS) {
             const guess = guessPreset(gpu, { mobile });
-            const picked = pickFromWarmup(preset.id, percentile(warm.ms, 50));
+            const median = percentile(warm.ms, 50), choice = pickFromWarmup(preset.id, median);
             warm = null;
-            settings.autoPreset = picked;
+            settings.autoPreset = choice;
             saveSettings(storage, settings);
-            if (picked !== preset.id) { preset = presetFor(picked); applyLive(); }
-            api.lastWarmup = { guess, picked };
+            api.lastWarmup = { guess, picked: choice };
+            // A new preset compiles every material again: that second is better spent behind the menu.
+            if (choice !== preset.id) { picked = choice; if (median > UNPLAYABLE_MS) usePick(); }
           }
         }
       }
@@ -106,6 +134,7 @@ export function createGraphics({ search = location.search, storage = safeStorage
         select.value = settings.choice;
         select.addEventListener('change', () => {
           settings.choice = select.value;
+          warm = picked = null;            // the player decided
           const next = presetFor(settings.choice === 'auto' ? settings.autoPreset || guessPreset(gpu, { mobile }) : settings.choice);
           const reload = next.peds !== preset.peds || next.cars !== preset.cars || next.antialias !== preset.antialias || Boolean(next.look.bloom) !== Boolean(preset.look.bloom);
           preset = next;
