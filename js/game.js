@@ -93,6 +93,10 @@ import { starsForHeat } from './wanted-system.js';
 // region police
 import { createIncident } from './police-incident.js';
 import { createPoliceUI } from './police-ui.js';
+import { createOfficers, MAX_OFFICERS } from './police-officers.js';
+import { createOfficerViews } from './officer-views.js';
+import { FINE } from './police-rules.js';
+import { isLowEnd } from './settings.js';
 import { skyAt, createSkyState } from './sky.js';
 import { randomFor } from './run-options.js';
 // endregion police
@@ -765,6 +769,7 @@ const policeRandom = randomFor('police'); // ?seed= makes warnings, calls and wi
 const incident = createIncident({ random: policeRandom });
 const policeSky = createSkyState();
 let policeNight = 0, policeNightAt = 0;
+let crew = null; // the people of the cruisers: officer-views.js
 // An alarm is running: a contract getaway or handover, or a job that needs the heat off.
 const policeStrict = () => ['getaway', 'handover'].includes(heists.stage()?.kind) || !!(jobs?.active && jobs.runner.stage?.needCalm);
 // endregion police
@@ -1497,8 +1502,12 @@ function setupGameplaySystems() {
       story.updateRep();
     },
   });
-  police = createPolice({ scene, THREE, loadModel: url => loader.loadAsync(versioned(url)), prepare: prepareCharacter, random: policeRandom }); // wanted-police
-  wantedGame = createWantedGame({ wanted, police, events: gameEvents, story, state, sfx, clamp, onBusted: detain, incident, words, ui: createPoliceUI() });
+  crew = createOfficerViews({ scene, models: peds.officerModels?.length ? peds.officerModels : peds.peopleModels || [], max: isLowEnd(gfx.preset.id) ? 2 : MAX_OFFICERS });
+  for (const view of crew.list) combat.register(view.id, view);
+  police = createPolice({ scene, THREE, loadModel: url => loader.loadAsync(versioned(url)), prepare: prepareCharacter, random: policeRandom, // wanted-police
+    officers: createOfficers({ random: policeRandom, views: crew, max: crew.list.length, collide }) });
+  wantedGame = createWantedGame({ wanted, police, events: gameEvents, story, state, sfx, clamp, onBusted: detain, onFined: fined, incident, words,
+    ui: createPoliceUI({ words }), godMode: () => !!easterEggs?.godMode() });
   for (const n of npcList) {
     n.nonLethal = true; // core-feel: fixers flee and turn hostile for 3 minutes instead of dying
     n.health = 100; n.id = 'story-' + n.def.name; n.name = n.def.name; n.x = n.def.x; n.z = n.def.z;
@@ -1508,7 +1517,7 @@ function setupGameplaySystems() {
     const view = peds.list[i];
     if (!view) continue;
     view.route = ped; view.health = 100; view.id = 'ped-' + i; view.name = 'Pedestrian ' + (i + 1); view.police = i % 6 === 0;
-    if (view.police) view.name = 'Patrol officer';
+    if (view.police) { view.name = 'Patrol officer'; view.engage = false; } // police-officers.js decides who closes in
     dress(view,i); combat.register(view.id, view);
   }
   // region saves
@@ -1523,7 +1532,7 @@ function setupGameplaySystems() {
 
   // region police
   // Released or patched up with the weapon away, or the next officer warns at once.
-  for (const name of ['police:detained', 'police:flatlined']) gameEvents.on(name, () => { combat.equip(false); $('crosshair').classList.remove('combat-hit'); });
+  for (const name of ['police:fined', 'police:detained', 'police:flatlined']) gameEvents.on(name, () => { combat.equip(false); $('crosshair').classList.remove('combat-hit'); });
   // endregion police
 
 
@@ -1665,7 +1674,7 @@ function fireWeapon() {
   if (!started || session?.blocked || dialogueOpen || heistUI.isOpen()) return;
   if (!combat.equipped) { story.showNarrative(words('Press Q to equip the pulse sidearm first.', 'Tap Equip first.', 'Press Y to equip the pulse sidearm first.')); return; }
   if (vehicleSystem.driving) { story.showNarrative('Holster while driving. Exit the vehicle to aim.'); return; }
-  const targets = [...npcList, ...peds.list].filter(n => !n.incapacitated).map(n => {
+  const targets = [...npcList, ...peds.list, ...crew.list].filter(n => !n.incapacitated).map(n => {
     const pos=(n.holder || n.obj).position; n.x=pos.x; n.z=pos.z;
     return n;
   });
@@ -1702,21 +1711,6 @@ function lineOfSight(a, b, step = 1.5) {
     if (near.some(w => Math.abs(x - w.x) < w.hx && Math.abs(z - w.z) < w.hz)) return false;
   }
   return true;
-}
-// Only the nearest few officers with a clear view respond to a wanted level. The rest keep
-// walking instead of every patrol within 68 m converging on the player at once.
-function updatePoliceEngagement() {
-  const cops = peds.list.filter(view => view.police && !view.incapacitated);
-  const limit = Math.max(1, Math.min(3, wanted.stars || 1));
-  const near = [];
-  for (const cop of cops) {
-    const pos = cop.holder.position;
-    const d = Math.hypot(pos.x - player.x, pos.z - player.z);
-    if (d < 34 && lineOfSight(pos, player)) near.push({ cop, d });
-  }
-  near.sort((a, b) => a.d - b.d);
-  const chosen = new Set(near.slice(0, limit).map(entry => entry.cop));
-  for (const cop of cops) cop.engage = chosen.has(cop);
 }
 function updatePolice(dt) {
   const obstacles = [
@@ -1779,13 +1773,20 @@ function detain() {
   gameEvents.emit('police:detained', { fine }); updateHUD();
   saveGame(); // a reload must not bring the stars or the fine back
 }
+// One star: a fine on the spot, and play goes on where it is. The officer walks off by himself.
+function fined() {
+  const amount = Math.min(FINE, Math.max(0, Math.floor(state.money))); state.money -= amount;
+  wanted.reset('reset');
+  story.showNarrative(amount ? 'Fined $' + amount + '. You are free to go.' : 'Let off with a warning. You are free to go.', 'objective');
+  gameEvents.emit('police:fined', { amount }); updateHUD();
+  saveGame(); // a reload must not bring the star or the fine back
+}
 // paused: nobody moves, reloads or cools down, but poses and the weapon's visibility stay right.
 function updateCombat(dt, paused) {
   if (!combat) return;
   if (!paused) { combat.tick(dt); policeCooldown = Math.max(0, policeCooldown-dt); }
   gear.update(combat,!vehicleSystem.driving && !paused,dt);
-  if (!paused) updatePoliceEngagement();
-  const neighbors = [...peds.list, ...npcList];
+  const neighbors = [...peds.list, ...npcList, ...crew.list.filter(v => v.used)];
   for (const view of neighbors) {
     pose(view,dt,scene);
     if(paused || view.incapacitated) continue;
@@ -1795,7 +1796,8 @@ function updateCombat(dt, paused) {
     if (view.ring) view.ring.visible=!view.intent;
     if (attacking && policeCooldown<=0 && !(view.police && wantedGame?.yields)) {
       const cost=view.police ? 8 : 5;
-      policeCooldown=2.4; if (!easterEggs?.godMode()) state.health=clamp(state.health-cost,0,100);
+      policeCooldown=2.4; // A patrol only stuns: his pulses alone never put the player down.
+      if (!easterEggs?.godMode()) state.health=clamp(state.health-cost,view.police?Math.min(5,state.health):0,100);
       story.showNarrative((view.police?'Patrol stun pulse':'Counterattack')+' · −'+cost+' HP'
         +(view.police && wanted.stars && !vehicleSystem.driving ? ' · To give up, stand still with the gun away' : '')); sfx.hurt();
       if (state.health<=0) {
@@ -2009,9 +2011,9 @@ function frame(now) {
     }
     if (!paused) {
       const {door} = venues.current;
-      // Hiding indoors runs the normal search and clear clock; cruisers do not wait at the door.
+      // Hiding indoors runs the normal search and clear clock; nobody waits frozen at the door.
       wanted.update(dt, { seenByPolice: false });
-      if (!wanted.stars && police?.count) police.clear();
+      if (police?.count || police?.officers.list.length) police.clear();
       // A street job's clock keeps running; a tail needs moving traffic, which holds still indoors.
       if (jobs?.active && jobs.runner.job?.template !== 'tail') jobs.tick(dt);
       const result = heists.tick(dt, {x:door.x,z:door.z,playerHealth:state.health});
@@ -2589,6 +2591,7 @@ async function boot() {
 
 
     // region police
+    police.officers.setNav(walk); // the same paths the walking route uses
     // endregion police
 
 

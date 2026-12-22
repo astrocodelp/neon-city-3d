@@ -8,8 +8,20 @@
 #notice-bar { position: absolute; left: 0; bottom: 0; width: 100%; height: 3px; background: currentColor; transform: scaleX(0); transform-origin: left; }
 #notice[data-phase="warned"] { color: #ff8a5b; border-width: 2px; }
 #notice[data-phase="call"] { color: #ff8a5b; }
-#notice[data-phase="arrest"] { color: #ff6b6b; border-width: 2px; }
-body.inside #notice, body.photo-clean #notice { display: none; }
+
+/* An officer has hold of you: the bar and the way out, under the middle of the view. Never tapped. */
+#arrest { position: fixed; top: 58%; left: 50%; transform: translateX(-50%); z-index: 111; display: grid; gap: 6px; justify-items: center; box-sizing: border-box; width: min(280px, 72vw); padding: 9px 14px 10px; background: var(--card); border: 2px solid #ff6b6b; border-radius: 8px; color: #fff; text-align: center; text-wrap: balance; pointer-events: none; }
+#arrest[hidden] { display: none; }
+#arrest strong { font-size: 15px; line-height: 18px; }
+#arrest span { font-size: 13px; line-height: 16px; }
+#arrest-bar { appearance: none; width: 100%; height: 8px; border: 0; border-radius: 4px; overflow: hidden; background: rgba(255, 255, 255, .16); }
+#arrest-bar::-webkit-progress-bar { background: rgba(255, 255, 255, .16); }
+#arrest-bar::-webkit-progress-value { background: #ff6b6b; }
+#arrest-bar::-moz-progress-bar { background: #ff6b6b; }
+body:has(#arrest:not([hidden])) #hint-line { display: none; }
+
+:is(body.inside, body.photo-clean) :is(#notice, #arrest), body:has(#start:not([hidden])) #arrest { display: none; }
+
 /* The headline is in the wire panel too; for these seconds the notice has the row. */
 body:has(#notice:not([hidden])) #news-ticker { display: none; }
 
