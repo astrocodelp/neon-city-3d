@@ -67,11 +67,13 @@ resolution on or off. The choice is saved in `localStorage`.
 | | Low | Medium (default) | High |
 | --- | --- | --- | --- |
 | Pixel ratio cap | 1.0 | 1.5 | 2.0 |
+| Most pixels drawn (`maxPixels`) | 2.1 million | 3.7 million | 4.7 million |
 | Antialiasing (MSAA) | off | on | on |
 | Traffic cars | 12 | 20 | 28 |
 | Pedestrians | 24 | 40 | 56 |
 | Far plane / fog end | 220 m / 200 m | 400 m / 340 m | 400 m / 380 m |
 | Pedestrians hidden beyond | 45 m | 60 m | 80 m |
+| Cars hidden beyond (`carHide`) | 150 m | 260 m | 300 m |
 | Full-rate animation within | 18 m | 25 m | 35 m |
 | Contact shadows under people | off | on | on |
 | City materials | stock | neon light, wet roads, haze | same, plus stars, clouds and a far skyline |
@@ -83,7 +85,38 @@ resolution on or off. The choice is saved in `localStorage`.
 | Billboards playing at once | 0 | 1 | 2 |
 
 Pixel ratio, draw distance, fog and pedestrian distances change at once. Car and crowd counts and
-antialiasing change after a reload (the panel says so).
+antialiasing change after a reload (the panel says so). Ask `isLowEnd(id)` for the weak presets, never
+`id === 'low'`.
+
+`maxPixels` only touches very large screens: 1080p on Low and 1440p on Medium keep a ratio of 1. A 4K
+screen at 150% goes from 8.3 to 3.7 million pixels on Medium, one at 200% from 4.7 to 3.7. High starts
+from the real pixel ratio (up to 2) on screens 600 px and wider.
+
+### Behind the menu
+
+The start and pause screen is opaque, so the city is not drawn behind it (`js/frame-governor.js`). Four
+frames still go through, and four more after a resize, a new preset, a restored context or when the
+signs and trees arrive: they upload textures and compile shaders before PLAY. The updates keep running,
+at 30 frames a second. Frames behind the menu do not count for Auto or dynamic resolution. If Auto then
+wants another preset, the change waits for the next pause, unless the median frame is over 60 ms.
+`#start` must stay opaque. `tests/graphics-budget-browser.cjs` watches the draw counter.
+
+### One draw call per car
+
+The car models have six to eleven materials without textures. `js/car-body.js` joins them into one mesh
+the first time a car is seen: colour, roughness, metal and the lamps move to the vertices, and cars of
+one model share the geometry. The triangles are the same, plus the inside of the glass. A new car model
+needs nothing, as long as its parts have no texture; parts with one stay separate meshes.
+
+The highest of five samples at the spawn, Medium, 1280x720, with `Math.random` seeded:
+
+| Seed | 1 | 2 | 3 | 4 | 5 |
+| --- | --- | --- | --- | --- | --- |
+| Before | 326 | 331 | 333 | 322 | 331 |
+| After | 243 | 251 | 259 | 238 | 249 |
+
+The scene and its tiles never move, so three.js no longer recomputes their matrices each frame, nor
+those of people beyond the hide distance.
 
 ### What the city look costs
 
@@ -228,4 +261,4 @@ colliders needs the original tiles: `git archive 7ec3c8b assets/city | tar -x -C
 `/tmp/orig/assets/city` as the city directory. `colliders.json` and `footprints-truth.json` are unchanged.
 
 Not done: mesh simplification (nothing was visually safe to drop), sharing one rig across the
-23 characters (about 50 KB each), the remaining non-tile draw calls (peds, cars, props) that keep Medium above 300.
+23 characters (about 50 KB each), the remaining non-tile draw calls (peds, props).
