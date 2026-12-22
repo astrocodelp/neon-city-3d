@@ -31,13 +31,13 @@ export function hintFor(ctx = {}) {
   if (ctx.pad) return padHint(ctx, late);
   if (busy) return 'Stay in the ring until the bar fills';
   if (atDoor) {
-    if (driving) return touch ? 'Park, tap Use to get out, then tap Enter' : 'Park, press [E] to get out, then go inside';
+    if (driving) return touch ? 'Park, tap Use / Car to get out, then tap Enter' : 'Park, press [E] to get out, then go inside';
     return touch ? 'Tap Enter, then tap Task' : 'Press [E] to go inside, then [R] at the task';
   }
   if (block === 'need-car') return 'The getaway needs a car · follow the gold route to one';
   if (block === 'wanted') return wantedState === 'search' ? 'Stay hidden until the stars clear' : 'Break line of sight to lose the police';
   if (block === 'moving') return touch ? 'Tap Jump / Brake to stop in the gold ring' : '[Space] brake to a stop in the gold ring';
-  if (hasContract && nearObjective) return touch ? 'Tap Use at the marker' : 'Press [E] at the marker';
+  if (hasContract && nearObjective) return touch ? 'Tap Use / Car at the marker' : 'Press [E] at the marker';
   if (stageKind === 'getaway') {
     if (!driving) return 'Get a car for the getaway · follow the gold route';
     if (wantedState && wantedState !== 'clear') return 'Lose every star before you stop in the gold ring';
@@ -46,7 +46,7 @@ export function hintFor(ctx = {}) {
     if (Math.abs(speed) > FAST) return hasContract ? (touch ? 'Follow the gold chevrons · tap Jump / Brake' : 'Follow the gold chevrons · [Space] brake') : null;
     if (late) return null;
     return touch
-      ? 'Left stick drives · right stick steers · Jump / Brake stops · Use exits'
+      ? 'Left stick drives · right stick steers · Jump / Brake stops · Use / Car exits'
       : '[W] accelerate · [S] reverse · [A][D] steer · [Space] brake · [E] exit';
   }
   if (!moved) return touch
@@ -54,12 +54,12 @@ export function hintFor(ctx = {}) {
     : '[W][A][S][D] walk · mouse or arrow keys look · follow the gold route';
   if (hasContract && !nearObjective) return elapsed < 60
     ? (touch
-      ? 'Follow the gold route to the marker · a parked car is faster: walk up and tap Use'
+      ? 'Follow the gold route to the marker · a parked car is faster: walk up and tap Use / Car'
       : 'Follow the gold route to the marker · a parked car is faster: walk up and press [E]')
     : (touch
       ? 'Follow the gold route · open Heists for contracts · open Pause for controls'
-      : 'Follow the gold route · [H] contracts · [F1] all controls');
-  return touch ? 'Open Heists for contracts · open Pause for controls' : '[H] contracts · [F1] all controls';
+      : 'Follow the gold route · [H] Heists · [F1] all controls');
+  return touch ? 'Open Heists for contracts · open Pause for controls' : '[H] Heists · [F1] all controls';
 }
 
 // The same situations for a controller (js/gamepad.js).
@@ -81,8 +81,8 @@ function padHint({ driving, speed = 0, moved, hasContract, nearObjective, elapse
   if (!moved) return 'Left stick walks · right stick looks · follow the gold route';
   if (hasContract && !nearObjective) return elapsed < 60
     ? 'Follow the gold route to the marker · a parked car is faster: walk up and press [A]'
-    : 'Follow the gold route · [D-pad up] contracts · [Start] pause';
-  return '[D-pad up] contracts · [Start] pause';
+    : 'Follow the gold route · [D-pad up] Heists · [Start] pause';
+  return '[D-pad up] Heists · [Start] pause';
 }
 
 // Split a hint into text and key-cap parts so it can be rendered without innerHTML.
