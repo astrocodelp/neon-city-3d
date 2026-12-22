@@ -284,7 +284,8 @@ export function createPolice({
       for (const c of chasing) c.parked = c.speed < 1 ? (c.parked || 0) + dt : 0;
       const nearest = Math.min(Infinity, ...chasing.map(c => dist(c, player)));
       // A road car cannot always get close. Its crew gets out and walks the last metres.
-      const reached = nearest <= BUST_STOP_DIST || chasing.some(c => c.parked >= REACH_AFTER
+      // Once they are at it, a cruiser that rolls a little closer does not start the count again.
+      const reached = nearest <= BUST_STOP_DIST || chasing.some(c => (stoppedFor > 0 || c.parked >= REACH_AFTER)
         && dist(c, player) <= REACH_DIST && senses.vis('car-' + c.id) > 0);
       if (!hold && playerSpeed < BUST_STOP_SPEED && reached) stoppedFor += dt; else stoppedFor = 0;
       const onFootLowHp = stars >= 3 && !player.driving && nearest <= BUST_FOOT_DIST && (player.health ?? 100) <= BUST_LOW_HP;

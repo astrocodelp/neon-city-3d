@@ -1796,7 +1796,8 @@ function updateCombat(dt, paused) {
     if (attacking && policeCooldown<=0 && !(view.police && wantedGame?.yields)) {
       const cost=view.police ? 8 : 5;
       policeCooldown=2.4; if (!easterEggs?.godMode()) state.health=clamp(state.health-cost,0,100);
-      story.showNarrative((view.police?'Patrol stun pulse':'Counterattack')+' · −'+cost+' HP'); sfx.hurt();
+      story.showNarrative((view.police?'Patrol stun pulse':'Counterattack')+' · −'+cost+' HP'
+        +(view.police && wanted.stars && !vehicleSystem.driving ? ' · To give up, stand still with the gun away' : '')); sfx.hurt();
       if (state.health<=0) {
         if (heists.activeId) handleHeistResult(heists.fail('Incapacitated by police'));
         state.health=50; state.money=Math.max(0,state.money-100); jobs?.fail('flatlined'); wanted.reset('flatlined'); police?.clear(); calmNpcs(npcList);

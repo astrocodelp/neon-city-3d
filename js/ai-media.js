@@ -27,7 +27,8 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
   const audio = createAudio({
     onLine: (id, item) => {
       const line = index.get(id);
-      if (line && SUBTITLE_KINDS.has(line.kind)) subtitle.show(cast[line.speaker]?.name || line.speaker, line.say, item.radio ? 'POLICE RADIO' : 'AI VOICE');
+      if (line?.kind === 'brief' && briefing) subtitle.hide(); // the card beside it shows these very words
+      else if (line && SUBTITLE_KINDS.has(line.kind)) subtitle.show(cast[line.speaker]?.name || line.speaker, line.say, item.radio ? 'POLICE RADIO' : 'AI VOICE');
     },
     onIdle: () => subtitle.hide(),
   });

@@ -81,7 +81,7 @@ export function createWantedGame({ wanted, police, events, story, state, sfx = {
     },
     shot: () => incident.shot(),
     get calling() { return incident.calling; },
-    /** On foot, standing still with nothing in hand: officers detain, they do not stun. */
+    /** Standing still, or stopped in a car, with nothing in hand: officers detain, they do not stun. */
     get yields() { return yields; },
     hush: () => incident.hush(),
     /** Behind a door: a call that was running still ends. Nobody can see in. */
@@ -126,8 +126,8 @@ export function createWantedGame({ wanted, police, events, story, state, sfx = {
       if (!r.seen && wanted.stars >= 2 && scene && sceneWait < SCENE_SECONDS
         && Math.hypot(at.x - scene.x, at.z - scene.z) < SCENE_RADIUS) sceneWait += dt;
       else wanted.update(dt, { seenByPolice: r.seen });
-      // An officer on foot can make the arrest too.
-      yields = wanted.stars > 0 && !at.driving && !armed && at.speed < 0.5;
+      // An officer on foot can make the arrest too, also at the window of a stopped car.
+      yields = wanted.stars > 0 && !armed && Math.abs(at.speed) < 0.5;
       const taken = yields && grace <= 0 && observers.some(o => (police.vis?.(o.id) || 0) > 0
         && Math.hypot(o.x - at.x, o.z - at.z) <= SURRENDER_RANGE);
       surrender = taken ? surrender + dt : 0;
