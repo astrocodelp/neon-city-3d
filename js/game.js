@@ -72,6 +72,8 @@ import { createJobsGame, money } from './jobs-ui.js';
 import { JobMarker } from './job-marker.js';
 import { districtAt } from './districts.js';
 import { createMapLayers } from './map-layers.js';
+import { outsideCity } from './city-layout.js';
+import { drawStreets } from './city-map.js';
 // region saves
 // endregion saves
 
@@ -436,27 +438,8 @@ mapLayers.add({ id: 'buildings', order: 15, draw(g, T) {
   g.drawImage(mapLayer.canvas, x, y, mapLayer.canvas.width * ratio, mapLayer.canvas.height * ratio);
   return 1;
 } });
-mapLayers.add({ id: 'streets', order: 20, draw(g, T, { where }) {
-  g.lineWidth = 3;
-  if (where === 'mini') {
-    g.strokeStyle = 'rgba(0,212,255,0.25)';
-    for (const L of [-84, -28, 28, 84]) {
-      let a = T(L, -112), b = T(L, 112); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
-      a = T(-112, L); b = T(112, L); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
-    }
-  } else {
-    g.strokeStyle = '#49637b';
-    for (const lane of [-84, -28, 28, 84]) {
-      g.beginPath();
-      g.moveTo(...T(lane, -112));
-      g.lineTo(...T(lane, 112));
-      g.moveTo(...T(-112, lane));
-      g.lineTo(...T(112, lane));
-      g.stroke();
-    }
-  }
-  return 8;
-} });
+mapLayers.add({ id: 'streets', order: 20, draw: (g, T, { where }) =>
+  drawStreets(g, T, { color: where === 'mini' ? 'rgba(0,212,255,0.25)' : '#49637b' }) });
 // On the city map the route runs under the doors; on the minimap it is drawn over them, below.
 function propertyRoute(g, T) {
   if (!propertyTarget) return 0;
@@ -1792,7 +1775,7 @@ function frame(now) {
     dt,
     outdoors: !venues?.current && !venues?.loading,
     onFoot: !vehicleSystem?.driving,
-    outsideMap: world?.hasTileAt ? !world.hasTileAt(camera.position.x, camera.position.z) : false,
+    outsideMap: outsideCity(camera.position.x, camera.position.z), // the city plan, not which tiles exist
     distance: Math.hypot(camera.position.x, camera.position.z),
     moving: Boolean(keys.f || keys.b || keys.l || keys.r),
     minutes: state.minutes,
