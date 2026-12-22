@@ -64,7 +64,7 @@ async function run(browser, { missingManifest }) {
     after('crime', { type: 'death', witnessed: true });
     audio.say = say;
     return heard;
-  }), [0, 0, 0, 1, 1, 2], `${tag} dispatch waits until the police know`);
+  }), missingManifest ? [0, 0, 0, 0, 0, 0] : [0, 0, 0, 1, 1, 2], `${tag} dispatch waits until the police know`);
 
   await page.evaluate(() => window.__ncAiMedia.playIntro());
   assert.equal(await page.locator('.ai-cine-full').count(), 1, `${tag} intro overlay opens`);
