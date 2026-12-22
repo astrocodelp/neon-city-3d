@@ -192,7 +192,7 @@ test('setPhase refills the shared values in place and refuses unknown phases', (
   setPhase(2);
   assert.deepEqual([NODES, city.BLOCKS, city.PLAY, city.AREAS, city.LANDMARKS].map(v => v.size ?? v.length), [54, 32, 6, 7, 2]);
   assert.deepEqual(city.MAP_BOUNDS, { x0: -156, x1: 264, z0: -156, z1: 288 });
-  for (const bad of [3, -1, NaN, null, '7']) { setPhase(bad); assert.equal(city.phase(), city.PHASE); }
+  for (const bad of [3, -1, NaN, null, '7', '1', 'length']) { setPhase(2); setPhase(bad); assert.equal(city.phase(), city.PHASE); }
   assert.equal(NODES.size, 16);
   assert.deepEqual(kept, [NODES, city.BLOCKS, city.PLAY, city.AREAS, city.LANDMARKS, city.MAP_BOUNDS]);
   assert.equal(city.AREAS.length, 0);

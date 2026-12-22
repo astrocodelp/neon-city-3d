@@ -84,7 +84,7 @@ const nearest = v => Math.round((v - ORIGIN) / SPACING);   // the lattice line c
 const before = v => Math.floor((v - ORIGIN) / SPACING);    // the lattice line at or below v
 
 export function setPhase(n) {
-  current = STREETS[n] ? n : PHASE;
+  current = [0, 1, 2].includes(n) ? n : PHASE;   // numbers only: "1" from an address must not pass
   edges.fill(0); nodes.fill(null); cells.fill(null); NODES.clear();
   for (const s of STREETS[current]) {
     const line = before(s.at), d = s.axis === 'x' ? 0 : 1;
