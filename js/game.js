@@ -431,6 +431,7 @@ function updatePropertyRoute() {
   propertyGps.update(player, indoor || arrived ? null : {target: propertyTarget}, driving, performance.now() / 1000);
   const turn = propertyGps.nextTurn(player);
   const next = indoor ? 'Step outside to follow the route'
+    : arrived && propertyTarget.waypoint ? 'You are here'
     : arrived ? driving ? 'Arrived · Park and walk to the door' : words('Arrived · E to enter', 'Arrived · E to enter', 'Arrived · A to enter')
     : turn ? `${Math.ceil(propertyGps.remaining(player))} m · ${bearing(camera, turn)}`
     : 'Return to a street or sidewalk';
@@ -761,8 +762,10 @@ const PHONE_JOBS = { 'Mara Chen': 'Club owner', 'Dex Holloway': 'Information bro
 // the whole city at that size is a pile of door letters.
 function drawHomeMap(canvas) {
   const width = canvas.clientWidth || canvas.width, height = canvas.clientHeight || canvas.height;
-  if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
+  const sharp = Math.min(2, devicePixelRatio || 1);
+  Object.assign(canvas, { width: Math.round(width * sharp), height: Math.round(height * sharp) });
   const ctx = canvas.getContext('2d'), scale = Math.max(width, height) / 190;
+  ctx.scale(sharp, sharp);
   ctx.fillStyle = '#10192a';
   ctx.fillRect(0, 0, width, height);
   mapLayers.draw(ctx, mapTransform(scale, width / 2 - player.x * scale, height / 2 - player.z * scale), { where: 'mini', full: false, w: width, h: height });
@@ -777,6 +780,15 @@ function setWaypoint(spot) {
   propertyTarget = spot ? { name: spot.name, x: spot.x, z: spot.z, waypoint: true } : null;
   updatePropertyRoute();
 }
+// A door has its letter on the map; any other spot gets a ring.
+mapLayers.add({ id: 'waypoint', order: 65, draw(g, T) {
+  if (!propertyTarget?.waypoint) return 0;
+  g.fillStyle = '#ff4f9a';
+  dot(g, ...T(propertyTarget.x, propertyTarget.z), 7);
+  g.fillStyle = '#fff';
+  dot(g, ...T(propertyTarget.x, propertyTarget.z), 3);
+  return 1;
+} });
 // endregion map
 
 
@@ -2326,6 +2338,7 @@ async function boot() {
         weather: weatherAt(state.minutes, state.day).rain > 0.2 ? 'rain' : 'clear', district: districtAt(player.x, player.z)?.name }),
       dismiss: () => session.close(),
       openPhone: () => session.openPhone(),
+      openKey: () => (say() === 'pad' ? 'View' : 'P'),
       sound: () => (media?.audio?.unlocked ? media.audio.play('sfx.phone', { gain: 0.25 }) : sfx.click()),
     });
     $('phone-open').onclick = $('venue-phone').onclick = session.openPhone;

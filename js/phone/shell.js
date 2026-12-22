@@ -9,7 +9,7 @@ const TYPING = 'input, textarea, select';
 const clock = minutes => String(Math.floor(minutes / 60) % 24).padStart(2, '0') + ':' + String(Math.floor(minutes % 60)).padStart(2, '0');
 
 export function createShell(root, { now = () => performance.now(), reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches,
-  info = () => ({}), prefs = { wall: 'keyart', banners: true }, paintMap = null, dismiss = () => {}, openPhone = () => {}, sound } = {}) {
+  info = () => ({}), prefs = { wall: 'keyart', banners: true }, paintMap = null, dismiss = () => {}, openPhone = () => {}, sound, openKey } = {}) {
   const doc = root.ownerDocument;
   const find = id => root.querySelector('#phone-' + id);
   const nav = root.querySelector('.phone-apps'), main = find('main'), wall = root.querySelector('.phone-wall');
@@ -18,7 +18,7 @@ export function createShell(root, { now = () => performance.now(), reduced = () 
   let notices = [], page = 'home', last = null, closedAt = -Infinity, lockTimer = 0;
 
   const banner = createBanner(doc.getElementById('phone-banner'), {
-    announce: doc.getElementById('phone-news'), sound, doc,
+    announce: doc.getElementById('phone-news'), sound, doc, openKey,
     // Tap or click: the phone opens on that app.
     onTap(notice) { openPhone(); if (!root.hidden) openAt(notice.app, notice.detail); },
   });
@@ -204,6 +204,7 @@ export function createShell(root, { now = () => performance.now(), reduced = () 
       row.append(...card(notice));
       return row;
     }));
+    lock.dataset.wall = prefs.wall;
     lock.hidden = false;
     doc.addEventListener('keydown', unlock, true);
     doc.addEventListener('pointerdown', unlock, true);

@@ -9,7 +9,7 @@
 #phone {
   position: fixed; z-index: 320; inset: 0; box-sizing: border-box; overflow: hidden; isolation: isolate;
   color: var(--ink); background: var(--bg); font: 400 15px/1.4 var(--font); text-align: left;
-  animation: phone-up .26s cubic-bezier(.2,.9,.3,1);
+  animation: phone-up .26s cubic-bezier(.2,.9,.3,1); -webkit-tap-highlight-color: transparent;
 }
 #phone[hidden], #phone [hidden] { display: none !important; }
 #phone *, #phone-banner * { box-sizing: border-box; }
@@ -34,11 +34,11 @@
 }
 
 .phone-wall { position: absolute; inset: 0; z-index: -1; background: url(assets/ai/art/keyart.webp) 50% 40% / cover; }
-.phone-wall[data-wall="ad-noodles"] { background-image: url(assets/ai/art/ad-noodles.webp); }
-.phone-wall[data-wall="card-dead-drop-frequency"] { background-image: url(assets/ai/art/card-dead-drop-frequency.webp); }
-.phone-wall[data-wall="card-harbor-ghost"] { background-image: url(assets/ai/art/card-harbor-ghost.webp); }
-.phone-wall[data-wall="card-heights-ransom"] { background-image: url(assets/ai/art/card-heights-ransom.webp); }
-.phone-wall[data-wall="card-eastside-dawn"] { background-image: url(assets/ai/art/card-eastside-dawn.webp); }
+:is(.phone-wall, #phone-lock)[data-wall="ad-noodles"] { background-image: url(assets/ai/art/ad-noodles.webp); }
+:is(.phone-wall, #phone-lock)[data-wall="card-dead-drop-frequency"] { background-image: url(assets/ai/art/card-dead-drop-frequency.webp); }
+:is(.phone-wall, #phone-lock)[data-wall="card-harbor-ghost"] { background-image: url(assets/ai/art/card-harbor-ghost.webp); }
+:is(.phone-wall, #phone-lock)[data-wall="card-heights-ransom"] { background-image: url(assets/ai/art/card-heights-ransom.webp); }
+:is(.phone-wall, #phone-lock)[data-wall="card-eastside-dawn"] { background-image: url(assets/ai/art/card-eastside-dawn.webp); }
 .phone-wall::after { content: ""; position: absolute; inset: 0; background: linear-gradient(#070a16b3, #070a1626 26%, #070a1640 48%, #070a16d9 88%); }
 #phone:not([data-page="home"]) .phone-wall::after { background: linear-gradient(#090d1af2, #090d1afa); }
 
@@ -108,7 +108,7 @@
 .phone-clock p { text-align: right; font-weight: 600; font-size: 14px; line-height: 1.35; }
 .phone-clock small { display: block; color: #dbe3f6; font-weight: 500; font-size: 13px; }
 .phone-card { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; padding: 10px 14px 10px 10px; border-radius: var(--r-l); background: #0c1122eb; box-shadow: inset 0 0 0 1px #ffffff1f, 0 12px 30px #0006; text-align: left; }
-#phone button.phone-card { border-radius: var(--r-l); background: #0c1122eb; font-weight: 400; }
+#phone button.phone-card { flex: none; padding: 10px 14px 10px 10px; border-radius: var(--r-l); background: #0c1122eb; font-weight: 400; }
 .phone-card > span:not(.phone-face) { min-width: 0; }
 .phone-card :is(b, small) { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
 .phone-card small { color: var(--soft); }
@@ -145,6 +145,8 @@
 .phone-listing p { padding: 3px 14px 0; color: var(--soft); font-size: 14px; }
 .phone-listing-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 14px 14px; }
 .phone-listing-actions button { padding: 0 8px; }
+/* A home you own has three buttons: the last takes the row. */
+.phone-listing.owned .phone-listing-actions button:last-child { grid-column: 1 / -1; }
 #phone .phone-listing-actions button:nth-child(2), #phone #phone-furniture [type="submit"] { background: var(--violet); color: #160a3a; }
 #phone-furniture { display: grid; gap: 8px; margin: 0 var(--pad) 16px; padding: 14px; border-radius: var(--r-m); background: var(--panel); }
 #phone-swatches { display: grid; gap: 8px; }

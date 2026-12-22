@@ -44,9 +44,9 @@ export function createBannerQueue({ ttl = 6, gap = 2, stale = 20, max = 3 } = {}
 // Anything here owns the message row or asks for attention first.
 const BUSY = ['narrative', 'hint-line', 'story-call', 'notice', 'ai-subtitle', 'skip-voicemail'];
 
-export function createBanner(element, { announce, onTap, sound = () => {}, doc = document } = {}) {
+export function createBanner(element, { announce, onTap, sound = () => {}, openKey = () => 'P', doc = document } = {}) {
   const queue = createBannerQueue();
-  let free = () => false, clock = 0, drawn = null;
+  let free = () => false, clock = 0, drawn = null, heard = null;
   const busy = () => doc.body.classList.contains('photo-clean') || Boolean(doc.querySelector('.ai-brief:not([hidden])'))
     || BUSY.some(id => { const other = doc.getElementById(id); return other && !other.hidden; });
 
@@ -56,7 +56,7 @@ export function createBanner(element, { announce, onTap, sound = () => {}, doc =
     text.textContent = notice.text;
     words.append(title, text);
     const key = doc.createElement('kbd');
-    key.textContent = 'P';
+    key.textContent = openKey();
     element.replaceChildren(face(notice.face), words, key);
   }
 
@@ -69,7 +69,9 @@ export function createBanner(element, { announce, onTap, sound = () => {}, doc =
     const key = notice.title + '\n' + notice.text;
     if (element.hidden || drawn !== key) {
       paint(notice);
-      if (drawn !== key) { announce.textContent = notice.title + ': ' + notice.text; sound(); }
+      if (drawn !== key) { announce.textContent = notice.title + ': ' + notice.text; }
+      if (heard !== notice) sound(); // new words in the same banner stay quiet
+      heard = notice;
       drawn = key;
       element.hidden = false;
     }

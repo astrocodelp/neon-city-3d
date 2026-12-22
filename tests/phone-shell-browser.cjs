@@ -164,6 +164,13 @@ const HUD = ['stick-move', 'stick-look', 'actions', 'minimap', 'touch-actions', 
       await page.waitForTimeout(2500);
       assert.equal(await page.locator('#phone-banner').isVisible(), false, 'no banner with stars');
       assert.equal(await page.locator('#phone-open').getAttribute('data-unread'), '', 'but the badge is there');
+      // The unread notice waits on the home screen as a whole card, and everything still fits.
+      await page.evaluate(() => __nc.session.openPhone());
+      await page.waitForTimeout(400); // the page has risen into place
+      await shot(page, 'glance-' + name);
+      assert.ok((await page.locator('#phone-glance').boundingBox()).height >= 60, name + ': the notice card is not squeezed');
+      assert.equal(await page.evaluate(() => { const main = document.querySelector('#phone-main'); return main.scrollHeight - main.clientHeight; }), 0, name + ': home needs no scrolling');
+      assert.deepEqual(await layout(page), { sideways: 0, small: [] }, name + ' home with a notice');
       passed(name + ': home, apps, Back, hit areas and banner');
       await page.context().close();
     }
@@ -211,10 +218,16 @@ const HUD = ['stick-move', 'stick-look', 'actions', 'minimap', 'touch-actions', 
     await tap('view');
     assert.equal(await phone(pad), true);
     const reached = new Set();
-    for (let i = 0; i < 40; i++) { reached.add(await pad.evaluate(() => document.activeElement.dataset.app || '')); await tap('down'); }
+    for (let i = 0; i < 40; i++) { reached.add(await pad.evaluate(() => document.activeElement.dataset.app || '')); await tap('right'); }
     const all = await pad.evaluate(() => [...document.querySelectorAll('.phone-app')].map(b => b.dataset.app));
     assert.deepEqual(all.filter(id => !reached.has(id)), [], 'the D-pad reaches every icon');
-    for (let i = 0; i < 40 && await pad.evaluate(() => document.activeElement.id) !== 'phone-progress'; i++) await tap('down');
+    // Up and down go by rows: Skills is right under Map, and Back is under the last row.
+    for (let i = 0; i < 40 && await pad.evaluate(() => document.activeElement.id) !== 'phone-gps'; i++) await tap('right');
+    await tap('down');
+    assert.equal(await pad.evaluate(() => document.activeElement.id), 'phone-progress');
+    await tap('down');
+    assert.equal(await pad.evaluate(() => document.activeElement.id), 'phone-back');
+    await pad.evaluate(() => document.querySelector('#phone-progress').focus());
     await tap('a');
     assert.equal(await pad.locator('#phone-progress-app').isVisible(), true);
     await pad.evaluate(() => { window.__pad.axes[3] = 1; });

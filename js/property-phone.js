@@ -6,7 +6,7 @@ import { FURNITURE } from './furniture.js';
 import { createShell } from './phone/shell.js';
 
 export function propertyPhone(root, {properties, destinations, shops, commerce, useItem, moveSlot, ticketHistory, balance, owned, furniture, buy, customize, navigate, navigation, drawMap, drawHomeMap, pieces, manage, loadRoom, progression, unlockPerk,
-  info, prefs, dismiss, openPhone, sound}) {
+  info, prefs, dismiss, openPhone, sound, openKey}) {
   const el = id => root.querySelector('#phone-' + id);
   const listings = el('listings');
   const destination = el('destination'), form = el('furniture'), status = el('status');
@@ -63,7 +63,7 @@ export function propertyPhone(root, {properties, destinations, shops, commerce, 
     }
   }
 
-  const shell = createShell(root, {info, prefs, dismiss, openPhone, sound, paintMap: drawHomeMap});
+  const shell = createShell(root, {info, prefs, dismiss, openPhone, sound, openKey, paintMap: drawHomeMap});
   shell.addPage({id: 'gps', label: 'Map', order: 1, pane: el('map-app'), render});
   shell.addPage({id: 'properties', label: 'Homes', order: 7,
     render() {
