@@ -75,7 +75,7 @@ const clamp = (v, max) => { const n = Number(v); return Number.isFinite(n) ? Mat
 // `wanted` is the shared wanted-system (js/wanted-system.js); a private one is created for tests and tools.
 export function createHeistSystem({ onChange = () => {}, wanted: shared = null } = {}) {
   const ownsWanted = !shared, wanted = shared || createWanted();
-  const progress = Object.fromEntries(HEISTS.map(h=>[h.id,{status:'available',stage:0,attempt:0,rewarded:0,failures:0,checkpoint:0,elapsed:0,peakStars:0}]));
+  const progress = Object.fromEntries(HEISTS.map(h=>[h.id,{status:'available',stage:0,attempt:0,rewarded:0,failures:0,runFailures:0,checkpoint:0,elapsed:0,peakStars:0}]));
   let activeId=null,busy=null,revision=0;
   const active=()=>activeId?heistById(activeId):null;
   const get=id=>({...progress[id]});
@@ -86,7 +86,7 @@ export function createHeistSystem({ onChange = () => {}, wanted: shared = null }
     const p=progress[id];
     if(p.status!=='active'){
       const resume=p.checkpoint>0;
-      progress[id]={...p,status:'active',stage:p.checkpoint,attempt:p.attempt+1,elapsed:resume?p.elapsed:0,peakStars:resume?p.peakStars:0};
+      progress[id]={...p,status:'active',stage:p.checkpoint,attempt:p.attempt+1,runFailures:resume?p.runFailures:0,elapsed:resume?p.elapsed:0,peakStars:resume?p.peakStars:0};
     }
     activeId=id;busy=null;changed();return true;
   }
@@ -123,7 +123,7 @@ export function createHeistSystem({ onChange = () => {}, wanted: shared = null }
     if(index+1>=h.stages.length){
       p.status='complete';p.stage=h.stages.length;p.checkpoint=0;activeId=null;
       p.peakStars=Math.max(p.peakStars,wanted.stars);
-      const {elapsed,failures}=p,{rating,bonus}=rateHeist({elapsed,peakStars:p.peakStars,failures,heist:h});
+      const {elapsed,runFailures:failures}=p,{rating,bonus}=rateHeist({elapsed,peakStars:p.peakStars,failures,heist:h});
       const paid=p.rewarded>0,reward=paid?0:h.reward;p.rewarded=h.reward;
       wanted.reduce(12);changed();
       return {type:'heist-complete',heist:h,stage:s,reward,bonus:paid?0:bonus,rating,elapsed,failures};
@@ -144,7 +144,7 @@ export function createHeistSystem({ onChange = () => {}, wanted: shared = null }
   function fail(reason='Contract interrupted') {
     const h=active();if(!h)return false;
     const p=progress[h.id],checkpoint=p.stage>=CHECKPOINT?CHECKPOINT:0;
-    p.failures++;wanted.addHeat(8,'heist-failed');reset(h.id,checkpoint);return {type:'failed',heist:h,reason,checkpoint};
+    p.failures++;p.runFailures++;wanted.addHeat(8,'heist-failed');reset(h.id,checkpoint);return {type:'failed',heist:h,reason,checkpoint};
   }
   function addHeat(amount){wanted.addHeat(amount,'heat');changed()}
   function serialize(){return {activeId,heat:wanted.heat,progress:Object.fromEntries(Object.entries(progress).map(([id,p])=>[id,{...p}]))}}
@@ -158,7 +158,7 @@ export function createHeistSystem({ onChange = () => {}, wanted: shared = null }
       const index=Math.max(0,Math.floor(Number(p.stage)||0));
       progress[h.id]={status:paid?'complete':running?'active':'available',
         stage:paid?h.stages.length:Math.min(h.stages.length-Number(running),index),
-        attempt:Number(p.attempt)||0,rewarded:paid?h.reward:0,failures:Number(p.failures)||0,
+        attempt:Number(p.attempt)||0,rewarded:paid?h.reward:0,failures:Number(p.failures)||0,runFailures:Math.floor(clamp(p.runFailures,1e6)),
         checkpoint:!paid&&Number(p.checkpoint)===CHECKPOINT?CHECKPOINT:0,
         elapsed:clamp(p.elapsed,MAX_ELAPSED),peakStars:Math.floor(clamp(p.peakStars,5))};
       if(running)activeId=h.id;

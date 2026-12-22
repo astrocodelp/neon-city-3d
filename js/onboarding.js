@@ -19,7 +19,7 @@ const FAST = 8;                      // m/s
 
 // One short line for the player's current situation, or null. Text uses [X] for a key cap.
 // ctx: { started, panelOpen, indoor, driving, speed, moved, looked, hasContract, nearObjective,
-//        elapsed (seconds since PLAY), weapon, touch,
+//        elapsed (seconds since PLAY), weapon, touch, pad,
 //        busy, stageKind, atDoor, block (heists.block), wantedState, firstContract }
 export function hintFor(ctx = {}) {
   const { started, panelOpen, indoor, driving, speed = 0, moved, hasContract, nearObjective, elapsed = 0, touch = false } = ctx;
@@ -27,6 +27,7 @@ export function hintFor(ctx = {}) {
   // Until the first contract is done, its own steps keep their hints past the window.
   const late = elapsed > HINT_WINDOW_S;
   if (!started || panelOpen || indoor || (late && !(firstContract && hasContract))) return null;
+  if (ctx.pad) return padHint(ctx, late);
   if (busy) return 'Stay in the ring until the bar fills';
   if (atDoor) {
     if (driving) return touch ? 'Park, tap Use to get out, then tap Enter' : 'Park, press [E] to get out, then go inside';
@@ -48,7 +49,7 @@ export function hintFor(ctx = {}) {
       : '[W] accelerate · [S] reverse · [A][D] steer · [Space] brake · [E] exit';
   }
   if (!moved) return touch
-    ? 'Left stick moves · right stick looks · follow the gold route'
+    ? 'Left stick moves, push fully to run · right stick looks · follow the gold route'
     : '[W][A][S][D] walk · mouse or arrow keys look · follow the gold route';
   if (hasContract && !nearObjective) return elapsed < 60
     ? (touch
@@ -58,6 +59,29 @@ export function hintFor(ctx = {}) {
       ? 'Follow the gold route · open Heists for contracts · open Help for controls'
       : 'Follow the gold route · [H] contracts · [F1] all controls');
   return touch ? 'Open Heists for contracts · open Help for controls' : '[H] contracts · [F1] all controls';
+}
+
+// The same situations for a controller (js/gamepad.js).
+function padHint({ driving, speed = 0, moved, hasContract, nearObjective, elapsed = 0, busy, stageKind, atDoor, block, wantedState }, late) {
+  if (busy) return 'Stay in the ring until the bar fills';
+  if (atDoor) return driving ? 'Park, press [A] to get out, then go inside' : 'Press [A] to go inside, then [A] at the task';
+  if (block === 'need-car') return 'The getaway needs a car · follow the gold route to one';
+  if (block === 'wanted') return wantedState === 'search' ? 'Stay hidden until the stars clear' : 'Break line of sight to lose the police';
+  if (block === 'moving') return '[LB] brake to a stop in the gold ring';
+  if (hasContract && nearObjective) return 'Press [A] at the marker';
+  if (stageKind === 'getaway') {
+    if (!driving) return 'Get a car for the getaway · follow the gold route';
+    if (wantedState && wantedState !== 'clear') return 'Lose every star before you stop in the gold ring';
+  }
+  if (driving) {
+    if (Math.abs(speed) > FAST) return hasContract ? 'Follow the gold chevrons · [LB] brake' : null;
+    return late ? null : '[RT] accelerate · [LT] reverse · left stick steers · [LB] brake · [A] exit';
+  }
+  if (!moved) return 'Left stick walks · right stick looks · follow the gold route';
+  if (hasContract && !nearObjective) return elapsed < 60
+    ? 'Follow the gold route to the marker · a parked car is faster: walk up and press [A]'
+    : 'Follow the gold route · [D-pad up] contracts · [Start] pause';
+  return '[D-pad up] contracts · [Start] pause';
 }
 
 // Split a hint into text and key-cap parts so it can be rendered without innerHTML.

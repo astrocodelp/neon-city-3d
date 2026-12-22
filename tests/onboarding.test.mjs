@@ -53,6 +53,7 @@ test('touch hints use phone controls, not WASD or keyboard keys', () => {
     assert.doesNotMatch(hint, /WASD|\[W\]|\[A\]|\[S\]|\[D\]|\[E\]|\[H\]|\[F1\]|\[Space\]|mouse or arrow/i);
   }
   assert.match(hintFor({ ...base, moved: false }), /Left stick/i);
+  assert.match(hintFor({ ...base, moved: false }), /push fully to run/);
   assert.match(hintFor({ ...base, nearObjective: true, moved: true }), /Tap Use/);
   assert.match(hintFor({ ...base, driving: true, speed: 15 }), /Jump \/ Brake/);
 });

@@ -50,15 +50,21 @@ export function createHeistUI({ root, system, onAccept, onOpen, onClose, extra, 
     touch.className = 'panel-guide touch-only';
     touch.textContent = busy ? 'Your contract is marked below. Close returns to the city.' : 'Tap Accept contract to start. Close returns to the city.';
     root.appendChild(touch);
+    const pad = document.createElement('p');
+    pad.id = 'heist-pad-help';
+    pad.className = 'panel-guide pad-only';
+    pad.textContent = 'D-pad moves · A selects · B closes';
+    root.appendChild(pad);
     const role = document.createElement('div');
     role.setAttribute('role', 'dialog');
     role.setAttribute('aria-modal', 'true');
     role.setAttribute('aria-labelledby', 'heist-title');
-    role.setAttribute('aria-describedby', getTouch() ? touch.id : guide.id);
+    const mode = getTouch();
+    role.setAttribute('aria-describedby', mode === 'pad' ? pad.id : mode ? touch.id : guide.id);
     role.tabIndex = -1;
     // Move semantic dialog markup around the existing content without changing its style.
     root.appendChild(role);
-    role.appendChild(head); role.appendChild(guide); role.appendChild(touch);
+    role.appendChild(head); role.appendChild(guide); role.appendChild(touch); role.appendChild(pad);
     return role;
   }
   function element(tag, className, text) {

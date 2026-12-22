@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createPlatform, presenceText, STEAM_ACHIEVEMENTS } from '../js/platform.js';
+import { createPlatform, pickSave, presenceText, STEAM_ACHIEVEMENTS } from '../js/platform.js';
 
 const fakeNative = () => {
   const calls = [];
@@ -166,4 +166,14 @@ test('desktop packaging is isolated from the browser build', async () => {
   assert.ok(pkg.optionalDependencies['node-llama-cpp'], 'local inference is optional for the desktop shell');
   const appid = (await readFile(new URL('../steam_appid.txt', import.meta.url), 'utf8')).trim();
   assert.match(appid, /^\d+$/, 'a numeric Steam app id placeholder is present');
+});
+test('boot takes the newer of the browser save and the desktop file', () => {
+  const save = (savedAt, version = 1) => JSON.stringify({ version, savedAt });
+  const old = save('2026-01-01T00:00:00Z'), recent = save('2026-02-01T00:00:00Z');
+  assert.deepEqual(pickSave(old, recent), { text: recent, newer: false });
+  assert.deepEqual(pickSave(recent, old), { text: recent, newer: false });
+  assert.deepEqual(pickSave(null, old), { text: old, newer: false });
+  assert.deepEqual(pickSave(old, 'not json'), { text: old, newer: false });
+  assert.deepEqual(pickSave(null, null), { text: null, newer: false });
+  assert.equal(pickSave(old, save('2025-01-01T00:00:00Z', 2)).newer, true, 'a later version is never written over');
 });

@@ -39,7 +39,7 @@ WHAT'S INSIDE
 • Touch controls on phone and tablet; no account and no ads
 
 PLAY YOUR WAY
-The game saves progress on your device. It works without an account, without purchases and without ads. The story director uses scripted content on phones. The city loads from the web the first time; after the first full online visit it also works offline.
+The game saves progress on your device. It works without an account, without purchases and without ads. The story director uses scripted content on phones. The city loads from the web the first time; after the first full online visit it also starts offline, with the streets and rooms you have already visited.
 
 Neon City is a fictional game. All characters, brands and locations are invented. No real people are depicted. Contains non-graphic action violence, crime themes and simulated gambling with in-game money only.
 ```

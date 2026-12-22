@@ -37,7 +37,8 @@ export function createVehicleSystem({ onCrime = () => {}, onCollision = () => {}
     else v.speed *= Math.exp(-1.25 * dt);
 
     if (Math.abs(v.speed) < 0.015) v.speed = 0;
-    const steer = (input.left ? 1 : 0) - (input.right ? 1 : 0);
+    // input.steer is the analogue stick (+ is left); keys steer when it is centred.
+    const steer = input.steer ? Math.max(-1, Math.min(1, input.steer)) : (input.left ? 1 : 0) - (input.right ? 1 : 0);
     const turn = Math.min(1, Math.abs(v.speed) / 2.5) * Math.sign(v.speed || 1);
     v.steering = (v.steering||0)+(steer-(v.steering||0))*(1-Math.exp(-10*dt));
     v.heading += v.steering * turn * 1.65 * (v.grip || 1) * dt / (1+Math.abs(v.speed)*.035); // jobs-economy: tyre upgrades set v.grip

@@ -14,6 +14,7 @@ export function pixelArenaControls({target, focusTv, restoreView, saveBest, star
   const pad = root.querySelector('#pixel-pad');
   const buttons = [...pad.querySelectorAll('[data-pixel]')];
   const keys = new Set(), pointers = new Map();
+  const coarse = globalThis.matchMedia?.('(pointer: coarse)');
   let game = null, tvId = null, file = null, best = 0, paused = false, finished = false;
 
   function releaseInputs() {
@@ -78,7 +79,8 @@ export function pixelArenaControls({target, focusTv, restoreView, saveBest, star
     setHidden(stopButton, !game);
     setHidden(pad, !active);
     setHidden(help, !active);
-    const text = game ? 'G · Retry' : 'G · Play Pixel Arena';
+    const key = coarse?.matches || document.body.classList.contains('pad') ? '' : 'G · ';
+    const text = key + (game ? 'Retry' : 'Play Pixel Arena');
     if (play.textContent !== text) play.textContent = text;
     const score = 'Best ' + Math.max(best, game?.run.score ?? 0);
     if (bestOutput.textContent !== score) bestOutput.textContent = score;

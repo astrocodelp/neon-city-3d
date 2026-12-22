@@ -26,14 +26,15 @@ import { contactShadow } from './agents.js';
 import * as THREE from './three.module.js';
 import { GLTFLoader } from './GLTFLoader.js';
 import { PointerLockControls } from './PointerLockControls.js';
-import { applyKeyboardLook } from './input.js';
+import { applyAxisLook, applyKeyboardLook } from './input.js';
+import { attachDragLook, attachTaps, keepAwake } from './touch.js';
 import { createGameSession } from './game-session.js';
-import { World, addSkyAndFog, loadManifest } from './world.js';
+import { World, addSkyAndFog, loadManifest, makeNeonEnvironment } from './world.js';
 import { Traffic, Pedestrians } from './agents.js';
 import { GeminiNano } from './gemini.js';
 import { StoryDirector, heistBriefText, restoreMemory } from './director.js';
 import { createCarRecycler } from './car-recycle.js';
-import { alarmStars, createHeistSystem, heistById } from './heists.js';
+import { createHeistSystem, heistById } from './heists.js';
 import { alarmText, failText, interruptedText, objectivePrompt, stageToast } from './heist-prompts.js';
 import { HeistMarkers } from './heist-view.js';
 import { createHeistUI } from './heist-ui.js';
@@ -47,7 +48,9 @@ import { createGraphics } from './graphics.js';
 import { createPerf, benchSeconds, BENCH_SEED } from './perf-hud.js';
 import { createColliderGrid } from './collider-grid.js';
 import { createGameEvents } from './game-events.js';
-import { createPlatform, presenceText } from './platform.js';
+import { createPlatform, pickSave, presenceText } from './platform.js';
+import { activate, createGamepad } from './gamepad.js';
+import { createPadUI } from './pad-ui.js';
 import { registerPWA } from './pwa.js';
 import { createEasterEggSystem } from './easter-eggs.js';
 import { createBlackHoleScene } from './black-hole.js';
@@ -72,6 +75,10 @@ const BENCH = benchSeconds(location.search) != null;
 const NOGL = /[?&]nogl\b/.test(location.search);
 const DEBUG = /[?&]debug\b/.test(location.search);
 const COARSE = matchMedia('(pointer: coarse)');
+let pad = null, padUI = null;
+// Whose words a prompt uses: the pad while it was the last device used, else touch or keyboard.
+const say = () => (pad?.active ? 'pad' : COARSE.matches);
+const words = (keyboard, touch, button) => (say() === 'pad' ? button : say() ? touch : keyboard);
 let gfx, perf, mapT = 0;
 // HUD text is written only when it changes: every write is a DOM mutation and a style pass,
 // and a repeated write to a live region can be announced again.
@@ -129,7 +136,8 @@ const state = { money: 500, health: 100, day: 1, minutes: 8 * 60, rep: { trust: 
 // Desktop/Steam hooks are optional; in a browser this is an inert object.
 const platform = createPlatform();
 platform.init();
-registerPWA();
+const DESKTOP = platform.kind === 'desktop';
+registerPWA({ canReload: () => !started });
 let scene, camera, renderer, controls, world, traffic, peds, heistMarkers, heistUI, director, session, playerVehicles;
 let combat, vehicleSystem, policeCooldown = 0, pedestrianAccumulator = 0;
 let juice = null, playStart = 0, moved = false; // core-feel
@@ -156,7 +164,7 @@ const WORLD_UP = new THREE.Vector3(0,1,0);
 const player = { x: 0, z: 26 };
 let vy = 0, bobT = 0, stepT = 0;
 
-let lightCity;
+let lightCity, contextLost = false;
 function setupScene() {
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.1, 400);
@@ -177,6 +185,20 @@ function setupScene() {
   perf = createPerf({ renderer, graphics: gfx, onBenchEnd: () => { $('start').hidden = false; },
     extra: () => ({ tiles: world.tileCount, cars: traffic.cars.length, peds: peds.list.length }) });
   document.body.prepend(renderer.domElement);
+  // Phones drop the GPU context in the background. three rebuilds its own state on restore, but
+  // not the render targets we filled once, so the environment map is made again.
+  renderer.domElement.addEventListener('webglcontextlost', () => {
+    contextLost = true;
+    session?.pause();
+    setText('start-hint', 'Graphics paused by the device. Tap Resume.');
+    if (started) saveGame();
+  });
+  renderer.domElement.addEventListener('webglcontextrestored', () => {
+    contextLost = false;
+    scene.environment = makeNeonEnvironment(renderer);
+    if (venues?.current) venues.current.room.environment = scene.environment;
+    setText('start-hint', 'Graphics are back. Tap Resume.');
+  });
   addEventListener('resize', () => {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
@@ -271,8 +293,11 @@ const EYE = 1.7;
 function updatePlayer(dt) {
   if (!started || dialogueOpen || window.__nc?.freeze || vehicleSystem?.driving) return;
   const speed = keys.sprint ? 8.5 * (progression.has('conditioning') ? 1.1 : 1) : 4.2;
-  const f = (keys.f ? 1 : 0) - (keys.b ? 1 : 0);
-  const s = (keys.r ? 1 : 0) - (keys.l ? 1 : 0);
+  // A stick gives its angle; keys give eight directions. Speed is the same for both.
+  const stick = session?.blocked ? null : session?.axes.move;
+  const analogue = !!stick && (stick.x !== 0 || stick.y !== 0);
+  const f = analogue ? -stick.y : (keys.f ? 1 : 0) - (keys.b ? 1 : 0);
+  const s = analogue ? stick.x : (keys.r ? 1 : 0) - (keys.l ? 1 : 0);
   const dir = moveDir;
   camera.getWorldDirection(dir);
   dir.y = 0;
@@ -317,14 +342,14 @@ function streetTask() {
 const ringBlock = () => (outdoors() ? heists.block(player.x, player.z, heistContext()) : null);
 function ringPrompt(block) {
   const stage = heists.stage();
-  return objectivePrompt({ stage, block, touch: COARSE.matches, driving: !!vehicleSystem?.driving,
+  return objectivePrompt({ stage, block, touch: say(), driving: !!vehicleSystem?.driving,
     wantedState: wanted.state, clearIn: CLEAR_AFTER - wanted.unseenFor,
     fixer: stage?.kind === 'handover' ? heists.active()?.fixer : undefined });
 }
 function updateRoute() {
   const driving = !!vehicleSystem?.driving;
   guide = guidance(heists, player, driving, playerVehicles.list.filter(c=>!restriction(c)),
-    venues.current, doors, COARSE.matches);
+    venues.current, doors, say());
   // Reroutes on a new goal, off the line (3 m on foot, 7 m in a car), or every 0.5 s; the chime
   // plays at most once every few seconds (js/gps.js). Clears itself inside venues.
   if (gps?.update(player, guide, driving, performance.now() / 1000) === 'reroute') sfx.reroute();
@@ -339,7 +364,7 @@ function updatePropertyRoute() {
   propertyGps.update(player, indoor || arrived ? null : {target: propertyTarget}, driving, performance.now() / 1000);
   const turn = propertyGps.nextTurn(player);
   const next = indoor ? 'Step outside to follow the route'
-    : arrived ? driving ? 'Arrived · Park and walk to the door' : 'Arrived · E to enter'
+    : arrived ? driving ? 'Arrived · Park and walk to the door' : words('Arrived · E to enter', 'Arrived · E to enter', 'Arrived · A to enter')
     : turn ? `${Math.ceil(propertyGps.remaining(player))} m · ${bearing(camera, turn)}`
     : 'Return to a street or sidewalk';
   propertyDirections = propertyTarget.name + ' · ' + next;
@@ -485,10 +510,21 @@ document.addEventListener('visibilitychange', () => {
 // ---- end AI media hook-in ----
 
 // ---- HUD ----
+// Touch has no key list on screen, so the buttons themselves say what the weapon is doing.
+function updateTouchHud() {
+  document.body.classList.toggle('driving', !!vehicleSystem?.driving);
+  if (!combat) return;
+  document.body.classList.toggle('armed', !!combat.equipped);
+  if (!COARSE.matches) return;
+  setText('toggleWeapon', combat.equipped ? 'Holster' : 'Equip');
+  setText('fireWeapon', combat.ammo ? 'Fire ' + combat.ammo : 'Empty');
+  setText('reload', combat.remaining ? 'Reloading' : 'Reload');
+}
 function updateHUD() {
   setText('money', '$' + (juice ? juice.money(state.money) : state.money)); // core-feel: count-up
   setText('health', String(Math.round(state.health)));
-  setText('weapon', combat?.equipped ? combat.active.toUpperCase()+' · '+(combat.remaining?'Reloading…':combat.ammo+'/8 · R reload') : 'Q · Equip');
+  setText('weapon', combat?.equipped ? combat.active.toUpperCase()+' · '+(combat.remaining?'Reloading…':combat.ammo+(say()==='pad'?'/8 · X reload':'/8 · R reload')) : (say()==='pad'?'Y · Equip':'Q · Equip'));
+  updateTouchHud();
   wantedUI.setStars(wanted.stars, wanted.state); // wanted-police
   const h = Math.floor(state.minutes / 60) % 24, m = Math.floor(state.minutes % 60);
   setText('time', 'Day ' + state.day + ' - ' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0'));
@@ -515,6 +551,10 @@ function advanceTime(min) {
 // ---- heist system and persistence ----
 let pixelArena, arcadeFov, photo;
 const SAVE_KEY = 'neon-city-save-v1';
+let saveLocked = false; // the stored game is from a newer version: never write over it
+const SAVED = DESKTOP ? 'Progress saved on this computer.' : 'Progress saved in this browser.';
+const UNSAVED = DESKTOP ? 'The save could not be written. Check free disk space.' : 'Browser storage is unavailable. Progress cannot be saved here.';
+const NEWER = 'This save is from a newer version. Update the game to keep your progress.';
 const venueState = readVenueState();
 const homes = readApartments();
 const commerce = readCommerce();
@@ -528,6 +568,10 @@ const casino = createCasino({state, onResult: result => easterEggs?.casinoResult
 }});
 function saveGame(showNotice = false) {
   if (!loaded) return false;
+  if (saveLocked) {
+    if (showNotice) story.showNarrative(NEWER);
+    return false;
+  }
   try {
     const payload = {
       version: 1, venueState, homes, commerce, citations, progression: progression.data, pixelBest: pixelArena?.best, casino: casino.round,
@@ -541,12 +585,15 @@ function saveGame(showNotice = false) {
       vehicleHeat: combat?.heat || 0,
       memory: director ? director.memory.slice(0, 8) : [],
     };
-    localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+    const json = JSON.stringify(payload);
+    // Desktop also keeps a file, which survives a cleared browser profile and syncs as one piece.
+    const filed = platform.writeSave(json);
+    try { localStorage.setItem(SAVE_KEY, json); } catch (e) { if (!filed) throw e; }
     platform.syncAchievements(progression.data);
-    if (showNotice && started) story.showNarrative('Progress saved in this browser.');
+    if (showNotice && started) story.showNarrative(SAVED);
     return true;
   } catch (e) {
-    if (showNotice) story.showNarrative('Browser storage is unavailable. Progress cannot be saved here.');
+    if (showNotice) story.showNarrative(UNSAVED);
     return false;
   }
 }
@@ -576,7 +623,7 @@ function useInventory(id) {
   }
   combat.select(id);
   updateHUD();
-  return {ok: true, message: EQUIPMENT[id].name + ' selected. Press Q outdoors to equip.'};
+  return {ok: true, message: EQUIPMENT[id].name + words(' selected. Press Q outdoors to equip.', ' selected. Tap Equip outdoors to use it.', ' selected. Press Y outdoors to equip.')};
 }
 function moveInventory(from, to) {
   const previous = commerce.order;
@@ -599,9 +646,9 @@ function useHome(file, action) {
   });
 }
 
-function loadGame() {
+function loadGame(text) {
   try {
-    const data = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+    const data = JSON.parse((text === undefined ? localStorage.getItem(SAVE_KEY) : text) || 'null');
     if (!data || data.version !== 1) return false;
     const s = data.state || {};
     if (Number.isFinite(s.money)) state.money = Math.max(0, Math.min(999999, Math.round(s.money)));
@@ -728,7 +775,7 @@ function raiseAlarm() {
   const h = heists.active();
   if (!h || heists.stage()?.kind !== 'getaway') return;
   wanted.addHeat(Math.max(0, h.alarmHeat - wanted.heat), 'heist-alarm');
-  story.showNarrative(alarmText(alarmStars(h)), 'objective');
+  story.showNarrative(alarmText(wanted.stars), 'objective'); // the real count: heat may already be higher
 }
 // core-feel: the generated (or scripted) briefing is shown when a contract is accepted, not discarded.
 function showHeistBrief(h) {
@@ -772,7 +819,7 @@ function updateHint(dt) {
   renderHint($('hint-line'), hintFor({
     started, panelOpen: !!(session?.blocked || session?.panel || dialogueOpen || heistUI?.isOpen()), indoor: !!venues?.current,
     driving: !!v, speed: v ? v.vehicle.speed : 0, moved, hasContract: !!heists.active(), nearObjective: streetTask(),
-    elapsed: playStart ? (performance.now() - playStart) / 1000 : Infinity, touch: COARSE.matches,
+    elapsed: playStart ? (performance.now() - playStart) / 1000 : Infinity, touch: COARSE.matches, pad: !!pad?.active,
     busy: heists.isBusy(), stageKind: heists.stage()?.kind, atDoor: atTaskDoor(), block: ringBlock(), wantedState: wanted.state,
     firstContract: heists.HEISTS.every(h => heists.get(h.id).status !== 'complete'),
   }));
@@ -869,7 +916,7 @@ function showUfo() {
 function handleHeistResult(result) {
   if (!result) return;
   gameEvents.emit('heist:' + result.type, result);
-  if (result.type === 'interrupted') { story.showNarrative(interruptedText(COARSE.matches), 'objective'); return; }
+  if (result.type === 'interrupted') { story.showNarrative(interruptedText(say()), 'objective'); return; }
   if (result.type === 'heist-complete') {
     progression.award('contract', result.heist.id, state.day);
     state.money += result.reward + result.bonus;
@@ -882,7 +929,7 @@ function handleHeistResult(result) {
       director.pushNews('Completed heist: ' + result.heist.title);
     }
   } else if (result.type === 'stage-complete') {
-    story.showNarrative(stageToast(result, COARSE.matches), 'objective');
+    story.showNarrative(stageToast(result, say()), 'objective');
     if (director) director.remember('objective', result.stage.title + ' · ' + result.heist.title);
     if (result.next.kind === 'getaway') raiseAlarm();
   } else if (result.type === 'failed') {
@@ -977,8 +1024,11 @@ function syncPlayerInput(dt) {
   keys.l = held.has('KeyA'); keys.r = held.has('KeyD');
   keys.sprint = held.has('ShiftLeft') || held.has('ShiftRight');
   if (session?.blocked) for (const key of Object.keys(keys)) keys[key] = false;
-  if (!vehicleSystem?.driving && controls && applyKeyboardLook(controls.camera.rotation, held, dt)) {
-    controls.camera.quaternion.setFromEuler(controls.camera.rotation);
+  if (vehicleSystem?.driving || !controls) return;
+  const rotation = controls.camera.rotation;
+  const stick = !session?.blocked && !session?.panel && !dialogueOpen && session?.axes.look;
+  if ((stick && applyAxisLook(rotation, stick, dt)) || applyKeyboardLook(rotation, held, dt)) {
+    controls.camera.quaternion.setFromEuler(rotation);
   }
 }
 
@@ -1165,7 +1215,9 @@ function enterVehicle(vehicle) {
   vehicle.occupied = false; // The original driver is gone, including on re-entry.
   updateHUD();
   story.showNarrative((result.stolen ? 'Vehicle stolen. ' : 'Driver seat. ') +
-    (matchMedia('(pointer: coarse)').matches ? 'Left stick drives · right stick steers · Jump / Brake brakes · Use / Car to exit.' : 'W/S accelerate/reverse · A/D steer · Space brake · E exit.'));
+    words('W/S accelerate/reverse · A/D steer · Space brake · E exit.',
+      'Left stick drives · right stick steers · Jump / Brake brakes · Use / Car to exit.',
+      'RT accelerates · LT brakes and reverses · left stick steers · LB handbrake · A exits.'));
 }
 function exitPoint(v) {
   const people = [...npcList, ...peds.list].filter(n => !n.incapacitated).map(n => (n.holder || n.obj).position);
@@ -1186,7 +1238,8 @@ function updateVehicle(dt) {
   if (!vehicleSystem?.driving || session.blocked || session.panel) return;
   const v = vehicleSystem.driving.vehicle;
   const before = {x:v.x,z:v.z};
-  const input={forward:keys.f,back:keys.b,left:keys.l||session.held.has('ArrowLeft'),right:keys.r||session.held.has('ArrowRight'),brake:session.held.has('Space')};
+  const input={forward:keys.f,back:keys.b,left:keys.l||session.held.has('ArrowLeft'),right:keys.r||session.held.has('ArrowRight'),brake:session.held.has('Space'),
+    steer:-(session.axes.move.x+session.axes.look.x)}; // + is left
   for(let time=dt; time>1e-6; time-=1/60){
     const heading=v.heading;
     const parked=playerVehicles.list, trafficCars=traffic.sim?.cars||[];
@@ -1218,14 +1271,17 @@ function toggleWeapon() {
   if (venues?.current || venues?.loading) return;
   if (!started || session?.blocked) return;
   const equipped = combat.equip(); $('crosshair').classList.toggle('combat-hit', equipped);
-  story.showNarrative(equipped ? combat.weapons[combat.active].label+' equipped. Aim with the camera; F or click fires. R reloads.' : 'Weapon holstered.');
+  story.showNarrative(!equipped ? 'Weapon holstered.' : combat.weapons[combat.active].label + words(
+    ' equipped. Aim with the camera; F or click fires. R reloads.',
+    ' equipped. Aim with the right stick. Tap Fire to shoot, Reload to reload.',
+    ' equipped. Aim with the right stick. RT fires, X reloads.'));
   updateHUD();
 }
 function reload(){if(!vehicleSystem.driving && !session.blocked && combat.reload()) gameEvents.emit('weapon:reload');}
 function fireWeapon() {
   if (venues?.current || venues?.loading) return;
   if (!started || session?.blocked || dialogueOpen || heistUI.isOpen()) return;
-  if (!combat.equipped) { story.showNarrative('Press Q to equip the pulse sidearm first.'); return; }
+  if (!combat.equipped) { story.showNarrative(words('Press Q to equip the pulse sidearm first.', 'Tap Equip first.', 'Press Y to equip the pulse sidearm first.')); return; }
   if (vehicleSystem.driving) { story.showNarrative('Holster while driving. Exit the vehicle to aim.'); return; }
   const targets = [...npcList, ...peds.list].filter(n => !n.incapacitated).map(n => {
     const pos=(n.holder || n.obj).position; n.x=pos.x; n.z=pos.z;
@@ -1408,7 +1464,7 @@ function promptText() {
   const driving = !!vehicleSystem.driving, block = ringBlock();
   if (streetTask()) return ringPrompt(null);
   if (block && driving) return ringPrompt(block);
-  const use = COARSE.matches ? 'Tap Use / Car' : 'Press E';
+  const use = words('Press E', 'Tap Use / Car', 'Press A');
   if (driving) {
     const v = vehicleSystem.driving.vehicle;
     return Math.abs(v.speed)>1 ? 'Brake before exiting' : exitPoint(v) ? use+' to exit' : 'Move to a clear spot to exit';
@@ -1426,12 +1482,88 @@ function updatePrompt() {
   if (prompt.hidden !== !text) prompt.hidden = !text;
 }
 
+// ---- controller and desktop ----
+function desktopChrome() {
+  setText('start-hint', 'The city loads the streets around you as you walk. Progress saves on this computer.');
+  setText('help-note', 'When a menu opens, the mouse is released. Close it to resume mouse look. If mouse capture is declined, choose Resume; arrow-key camera and WASD still work.');
+  const full = $('desktop-fullscreen'), quit = $('desktop-quit');
+  full.hidden = quit.hidden = false;
+  full.onclick = () => platform.toggleFullscreen();
+  quit.onclick = () => { if (started) saveGame(); platform.quit(); };
+}
+// A: a highlighted venue button, then the room's contract task, then the same as E.
+function padInteract() {
+  const choice = padUI.venueChoice();
+  if (choice) return activate(choice);
+  if (venues?.current) {
+    if (heists.stage()?.room === venues.current.door.file && !heists.isBusy()) return venues.activate();
+    if (venues.station || venues.canExit) return interact();
+    return venues.activate();
+  }
+  interact();
+}
+function padContext() {
+  const where = padUI.scope();
+  if (where) return where.id === 'photo' ? { mode: 'photo' } : { mode: 'ui', id: where.id };
+  if (!started || session.blocked) return { mode: 'ui' };
+  if (pixelArena?.view?.run?.shields) return { mode: 'arcade' };
+  return { mode: 'play', driving: !!vehicleSystem?.driving, indoor: !!venues?.current };
+}
+function startGamepad() {
+  if (!navigator.getGamepads) return;
+  padUI = createPadUI({ session, isStarted: () => started });
+  pad = createGamepad({
+    getPads: () => navigator.getGamepads(),
+    held: session.held, axes: session.axes, context: padContext,
+    onActive(active) {
+      document.body.classList.toggle('pad', active);
+      if (combat) updateHUD();
+      if (active) padUI.focusDefault();
+    },
+    actions: {
+      interact: padInteract, back: padUI.back, confirm: padUI.confirm, start: padUI.start,
+      navigate: padUI.navigate, scroll: padUI.scroll, walk: padUI.dropVenueFocus,
+      view: () => { if (session.panel === 'phone') session.openPhone(); },
+      reload: () => (venues?.current ? venues.activate() : reload()),
+      equip: toggleWeapon, fire: fireWeapon, jump,
+      pause: () => session.pause(), phone: () => session.openPhone(), photo: () => session.openPhoto(),
+      heists: openHeists, radio: () => media?.toggleRadio(),
+      skip() {
+        const chip = $('skip-voicemail');
+        if (!chip || chip.hidden) return false;
+        chip.click();
+        return true;
+      },
+      photoKey: (code, down) => photo?.key(code, down),
+      arcadeKey: (code, down) => pixelArena?.key(code, down),
+      arcadeStop: () => pixelArena?.key('Escape', true),
+    },
+  });
+  // Its own loop: menus, the loading film and a lost graphics context still need the pad.
+  let last = performance.now(), screen = '';
+  (function poll(now) {
+    requestAnimationFrame(poll);
+    pad.update(Math.min(Math.max(0, now - last) / 1000, 0.1));
+    last = now;
+    const front = pad.active ? padUI.scope()?.id || '' : '';
+    if (front && front !== screen) padUI.focusDefault();
+    screen = front;
+  })(last);
+  // Any other device takes the words and the ring back.
+  const other = () => pad.otherInput();
+  for (const type of ['keydown', 'mousedown', 'touchstart']) addEventListener(type, event => { if (event.isTrusted) other(); }, { capture: true, passive: true });
+  addEventListener('mousemove', event => { if (Math.abs(event.movementX) + Math.abs(event.movementY) > 2) other(); }, { passive: true });
+  for (const type of ['blur', 'gamepaddisconnected']) addEventListener(type, () => pad.release());
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pad.release(); });
+}
+
 // ---- main loop ----
 const clock = new THREE.Clock();
 let tileT = 0, timeAcc = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   perf.beginFrame(now);
+  if (contextLost) return;
   document.body.classList.toggle('easter-rainbow', Boolean(easterEggs?.rainbow()));
   document.body.classList.toggle('easter-pixel', Boolean(easterEggs?.pixelParty()));
   if (galaxyEnding) return;
@@ -1587,7 +1719,8 @@ function frame(now) {
 
 async function boot() {
   const fill = $('loader-fill'), text = $('load-text');
-  const setP = (p, t) => { fill.style.width = p + '%'; if (t) text.textContent = t; };
+  const setP = (p, t) => { fill.style.width = p + '%'; if (t) text.textContent = t; window.__neonBoot?.progress(); };
+  loader.manager.onProgress = () => window.__neonBoot?.progress(); // every model and texture that arrives
   try {
     setupScene();
     controls = new PointerLockControls(camera, renderer.domElement);
@@ -1597,7 +1730,7 @@ async function boot() {
     chevrons = new RouteChevrons(scene);
     heistUI = createHeistUI({
       root: $('heist-journal'), system: heists, extra: jobs.panel, // jobs-economy
-      getTouch: () => COARSE.matches,
+      getTouch: say,
       onAbandon: () => abandonContract(),
       onAccept: h => {
         contractAccepted(h);
@@ -1605,7 +1738,9 @@ async function boot() {
       },
       onClose: () => { if (started) session?.resume(); },
     });
+    if (DESKTOP) desktopChrome();
     session = createGameSession({
+      usingPad: () => !!pad?.active,
       controls, canvas: renderer.domElement, story, heists: heistUI,
       start: $('start'), casino: $('casino'), shop: $('shop'), phone: $('phone'), photo: $('photo'), help: $('keyboard-help'),
       onPhoto: () => photo?.open(), onPhotoClose: () => photo?.close(), photoKey: (...args) => photo?.key(...args),
@@ -1634,7 +1769,13 @@ async function boot() {
     $('help-open').addEventListener('click', () => session.openHelp());
     $('pause-game').addEventListener('click', () => session.pause());
     $('save-game').addEventListener('click', () => saveGame(true));
-    addEventListener('beforeunload', () => { if (started) saveGame(); });
+    // A phone can end a backgrounded page without beforeunload, so save as soon as it hides.
+    const saveNow = () => { if (started) saveGame(); };
+    for (const type of ['beforeunload', 'pagehide']) addEventListener(type, saveNow);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
+    $('pause-save').addEventListener('click', () => setText('start-hint', saveGame() ? SAVED : saveLocked ? NEWER : UNSAVED));
+    $('venue-pause').addEventListener('click', () => session.pause());
+    document.addEventListener('gesturestart', e => e.preventDefault()); // iOS pinch ignores the viewport
     setP(10, 'Reading the city map...');
     const manifest = await loadManifest();
     manifest.tileSet = new Set(manifest.tiles.map(t => t.k));
@@ -1651,7 +1792,12 @@ async function boot() {
     const street = Promise.all([traffic.init().catch(e => console.warn('traffic', e)), peds.init().catch(e => console.warn('peds', e)), playerVehicles.init()]);
     for (const load of [locals, street]) load.catch(() => {}); // reported by the await below, not as unhandled
     // asset-pipeline: hold the loading screen until the spawn ring of tiles is in, with byte progress
-    await world.ready((got, all) => setP(25 + 45 * (all ? got / all : 0), 'Building the streets... ' + (got / 1048576).toFixed(1) + ' MB'));
+    let bytes = -1; // only new bytes count as progress, or a stuck download looks alive for ever
+    await world.ready((got, all) => {
+      if (got === bytes) return;
+      bytes = got;
+      setP(25 + 45 * (all ? got / all : 0), 'Building the streets... ' + (got / 1048576).toFixed(1) + ' MB');
+    });
     setP(70, 'Meeting the locals...');
     await locals;
     setP(80, 'Starting the traffic...');
@@ -1709,7 +1855,7 @@ async function boot() {
     tvVolume.oninput = () => { $('tv-volume-value').textContent = tvVolume.value + '%'; };
     tvVolume.onchange = () => tvRemote('volume', tvVolume.valueAsNumber);
     venues = new Interiors({city:scene,camera,session,loader,canvas:renderer.domElement,
-      touch: () => COARSE.matches,
+      touch: say,
       // A door is not an escape: hiding starts only once no officer is watching.
       refused: () => {
         if (!(wanted.stars >= 2 || (wanted.stars > 0 && police?.seen))) return false;
@@ -1764,7 +1910,7 @@ async function boot() {
             return saveGame() ? message : message+' · Not saved';
           }
           case 'Neon_Bank': return 'Balance: '+CUR+state.money+' · Debt: '+money(jobs.economy.debt); // jobs-economy
-          case 'Neon_Motors_Garage': return 'Upgrades and debt payments are in the menu above.' + (COARSE.matches ? '' : ' Keys 1-6.'); // jobs-economy
+          case 'Neon_Motors_Garage': return 'Upgrades and debt payments are in the menu above.' + words(' Keys 1-6.', '', ''); // jobs-economy
           case 'Police_Station': return 'Wanted level: '+wanted.stars+(wanted.stars===1?' star':' stars');
           case 'Astrocode_HQ': return world.tileCount+' city tiles loaded';
           case 'After_Dark_Nightclub':
@@ -1815,8 +1961,11 @@ async function boot() {
         saveGame();
       },
     });
-    attachJoystick($('stick-move'), 'move', session.held);
-    attachJoystick($('stick-look'), 'look', session.held);
+    attachJoystick($('stick-move'), 'move', session.held, session.axes.move);
+    attachJoystick($('stick-look'), 'look', session.held, session.axes.look);
+    attachTaps(['walking', 'actions', 'hud', 'venue', 'heist-hud'].map($));
+    attachDragLook(renderer.domElement, camera,
+      () => started && !session.blocked && !session.panel && !dialogueOpen && !vehicleSystem?.driving);
     for (const button of document.querySelectorAll('[data-walk]')) {
       const code = button.dataset.walk;
       const press = () => {
@@ -1837,21 +1986,34 @@ async function boot() {
         press(); setTimeout(() => session.held.delete(code),180);
       }};
     }
+    const radioButton = $('radio-toggle');
+    radioButton.onclick = () => { if (started && !session.blocked && !session.panel) media?.toggleRadio(); };
     for(const [name,action] of Object.entries({interact,toggleWeapon,fireWeapon,reload})){
       $(name).onclick=()=>{if(started&&!session.blocked&&!session.panel&&!venues.current)action()};
     }
     gfx.bindUI($('gfx-box'));
+    startGamepad();
     setP(100, 'Ready');
   } catch (err) {
     console.error(err);
-    text.textContent = /WebGL/.test(err.message) ? 'Your browser could not start 3D graphics (WebGL). Try Chrome or Edge with hardware acceleration on.' : 'Could not load the city: ' + err.message;
+    const reason = !/WebGL/.test(err.message) ? 'Could not load the city: ' + err.message
+      : DESKTOP ? 'The game could not start 3D graphics. Update your graphics driver and restart.'
+        : 'Your browser could not start 3D graphics (WebGL). Try Chrome or Edge with hardware acceleration on.';
+    text.textContent = reason;
+    window.__neonBoot?.fail(reason);
     return;
   }
-  loadGame();
+  let local = null;
+  try { local = localStorage.getItem(SAVE_KEY); } catch (e) { /* storage is optional */ }
+  const picked = pickSave(local, platform.readSave());
+  saveLocked = picked.newer;
+  loadGame(picked.text);
+  if (saveLocked) setText('start-hint', NEWER);
   loaded = true; // also for a new player: there was nothing to read
   director = director || new StoryDirector({ nano, getState: () => state, getHeists: () => heists, onNews: () => {} });
   // Route dialogue through the director without rebuilding the story module.
   story.updateRep(); updateHUD(); onHeistChange();
+  window.__neonBoot?.ready();
   $('loading').hidden = true;
   if (BENCH) $('start').hidden = true; // the benchmark measures the city, not the menu
   const btn = $('startBtn');
@@ -1863,6 +2025,14 @@ async function boot() {
     prologue.play().catch(() => {});
     prologue.scrollIntoView({block:'nearest'});
   };
+  // The screen stays on while the city is in play, not on the menu.
+  const awake = keepAwake(() => started && $('start').hidden);
+  // The privacy link leaves the page: an old app shell has no way back from it. A current shell
+  // announces itself late on Android, so ask again whenever the menu shows.
+  const shellLink = () => { if (window.ReactNativeWebView) $('privacy-link').hidden = !window.NEON_SHELL; };
+  shellLink();
+  setTimeout(shellLink, 2000);
+  new MutationObserver(() => { awake(); shellLink(); }).observe($('start'), { attributes: true, attributeFilter: ['hidden'] });
   $('story-start').disabled = false;
   $('story-start').onclick = () => enter(true);
   btn.addEventListener('click', () => enter(false));
@@ -1874,6 +2044,7 @@ async function boot() {
     gameEvents.emit('game:start');
     $('start').hidden = true;
     session.begin();
+    $('pause-save').hidden = false;
     for (const id of ['hud', 'reputation', 'story-panel', 'actions', 'minimap', 'crosshair']) $(id).hidden = false;
     onHeistChange();
     session.resume(!journal);
@@ -1882,7 +2053,7 @@ async function boot() {
       playStart = performance.now(); // core-feel
       const auto = journal ? null : autoAcceptTarget({ get: heists.get, activeId: heists.active()?.id });
       if (auto && heists.accept(auto.id)) contractAccepted(auto, 'Contract accepted: ' + auto.title + '. Follow the gold route to the marker.');
-      else if (!journal) story.showNarrative(brief(heists) + (COARSE.matches ? ' · Open Heists' : ' · H / Heists'));
+      else if (!journal) story.showNarrative(brief(heists) + words(' · H / Heists', ' · Open Heists', ' · D-pad up / Heists'));
       raiseAlarm(); // a reload wipes the stars; a saved getaway must not become a free one
       director.pushNews('A newcomer arrived in Neon City with $500 and a small apartment.', { force: true });
     }

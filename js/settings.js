@@ -62,8 +62,11 @@ export function pickFromWarmup(guess, p50Ms) {
 
 // Device pixel ratio: the layout budget in render-budget.js, capped by the preset, scaled by
 // the dynamic-resolution controller.
-export function pixelRatio(baseRatio, preset, scale = 1) {
-  const capped = Math.min(baseRatio || 1, presetFor(preset?.id || preset).dprCap);
+// A phone's Low keeps 1.25: at 1.0 a dense small screen is visibly blurred.
+const MOBILE_LOW_CAP = 1.25;
+export function pixelRatio(baseRatio, preset, scale = 1, { mobile = false } = {}) {
+  const { id, dprCap } = presetFor(preset?.id || preset);
+  const capped = Math.min(baseRatio || 1, mobile && id === 'low' ? MOBILE_LOW_CAP : dprCap);
   return Math.max(0.5, Math.round(capped * scale * 100) / 100);
 }
 
@@ -106,13 +109,15 @@ export function bootPreset(settings, gpu, opts) {
 // window), always kept under `high`. Without that, a 60 Hz display (16.7 ms frames) would never
 // scale back up after a drop. A cooldown separates changes (longer for steps up), and a step up
 // that is undone within `huntMs` blocks further steps up for `holdMs` (doubling each time, up to
-// `maxHoldMs`), so it does not hunt.
+// `maxHoldMs`), so it does not hunt. A `floor` under `min` opens only when the median has stayed
+// above `slowMs` for `slowHoldMs` while already at `min`.
 export function createDynamicResolution({
   min = 0.6, max = 1, step = 0.1, high = 18, low = 12, alpha = 0.1, cooldownMs = 1000,
   upCooldownMs = 2000, window = 30, refreshWindow = 240, huntMs = 4000, holdMs = 20000, maxHoldMs = 300000,
+  floor = min, slowMs = 33, slowHoldMs = 3000,
 } = {}) {
   const recent = [], long = [];
-  let lastUp = -Infinity, holdUntil = -Infinity, hold = holdMs;
+  let lastUp = -Infinity, holdUntil = -Infinity, hold = holdMs, slowSince = null;
   const quantile = (arr, q) => { const s = arr.slice().sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(q * s.length))]; };
   const ctl = {
     scale: max, ema: null, lastChange: -Infinity, enabled: true,
@@ -130,11 +135,14 @@ export function createDynamicResolution({
       ctl.ema = ctl.ema == null ? ms : ctl.ema + alpha * (ms - ctl.ema);
       recent.push(ms); if (recent.length > window) recent.shift();
       long.push(ms); if (long.length > refreshWindow) long.shift();
-      if (!ctl.enabled || now - ctl.lastChange < cooldownMs) return null;
       const typical = ctl.typical;
+      if (typical > slowMs && ctl.scale <= min + 1e-9) slowSince ??= now;
+      else slowSince = null;
+      if (!ctl.enabled || now - ctl.lastChange < cooldownMs) return null;
       let next = ctl.scale;
-      if (typical > high && ctl.scale > min + 1e-9) {
-        next = Math.max(min, ctl.scale - step);
+      const bottom = slowSince != null && now - slowSince >= slowHoldMs ? floor : min;
+      if (typical > high && ctl.scale > bottom + 1e-9) {
+        next = Math.max(bottom, ctl.scale - step);
         if (now - lastUp < huntMs) { holdUntil = now + hold; hold = Math.min(maxHoldMs, hold * 2); }   // that step up did not fit
       } else if (typical < ctl.upThreshold && ctl.scale < max - 1e-9 && now - ctl.lastChange >= upCooldownMs && now >= holdUntil) {
         next = Math.min(max, ctl.scale + step);
@@ -145,7 +153,7 @@ export function createDynamicResolution({
       ctl.scale = next; ctl.lastChange = now;
       return next;
     },
-    reset() { ctl.scale = max; ctl.ema = null; ctl.lastChange = -Infinity; recent.length = 0; long.length = 0; lastUp = -Infinity; holdUntil = -Infinity; hold = holdMs; },
+    reset() { ctl.scale = max; ctl.ema = null; ctl.lastChange = -Infinity; recent.length = 0; long.length = 0; lastUp = -Infinity; holdUntil = -Infinity; hold = holdMs; slowSince = null; },
   };
   return ctl;
 }

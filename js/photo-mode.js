@@ -7,6 +7,57 @@ const KEY_MAP = {
 };
 const UP = new THREE.Vector3(0, 1, 0);
 
+export const SCREENSHOT_NOTE = 'Take a screenshot to keep this shot.';
+const SHELL_WAIT_MS = 15000;
+
+function base64(blob, win) {
+  return new Promise((resolve, reject) => {
+    const reader = new win.FileReader();
+    reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
+// An app shell that can save photos says so; it answers with a neon-shell-photo event.
+function sendToShell(name, data, win) {
+  return new Promise(resolve => {
+    const done = ok => { win.removeEventListener('neon-shell-photo', answer); clearTimeout(timer); resolve(ok); };
+    const answer = event => done(!!event.detail?.ok);
+    const timer = setTimeout(() => done(false), SHELL_WAIT_MS);
+    win.addEventListener('neon-shell-photo', answer);
+    win.ReactNativeWebView.postMessage(JSON.stringify({type: 'photo', name, data}));
+  });
+}
+
+// Hand the PNG to whatever can keep it and return the status line. App web views drop a
+// download without a word, so they never get one.
+export async function deliverPhoto(blob, name, win = window) {
+  const coarse = !!win.matchMedia?.('(pointer: coarse)').matches;
+  try {
+    if (win.ReactNativeWebView && win.NEON_SHELL?.photo) {
+      return await sendToShell(name, await base64(blob, win), win) ? 'PNG captured.' : SCREENSHOT_NOTE;
+    }
+    if (coarse && win.navigator.canShare) {
+      const files = [new win.File([blob], name, {type: 'image/png'})];
+      if (win.navigator.canShare({files})) {
+        await win.navigator.share({files});
+        return 'PNG captured.';
+      }
+    }
+  } catch (error) {
+    return error?.name === 'AbortError' ? 'Sharing was cancelled.' : SCREENSHOT_NOTE;
+  }
+  if (win.ReactNativeWebView || win.Capacitor?.isNativePlatform?.()) return SCREENSHOT_NOTE;
+  const link = win.document.createElement('a');
+  const url = win.URL.createObjectURL(blob);
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => win.URL.revokeObjectURL(url), 10000);
+  return 'PNG captured.';
+}
+
 export function photoMode(root, {renderer, playerCamera, world, setLight, getMinutes, inside}) {
   const camera = new THREE.PerspectiveCamera();
   const relativeX = new THREE.Vector3(), forward = new THREE.Vector3();
@@ -62,6 +113,7 @@ export function photoMode(root, {renderer, playerCamera, world, setLight, getMin
     captureButton.disabled = false;
     clear();
     scene = null;
+    root.classList.remove('shot');
     document.body.classList.remove('photo-clean');
     setLight(getMinutes());
   }
@@ -99,13 +151,16 @@ export function photoMode(root, {renderer, playerCamera, world, setLight, getMin
         captureButton.disabled = false;
         if (!blob) { status.textContent = 'Could not capture the frame.'; return; }
         lastCapture = {calls, triangles, ms: Math.round(performance.now() - started), bytes: blob.size};
-        const link = document.createElement('a');
-        const url = URL.createObjectURL(blob);
-        link.href = url;
-        link.download = 'neon-city-' + Date.now() + '.png';
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(url), 10000);
-        status.textContent = 'PNG captured.';
+        status.textContent = 'Saving…';
+        deliverPhoto(blob, 'neon-city-' + Date.now() + '.png').then(message => {
+          if (!open || active !== generation) return;
+          status.textContent = message;
+          if (message !== SCREENSHOT_NOTE) return;
+          // Clear the frame for the screenshot; the next touch brings the controls back.
+          root.classList.add('shot');
+          document.body.classList.add('photo-clean');
+          window.addEventListener('pointerdown', () => root.classList.remove('shot'), {once: true});
+        });
       }, 'image/png');
     }
   }

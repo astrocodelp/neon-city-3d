@@ -148,3 +148,25 @@ test('old saves lack the new fields and broken ones are clamped',()=>{
  const q=h.get(id);assert.deepEqual([q.checkpoint,q.elapsed,q.peakStars],[0,0,5]);
  h.restore({progress:{[id]:{elapsed:-5,peakStars:Infinity}}});assert.deepEqual([h.get(id).elapsed,h.get(id).peakStars],[0,0]);
 });
+
+test('one failure rates that run Loud but not every run after it', () => {
+  const h = createHeistSystem();
+  h.accept('harbor-ghost'); h.fail('QA');
+  assert.equal(h.get('harbor-ghost').runFailures, 1);
+  h.accept('harbor-ghost');
+  const fresh = h.get('harbor-ghost');
+  assert.deepEqual([fresh.runFailures, fresh.failures], [0, 1]);
+  const saved = createHeistSystem();
+  saved.restore(h.serialize());
+  assert.equal(saved.get('harbor-ghost').runFailures, 0);
+  saved.restore({ progress: { 'harbor-ghost': { runFailures: -3, failures: 2 } } });
+  assert.equal(saved.get('harbor-ghost').runFailures, 0);
+});
+
+test('a checkpoint resume keeps the failures of the run', () => {
+  const h = createHeistSystem({ wanted: createWanted() });
+  toStage(h, 5); h.fail('QA');
+  assert.ok(h.get('harbor-ghost').checkpoint > 0, 'the fixture has a checkpoint');
+  h.accept('harbor-ghost');
+  assert.equal(h.get('harbor-ghost').runFailures, 1);
+});

@@ -1,12 +1,19 @@
 import { cycleFocus, focusFirst, isTypingTarget, trapTab } from './input.js';
 
 // Single owner for gameplay keyboard input, modal focus and pointer-lock recovery.
-export function createGameSession({ controls, canvas, story, heists, start, help, casino, shop, phone, photo, onPhoto = () => {}, onPhotoClose = () => {}, photoKey = () => {}, onPhone = () => {}, onPhoneClose = () => {}, interact, talk = () => {}, indoor = () => false, service = () => {}, tvRemote = () => {}, arcadeKey = () => {}, jump, save, reload = () => {}, toggleWeapon = () => {}, fireWeapon = () => {}, stats = () => {}, onKey = () => {}, onHardEscape = () => {}, now = () => performance.now() }) {
+export function createGameSession({ controls, canvas, story, heists, start, help, casino, shop, phone, photo, onPhoto = () => {}, onPhotoClose = () => {}, photoKey = () => {}, onPhone = () => {}, onPhoneClose = () => {}, interact, talk = () => {}, indoor = () => false, service = () => {}, tvRemote = () => {}, arcadeKey = () => {}, jump, save, reload = () => {}, toggleWeapon = () => {}, fireWeapon = () => {}, stats = () => {}, onKey = () => {}, onHardEscape = () => {}, usingPad = () => false, now = () => performance.now() }) {
   const held = new Set();
+  // Analogue sticks (-1..1 after the dead zone). Cleared wherever the held keys are.
+  const axes = { move: { x: 0, y: 0 }, look: { x: 0, y: 0 } };
+  held.clear = () => {
+    Set.prototype.clear.call(held);
+    axes.move.x = axes.move.y = axes.look.x = axes.look.y = 0;
+  };
   let started = false;
   let blocked = false;
   let hardBlocked = false;
   let opener = null;
+  let helpFromPause = false;
   const movement = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight']);
   const look = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
   const visible = element => element && !element.hidden;
@@ -71,7 +78,8 @@ export function createGameSession({ controls, canvas, story, heists, start, help
       canvas.focus({ preventScroll: true });
       // Keep the explicit keyboard-only choice for the whole play session.
       // The player can still opt into mouse capture by clicking the canvas.
-      if (capture && !keyboardOnly && !globalThis.matchMedia?.('(pointer: coarse)').matches) { quietLock = quiet; controls.lock(); }
+      // A pad press is not a gesture the browser accepts for mouse capture.
+      if (capture && !keyboardOnly && !usingPad() && !globalThis.matchMedia?.('(pointer: coarse)').matches) { quietLock = quiet; controls.lock(); }
     }
     sync();
   }
@@ -94,7 +102,13 @@ export function createGameSession({ controls, canvas, story, heists, start, help
       help.hidden = true;
       const next = panel();
       if (next) { focusFirst(next); sync(); }
-      else if (started) resume();
+      else if (helpFromPause) {
+        // Back to the pause screen; an Esc press must not ask for mouse capture.
+        helpFromPause = false;
+        start.hidden = false;
+        sync();
+        startButton().focus({ preventScroll: true });
+      } else if (started) resume();
       else { sync(); opener?.focus?.({ preventScroll: true }); }
     } else if (story.active()) story.closeDialogue();
     else if (heists.isOpen()) heists.hide();
@@ -152,6 +166,7 @@ export function createGameSession({ controls, canvas, story, heists, start, help
   function openHelp() {
     if (visible(help)) { close(); return true; }
     opener = document.activeElement;
+    helpFromPause = started && visible(start);
     clear();
     if (started) start.hidden = true;
     help.hidden = false;
@@ -377,9 +392,10 @@ export function createGameSession({ controls, canvas, story, heists, start, help
   }
 
   return {
-    held, clear, close, block, pause,
+    held, axes, clear, close, block, pause,
     get fireGuard() { return fireGuard; }, openHeists, openHelp, openCasino, openShop, openPhone, openPhoto, beforeDialogue, resume, sync,
     get blocked() { return blocked; },
+    get panelElement() { return panel(); },
     get panel() { const value = panel(); return value === help ? 'help' : value === story.root ? 'dialogue' : value === heists.root ? 'heists' : value && value === casino ? 'casino' : value && value === shop ? 'shop' : value && value === phone ? 'phone' : value && value === photo ? 'photo' : null; },
     begin() { started = true; held.clear(); blocked = false; sync(); },
   };

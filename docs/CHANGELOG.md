@@ -1,3 +1,10 @@
+# Controller, boot, offline and desktop (1.1.2, unreleased)
+
+- A standard-layout controller works from the title screen on, with button names in the prompts and a focus ring in menus. It does nothing until it is used.
+- The desktop app has Fullscreen and Quit to desktop, keeps a save file beside the browser storage (the newer one is loaded, and a save from a newer version is never replaced) and words its messages for a computer.
+- A failed or stalled load says so and offers Try again. An update no longer reloads a game in progress, and after one online visit the game starts offline with the streets and rooms already loaded (cache v7).
+- The benchmark has a Back to the game button. A local AI that stops is reported instead of staying ready.
+
 # Heists, prompts, pause and performance (unreleased)
 
 **Heists**

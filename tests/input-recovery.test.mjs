@@ -186,3 +186,21 @@ test('an ending screen swallows game keys and hands Escape to onHardEscape', t =
   assert.equal(session.blocked, true);
   assert.equal(controls.lockCalls, 0);
 });
+
+test('clearing held keys also centres the stick axes', t => {
+  const { session } = harness(t);
+  session.axes.move.x = 0.5; session.axes.look.y = -1; session.held.add('KeyW');
+  session.pause();
+  assert.deepEqual(session.axes, { move: { x: 0, y: 0 }, look: { x: 0, y: 0 } });
+  assert.equal(session.held.size, 0);
+});
+
+test('help opened from the pause screen closes back to it without asking for the mouse', t => {
+  const { session, controls, start } = harness(t, { locked: false });
+  session.pause();
+  session.openHelp();
+  session.close();
+  assert.equal(start.hidden, false);
+  assert.equal(session.blocked, true);
+  assert.equal(controls.lockCalls, 0);
+});

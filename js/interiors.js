@@ -90,7 +90,11 @@ export class Interiors {
     this.markers = doors.map(door => ({door, ...mark(city,door)}));
   }
   // Key names are for keyboards; a touch button already is the control.
-  key(prefix) { return this.touch?.() ? '' : prefix; }
+  key(prefix) {
+    const mode = this.touch?.();
+    if (mode === 'pad') return prefix.startsWith('E') ? 'A · ' : ''; // X and Y have no panel button
+    return mode ? '' : prefix;
+  }
   refresh(player, speaker) {
     if (this.current || this.loading) return;
     const next = this.allowed() && doors.find(d => this.permitted(d) && Math.hypot(d.x-player.x,d.z-player.z)<2.4);
@@ -285,7 +289,8 @@ export class Interiors {
       this.faceTv(tv);
     }
     this.session.held.clear();
-    return this.touch?.() ? 'Seated · Tap Stand up' : 'Seated · Press E or R to stand';
+    const mode = this.touch?.();
+    return mode === 'pad' ? 'Seated · Press A to stand' : mode ? 'Seated · Tap Stand up' : 'Seated · Press E or R to stand';
   }
   stand() {
     this.camera.position.copy(this.seated.standing);

@@ -18,6 +18,22 @@ const SAVE_LIMIT = 1024 * 1024;
 // A name Steam keeps refusing (not yet created in Steamworks) is not retried for ever.
 const UNLOCK_ATTEMPTS = 5;
 
+// The newer of the browser's copy and the desktop file. `newer` means one of them was written by
+// a later version of the game, so nothing may be saved over it.
+export function pickSave(localText, fileText) {
+  let best = null, newer = false;
+  for (const text of [localText, fileText]) {
+    if (!text) continue;
+    let data;
+    try { data = JSON.parse(text); } catch { continue; }
+    if (!data || !Number.isFinite(data.version)) continue;
+    newer ||= data.version > 1;
+    const time = Date.parse(data.savedAt) || 0;
+    if (!best || time > best.time) best = { text, time };
+  }
+  return { text: best?.text ?? null, newer };
+}
+
 export function presenceText({ district = 'Neon City', driving = false, stars = 0 } = {}) {
   const wanted = stars > 0 ? ` · ${stars} star${stars === 1 ? '' : 's'} wanted` : '';
   return `${driving ? 'Driving' : 'On foot'} · ${district}${wanted}`;

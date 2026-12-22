@@ -256,9 +256,10 @@ See Valve's official [Uploading to Steam](https://partner.steamgames.com/doc/sdk
 5. Rich presence sets the key `status`. It shows in View Game Info in the friends list. Showing it
    on the friends list line needs `steam_display` and an uploaded localization token, which the
    game does not set.
-6. Controllers: in Steamworks, publish a Steam Input configuration and set it as the default. If the
-   build has no gamepad support of its own, use a keyboard and mouse layout; otherwise use the
-   Gamepad template. Test on a Steam Deck.
+6. Controllers: in Steamworks, publish a Steam Input configuration and set it as the default. The
+   game reads a standard-layout gamepad itself (`js/gamepad.js`), so use the Gamepad template. Typing
+   a free line in a conversation needs the on-screen keyboard. Test on a Steam Deck: this has only
+   been checked with a simulated pad.
 
 ## Saves and Steam Cloud
 

@@ -23,7 +23,7 @@ export function gpuName(gl) {
 export function createGraphics({ search = location.search, storage = safeStorage(), webdriver = !!navigator.webdriver, fixed = false } = {}) {
   const settings = readSettings({ search, storage, webdriver: webdriver || fixed });
   const mobile = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-  const dyn = createDynamicResolution();
+  const dyn = createDynamicResolution(mobile ? { min: 0.8, floor: 0.6 } : {});
   dyn.enabled = settings.dynamic && !fixed;
   let renderer = null, camera = null, scene = null, peds = null, gpu = 'unknown';
   let preset = presetFor(settings.choice === 'auto' ? settings.autoPreset || 'medium' : settings.choice);
@@ -33,7 +33,7 @@ export function createGraphics({ search = location.search, storage = safeStorage
 
   function applyPixelRatio() {
     if (!renderer) return;
-    renderer.setPixelRatio(pixelRatio(pixelRatioForWidth(innerWidth, devicePixelRatio), preset, dyn.scale));
+    renderer.setPixelRatio(pixelRatio(pixelRatioForWidth(innerWidth, devicePixelRatio), preset, dyn.scale, { mobile }));
     renderer.setSize(innerWidth, innerHeight);
   }
   // Everything that can change without rebuilding the scene.

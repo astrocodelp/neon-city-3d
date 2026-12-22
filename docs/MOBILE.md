@@ -30,8 +30,12 @@ Service worker behaviour:
   immediately (`skipWaiting` + `clients.claim`).
 - Navigation is network-first with a cached `index.html` fallback.
 - Other same-origin GET requests use stale-while-revalidate, so modules, city tiles, audio and other
-  assets work offline after the first full online visit. Range requests (video/audio streaming) are left to the
-  browser, and `sw.js` itself is never cached.
+  assets the game has loaded once are kept for offline use. Only those: districts and rooms not yet
+  visited are not downloaded ahead. Range requests (video/audio streaming) are left to the
+  browser, and `sw.js` itself is never cached. On a first visit the page sends the worker the list of
+  files it loaded before the worker took over, so the game starts offline after that one visit
+  (films are left out).
+- An update never reloads a game in progress; the new files are used on the next launch.
 - Bump `CACHE_VERSION` in `sw.js` when changing the shell or caching strategy.
 - Registration is skipped under Electron (`file://`) and inside the Capacitor Android shell. Browsers
   need HTTPS (or localhost) for service workers; Vercel serves it over HTTPS.
@@ -70,7 +74,7 @@ phone or tablet can stream it from a PC with Steam Link:
   offline mobile version.
 
 For offline play on a phone, use the Capacitor build, or the web app and the Expo Android app after one
-full online visit. The desktop Steam local-AI DLC models are
+full online visit; streets and rooms never loaded online are missing offline. The desktop Steam local-AI DLC models are
 not shipped in the PWA or Android app; mobile uses the scripted story unless a mobile AI backend is
 added later.
 
@@ -172,8 +176,8 @@ a new shell only after that build is out, or make the page check `window.NEON_SH
 
 ### Offline
 
-The Android app and browsers keep an offline copy through the service worker, so they work offline
-after the first full online visit. This has not been checked on a physical device. Do not claim offline
+The Android app and browsers keep an offline copy through the service worker, so the game starts offline
+after the first full online visit, with the streets and rooms already loaded. This has not been checked on a physical device. Do not claim offline
 play for the iOS app: WKWebView service worker support is not set up or tested.
 
 EAS projects linked to the account (both owned by the logged-in `hey@stellarfirm.ai` user):

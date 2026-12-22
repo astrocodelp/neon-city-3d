@@ -21,7 +21,6 @@
   margin-top: 14px; padding: 8px 16px; border-radius: 6px;
   background: rgba(7,7,26,0.7); border: 1px solid var(--blue); color: var(--text);
 }
-#ai-intro { margin-left: 8px; }
 
 /* Briefing card: a non-blocking "incoming voicemail" in the top-right corner. */
 .ai-brief {

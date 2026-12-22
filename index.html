@@ -29,16 +29,30 @@
 <div id="start">
   <h1>NEON CITY</h1>
   <p class="tag">Seven districts. Five people. Your city. Your decisions. Your story.</p>
+  <button id="startBtn" type="button" disabled>Loading the city...</button>
+  <button type="button" id="pause-save" class="touch-only" hidden>Save</button>
+  <div class="desktop-actions">
+    <button type="button" id="desktop-fullscreen" class="desktop-btn" hidden>Fullscreen</button>
+    <button type="button" id="desktop-quit" class="desktop-btn" hidden>Quit to desktop</button>
+  </div>
   <section class="case-file" id="prologue" aria-labelledby="case-title">
     <h2 id="case-title">The fourth signature</h2>
     <p>Someone bought your debt. Five people know where the money went.</p>
     <p id="lead"></p>
-    <button type="button" id="story-start" disabled>Open story heists</button>
-    <button type="button" id="watch">Watch prologue · 8s</button>
+    <div class="case-actions">
+      <button type="button" id="story-start" disabled>Open story heists</button>
+      <button type="button" id="watch">Watch prologue · 8s</button>
+    </div>
   </section>
-  <button id="startBtn" type="button" disabled>Loading the city...</button>
   <p class="tip-line keyboard-only">Walk with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> · <kbd>E</kbd> to interact · <kbd>F1</kbd> shows every control. PLAY accepts Mara's contract and marks the route.</p>
-  <p class="tip-line touch-only">Touch: left stick moves, right stick looks and steers, Use / Car interacts, Jump / Brake works on foot and in a car.</p>
+  <p class="tip-line touch-only">Touch: left stick moves (push fully to run), right stick looks and steers, Use / Car interacts, Jump / Brake works on foot and in a car.</p>
+  <p class="tip-line pad-only">Controller: left stick walks, right stick looks, A interacts, D-pad up opens contracts, Start pauses.</p>
+  <details class="controls pad-only">
+    <summary>All controller buttons</summary>
+    <p>Left stick walk · right stick look · RB or L3 sprint · LB jump · A interact or confirm · B back</p>
+    <p>Driving: left stick steers · RT accelerate · LT brake and reverse · LB handbrake · D-pad left or right radio</p>
+    <p>Y equip · RT fire · X reload or room task · D-pad up contracts · D-pad down skip voicemail · View phone · R3 photo · Start pause</p>
+  </details>
   <details class="controls keyboard-only">
     <summary>All controls</summary>
     <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>Shift</kbd> sprint · <kbd>Space</kbd> jump</p>
@@ -49,7 +63,7 @@
   </details>
   <details class="controls touch-only">
     <summary>All touch controls</summary>
-    <p>Left stick moves and steers · right stick looks · Use / Car interacts · Jump / Brake works on foot and in a car.</p>
+    <p>Left stick moves and steers; push fully to run · right stick looks, or drag on the right half of the view · Use / Car interacts · Jump / Brake works on foot and in a car.</p>
     <p>On-screen action buttons use, equip, fire, pause and open the phone, contracts, photo mode and help.</p>
   </details>
   <section class="nano-box" aria-labelledby="nano-title">
@@ -83,9 +97,10 @@
       <label class="gfx-check"><input type="checkbox" id="gfx-dynres"> Dynamic resolution</label>
     </div>
     <p id="gfx-note" role="status" aria-live="polite"></p>
-    <p class="gfx-links"><span class="keyboard-only"><kbd>F3</kbd> performance stats · </span><a href="?bench">Run the 60 s benchmark</a></p>
+    <p class="gfx-links keyboard-only"><kbd>F3</kbd> performance stats · <a href="?bench">Run the 60 s benchmark</a></p>
   </section>
   <p class="hint" id="start-hint">The city loads the streets around you as you walk. Progress saves in this browser.</p>
+  <p class="start-links"><a id="privacy-link" href="https://neon-city-3d-khaki.vercel.app/privacy" target="_blank" rel="noopener">Privacy policy</a></p>
 </div>
 <div id="wanted-screen" hidden role="alert" data-kind="flatlined"><div><h2 id="wanted-screen-title"></h2><p id="wanted-screen-sub"></p></div></div>
 <div id="hud" hidden>
@@ -120,6 +135,7 @@
   <h2 id="heist-hud-title"></h2>
   <p id="heist-stage" aria-live="polite"></p>
   <p id="heist-distance"></p>
+  <button type="button" id="skip-voicemail" class="skip-chip touch-only" hidden>Skip voicemail</button>
   <div id="heist-progress" role="progressbar" aria-label="Heist objective progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden><div></div></div>
 </section>
 <div id="actions" hidden>
@@ -260,8 +276,9 @@
 <div id="crosshair" hidden></div>
 <div id="interact-prompt" role="status" aria-live="polite" hidden>Press E to talk</div>
 <div id="dialogue" role="dialog" aria-labelledby="dialogue-speaker" aria-describedby="dialogue-guide" aria-modal="true" tabindex="-1" hidden>
-  <div class="dialogue-head"><div id="dialogue-speaker"></div><button id="dialogue-close" class="close-button" type="button" aria-label="Close conversation (Escape)">Close <kbd>Esc</kbd></button></div>
-  <p id="dialogue-guide" class="panel-guide">↑ ↓ navigate · number keys choose · Enter select · Tab to type · Esc close</p>
+  <div class="dialogue-head"><div id="dialogue-speaker"></div><button id="dialogue-close" class="close-button" type="button" aria-label="Close conversation (Escape)">Close <kbd class="keyboard-only">Esc</kbd></button></div>
+  <p id="dialogue-guide" class="panel-guide keyboard-only">↑ ↓ navigate · number keys choose · Enter select · Tab to type · Esc close</p>
+  <p class="panel-guide pad-only">D-pad moves · A chooses · B closes</p>
   <div id="dialogue-text"></div>
   <div id="dialogue-note" hidden></div>
   <div id="dialogue-source"></div>
@@ -328,12 +345,13 @@
   <button id="service" type="button" hidden>Use</button>
   <button type="button" id="venue-photo" aria-haspopup="dialog" aria-controls="photo"><span class="keyboard-only">F2 · </span>Photo</button>
   <button type="button" id="venue-phone" aria-haspopup="dialog" aria-controls="phone"><span class="keyboard-only">P · </span>Phone</button>
+  <button type="button" id="venue-pause">Pause</button>
   <div id="tv-remote" role="group" aria-label="TV remote" hidden>
     <output id="tv-channel" aria-live="polite"></output>
     <div class="tv-controls">
-      <button type="button" data-tv="previous" aria-keyshortcuts="[">[ Prev</button>
+      <button type="button" data-tv="previous" aria-keyshortcuts="["><span class="keyboard-only">[ </span>Prev</button>
       <button type="button" data-tv="power">TV power</button>
-      <button type="button" data-tv="next" aria-keyshortcuts="]">Next ]</button>
+      <button type="button" data-tv="next" aria-keyshortcuts="]">Next<span class="keyboard-only"> ]</span></button>
       <button type="button" data-tv="face" aria-keyshortcuts="V"><span class="keyboard-only">V · </span>Face TV</button>
     </div>
     <div class="tv-volume">
@@ -366,8 +384,9 @@
   <div class="street-buttons">
     <button id="interact">Use / Car</button>
     <button id="toggleWeapon">Equip</button>
-    <button id="fireWeapon">Fire</button>
+    <button id="fireWeapon" data-tap="down">Fire</button>
     <button id="reload">Reload</button>
+    <button type="button" id="radio-toggle">Radio</button>
     <button data-walk="Space" id="jump-brake" aria-label="Jump">Jump</button>
   </div>
   <div class="touch-pad">
@@ -381,7 +400,15 @@
 </div>
 <aside id="keyboard-help" hidden>
   <section class="help-panel" role="dialog" aria-modal="true" aria-labelledby="help-title" aria-describedby="help-note" tabindex="-1">
-    <div class="help-heading"><h2 id="help-title"><span class="keyboard-only">Keyboard controls</span><span class="touch-only">Touch controls</span></h2><button id="help-close" type="button">Close <span class="keyboard-only"><kbd>Esc</kbd></span></button></div>
+    <div class="help-heading"><h2 id="help-title"><span class="keyboard-only">Keyboard controls</span><span class="touch-only">Touch controls</span><span class="pad-only">Controller</span></h2><button id="help-close" type="button">Close <span class="keyboard-only"><kbd>Esc</kbd></span></button></div>
+    <dl class="pad-only">
+      <div><dt>Move</dt><dd>Left stick walks, right stick looks. RB or L3 sprints, LB jumps.</dd></div>
+      <div><dt>Use</dt><dd>A talks, enters, does the objective and confirms. B closes or pauses.</dd></div>
+      <div><dt>Drive</dt><dd>Left stick steers, RT accelerates, LT brakes and reverses, LB is the handbrake, D-pad left or right turns the radio on or off.</dd></div>
+      <div><dt>Sidearm</dt><dd>Y equips or holsters, RT fires, X reloads.</dd></div>
+      <div><dt>Menus</dt><dd>D-pad moves, A selects, B goes back, right stick scrolls. D-pad up opens contracts, View opens the phone, R3 opens photo mode.</dd></div>
+    </dl>
+    <p class="pad-only">Typing your own line to someone needs a keyboard. The listed choices work with the controller.</p>
     <dl class="keyboard-only">
       <div><dt>Move / sprint / jump</dt><dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> · <kbd>Shift</kbd> · <kbd>Space</kbd></dd></div>
       <div><dt>Sidearm</dt><dd><kbd>Q</kbd> equip or holster · <kbd>F</kbd> fire. Buy arcade equipment at Ionworks Armory and select it in the phone inventory. Blue map squares are patrols.</dd></div>
@@ -402,7 +429,9 @@
     <p class="keyboard-only"><kbd>P</kbd> opens your phone for GPS, property purchases, and furniture.</p>
     <p class="keyboard-only"><kbd>F2</kbd> opens photo mode. Use WASD to move the camera, Q and E to lower or raise it, and the arrows to look.</p>
     <p id="help-note" class="keyboard-only">When a menu opens, the mouse is released. Close it to resume mouse look. If the browser declines, choose Resume; arrow-key camera and WASD still work.</p>
-    <p class="touch-only">Touch controls stay available inside buildings. The left stick moves, the right stick looks around, and the action buttons use, equip, fire and jump / brake. Tap Use at a casino table or near home furniture, the kitchen, lamp or terminal. The Phone button opens GPS, property, progress and photo mode. Pause stops the city and shows the graphics and sound settings.</p>
+    <p class="touch-only">The left stick moves; push it fully to run. The right stick looks around, or drag on the right half of the view. The action buttons use, equip, fire and jump / brake. While driving, Radio turns the car radio on or off.</p>
+    <p class="touch-only">Indoors, use the buttons in the top panel: Exit, Talk, the task or service button, Photo, Phone and Pause. Use a casino table, home furniture, the kitchen, lamp or terminal the same way.</p>
+    <p class="touch-only">Phone opens GPS, property and progress. Photo opens photo mode. Pause stops the city and shows Save, graphics and sound settings.</p>
   </section>
 </aside>
 <div id="easter-rainbow" aria-hidden="true"></div>
@@ -417,6 +446,7 @@
     <button id="galaxy-return" type="button">Return to Neon City</button>
   </div>
 </div>
+<script src="js/boot-guard.js"></script>
 <script type="module" src="js/game.js"></script>
 </body>
 </html>

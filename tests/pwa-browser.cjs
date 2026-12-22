@@ -81,7 +81,43 @@ const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8123').replace(/\/$/, ''
     assert.equal(offline.manifest, 'manifest.webmanifest');
     assert.equal(offline.startReady, true);
     assert.deepEqual(problems, [], 'PWA problems:\n' + problems.join('\n'));
-    console.log('PASS pwa-browser: manifest served, installable, service worker controls the page, offline reload boots');
+
+    // A first visit: everything was fetched before the worker took over, then the network goes.
+    await context.setOffline(false);
+    const fresh = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const first = await fresh.newPage();
+    await first.goto(BASE + '/?nogl', { waitUntil: 'domcontentloaded' });
+    await first.waitForFunction(() => !document.querySelector('#startBtn').disabled, null, { timeout: 240000 });
+    await first.waitForFunction(async () => {
+      const key = (await caches.keys()).find(name => name.startsWith('neon-city-'));
+      if (!key) return false;
+      const cache = await caches.open(key);
+      for (const entry of performance.getEntriesByType('resource')) {
+        const url = new URL(entry.name);
+        if (url.origin !== location.origin || url.pathname.endsWith('/sw.js') || /\.(mp4|webm)$/.test(url.pathname)) continue;
+        if (!(await cache.match(entry.name))) return false;
+      }
+      return true;
+    }, null, { timeout: 120000, polling: 500 });
+    await fresh.setOffline(true);
+    await first.reload({ waitUntil: 'domcontentloaded' });
+    await first.waitForFunction(() => !document.querySelector('#startBtn').disabled, null, { timeout: 240000 });
+    await fresh.close();
+
+    // A module that never arrives leaves a way out instead of an endless loading screen.
+    const broken = await browser.newContext({ serviceWorkers: 'block' });
+    const stuck = await broken.newPage();
+    await stuck.route('**/js/world.js*', route => route.abort());
+    await stuck.goto(BASE + '/?nogl', { waitUntil: 'domcontentloaded' });
+    await stuck.waitForSelector('#boot-retry', { timeout: 30000 });
+    assert.equal(await stuck.textContent('#load-text'), 'The city could not load. Check your connection.');
+    assert.equal(await stuck.textContent('#boot-retry'), 'Try again');
+    await stuck.screenshot({ path: process.env.SHOT_DIR ? process.env.SHOT_DIR + '/boot-failed.png' : undefined });
+    await stuck.unroute('**/js/world.js*');
+    await stuck.click('#boot-retry');
+    await stuck.waitForFunction(() => !document.querySelector('#startBtn').disabled, null, { timeout: 240000 });
+    await broken.close();
+    console.log('PASS pwa-browser: manifest served, installable, service worker controls the page, offline reload boots, first visit works offline, a failed module offers a retry');
   } finally {
     await context.setOffline(false).catch(() => {});
     await browser.close();

@@ -115,6 +115,9 @@ export function createPerf({ renderer, graphics = null, search = location.search
     showResult(result);
     onBenchEnd(result);
   }
+  // The benchmark is a page of its own, and the desktop app has no address bar to leave it with.
+  const leaveBench = () => location.replace(location.pathname);
+  if (bench) addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); leaveBench(); } }, true);
   function showResult(result) {
     const box = document.createElement('section');
     box.id = 'bench-result';
@@ -130,8 +133,8 @@ export function createPerf({ renderer, graphics = null, search = location.search
       try { await navigator.clipboard.writeText(text); status.textContent = 'Copied.'; }
       catch { const r = document.createRange(); r.selectNodeContents(pre); getSelection().removeAllRanges(); getSelection().addRange(r); status.textContent = 'Selected: press Ctrl+C.'; }
     };
-    const close = document.createElement('button'); close.type = 'button'; close.textContent = 'Close';
-    close.onclick = () => box.remove();
+    const close = document.createElement('button'); close.type = 'button'; close.textContent = 'Back to the game';
+    close.onclick = leaveBench;
     box.append(h, pre, copy, close, status);
     document.body.appendChild(box);
     copy.focus();

@@ -45,6 +45,10 @@ controls.
 If the browser declines mouse capture, the game keeps working with the keyboard alone: WASD to
 move and the arrow keys to look.
 
+### Controller
+
+A standard-layout gamepad is picked up when you press a button. Left stick walks or steers, right stick looks, A interacts and confirms, B closes, X reloads or does the room task, Y equips, RT fires or accelerates, LT brakes and reverses, LB jumps or handbrakes, RB or L3 sprints, Start pauses, View opens the phone, R3 opens photo mode, D-pad up opens contracts and D-pad down skips a voicemail. In menus the D-pad moves and the right stick scrolls. Typing your own line in a conversation needs a keyboard.
+
 ## Features
 
 - **A streamed 3D city.** 37 glTF city tiles across seven districts load and unload around the

@@ -262,6 +262,11 @@ export class GeminiNano {
         return { ok: true, text: typeof text === 'string' ? text : text && text.text };
       } catch (error) {
         console.warn('Gemini Nano generation failed', error);
+        // The local model's process is gone; saying "ready" would leave every answer scripted unannounced.
+        if (this.local && error?.name === 'InvalidStateError') {
+          try { this.destroy(); } catch { this.session = null; }
+          this.markUnavailable('the local AI stopped; restart the game to use it again');
+        }
         return { ok: false, error };
       } finally {
         clearTimeout(timer);

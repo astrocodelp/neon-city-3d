@@ -106,3 +106,17 @@ test('a shot does not pass through a wall, and reaches the next target in the op
   assert.equal(behind.health, 100);
   assert.deepEqual(asked, ['behind', 'open'], 'only targets in the sights are tested against walls');
 });
+
+test('a stick steers in proportion; no stick falls back to the keys', () => {
+  const turn = input => {
+    const car = { id: 'c', x: 0, z: 0, heading: 0, speed: 8, occupied: false };
+    const v = createVehicleSystem();
+    v.enter(car, { x: 0, z: 0 });
+    v.step({ forward: true, ...input }, .05);
+    return car.heading;
+  };
+  const full = turn({ steer: 1 });
+  assert.ok(Math.abs(full - turn({ left: true })) < 1e-9);
+  assert.ok(Math.abs(turn({ steer: 0.25 }) - full / 4) < 1e-9);
+  assert.equal(turn({ steer: 0, left: true }), full);
+});

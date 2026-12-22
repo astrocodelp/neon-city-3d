@@ -103,6 +103,20 @@ const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8123').replace(/\/$/, ''
     await dragStick('#stick-look', 0, -34, 350);
     assert.notEqual(await page.evaluate(() => __nc.camera.rotation.x), pitch, 'right joystick pitches up/down');
 
+    // A full push runs; a drag on the right half of the view looks around.
+    const box = await page.locator('#stick-move').boundingBox();
+    const mid = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [mid] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: mid.x, y: mid.y - 60 }] });
+    assert.equal(await page.evaluate(() => __nc.session.held.has('ShiftLeft')), true, 'a full push sprints');
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    const before = await page.evaluate(() => __nc.camera.rotation.y);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 300, y: 380 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 340, y: 380 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    const turned = before - await page.evaluate(() => __nc.camera.rotation.y);
+    assert.ok(Math.abs(turned - 10 * Math.PI / 180) < 0.01, 'a 40 px drag turns 10 degrees, got ' + turned);
+
     await hold('[data-walk=Space]', 180);
     assert.ok(await page.evaluate(() => __nc.camera.position.y) > 2.1, 'touch Jump leaves the ground');
 
@@ -136,6 +150,22 @@ const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8123').replace(/\/$/, ''
     await tap('#toggleWeapon');
     assert.equal(await page.evaluate(() => __nc.combat.equipped), true);
     await tap('#fireWeapon');
+    // A second finger must reach a button while the thumb stays on the move stick.
+    await page.waitForTimeout(800);
+    const centre = async selector => {
+      const box = await page.locator(selector).boundingBox();
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    };
+    const thumb = { ...(await centre('#stick-move')), id: 1 };
+    const finger = { ...(await centre('#fireWeapon')), id: 2 };
+    const ammo = await page.evaluate(() => __nc.combat.ammo);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [thumb] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [thumb, finger] });
+    await page.waitForTimeout(100);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [thumb] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    assert.equal(await page.evaluate(() => __nc.combat.ammo), ammo - 1, 'Fire works while a thumb holds the stick');
+    assert.equal(await page.locator('#fireWeapon').textContent(), 'Fire ' + (ammo - 1), 'the button shows the ammo left');
     await tap('#heist-open');
     await page.waitForFunction(() => __nc.session.panel === 'heists');
     await tap('.heist-close');
@@ -161,6 +191,10 @@ const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8123').replace(/\/$/, ''
     await dragStick('#stick-move', 0, -34, 450);
     const insideMoved = await page.evaluate(() => __nc.camera.position.toArray());
     assert.ok(Math.hypot(insideMoved[0] - inside[0], insideMoved[2] - inside[2]) > 0.1, 'left joystick walks inside a venue');
+    assert.equal(await page.locator('#interact').isVisible(), false, 'no dead street buttons indoors');
+    await tap('#venue-pause');
+    await page.waitForFunction(() => !document.querySelector('#start').hidden);
+    assert.equal(await page.locator('#pause-save').isVisible(), true, 'the pause screen offers Save');
 
     assert.deepEqual(errors, [], 'no uncaught browser errors');
     console.log('PASS mobile touch: start, walk, look, jump, drive, brake, menus and interiors');
