@@ -347,9 +347,28 @@ body:has(#wanted-screen:not([hidden])) #venue { display: none !important; }
 .gfx-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; font-size: 13px; }
 .gfx-box select { font: inherit; color: #fff; background: #10101e; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; min-height: 32px; }
 .gfx-check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+#gfx-more .gfx-check { font-size: 13px; }
 .gfx-check input { width: 18px; height: 18px; }
-.gfx-box :is(select, input, a):focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
-#gfx-note, .gfx-links { margin: 0; font-size: 12px; color: #e6e6e6; }
+.gfx-box button { min-height: 32px; padding: 6px 12px; font-size: 13px; color: #fff; background: transparent; border: 1px solid var(--blue); border-radius: 6px; }
+.gfx-box button:hover { background: rgba(0,212,255,0.16); }
+#gfx-box .gfx-row label:not(.gfx-check) { display: inline-flex; align-items: center; gap: 8px; }
+@media (max-width: 480px), (pointer: coarse) {
+  /* One setting per line, all lists in one column. */
+  #gfx-box .gfx-row label { width: 100%; justify-content: space-between; }
+  #gfx-box .gfx-row select { width: 180px; }
+}
+#gfx-reload, #graphics-reload { color: #07071a; background: var(--yellow); border-color: var(--yellow); font-weight: 700; }
+#gfx-reload:hover { background: #fff; }
+#gfx-more { border-top: 1px solid var(--line); }
+#gfx-more summary { padding: 8px 0 4px; font-size: 13px; cursor: pointer; }
+#gfx-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px 24px; margin: 4px 0 10px; font-size: 13px; }
+#gfx-grid label { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+#gfx-grid select { width: 96px; }
+#gfx-box label:not(.gfx-check) { white-space: nowrap; }
+#gfx-reset { margin: 8px 0; display: block; }
+#graphics-reload { min-height: 44px; flex-shrink: 0; margin: 10px 0; padding: 8px 20px; border: 0; border-radius: 6px; }
+.gfx-box :is(select, input, a, button, summary):focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+#gfx-note, .gfx-links { margin: 0; font-size: 12px; line-height: 1.4; color: #e6e6e6; }
 .gfx-links a { color: var(--blue); }
 
 /* Performance HUD (?stats or F3) and benchmark result (?bench), js/perf-hud.js */
@@ -546,7 +565,7 @@ html, body { touch-action:pan-x pan-y; } /* no pinch zoom: there is no way back 
   body { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
   input, textarea { -webkit-user-select:text; user-select:text; }
   #start summary { padding:14px 0; }
-  .gfx-box select, .gfx-check, #photo label, .ai-mixer input[type="range"] { min-height:44px; }
+  .gfx-box select, .gfx-box button, .gfx-check, #photo label, .ai-mixer input[type="range"] { min-height:44px; }
   /* Notched phones held sideways: everything stays inside the side insets. */
   #hud { left:calc(6px + env(safe-area-inset-left, 0px)); right:calc(6px + env(safe-area-inset-right, 0px)); }
   .joystick-move { left:calc(12px + env(safe-area-inset-left, 0px)); }

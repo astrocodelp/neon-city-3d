@@ -55,7 +55,7 @@ export function createPerf({ renderer, graphics = null, search = location.search
   const frames = createWindow(240), cpu = createWindow(240), gpuMs = createWindow(240);
   const seconds = benchSeconds(search);
   let visible = new URLSearchParams(search).has('stats') || seconds != null;
-  let el = null, last = 0, hudT = 0, lastCalls = 0, lastTris = 0;
+  let el = null, last = 0, began = 0, hudT = 0, lastCalls = 0, lastTris = 0;
 
   const bench = seconds == null ? null : {
     seconds, state: 'warmup', t0: 0, start: 0,
@@ -153,8 +153,11 @@ export function createPerf({ renderer, graphics = null, search = location.search
         if (bench?.state === 'running') bench.samples.frameMs.push(ms);
       }
       last = now;
+      began = performance.now();
       if (visible && now - hudT > 250) { hudT = now; paint(); }
     },
+    /** After the last work of a frame: what the main thread needed for all of it. */
+    endFrame() { if (graphics) graphics.cpuMs = performance.now() - began; },
     // One frame through graphics.render (city look and glow pass) with CPU and GPU timing around it.
     render(scene, camera) {
       const measureGpu = timer && (visible || bench?.state === 'running');

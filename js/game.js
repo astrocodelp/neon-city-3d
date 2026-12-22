@@ -261,15 +261,28 @@ function setupScene() {
   document.body.prepend(renderer.domElement);
   // Phones drop the GPU context in the background. three rebuilds its own state on restore;
   // js/city-look.js remakes the environment maps and glow targets, and leaves a room's own map alone.
-  renderer.domElement.addEventListener('webglcontextlost', () => {
-    contextLost = true;
-    session?.pause();
-    setText('start-hint', 'Graphics paused by the device. Tap Resume.');
-    if (started) saveGame();
-  });
-  renderer.domElement.addEventListener('webglcontextrestored', () => {
-    contextLost = false;
-    setText('start-hint', 'Graphics are back. Tap Resume.');
+  const resumeWords = () => (started ? words('Press Resume to go on.', 'Tap Resume.', 'Press A to resume.') : 'You can start now.');
+  let kept = false;
+  gfx.guardContext({ // graphics
+    canvas: renderer.domElement,
+    onLost() {
+      contextLost = true;
+      session?.pause();
+      $('graphics-reload').hidden = true;
+      setText('start-hint', started ? 'Graphics paused by the device. ' + resumeWords() : 'Graphics paused by the device. One moment.');
+      kept = started && saveGame();
+    },
+    onRestored({ heavy, lighter }) {
+      contextLost = false;
+      $('graphics-reload').hidden = true;
+      setText('start-hint', lighter ? 'Graphics are back, a little lighter so the game stays smooth. ' + resumeWords()
+        : heavy ? 'Graphics are back. If this happens again, pick a lower quality below. ' + resumeWords()
+          : 'Graphics are back. ' + resumeWords());
+    },
+    onGiveUp() {
+      setText('start-hint', 'The device did not give the graphics back.' + (kept ? ' Your progress is saved.' : ''));
+      $('graphics-reload').hidden = false;
+    },
   });
   addEventListener('resize', onResize);
   addEventListener('orientationchange', () => setTimeout(onResize, 250)); // iOS reports the size late
@@ -2081,6 +2094,7 @@ function frame(now) {
     }
     updateVenueTask();
     if (draw) perf.render(venues.current.room, venues.current.model.userData.stage?.view ?? camera);
+    perf.endFrame(); // graphics
     return;
   }
   if (heistMarkers) heistMarkers.update(performance.now() / 1000, guide?.target);
@@ -2276,6 +2290,7 @@ function frame(now) {
   juice.beginRender(dt);
   if (draw) perf.render(scene, camera);
   juice.endRender();
+  perf.endFrame(); // graphics
 }
 
 async function boot() {
@@ -2576,7 +2591,9 @@ async function boot() {
     for(const [name,action] of Object.entries({interact,toggleWeapon,fireWeapon,reload})){
       $(name).onclick=()=>{if(started&&!session.blocked&&!session.panel&&!venues.current)action()};
     }
-    gfx.bindUI($('gfx-box'));
+    const reloadGame = () => { if (started) saveGame(); location.reload(); }; // graphics
+    gfx.bindUI($('gfx-box'), { reload: reloadGame });
+    $('graphics-reload').onclick = reloadGame;
     startGamepad();
     // region saves
     // endregion saves
@@ -2697,6 +2714,7 @@ async function boot() {
   director = director || new StoryDirector({ nano, getState: () => state, getHeists: () => heists, onNews: () => {} });
   // Route dialogue through the director without rebuilding the story module.
   window.__neonBoot?.ready();
+  if (!NOGL && !BENCH) gfx.menuReady(); // graphics: shaders, then the device test
   $('loading').hidden = true;
   if (BENCH) $('start').hidden = true; // the benchmark measures the city, not the menu
   const btn = $('startBtn');
@@ -2773,6 +2791,7 @@ async function boot() {
     const first = !started;
     started = true;
     gameEvents.emit('game:start');
+    gfx.playStarted(); // graphics
     $('start').hidden = true;
     session.begin();
     $('pause-save').hidden = false;
