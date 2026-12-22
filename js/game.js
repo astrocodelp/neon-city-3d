@@ -71,6 +71,59 @@ import { autoAcceptTarget, hintFor, renderHint } from './onboarding.js';
 import { createJobsGame, money } from './jobs-ui.js';
 import { JobMarker } from './job-marker.js';
 import { districtAt } from './districts.js';
+import { createMapLayers } from './map-layers.js';
+// region saves
+// endregion saves
+
+
+
+// region graphics
+// endregion graphics
+
+
+
+// region police
+// endregion police
+
+
+
+// region phone
+// endregion phone
+
+
+
+// region map
+// endregion map
+
+
+
+// region touch
+// endregion touch
+
+
+
+// region world
+// endregion world
+
+
+
+// region story
+// endregion story
+
+
+
+// region secrets
+// endregion secrets
+
+
+
+// region street
+// endregion street
+
+
+
+// region feel
+// endregion feel
 const BENCH = benchSeconds(location.search) != null;
 const NOGL = /[?&]nogl\b/.test(location.search);
 const DEBUG = /[?&]debug\b/.test(location.search);
@@ -373,43 +426,121 @@ function updatePropertyRoute() {
   if (label.textContent !== propertyDirections) label.textContent = propertyDirections;
 }
 
+// Both maps draw through these layers (js/map-layers.js); each draw returns how many marks it made.
+const mapLayers = createMapLayers();
+const mapTransform = (scale, ox, oy) => Object.assign((x, z) => [ox + x * scale, oy + z * scale], { scale });
+function dot(g, x, y, r) { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }
+mapLayers.add({ id: 'buildings', order: 15, draw(g, T) {
+  if (!mapLayer) return 0;
+  const [x, y] = T(mapLayer.x0, mapLayer.z0), ratio = T.scale / mapLayer.scale;
+  g.drawImage(mapLayer.canvas, x, y, mapLayer.canvas.width * ratio, mapLayer.canvas.height * ratio);
+  return 1;
+} });
+mapLayers.add({ id: 'streets', order: 20, draw(g, T, { where }) {
+  g.lineWidth = 3;
+  if (where === 'mini') {
+    g.strokeStyle = 'rgba(0,212,255,0.25)';
+    for (const L of [-84, -28, 28, 84]) {
+      let a = T(L, -112), b = T(L, 112); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
+      a = T(-112, L); b = T(112, L); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
+    }
+  } else {
+    g.strokeStyle = '#49637b';
+    for (const lane of [-84, -28, 28, 84]) {
+      g.beginPath();
+      g.moveTo(...T(lane, -112));
+      g.lineTo(...T(lane, 112));
+      g.moveTo(...T(-112, lane));
+      g.lineTo(...T(112, lane));
+      g.stroke();
+    }
+  }
+  return 8;
+} });
+// On the city map the route runs under the doors; on the minimap it is drawn over them, below.
+function propertyRoute(g, T) {
+  if (!propertyTarget) return 0;
+  drawRoute(g, T, propertyGps.ahead(player), '#8cddff');
+  return 1;
+}
+const routeLegend = { label: 'Your route', color: '#8cddff' };
+mapLayers.add({ id: 'route', order: 40, where: 'city', draw: propertyRoute, legend: routeLegend });
+// Patrol squares sit under the other marks until the police lane replaces this layer.
+mapLayers.add({ id: 'police', order: 45, where: 'mini', draw(g, T) {
+  let marks = 0;
+  g.fillStyle = '#69d9ff';
+  for (const a of peds.list) if (a.police && !a.incapacitated) {
+    const [x, y] = T(a.holder.position.x, a.holder.position.z);
+    g.fillRect(x - 3, y - 3, 6, 6); marks++;
+  }
+  return marks;
+} });
+mapLayers.add({ id: 'fixers', order: 50, where: 'mini', draw(g, T) {
+  for (const n of NPCS) {
+    g.fillStyle = '#' + n.color.toString(16).padStart(6, '0');
+    dot(g, ...T(n.x, n.z), 4);
+  }
+  return NPCS.length;
+} });
+mapLayers.add({ id: 'doors', order: 50, legend: { label: 'Homes and shops', color: '#eac18c' }, draw(g, T, { where, w, h }) {
+  g.textAlign = 'center';
+  if (where === 'city') {
+    g.font = 'bold 15px system-ui';
+    for (const door of routeDoors) {
+      const [x, y] = T(door.x, door.z);
+      g.fillStyle = door === propertyTarget ? '#8cddff' : '#eac18c';
+      g.fillRect(x - 12, y - 12, 24, 24);
+      g.fillStyle = '#0e1927';
+      g.fillText(markerFor(door.file), x, y + 5);
+    }
+    return routeDoors.length;
+  }
+  let marks = 0;
+  g.font = 'bold 10px system-ui';
+  g.lineWidth = 1;
+  g.strokeStyle = '#ffbc64';
+  for (const {file, x, z} of routeDoors) {
+    const [mx, my] = T(x, z);
+    if (mx <= 8 || mx >= w - 8 || my <= 8 || my >= h - 8) continue;
+    g.fillStyle = '#251639';
+    g.fillRect(mx - 7, my - 7, 14, 14);
+    g.strokeRect(mx - 7, my - 7, 14, 14);
+    g.fillStyle = '#ffdcaa';
+    g.fillText(markerFor(file), mx, my + 3.5);
+    marks++;
+  }
+  return marks;
+} });
+mapLayers.add({ id: 'objective', order: 50, where: 'mini', draw(g, T, { w, h }) {
+  const goal = guide?.target;
+  if (!goal || !(heists.active() || jobs?.active)) return 0; // jobs-economy: jobs draw their route too
+  drawRoute(g, T, gps?.ahead(player) || []);
+  const [x, y] = T(goal.x, goal.z);
+  if (x > 0 && x < w && y > 0 && y < h) {
+    g.fillStyle = '#ffe156'; dot(g, x, y, 4);
+    g.strokeStyle = '#ff2d7b'; g.lineWidth = 1.5; g.stroke();
+  }
+  return 1;
+} });
+mapLayers.add({ id: 'route-mini', order: 50, where: 'mini', draw: propertyRoute, legend: routeLegend });
+mapLayers.add({ id: 'player', order: 90, legend: { label: 'You', color: '#fff' }, draw(g, T, { where }) {
+  const [x, y] = T(player.x, player.z);
+  g.fillStyle = '#fff';
+  if (where === 'city') { dot(g, x, y, 5); return 1; }
+  // The minimap arrow points where the camera looks.
+  camera.getWorldDirection(mapDir);
+  g.translate(x, y); g.rotate(Math.PI - Math.atan2(mapDir.x, mapDir.z));
+  g.beginPath(); g.moveTo(0, -8); g.lineTo(5, 6); g.lineTo(-5, 6); g.closePath(); g.fill();
+  return 1;
+} });
+
 function drawPhoneMap(canvas) {
   const ctx = canvas.getContext('2d');
   const {width, height} = canvas;
   const scale = Math.min(1.36, (height / 2 - 25) / Math.max(Math.abs(player.x), Math.abs(player.z), 110));
-  const transform = (x, z) => [width / 2 + x * scale, height / 2 + z * scale];
   ctx.fillStyle = '#10192a';
   ctx.fillRect(0, 0, width, height);
-  if (mapLayer) {
-    const [x, y] = transform(mapLayer.x0, mapLayer.z0);
-    const ratio = scale / ($('minimap').width / 240);
-    ctx.drawImage(mapLayer.canvas, x, y, mapLayer.canvas.width * ratio, mapLayer.canvas.height * ratio);
-  }
-  ctx.strokeStyle = '#49637b';
-  ctx.lineWidth = 3;
-  for (const lane of [-84, -28, 28, 84]) {
-    ctx.beginPath();
-    ctx.moveTo(...transform(lane, -112));
-    ctx.lineTo(...transform(lane, 112));
-    ctx.moveTo(...transform(-112, lane));
-    ctx.lineTo(...transform(112, lane));
-    ctx.stroke();
-  }
-  if (propertyTarget) drawRoute(ctx, transform, propertyGps.ahead(player), '#8cddff');
-  ctx.font = 'bold 15px system-ui';
-  ctx.textAlign = 'center';
-  for (const door of routeDoors) {
-    const [x, y] = transform(door.x, door.z);
-    ctx.fillStyle = door === propertyTarget ? '#8cddff' : '#eac18c';
-    ctx.fillRect(x - 12, y - 12, 24, 24);
-    ctx.fillStyle = '#0e1927';
-    ctx.fillText(markerFor(door.file), x, y + 5);
-  }
-  const [x, y] = transform(player.x, player.z);
-  ctx.fillStyle = '#fff';
-  ctx.beginPath();
-  ctx.arc(x, y, 5, 0, Math.PI * 2);
-  ctx.fill();
+  mapLayers.draw(ctx, mapTransform(scale, width / 2, height / 2), { where: 'city', full: false, w: width, h: height });
 }
 
 function drawMinimap() {
@@ -419,57 +550,7 @@ function drawMinimap() {
   const g = mapCtx;
   g.clearRect(0, 0, W, H);
   g.fillStyle = 'rgba(10,10,18,0.9)'; g.fillRect(0, 0, W, H);
-  const px = player.x, pz = player.z;
-  const T = (x, z) => [W / 2 + (x - px) * s, H / 2 + (z - pz) * s];
-  if (mapLayer) g.drawImage(mapLayer.canvas, W / 2 + (mapLayer.x0 - px) * s, H / 2 + (mapLayer.z0 - pz) * s);
-  // roads
-  g.strokeStyle = 'rgba(0,212,255,0.25)'; g.lineWidth = 3;
-  for (const L of [-84, -28, 28, 84]) {
-    let a = T(L, -112), b = T(L, 112); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
-    a = T(-112, L); b = T(112, L); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
-  }
-  for (const a of peds.list) if (a.police && !a.incapacitated) {
-    const [x,y]=T(a.holder.position.x,a.holder.position.z);
-    g.fillStyle='#69d9ff'; g.fillRect(x-3,y-3,6,6);
-  }
-  // story characters
-  for (const n of NPCS) {
-    const [x, y] = T(n.x, n.z);
-    g.fillStyle = '#' + n.color.toString(16).padStart(6, '0');
-    g.beginPath(); g.arc(x, y, 4, 0, Math.PI * 2); g.fill();
-  }
-  for (const {file, x, z} of routeDoors) {
-    const [mx, my] = T(x, z);
-    if (mx <= 8 || mx >= W - 8 || my <= 8 || my >= H - 8) continue;
-    const icon = markerFor(file);
-    g.fillStyle = '#251639';
-    g.fillRect(mx - 7, my - 7, 14, 14);
-    g.strokeStyle = '#ffbc64';
-    g.lineWidth = 1;
-    g.strokeRect(mx - 7, my - 7, 14, 14);
-    g.fillStyle = '#ffdcaa';
-    g.font = 'bold 10px system-ui';
-    g.textAlign = 'center';
-    g.fillText(icon, mx, my + 3.5);
-    g.textAlign = 'start';
-  }
-  // active heist objective
-  const hs = guide?.target;
-  if (hs && (heists.active() || jobs?.active)) { // jobs-economy: jobs draw their route too
-    drawRoute(g, T, gps?.ahead(player) || []);
-    const [hx, hy] = T(hs.x, hs.z);
-    if (hx > 0 && hx < W && hy > 0 && hy < H) {
-      g.fillStyle = '#ffe156'; g.beginPath(); g.arc(hx, hy, 4, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = '#ff2d7b'; g.lineWidth = 1.5; g.stroke();
-    }
-  }
-  if (propertyTarget) drawRoute(g, T, propertyGps.ahead(player), '#8cddff');
-  // player arrow
-  const d = mapDir; camera.getWorldDirection(d);
-  const a = Math.atan2(d.x, d.z);
-  g.save(); g.translate(W / 2, H / 2); g.rotate(Math.PI-a);
-  g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, -8); g.lineTo(5, 6); g.lineTo(-5, 6); g.closePath(); g.fill();
-  g.restore();
+  mapLayers.draw(g, mapTransform(s, W / 2 - player.x * s, H / 2 - player.z * s), { where: 'mini', full: false, w: W, h: H });
 }
 
 // ---- sound, made in the browser (no audio files) ----
@@ -568,6 +649,61 @@ const casino = createCasino({state, onResult: result => easterEggs?.casinoResult
   if (saved) updateHUD();
   return saved;
 }});
+// region saves
+// endregion saves
+
+
+
+// region graphics
+// endregion graphics
+
+
+
+// region police
+// endregion police
+
+
+
+// region phone
+// endregion phone
+
+
+
+// region map
+// endregion map
+
+
+
+// region touch
+// endregion touch
+
+
+
+// region world
+// endregion world
+
+
+
+// region story
+// endregion story
+
+
+
+// region secrets
+// endregion secrets
+
+
+
+// region street
+// endregion street
+
+
+
+// region feel
+// endregion feel
+
+
+
 function saveGame(showNotice = false) {
   if (!loaded) return false;
   if (saveLocked) {
@@ -1199,6 +1335,61 @@ function setupGameplaySystems() {
     if (view.police) view.name = 'Patrol officer';
     dress(view,i); combat.register(view.id, view);
   }
+  // region saves
+  // endregion saves
+
+
+
+  // region graphics
+  // endregion graphics
+
+
+
+  // region police
+  // endregion police
+
+
+
+  // region phone
+  // endregion phone
+
+
+
+  // region map
+  // endregion map
+
+
+
+  // region touch
+  // endregion touch
+
+
+
+  // region world
+  // endregion world
+
+
+
+  // region story
+  // endregion story
+
+
+
+  // region secrets
+  // endregion secrets
+
+
+
+  // region street
+  // endregion street
+
+
+
+  // region feel
+  // endregion feel
+
+
+
   if (DEBUG) window.__ncGameplay = { vehicleSystem, combat, playerVehicles, heists, peds, player, state, enterVehicle, exitVehicle, updateVehicle, updateCombat, fireWeapon, toggleWeapon };
 }
 function resetMotion() {
@@ -1226,6 +1417,7 @@ function enterVehicle(vehicle) {
     words('W/S accelerate/reverse · A/D steer · Space brake · E exit.',
       'Left stick drives · right stick steers · Jump / Brake brakes · Use / Car to exit.',
       'RT accelerates · LT brakes and reverses · left stick steers · LB handbrake · A exits.'));
+  gameEvents.emit('vehicle:enter', { vehicle, stolen: result.stolen });
 }
 function exitPoint(v) {
   const people = [...npcList, ...peds.list].filter(n => !n.incapacitated).map(n => (n.holder || n.obj).position);
@@ -1241,6 +1433,7 @@ function exitVehicle(respawn = false) {
   camera.lookAt(v.x,GROUND + EYE,v.z);
   player.x = result.position.x; player.z = result.position.z;
   story.showNarrative('Exited safely. On-foot controls restored.');
+  gameEvents.emit('vehicle:exit', { vehicle: v });
 }
 function updateVehicle(dt) {
   if (!vehicleSystem?.driving || session.blocked || session.panel) return;
@@ -1639,6 +1832,58 @@ function frame(now) {
         }
       }
       if (heists.active() || result) onHeistChange();
+      // region saves
+      // endregion saves
+
+
+
+      // region graphics
+      // endregion graphics
+
+
+
+      // region police
+      // endregion police
+
+
+
+      // region phone
+      // endregion phone
+
+
+
+      // region map
+      // endregion map
+
+
+
+      // region touch
+      // endregion touch
+
+
+
+      // region world
+      // endregion world
+
+
+
+      // region story
+      // endregion story
+
+
+
+      // region secrets
+      // endregion secrets
+
+
+
+      // region street
+      // endregion street
+
+
+
+      // region feel
+      // endregion feel
     }
     updateVenueTask();
     if (draw) perf.render(venues.current.room, venues.current.model.userData.stage?.view ?? camera);
@@ -1667,6 +1912,58 @@ function frame(now) {
       carRecycler?.update(dt, { player, inView, keep: (v, i) => !!jobs?.active && jobs.runner.job?.carIndex === i });
       // Contract results. The journal keeps its old scroll position, and the results sit at the top.
       if (heistUI.wantsPanel() && !heistUI.isOpen()) { openHeists(); heistUI.root.scrollTop = 0; }
+      // region saves
+      // endregion saves
+
+
+
+      // region graphics
+      // endregion graphics
+
+
+
+      // region police
+      // endregion police
+
+
+
+      // region phone
+      // endregion phone
+
+
+
+      // region map
+      // endregion map
+
+
+
+      // region touch
+      // endregion touch
+
+
+
+      // region world
+      // endregion world
+
+
+
+      // region story
+      // endregion story
+
+
+
+      // region secrets
+      // endregion secrets
+
+
+
+      // region street
+      // endregion street
+
+
+
+      // region feel
+      // endregion feel
     }
   }
   // Traffic yields to parked cars, the player's car and police cruisers alike; previously
@@ -1719,6 +2016,61 @@ function frame(now) {
     }
     if (director && started && !paused && Math.random() < dt / 35) director.pushNews('ambient city update');
   }
+  // region saves
+  // endregion saves
+
+
+
+  // region graphics
+  // endregion graphics
+
+
+
+  // region police
+  // endregion police
+
+
+
+  // region phone
+  // endregion phone
+
+
+
+  // region map
+  // endregion map
+
+
+
+  // region touch
+  // endregion touch
+
+
+
+  // region world
+  // endregion world
+
+
+
+  // region story
+  // endregion story
+
+
+
+  // region secrets
+  // endregion secrets
+
+
+
+  // region street
+  // endregion street
+
+
+
+  // region feel
+  // endregion feel
+
+
+
   // core-feel: shake, FOV kick and overlays wrap the world draw; the camera is restored afterwards.
   juice.update(dt, { started, health: state.health, driving: vehicleSystem.driving ? { speed: vehicleSystem.driving.vehicle.speed } : null });
   if (started) updateHint(dt);
@@ -2005,6 +2357,58 @@ async function boot() {
     }
     gfx.bindUI($('gfx-box'));
     startGamepad();
+    // region saves
+    // endregion saves
+
+
+
+    // region graphics
+    // endregion graphics
+
+
+
+    // region police
+    // endregion police
+
+
+
+    // region phone
+    // endregion phone
+
+
+
+    // region map
+    // endregion map
+
+
+
+    // region touch
+    // endregion touch
+
+
+
+    // region world
+    // endregion world
+
+
+
+    // region story
+    // endregion story
+
+
+
+    // region secrets
+    // endregion secrets
+
+
+
+    // region street
+    // endregion street
+
+
+
+    // region feel
+    // endregion feel
     setP(100, 'Ready');
     gfx.look?.loadTrees(); // not awaited: the trees appear a moment later
   } catch (err) {
@@ -2074,6 +2478,58 @@ async function boot() {
   if (/[?&]debug\b/.test(location.search)) {
     window.__nc.jobs = jobs; // jobs-economy
     Object.assign(window.__nc, { wanted, police, wantedUI, gameEvents, toasts, juice, venues, tickets, heists, director, nano, easterEggs, heistUI, saveGame, loadGame, story, openHeists, closeHeists, session, controls, interact, keys, vehicleSystem, combat, playerVehicles, player, camera, renderer, world, peds, traffic, platform });
+    // region saves
+    // endregion saves
+
+
+
+    // region graphics
+    // endregion graphics
+
+
+
+    // region police
+    // endregion police
+
+
+
+    // region phone
+    // endregion phone
+
+
+
+    // region map
+    // endregion map
+
+
+
+    // region touch
+    // endregion touch
+
+
+
+    // region world
+    // endregion world
+
+
+
+    // region story
+    // endregion story
+
+
+
+    // region secrets
+    // endregion secrets
+
+
+
+    // region street
+    // endregion street
+
+
+
+    // region feel
+    // endregion feel
   }
   frame();
 }

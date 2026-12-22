@@ -18,6 +18,25 @@
 //   police:flatlined   (none)             FLATLINED: player HP hit 0, woke in the clinic
 //   job:start           job         a street job began (js/jobs-ui.js)
 //   job:end             result      a street job finished, failed or was abandoned
+//   vehicle:enter       { vehicle, stolen }  the player is now in the driver seat
+//   vehicle:exit        { vehicle }          the player is on foot again (also after an arrest)
+//
+// Reserved: nothing emits these yet. Use these names and details; do not add others.
+// A hold-up emits holdup:* and never `crime`: every crime plays a dispatch line.
+//   police:warn         { officerId }       police:order        { inCar }
+//   police:fined        { amount }
+//   story:prologue      (none)              story:choice        { id: 'card'|'box', pick }
+//   story:call          { id, caller, lines, live }
+//   story:ending        { id: 'burn'|'hold'|'sell' }
+//   secret:found        { id, n, total }
+//   holdup:start        { file }            holdup:alarm        { file }
+//   holdup:end          { file, amount, clean }
+//   call:stopped        {}                  clip:posted         { type }
+//   loot:stash          {}                  loot:sold           { amount, to }
+//   flow:near           { kind: 'near'|'very', speed }          flow:slide   { sec }
+//   flow:bank           { points, cash, mult, best }            flow:lost    { points }
+//   phone:message       { from }            phone:post          { id }
+//   run:new             { slot }
 //
 // core-feel (js/fx/juice.js) subscribes to weapon:fire and vehicle:collision for camera shake and the
 // hitmarker, and polls state for damage, money and driving speed, so it needs no extra events.
