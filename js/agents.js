@@ -203,8 +203,8 @@ export class Pedestrians {
       const target = Math.atan2(p.hx, p.hz);
       let dy = target - v.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
       v.yaw += dy * Math.min(1, dt * 8 || 1);
-      if (v.incapacitated) { v.holder.visible = true; return; }
-      if (v.intent) { v.holder.visible=true; v.mixer.update(dt); syncAccessory(v); return; }
+      if (v.incapacitated) { v.holder.visible = v.holder.matrixWorldAutoUpdate = true; return; }
+      if (v.intent) { v.holder.visible = v.holder.matrixWorldAutoUpdate = true; v.mixer.update(dt); syncAccessory(v); return; }
       v.holder.position.set(p.x, SIDEWALK_Y, p.z);
       v.holder.rotation.y = v.yaw;
       v.blend += (Math.min(1, p.v / 0.55) - v.blend) * (1 - Math.exp(-12 * dt));
@@ -212,7 +212,7 @@ export class Pedestrians {
       v.run?.setEffectiveWeight(0); v.gait = 0;       // back on the route after running
       const dist = Math.hypot(p.x-(this.playerX||0),p.z-(this.playerZ||0));
       const near = dist < hide;
-      v.holder.visible = near;
+      v.holder.visible = v.holder.matrixWorldAutoUpdate = near;   // nobody needs the bones of a hidden person
       if (v.walk) { v.walk.timeScale = Math.max(p.v, 0.05) / WALK_CLIP_SPEED; v.walk.setEffectiveWeight(v.idle ? moving : 1); }
       if (v.idle) v.idle.setEffectiveWeight(1 - moving);
       // Skeletons cost CPU every update: skip people off screen, and step distant ones at

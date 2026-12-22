@@ -5,6 +5,8 @@
 // Medium is the shipped default and matches what the game drew before presets
 // existed (20 cars, 40 pedestrians, DPR cap 1.5, 400 m far plane), so automated
 // browser checks that count cars and people keep passing.
+// maxPixels is the most the city may draw, in millions, whatever the screen: a 4K monitor on an
+// office laptop would otherwise shade eight. High keeps the ratio of 1.5 a 4K screen at 200% had.
 //
 // `look` is what js/city-look.js may spend on the picture:
 //   shaders      0 = stock materials, 1 = neon light, wet roads and haze in the city's materials,
@@ -14,48 +16,52 @@
 //   shadow       sun and moon shadow map size, 0 = none; shadowRange is half its width in metres
 //   rain, glows  how many streaks and glow sprites; carLights turns on headlight and lamp glows
 //   detail       small parts (window frames, sills, roof units, drains) further than this many metres are not drawn
+//   carHide      cars further than this many metres are not drawn; the fog has most of them by then
 //   videos       city billboards that may play at once (the rest show their still picture)
 //   trees        how far street trees are drawn (reach, metres); half draws every other leaf card
 export const PRESETS = Object.freeze({
   low: Object.freeze({
     id: 'low', label: 'Low',
-    dprCap: 1, antialias: false,
+    dprCap: 1, maxPixels: 2.1, antialias: false,
     cars: 12, peds: 24,
     far: 220, fogNear: 60, fogFar: 200,
     pedHide: 45, pedFullRate: 18,
     contactShadows: false,
     look: Object.freeze({
       shaders: 0, bloom: null, mirror: false, shadow: 0, shadowRange: 0,
-      rain: 0, glows: 72, carLights: false, detail: 45, videos: 0, trees: Object.freeze({ reach: 70, half: true }),
+      rain: 0, glows: 72, carLights: false, detail: 45, carHide: 150, videos: 0, trees: Object.freeze({ reach: 70, half: true }),
     }),
   }),
   medium: Object.freeze({
     id: 'medium', label: 'Medium',
-    dprCap: 1.5, antialias: true,
+    dprCap: 1.5, maxPixels: 3.7, antialias: true,
     cars: 20, peds: 40,
     far: 400, fogNear: 90, fogFar: 340,
     pedHide: 60, pedFullRate: 25,
     contactShadows: true,
     look: Object.freeze({
       shaders: 1, bloom: Object.freeze({ divide: 4, levels: 4, strength: 0.55, threshold: 0.9 }), mirror: false, shadow: 0, shadowRange: 0,
-      rain: 500, glows: 320, carLights: true, detail: 90, videos: 1, trees: Object.freeze({ reach: 150, half: false }),
+      rain: 500, glows: 320, carLights: true, detail: 90, carHide: 260, videos: 1, trees: Object.freeze({ reach: 150, half: false }),
     }),
   }),
   high: Object.freeze({
     id: 'high', label: 'High',
-    dprCap: 2, antialias: true,
+    dprCap: 2, maxPixels: 4.7, antialias: true,
     cars: 28, peds: 56,
     far: 400, fogNear: 110, fogFar: 380,
     pedHide: 80, pedFullRate: 35,
     contactShadows: true,
     look: Object.freeze({
       shaders: 2, bloom: Object.freeze({ divide: 2, levels: 6, strength: 0.5, threshold: 0.9 }), mirror: true, shadow: 2048, shadowRange: 46,
-      rain: 1300, glows: 640, carLights: true, detail: 160, videos: 2, trees: Object.freeze({ reach: 220, half: false }),
+      rain: 1300, glows: 640, carLights: true, detail: 160, carHide: 300, videos: 2, trees: Object.freeze({ reach: 220, half: false }),
     }),
   }),
 });
 export const PRESET_ORDER = ['low', 'medium', 'high'];
 export const SETTINGS_KEY = 'neon-city-graphics-v1';
+
+/** The presets for weak devices. Ask this, never `id === 'low'`. */
+export function isLowEnd(id) { return id === 'low' || id === 'very-low'; }
 
 export function presetFor(id) { return PRESETS[id] || PRESETS.medium; }
 export function stepPreset(id, delta) {
@@ -84,12 +90,13 @@ export function pickFromWarmup(guess, p50Ms) {
 }
 
 // Device pixel ratio: the layout budget in render-budget.js, capped by the preset, scaled by
-// the dynamic-resolution controller.
+// the dynamic-resolution controller. cssPixels (millions) is the size of the page, for maxPixels.
 // A phone's Low keeps 1.25: at 1.0 a dense small screen is visibly blurred.
 const MOBILE_LOW_CAP = 1.25;
-export function pixelRatio(baseRatio, preset, scale = 1, { mobile = false } = {}) {
-  const { id, dprCap } = presetFor(preset?.id || preset);
-  const capped = Math.min(baseRatio || 1, mobile && id === 'low' ? MOBILE_LOW_CAP : dprCap);
+export function pixelRatio(baseRatio, preset, scale = 1, { mobile = false, cssPixels = 0 } = {}) {
+  const { id, dprCap, maxPixels } = presetFor(preset?.id || preset);
+  let capped = Math.min(baseRatio || 1, mobile && id === 'low' ? MOBILE_LOW_CAP : dprCap);
+  if (cssPixels > 0) capped = Math.min(capped, Math.sqrt(maxPixels / cssPixels));
   return Math.max(0.5, Math.round(capped * scale * 100) / 100);
 }
 

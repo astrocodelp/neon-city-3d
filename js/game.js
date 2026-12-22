@@ -1840,6 +1840,7 @@ const clock = new THREE.Clock();
 let tileT = 0, timeAcc = 0;
 function frame(now) {
   requestAnimationFrame(frame);
+  if (!gfx.pace(now, !$('start').hidden)) return; // graphics: the menu runs at 30 fps
   perf.beginFrame(now);
   if (contextLost) return;
   document.body.classList.toggle('easter-rainbow', Boolean(easterEggs?.rainbow()));
@@ -1847,7 +1848,7 @@ function frame(now) {
   if (galaxyEnding) return;
   const dt = Math.min(clock.getDelta(), 0.1);
   // ?nogl: run every update but skip the WebGL draw (software-GL test machines).
-  const draw = !NOGL;
+  const draw = !NOGL && gfx.shouldDraw(!$('start').hidden); // graphics: nothing behind the menu
   // Debug freeze applies only to the 3D world draw; the real player loop still runs.
   pixelArena?.update(dt, Boolean(session.blocked || session.panel || document.hidden));
   const listening = venues.current && !session.blocked && !session.panel && !document.hidden;
