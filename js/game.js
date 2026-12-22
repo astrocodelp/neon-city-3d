@@ -48,7 +48,7 @@ import { createGraphics } from './graphics.js';
 import { createPerf, benchSeconds, BENCH_SEED } from './perf-hud.js';
 import { createColliderGrid } from './collider-grid.js';
 import { createGameEvents } from './game-events.js';
-import { createPlatform, pickSave, presenceText } from './platform.js';
+import { createPlatform, presenceText } from './platform.js';
 import { activate, createGamepad } from './gamepad.js';
 import { createPadUI } from './pad-ui.js';
 import { registerPWA } from './pwa.js';
@@ -75,6 +75,12 @@ import { createMapLayers } from './map-layers.js';
 import { outsideCity } from './city-layout.js';
 import { drawStreets } from './city-map.js';
 // region saves
+import { createSaveSlots, hasProgress, parseSave } from './save-slots.js';
+import { createSaveStore } from './save-store.js';
+import { captureWorld, matchCar, resumePlan } from './save-world.js';
+import { createSaveUI } from './save-ui.js';
+import { edgePenalty } from './city-layout.js';
+import { starsForHeat } from './wanted-system.js';
 // endregion saves
 
 
@@ -633,6 +639,99 @@ const casino = createCasino({state, onResult: result => easterEggs?.casinoResult
   return saved;
 }});
 // region saves
+let storage = null;
+try { storage = localStorage; } catch (e) { /* storage is optional */ }
+const saveStore = createSaveStore({ platform, storage });
+const slots = createSaveSlots({ store: saveStore });
+let saveUI = null, resume = null, freshText = '', lastCarId = null;
+let dirty = false;     // played since the last save: a tab left behind must not write over a newer game
+let milestone = false; // a contract was finished: an older autosave is due soon
+let leaving = false;   // reloading into another game: the unload save must not write the old one back
+gameEvents.on('vehicle:enter', ({ vehicle }) => { lastCarId = vehicle.id; });
+
+// The game without the city around it.
+function basePayload() {
+  return {
+    version: 1, venueState, homes, commerce, citations, progression: progression.data, pixelBest: pixelArena?.best, casino: casino.round,
+    savedAt: new Date().toISOString(),
+    state: { money: state.money, health: state.health, day: state.day, minutes: state.minutes, rep: { ...state.rep } },
+    heists: heists.serialize(),
+    jobs: jobs?.serialize(), // jobs-economy: upgrades and debt
+    memory: director ? director.memory.slice(0, 8) : [],
+  };
+}
+function savePayload() {
+  const payload = basePayload();
+  // Until the loaded game is put back into the city, its place, heat and job are the stored ones.
+  if (resume) return { ...payload, ...resume.raw };
+  return {
+    ...payload,
+    world: captureWorld({
+      camera, driving: vehicleSystem?.driving, outside: venues?.saved ?? null,
+      place: venues?.current?.door.name ?? null, cars: playerVehicles?.list || [], lastCarId,
+    }),
+    wanted: { heat: Math.round(wanted.heat * 10) / 10 },
+    ...(jobs?.active && { droppedJob: jobs.runner.job?.title }),
+  };
+}
+
+function autosaveTick(dt, paused) {
+  if (!paused) { slots.addPlaytime(dt); dirty = true; }
+  saveTimer += dt;
+  if (saveTimer <= 8 || !dirty) return;
+  saveTimer = 0;
+  if (saveGame() && !wanted.stars && slots.rotate({ milestone })) { milestone = false; saveUI?.mark('saved'); }
+}
+
+// Title screen and boot only: there is no way to reset a city that is in play.
+function applySave(text) {
+  loadGame(freshText); // nothing from the previous game leaks into the next
+  const ok = !!text && loadGame(text);
+  if (ok) slots.adopt(text); else slots.startRun();
+  resume = ok ? resumePlan(JSON.parse(text), { spawn: PLAYER_SPAWN }) : null;
+  placeForResume();
+  story.updateRep(); updateHUD(); onHeistChange();
+  return ok;
+}
+function placeForResume() {
+  if (BENCH) return; // the benchmark starts from the same place every time
+  const known = resume?.known.place && edgePenalty(resume.x, resume.z) === 0;
+  const at = known ? resume : { ...PLAYER_SPAWN, yaw: 0 };
+  const [x, z] = collide(at.x, at.z);
+  camera.position.set(x, GROUND + EYE, z);
+  camera.rotation.set(0, at.yaw, 0, 'YXZ');
+  player.x = x; player.z = z; vy = 0;
+  world.update(x, z);
+}
+// The parked cars go back where they were, and a player who saved at the wheel wakes there.
+function resumeSeat(plan) {
+  if (BENCH) return;
+  // Positions are stored to 10 cm, which can leave a car that touched a wall just inside it.
+  const park = (car, saved) => {
+    const old = { x: car.x, z: car.z, heading: car.heading };
+    for (const [dx, dz] of [[0, 0], [.1, 0], [-.1, 0], [0, .1], [0, -.1], [.2, 0], [-.2, 0], [0, .2], [0, -.2]]) {
+      Object.assign(car, { x: saved.x + dx, z: saved.z + dz, heading: saved.h, speed: 0 });
+      if (!blockedPose(car, colliders, playerVehicles.list, [])) return true;
+    }
+    Object.assign(car, old);
+    return false;
+  };
+  lastCarId = plan.cars.find(c => !c.id.startsWith('owned-'))?.id ?? null;
+  for (const saved of plan.cars) {
+    const car = saved.id !== plan.seat?.id && matchCar(playerVehicles.list, saved);
+    if (car) park(car, saved);
+  }
+  const saved = plan.seat && plan.cars.find(c => c.id === plan.seat.id);
+  const car = saved && edgePenalty(saved.x, saved.z) === 0 && matchCar(playerVehicles.list, plan.seat, { seat: true });
+  if (car && park(car, saved)) {
+    car.occupied = false; // so that taking the seat is not reported as a theft
+    camera.position.x = car.x; camera.position.z = car.z;
+    enterVehicle(car);
+    if (vehicleSystem.driving) vehicleSystem.driving.stolen = plan.stolen;
+    else placeForResume();
+  }
+  playerVehicles.sync();
+}
 // endregion saves
 
 
@@ -688,32 +787,23 @@ const casino = createCasino({state, onResult: result => easterEggs?.casinoResult
 
 
 function saveGame(showNotice = false) {
-  if (!loaded) return false;
+  if (!loaded || leaving) return false;
   if (saveLocked) {
     if (showNotice) story.showNarrative(NEWER);
     return false;
   }
   try {
-    const payload = {
-      version: 1, venueState, homes, commerce, citations, progression: progression.data, pixelBest: pixelArena?.best, casino: casino.round,
-      savedAt: new Date().toISOString(),
-      state: { money: state.money, health: state.health, day: state.day, minutes: state.minutes, rep: { ...state.rep } },
-      heists: heists.serialize(),
-      jobs: jobs?.serialize(), // jobs-economy: upgrades and debt
-      vehicle: vehicleSystem?.driving ? { id: vehicleSystem.driving.vehicle.id, stolen: vehicleSystem.driving.stolen } : null,
-      weaponEquipped: !!combat?.equipped,
-      playerHealth: state.health,
-      vehicleHeat: combat?.heat || 0,
-      memory: director ? director.memory.slice(0, 8) : [],
-    };
-    const json = JSON.stringify(payload);
-    // Desktop also keeps a file, which survives a cleared browser profile and syncs as one piece.
-    const filed = platform.writeSave(json);
-    try { localStorage.setItem(SAVE_KEY, json); } catch (e) { if (!filed) throw e; }
-    platform.syncAchievements(progression.data);
-    if (showNotice && started) story.showNarrative(SAVED);
-    return true;
+    const ok = slots.writeLive(slots.stamp(savePayload()));
+    if (ok) { dirty = false; platform.syncAchievements(progression.data); }
+    saveUI?.mark(ok ? 'ok' : 'failed');
+    if (showNotice) {
+      if (!ok) story.showNarrative(UNSAVED);
+      else if (started) story.showNarrative(SAVED);
+    }
+    return ok;
   } catch (e) {
+    console.warn('save failed', e);
+    saveUI?.mark('failed');
     if (showNotice) story.showNarrative(UNSAVED);
     return false;
   }
@@ -1043,6 +1133,7 @@ function handleHeistResult(result) {
   gameEvents.emit('heist:' + result.type, result);
   if (result.type === 'interrupted') { contractNote(interruptedText(say())); return; }
   if (result.type === 'heist-complete') {
+    milestone = true;
     progression.award('contract', result.heist.id, state.day);
     state.money += result.reward + result.bonus;
     awardRep(result.heist.rep);
@@ -1575,6 +1666,7 @@ function detain() {
   wantedUI.showScreen('detained', 'Fine $' + fine + ' · released at South Precinct');
   story.showNarrative('DETAINED · fine $' + fine + '. Released at South Precinct.');
   gameEvents.emit('police:detained', { fine }); updateHUD();
+  saveGame(); // a reload must not bring the stars or the fine back
 }
 // paused: nobody moves, reloads or cools down, but poses and the weapon's visibility stay right.
 function updateCombat(dt, paused) {
@@ -1601,6 +1693,7 @@ function updateCombat(dt, paused) {
         if (vehicleSystem.driving) { vehicleSystem.driving.vehicle.speed=0; exitVehicle(true); }
         camera.position.set(PLAYER_SPAWN.x,GROUND+EYE,PLAYER_SPAWN.z);
         story.showNarrative('You wake in a clinic. Medical fee $100.');
+        saveGame(); // as in detain()
       }
     }
   }
@@ -1816,6 +1909,7 @@ function frame(now) {
       }
       if (heists.active() || result) onHeistChange();
       // region saves
+      autosaveTick(dt, false);
       // endregion saves
 
 
@@ -1986,8 +2080,7 @@ function frame(now) {
   if (started) {
     updateHUD();
     mapT += dt; if (mapT >= 1 / 15) { mapT = 0; drawMinimap(); } // minimap at 15 Hz
-    saveTimer += dt;
-    if (saveTimer > 8) { saveTimer = 0; saveGame(); }
+    autosaveTick(dt, paused);
     platformTimer += dt;
     if (platformTimer > 5) {
       platformTimer = 0;
@@ -2064,6 +2157,7 @@ function frame(now) {
 
 async function boot() {
   const fill = $('loader-fill'), text = $('load-text');
+  let found; // the stored game, read before the city so that its streets load first
   const setP = (p, t) => { fill.style.width = p + '%'; if (t) text.textContent = t; window.__neonBoot?.progress(); };
   loader.manager.onProgress = () => window.__neonBoot?.progress(); // every model and texture that arrives
   try {
@@ -2091,6 +2185,7 @@ async function boot() {
       onPhoto: () => photo?.open(), onPhotoClose: () => photo?.close(), photoKey: (...args) => photo?.key(...args),
       onPhone: () => { updatePropertyRoute(); phoneUI?.open(); },
       onPhoneClose: () => phoneUI?.close(),
+      saves: $('saves'), savesBack: () => saveUI?.back() ?? false,
       stats: () => perf.toggle(),
       interact, talk, tvRemote, arcadeKey: (...args) => pixelArena?.key(...args), indoor: () => venues?.current || venues?.loading, service: () => venues.activate(), jump, save: () => saveGame(true), toggleWeapon, fireWeapon, reload,
       // A code typed on the loading screen would be spent on a game that is not there yet.
@@ -2115,12 +2210,13 @@ async function boot() {
     $('pause-game').addEventListener('click', () => session.pause());
     $('save-game').addEventListener('click', () => saveGame(true));
     // A phone can end a backgrounded page without beforeunload, so save as soon as it hides.
-    const saveNow = () => { if (started) saveGame(); };
+    const saveNow = () => { if (started && dirty) saveGame(); };
     for (const type of ['beforeunload', 'pagehide']) addEventListener(type, saveNow);
     document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
     $('pause-save').addEventListener('click', () => setText('start-hint', saveGame() ? SAVED : saveLocked ? NEWER : UNSAVED));
     $('venue-pause').addEventListener('click', () => session.pause());
     document.addEventListener('gesturestart', e => e.preventDefault()); // iOS pinch ignores the viewport
+    found = slots.boot();
     setP(10, 'Reading the city map...');
     const manifest = await loadManifest();
     manifest.tileSet = new Set(manifest.tiles.map(t => t.k));
@@ -2130,6 +2226,8 @@ async function boot() {
     propertyGps = createGps({walk, drive});
     mapLayer = footprintLayer(colliders, $('minimap').width / 240);
     setP(25, 'Building the streets...');
+    const early = resumePlan(parseSave(found.text).data, { spawn: PLAYER_SPAWN });
+    if (!BENCH && edgePenalty(early.x, early.z) === 0) { player.x = early.x; player.z = early.z; }
     world.update(player.x, player.z);
     // Characters and cars do not depend on the tiles, so they load beside them.
     playerVehicles = new PlayerVehicles(scene, loader);
@@ -2403,21 +2501,65 @@ async function boot() {
     window.__neonBoot?.fail(reason);
     return;
   }
-  let local = null;
-  try { local = localStorage.getItem(SAVE_KEY); } catch (e) { /* storage is optional */ }
-  const picked = pickSave(local, platform.readSave());
-  saveLocked = picked.newer;
-  loadGame(picked.text);
+  freshText = JSON.stringify(basePayload()); // before anything is loaded: what a new game is
+  saveLocked = found.newer;
+  if (!applySave(found.text) && found.text && !found.newer) saveStore.keepBroken(found.text);
   if (saveLocked) setText('start-hint', NEWER);
   loaded = true; // also for a new player: there was nothing to read
   director = director || new StoryDirector({ nano, getState: () => state, getHeists: () => heists, onNews: () => {} });
   // Route dialogue through the director without rebuilding the story module.
-  story.updateRep(); updateHUD(); onHeistChange();
   window.__neonBoot?.ready();
   $('loading').hidden = true;
   if (BENCH) $('start').hidden = true; // the benchmark measures the city, not the menu
   const btn = $('startBtn');
-  btn.disabled = false; btn.textContent = 'PLAY'; // core-feel: one PLAY button
+  btn.disabled = false; // core-feel: one button, PLAY or Continue
+  saveUI = createSaveUI({
+    root: $('saves'), slots, damaged: found.damaged, words: { unsaved: UNSAVED, newer: NEWER },
+    actions: {
+      started: () => started,
+      stars: () => (started ? wanted.stars : starsForHeat(resume?.heat ?? 0)),
+      current: () => ({ ...savePayload(), playtime: slots.playtime }),
+      load(saved) {
+        slots.shelve();
+        if (started) return reloadInto(saved);
+        if (!applySave(saved)) { applySave(slots.read('live')); return 'This save could not be read.'; }
+        saveGame(); // it is the current game from here on
+        session.closeSaves(); enter(false);
+        return null;
+      },
+      // claim false: the player chose "Start without a slot". replace: the slot given up for it.
+      newGame({ claim = true, replace = null } = {}) {
+        slots.shelve();
+        if (started) {
+          const error = reloadInto(claim ? JSON.stringify({ ...JSON.parse(freshText), run: { claim: true } }) : freshText);
+          if (!error && replace) slots.remove(replace);
+          return error;
+        }
+        if (replace) slots.remove(replace);
+        applySave(null);
+        slots.run.claim = claim;
+        if (!claim) saveGame();
+        session.closeSaves(); enter(false);
+        return null;
+      },
+      open: () => session.openSaves(),
+      close: () => session.closeSaves(),
+      toast: message => story.showNarrative(message),
+    },
+  });
+  // A game in play cannot be reset, so another one is written as the live save and the page reloads.
+  function reloadInto(saved) {
+    if (slots.persistent && !slots.makeLive(saved)) return UNSAVED;
+    leaving = true;
+    requestAnimationFrame(() => location.reload());
+    return null;
+  }
+  saveUI.title();
+  // Pausing stores the game, so that a question on the pause screen changes nothing when cancelled.
+  new MutationObserver(() => {
+    if (started && !$('start').hidden && dirty) saveGame();
+    saveUI.title();
+  }).observe($('start'), { attributes: true, attributeFilter: ['hidden'] });
   const prologue = film($('prologue'), 0, 'Silent aerial over Neon City descending to the club district.');
   prologue.hidden = true;
   $('watch').onclick = () => {
@@ -2451,17 +2593,32 @@ async function boot() {
     if (journal) session.openHeists();
     if (first) {
       playStart = performance.now(); // core-feel
+      const blank = !hasProgress({ ...savePayload(), playtime: slots.playtime });
+      const plan = resume;
+      if (plan) resumeSeat(plan);
+      resume = null; // from here the city is what gets saved
+      if (plan?.heat) wanted.addHeat(plan.heat, 'resume'); // loading wiped the sheet
       const auto = journal ? null : autoAcceptTarget({ get: heists.get, activeId: heists.active()?.id });
+      const chased = wanted.stars > 0 && plan?.heat >= 10;
       if (auto && heists.accept(auto.id)) contractAccepted(auto, 'Contract accepted: ' + auto.title + '. Follow the gold route to the marker.');
-      else if (!journal) story.showNarrative(brief(heists) + words(' · H / Heists', ' · Open Heists', ' · D-pad up / Heists'));
-      raiseAlarm(); // a reload wipes the stars; a saved getaway must not become a free one
-      director.pushNews('A newcomer arrived in Neon City with $500 and a small apartment.', { force: true });
+      else if (!journal && !chased && !plan?.droppedJob) story.showNarrative(brief(heists) + words(' · H / Heists', ' · Open Heists', ' · D-pad up / Heists'));
+      if (chased) story.showNarrative('The police are still after you. Break line of sight.', 'objective');
+      if (plan?.droppedJob) story.showNarrative('Your street job was dropped. Open Heists to start it again.', 'objective');
+      // An older save has no stars in it: a saved getaway must not become a free one.
+      if (!plan?.known.wanted) raiseAlarm();
+      if (blank) director.pushNews('A newcomer arrived in Neon City with $500 and a small apartment.', { force: true });
+      if (slots.run.claim) {
+        const id = slots.claim(savePayload());
+        if (id) story.showNarrative(`New game in Slot ${id.slice(-1)}.`, 'objective');
+      }
+      if (blank) gameEvents.emit('run:new', { slot: slots.run.slot });
     }
   }
   if (/[?&]debug\b/.test(location.search)) {
     window.__nc.jobs = jobs; // jobs-economy
     Object.assign(window.__nc, { wanted, police, wantedUI, gameEvents, toasts, juice, venues, tickets, heists, director, nano, easterEggs, heistUI, saveGame, loadGame, story, openHeists, closeHeists, session, controls, interact, keys, vehicleSystem, combat, playerVehicles, player, camera, renderer, world, peds, traffic, platform });
     // region saves
+    Object.assign(window.__nc, { slots, saveUI, applySave });
     // endregion saves
 
 

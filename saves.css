@@ -1,1 +1,42 @@
 /* Styles for save slots and the autosave mark. */
+#continue-line { flex-shrink: 0; margin: 0 0 12px; max-width: 420px; color: var(--muted); font-size: 14px; line-height: 1.4; }
+.save-actions .desktop-btn { flex: 1 1 130px; max-width: 170px; padding-inline: 8px; }
+.save-actions { width: min(360px, 100%); }
+.save-actions .desktop-btn:disabled { opacity: 0.45; cursor: default; }
+#save-mark { color: var(--blue); }
+#save-mark[data-state="failed"] { color: var(--yellow); }
+
+/* Over the start screen (1000) and under the loading screen (1001). */
+#saves {
+  position: fixed; inset: 0; z-index: 1000; overflow-y: auto; overscroll-behavior: contain;
+  background: var(--bg); text-align: left;
+  padding: 0 max(16px, env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+}
+#saves > * { max-width: 960px; margin-inline: auto; }
+#saves header {
+  position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 0 10px; background: var(--bg);
+}
+#saves h2 { font-size: 22px; }
+#saves button { min-height: 44px; padding: 8px 10px; border: 1px solid var(--blue); border-radius: 6px; background: #102741; }
+#saves button:disabled { border-color: var(--line); background: transparent; color: var(--muted); opacity: 0.6; cursor: default; }
+#saves button.save-danger { border-color: #ff5470; background: #4a1020; }
+#saves-note { margin-bottom: 10px; color: var(--yellow); font-size: 14px; line-height: 1.4; }
+#saves-note:empty { display: none; }
+.save-list { display: grid; gap: 10px; align-content: start; }
+.save-card { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 12px; border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 8px; background: var(--card); }
+.save-card h3, .save-head { font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--blue); }
+.save-card p { font-size: 14px; line-height: 1.4; color: var(--muted); }
+.save-card .save-main { color: var(--text); font-weight: 700; }
+.save-head { margin-top: 18px; margin-bottom: 8px; }
+.save-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 8px; }
+.save-buttons button { flex: 1 1 84px; }
+#saves .save-ask { color: var(--text); font-size: 16px; line-height: 1.45; }
+#saves-view > .save-ask { max-width: 520px; margin-top: 8px; }
+#saves-view > .save-buttons { max-width: 520px; margin-bottom: 14px; } /* under its question, not centred */
+/* A question on its own stacks its answers, the safe one on top. */
+#saves-view > .save-ask + .save-buttons { flex-direction: column; flex-wrap: nowrap; }
+#saves-view > .save-ask + .save-buttons button { flex: none; }
+@media (min-width: 700px) {
+  .save-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

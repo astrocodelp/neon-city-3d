@@ -248,3 +248,37 @@ test('Esc and Enter are left to the input method while it composes a word', t =>
   assert.equal(phone.hidden, false);
   assert.equal(event.prevented, false);
 });
+
+function savesHarness(t, options = {}) {
+  const saves = element({ hidden: true });
+  const made = harness(t, { saves, ...options });
+  return { ...made, saves };
+}
+
+test('the save panel opens over the start screen and Esc returns there without starting', t => {
+  const { session, controls, document, start, saves } = savesHarness(t);
+  start.hidden = false;
+  assert.equal(session.openSaves(), true);
+  assert.equal(session.panel, 'saves');
+  assert.equal(start.inert, true);
+  key(document, 'Escape', { key: 'Escape' });
+  assert.equal(saves.hidden, true);
+  assert.equal(start.hidden, false);
+  assert.equal(start.inert, false);
+  assert.equal(controls.lockCalls, 0);
+});
+
+test('Esc takes the save panel question back before it closes the panel', t => {
+  let question = true;
+  const { session, document, saves } = savesHarness(t, { savesBack: () => { const had = question; question = false; return had; } });
+  session.openSaves();
+  key(document, 'Escape', { key: 'Escape' });
+  assert.equal(saves.hidden, false);
+  session.close(); // the controller's B
+  assert.equal(saves.hidden, true);
+});
+
+test('a session without a save panel refuses to open one', t => {
+  const { session } = harness(t);
+  assert.equal(session.openSaves(), false);
+});
