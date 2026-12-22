@@ -182,17 +182,21 @@
   body.hand-left #walking .street-buttons { right: auto; left: calc(12px + env(safe-area-inset-left, 0px)); flex-flow: row wrap-reverse; }
   body.hand-left #interact-prompt, body.hand-left #street-act, body.hand-left:not(.inside) #venue {
     left: calc(172px + env(safe-area-inset-left, 0px)); right: calc(12px + env(safe-area-inset-right, 0px)); }
+  body.pedals.driving.hand-left #interact-prompt { left: calc(188px + env(safe-area-inset-left, 0px)); right: calc(12px + env(safe-area-inset-right, 0px)); }
 }
 @media (pointer: coarse) and (max-height: 560px) {
   body.hand-left #walking .street-buttons { left: calc(116px + env(safe-area-inset-left, 0px)); right: auto; }
   body.hand-left #actions { left: auto; right: calc(116px + env(safe-area-inset-right, 0px)); }
   body.hand-left #interact-prompt, body.hand-left #street-act, body.hand-left:not(.inside) #venue {
     left: auto; right: calc(116px + env(safe-area-inset-right, 0px)); }
+  body.pedals.driving.hand-left #walking .street-buttons { left: calc(116px + env(safe-area-inset-left, 0px)); right: auto; }
+  body.pedals.driving.hand-left #interact-prompt { left: auto; right: calc(116px + env(safe-area-inset-right, 0px)); }
 }
 @media (pointer: coarse) and (min-width: 700px) and (min-height: 561px) {
   body.hand-left .joystick-move { left: auto; right: calc(28px + env(safe-area-inset-right, 0px)); }
   body.hand-left .joystick-look { right: auto; left: calc(28px + env(safe-area-inset-left, 0px)); }
-  body.hand-left #walking .street-buttons { right: auto; left: calc(28px + env(safe-area-inset-left, 0px)); }
-  body.hand-left #interact-prompt, body.hand-left #street-act, body.hand-left:not(.inside) #venue {
+  body.hand-left #walking .street-buttons, body.pedals.driving.hand-left #walking .street-buttons {
+    right: auto; left: calc(28px + env(safe-area-inset-left, 0px)); }
+  body.hand-left #interact-prompt, body.pedals.driving.hand-left #interact-prompt, body.hand-left #street-act, body.hand-left:not(.inside) #venue {
     left: auto; right: calc(28px + env(safe-area-inset-right, 0px)); }
 }

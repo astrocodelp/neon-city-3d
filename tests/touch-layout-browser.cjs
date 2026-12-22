@@ -6,20 +6,21 @@ const assert = require('node:assert/strict');
 
 const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8123').replace(/\/$/, '');
 const SIZES = [[320, 640], [390, 844], [568, 320], [844, 390], [820, 1180]];
-const STATES = ['foot', 'armed', 'driving', 'pedals', 'hunted', 'left', 'large'];
+const STATES = ['foot', 'armed', 'driving', 'pedals', 'pedalsLeft', 'hunted', 'left', 'large'];
 
 // Runs in the page, all in one task, so the game loop cannot undo the state being measured.
 function measure(state) {
   const $ = id => document.getElementById(id);
   const body = document.body;
   for (const name of ['driving', 'armed', 'pedals', 'hunted', 'hand-left', 'text-large', 'can-use']) body.classList.remove(name);
-  const driving = state === 'driving' || state === 'pedals';
+  const pedals = state === 'pedals' || state === 'pedalsLeft';
+  const driving = state === 'driving' || pedals;
   const armed = state === 'armed' || state === 'left';
   body.classList.toggle('driving', driving);
-  body.classList.toggle('pedals', state === 'pedals');
+  body.classList.toggle('pedals', pedals);
   body.classList.toggle('armed', armed);
   body.classList.toggle('hunted', state === 'hunted');
-  body.classList.toggle('hand-left', state === 'left');
+  body.classList.toggle('hand-left', state === 'left' || state === 'pedalsLeft');
   body.classList.toggle('text-large', state === 'large');
   body.classList.add('can-use');
   $('fireWeapon').hidden = $('reload').hidden = !armed;
