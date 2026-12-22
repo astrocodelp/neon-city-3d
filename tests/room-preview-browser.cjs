@@ -81,7 +81,7 @@ const assert = require('node:assert/strict');
       await button('#phone-place-item');
       assert.deepEqual((await save()).homes.pieces.Player_Apartment[0].pose, {x: 2, z: -.75, turn});
       await setPosition(2, -1.5);
-      await action('#phone-close', 'Escape');
+      await action('#phone-close', 'p'); // Escape steps back inside the phone first
       assert.deepEqual((await save()).homes.pieces.Player_Apartment[0].pose, {x: 2, z: -.75, turn});
       await page.evaluate(() => __nc.camera.position.set(-22.6, __nc.camera.position.y, 46));
       await page.waitForFunction(() => __nc.venues.near?.file === 'Player_Apartment');

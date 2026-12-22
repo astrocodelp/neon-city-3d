@@ -42,7 +42,7 @@ export function createBannerQueue({ ttl = 6, gap = 2, stale = 20, max = 3 } = {}
 }
 
 // Anything here owns the message row or asks for attention first.
-const BUSY = ['narrative', 'hint-line', 'story-call', 'notice', 'ai-subtitle', 'skip-voicemail', 'interact-prompt'];
+const BUSY = ['narrative', 'hint-line', 'story-call', 'notice', 'ai-subtitle', 'skip-voicemail'];
 
 export function createBanner(element, { announce, onTap, sound = () => {}, doc = document } = {}) {
   const queue = createBannerQueue();
@@ -60,7 +60,7 @@ export function createBanner(element, { announce, onTap, sound = () => {}, doc =
     element.replaceChildren(face(notice.face), words, key);
   }
 
-  function hide() { element.hidden = true; }
+  function hide() { if (!element.hidden) element.hidden = true; }
   function tick(dt) {
     if (!queue.size) return;
     clock += dt;

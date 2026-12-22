@@ -2382,7 +2382,9 @@ async function boot() {
 
     // region phone
     // Nothing pops up over talk, a panel, a room or a chase.
-    phoneUI.setFree(() => started && !session.blocked && !session.panel && !wanted.stars && !dialogueOpen && !venues.current);
+    phoneUI.setFree(() => started && !session.blocked && !session.panel && !wanted.stars && !dialogueOpen && !venues.current
+      // At a wheel the exit prompt never goes away, so it only holds the banner back on foot.
+      && (vehicleSystem.driving || $('interact-prompt').hidden));
     const rook = doors.find(door => door.file === 'Neon_Motors_Garage');
     const contacts = contactsPhone($('phone-contacts-app'), {
       people: [...NPCS.map(n => ({ name: n.name, face: PHONE_FACES[n.name], job: PHONE_JOBS[n.name], place: n.district, x: n.x, z: n.z })),

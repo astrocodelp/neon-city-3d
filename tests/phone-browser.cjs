@@ -40,6 +40,7 @@ const assert = require('node:assert/strict');
       await boot();
       await action('#phone-open', 'p');
       assert(await page.locator('#phone').isVisible());
+      await click('#phone-gps'); // the phone opens on its home screen
       const before = await page.locator('#phone-map').evaluate(canvas => canvas.toDataURL());
       await page.locator('#phone-destination').selectOption('Skyline_Loft');
       await click('#phone-route');
@@ -58,7 +59,7 @@ const assert = require('node:assert/strict');
       assert.equal((await saved()).homes.loft, true);
 
       await loft.getByRole('button', {name: 'Directions'})[touch ? 'tap' : 'click']();
-      await action('#phone-close', 'Escape');
+      await action('#phone-close', 'p'); // Escape now steps back to the home screen first
       assert.match(await page.locator('#phone-navigation').textContent(), /Glassline Loft/);
       await enterLoft();
       const original = await sofaColor();
