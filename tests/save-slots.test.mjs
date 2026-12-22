@@ -113,6 +113,15 @@ test('a full store gives up older autosaves, never a slot', () => {
   assert.equal(store.map.get('slot1'), save());
 });
 
+test('older autosaves come back when giving them up did not help', () => {
+  const { store, slots } = make({ slot1: save({}, 1), auto1: save({}, 2), auto2: save({}, 3) });
+  const before = [...store.map].sort();
+  store.fail = id => !id.startsWith('auto');
+  assert.equal(slots.writeLive(slots.stamp(fresh())), false);
+  assert.equal(slots.saveTo('slot1', fresh()), false);
+  assert.deepEqual([...store.map].sort(), before);
+});
+
 test('saveTo copies the live record, and never overwrites a newer slot', () => {
   const newer = '{"version":2}';
   const { store, slots } = make({ live: save(), slot2: newer });
@@ -267,6 +276,16 @@ test('a system that throws or grows too large keeps its last good value', t => {
     assert.deepEqual(slots.stamp({}).ext, { street: { ok: 1 }, laps: 2 });
   }
   assert.equal(warn.mock.callCount(), 2);
+});
+
+test('data a system could not read is written back unchanged until another game is loaded', t => {
+  t.mock.method(console, 'warn', () => {});
+  const { slots } = make();
+  slots.register('story', { serialize: () => ({ chapter: 1 }), restore: data => { if (data?.chapter === 9) throw new Error('bad'); } });
+  slots.adopt(save({ ext: { story: { chapter: 9 } } }));
+  assert.deepEqual(slots.stamp({}).ext, { story: { chapter: 9 } });
+  slots.startRun();
+  assert.deepEqual(slots.stamp({}).ext, { story: { chapter: 1 } });
 });
 
 test('keepCheck asks only for a game that is nowhere else', () => {

@@ -104,6 +104,7 @@ export function saveBlock({ locked, persistent, stars, progress }) {
 export function createSaveSlots({ store, now = Date.now, random = Math.random }) {
   const newId = () => now().toString(36) + '-' + (random() * 2 ** 32 >>> 0).toString(36);
   const systems = new Map(), warned = new Set();
+  const held = new Set(); // systems that could not read their part: it is written back unchanged
   let run = { id: newId(), slot: null, claim: false };
   let playtime = 0, ext = {}, locked = false, started = false, fresh = false;
   let lastText = '', ringAt = 0, keptBroken = false;
@@ -114,11 +115,16 @@ export function createSaveSlots({ store, now = Date.now, random = Math.random })
   };
   const ownedSlot = slot => (SLOT_IDS.includes(slot) ? slot : null);
 
-  // A full store gives up the older autosaves, never a slot.
+  // A full store gives up the older autosaves, never a slot. When that does not help, the
+  // failure had another reason (blocked storage, a locked file) and they go back.
   function withRoom(write) {
     if (write()) return true;
-    for (const id of AUTO_IDS) store.remove(id);
-    return write();
+    const older = AUTO_IDS.map(id => [id, store.get(id)]).filter(([, text]) => text);
+    if (!older.length) return write();
+    for (const [id] of older) store.remove(id);
+    if (write()) return true;
+    for (const [id, text] of older) store.set(id, text);
+    return false;
   }
   // Read back what was written; on a mismatch the old text goes back.
   function confirmed(id, text) {
@@ -133,7 +139,11 @@ export function createSaveSlots({ store, now = Date.now, random = Math.random })
   function restoreSystem(name, system) {
     const data = Object.hasOwn(ext, name) ? structuredClone(ext[name]) : null;
     // One system that cannot read its part must not stop the game loading.
-    try { system.restore(data, { fresh }); } catch (e) { console.warn(`save: ${name} was not restored`, e); }
+    held.delete(name);
+    try { system.restore(data, { fresh }); } catch (e) {
+      console.warn(`save: ${name} was not restored`, e);
+      if (data !== null) held.add(name);
+    }
   }
   function register(name, system) {
     if (systems.has(name)) throw new Error(`save: "${name}" is already registered`);
@@ -142,6 +152,7 @@ export function createSaveSlots({ store, now = Date.now, random = Math.random })
   }
   function collect() {
     for (const [name, system] of systems) {
+      if (held.has(name)) continue;
       try {
         const json = JSON.stringify(system.serialize());
         if (json === undefined || json.length > MAX_EXT) throw new Error('not JSON, or too large');
