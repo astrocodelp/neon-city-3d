@@ -8,6 +8,7 @@ export function createMapLayers() {
   const failed = new Set();
   return {
     add({ id, order, where = 'both', draw, legend = null }) {
+      failed.delete(id); // a replacement may warn once too
       layers = [...layers.filter(l => l.id !== id), { id, order, where, draw, legend }]
         .sort((a, b) => a.order - b.order); // stable: equal orders keep the order they were added
     },

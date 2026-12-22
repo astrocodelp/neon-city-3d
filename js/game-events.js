@@ -25,16 +25,15 @@
 // A hold-up emits holdup:* and never `crime`: every crime plays a dispatch line.
 //   police:warn         { officerId }       police:order        { inCar }
 //   police:fined        { amount }
-//   story:prologue      (none)              story:choice        { id: 'card'|'box', pick }
-//   story:call          { id, caller, lines, live }
-//   story:ending        { id: 'burn'|'hold'|'sell' }
+//   story:prologue      { reason }          story:choice        { heist, memory }
+//   story:call          { id }              story:ending        { id }
 //   secret:found        { id, n, total }
 //   holdup:start        { file }            holdup:alarm        { file }
 //   holdup:end          { file, amount, clean }
 //   call:stopped        {}                  clip:posted         { type }
 //   loot:stash          {}                  loot:sold           { amount, to }
-//   flow:near           { kind: 'near'|'very', speed }          flow:slide   { sec }
-//   flow:bank           { points, cash, mult, best }            flow:lost    { points }
+//   flow:near           { police, gap, x, z }   flow:slide      { seconds }
+//   flow:bank           { pay, steps }      flow:lost           (none)
 //   phone:message       { from }            phone:post          { id }
 //   run:new             { slot }
 //

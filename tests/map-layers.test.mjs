@@ -35,6 +35,9 @@ test('a layer that throws is skipped, logged once and leaves the canvas as it wa
   assert.equal(drawn, 2);
   assert.equal(warn.mock.callCount(), 1);
   assert.equal(canvas.depth, 0);
+  maps.add({ id: 'bad', order: 1, draw: () => { throw new Error('new fault'); } });
+  maps.draw(canvas, T, { where: 'mini' });
+  assert.equal(warn.mock.callCount(), 2, 'a replacement reports its own fault');
 });
 
 test('the legend lists layers that drew marks in the last draw', () => {
