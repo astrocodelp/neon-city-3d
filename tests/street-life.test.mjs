@@ -2,9 +2,11 @@
 import { test } from 'node:test';
 import { readFileSync, readdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { TrafficSim, PedSim, LINES, ROAD_HALF, LANE, CAR_LEN, CAR_WID, V_MAX, signalLayout, STOP_LINE, STOP_LINE_W, STOP_GAP, POLE_KERB } from '../js/traffic-sim.js';
+import { TrafficSim, PedSim, ROAD_HALF, LANE, CAR_LEN, CAR_WID, V_MAX, signalLayout, STOP_LINE, STOP_LINE_W, STOP_GAP, POLE_KERB } from '../js/traffic-sim.js';
 import { gltfMaterialRenders, gltfMaterialNeedsOpaqueFix, fixInvisibleMaterial, prepareCharacter } from '../js/material-fix.js';
 import { PED_LOOPS } from '../js/ped-paths.js';
+import { OUTER_PED_LOOPS } from '../js/ped-paths-outer.js';
+import { onRoad as onStreet, NODES, blockAt } from '../js/city-layout.js';
 
 const DT = 1 / 60, SECONDS = 60;
 
@@ -21,7 +23,7 @@ function overlap(A, B) {
   }
   return true;
 }
-const onRoad = (x, z) => Math.abs(x) <= 90 && Math.abs(z) <= 90 && LINES.some(L => Math.abs(x - L) <= ROAD_HALF || Math.abs(z - L) <= ROAD_HALF);
+const onRoad = (x, z) => onStreet(x, z, 1e-6);
 const inBlock = (x, z) => [-56, 0, 56].some(cx => [-56, 0, 56].some(cz => Math.abs(x - cx) < 22 && Math.abs(z - cz) < 22));
 
 for (const seed of [1, 7, 42, 1234]) {
@@ -81,6 +83,55 @@ test('pedestrian loops: on the sidewalk, never on the road', () => {
   }
 });
 
+test('ring loops: one round every ring block, on its sidewalk, clear of walls', async () => {
+  const { cells } = JSON.parse(readFileSync(new URL('../assets/city/colliders.json', import.meta.url)));
+  assert.equal(new Set(OUTER_PED_LOOPS.map(l => l.block)).size, 16);
+  for (const { block, pts } of OUTER_PED_LOOPS) for (let i = 0; i < pts.length; i += 2) {
+    const [x, z, u, v] = [pts[i], pts[i + 1], pts[(i + 2) % pts.length], pts[(i + 3) % pts.length]];
+    for (let f = 0; f < 1; f += 0.02) {
+      const a = x + (u - x) * f, b = z + (v - z) * f;
+      assert.equal(blockAt(a, b)?.id, block, `${a}, ${b} left block ${block}`);
+      assert.ok(!cells.some(c => Math.abs(c.x - a) < c.hx + 0.35 && Math.abs(c.z - b) < c.hz + 0.35), `${a}, ${b} is in a wall`);
+    }
+  }
+});
+
+test('cars and people start near the player', () => {
+  const near = { x: 0, z: 26 }, far = p => Math.hypot(p.x - near.x, p.z - near.z);
+  assert.ok(new TrafficSim({ seed: 3, count: 20, near }).cars.every(c => far(c) < 130));
+  assert.ok(new PedSim([...PED_LOOPS, ...OUTER_PED_LOOPS], { seed: 3, count: 40, near }).peds.every(p => far(p) < 135));
+});
+
+test('traffic finds a way round a car left in the lane, and nobody gets hit', () => {
+  for (const [dx, dz] of [[0, 0], [0, 2.2], [0, 1], [0, -1.5]]) {
+    const sim = new TrafficSim({ seed: 11, count: 1 }), c = sim.cars[0];
+    const west = sim.freeLane((x, z) => Math.abs(z - 31) < 0.1 && x < -65 && x > -80); // heading east on z = 28
+    Object.assign(c, west, { v: 5 }); sim.plan(c); sim.place();
+    const parked = { x: -52 + dx, z: 31 + dz, heading: Math.PI / 2, speed: 0 };
+    let passed = 0, far = 0;
+    for (let f = 0; f < 60 / DT && !passed; f++) {
+      sim.update(DT, null, [parked]);
+      if (c.piece === west.piece) far = Math.max(far, Math.abs(c.lat));
+      assert.ok(!overlap(corners(c), corners({ x: parked.x, z: parked.z, hx: 1, hz: 0 })), `touched the car at ${dz}`);
+      if (c.piece !== west.piece) passed = sim.t;
+    }
+    assert.ok(passed && passed < 40, `still behind the car at offset ${dz}`);
+    assert.ok(far > 0.3);
+  }
+});
+
+test('a car waits for one that comes the other way before it goes round', () => {
+  const sim = new TrafficSim({ seed: 11, count: 2 }), [a, b] = sim.cars;
+  const lane = z => sim.freeLane((x, w) => Math.abs(w - z) < 0.1 && x < -35 && x > -78);
+  Object.assign(a, lane(31), { s: 10, v: 0 }); Object.assign(b, lane(25), { s: 20, v: 0, vPref: 0 }); sim.plan(a); sim.plan(b); sim.place();
+  b.vPref = 1e-9; const parked = [{ x: -60, z: 31, heading: Math.PI / 2, speed: 0 }];
+  assert.equal(a.piece.at(0).hx, 1);
+  assert.equal(sim.wayRound(a, parked[0], parked), null);
+  b.s = 40; sim.place(); // it is past
+  assert.ok(sim.wayRound(a, parked[0], parked).lat < -1);
+  assert.equal(sim.wayRound(a, parked[0], [...parked, { x: -58, z: 28, heading: Math.PI / 2 }]), null, 'the other lane is blocked too');
+});
+
 for (const seed of [2, 9]) {
   test(`pedestrians, seed ${seed}: 60 s, walk speed, spacing, no teleports, stay on sidewalks`, () => {
     const sim = new PedSim(PED_LOOPS, { seed, count: 24 });
@@ -114,12 +165,12 @@ test('signal layout: one pole per road approach at every signalised junction', (
   const sig = signalLayout();
   // junctions with 3 or 4 roads (degree >= 3) are the ones Lights controls
   const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
-  const grid = new Set(); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) grid.add(`${i},${j}`);
+  const grid = new Set(NODES.keys());
   const nodes = {}; for (const s of sig) (nodes[s.d + '@' + s.i + ',' + s.j] ??= []).push(s);
   const deg = (i, j) => DIRS.filter(([dx, dz]) => grid.has(`${i + dx},${j + dz}`)).length;
   let approaches = 0;
   const approach = (i, j, d) => grid.has(`${i - DIRS[d][0]},${j - DIRS[d][1]}`);
-  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) if (deg(i, j) >= 3) {
+  for (const { i, j } of NODES.values()) if (deg(i, j) >= 3) {
     for (let d = 0; d < 4; d++) {
       if (!approach(i, j, d)) continue;
       approaches++;
@@ -127,7 +178,7 @@ test('signal layout: one pole per road approach at every signalised junction', (
       assert.ok(l && l.length === 1, `approach ${i},${j} d${d} should have exactly one signal, has ${l ? l.length : 0}`);
     }
   }
-  assert.ok(approaches >= 36, `expected ~40 approaches on this grid, got ${approaches}`);
+  assert.equal(approaches, 112);
   assert.equal(sig.length, approaches);
 });
 

@@ -1,12 +1,12 @@
 // Street-life simulation for Neon City: no three.js in here, so it runs (and is tested) in node.
 //
 // Cars drive on the right on the streets of js/city-layout.js (roads 12 m wide, lanes 3 m from
-// the centre line). Every junction with 3 or 4 roads has a
-// traffic light (north-south and east-west take turns, with yellow and all-red). Cars follow the
+// the centre line). Every junction with 3 or 4 roads has a traffic light (north-south and east-west take turns, with yellow and all-red). Cars follow the
 // car ahead with the Intelligent Driver Model, slow down for turns, stop at red lights and for
 // the player, and never enter a junction whose exit is full. Only right turns and straight on are
 // allowed where there is cross traffic (so paths through a junction never cross); left turns are
-// made only at corners with no other way out, where nothing crosses.
+// made only at corners with no other way out, where nothing crosses. A car that has waited a while
+// behind a standing vehicle drives round it, so one badly parked car cannot stop a street for ever.
 //
 // Pedestrians walk baked loops around each block's sidewalk (js/ped-paths.js), keep a gap to the
 // person ahead and stop for the player.
@@ -28,6 +28,8 @@ export const POLE_KERB = 0.7;    // pole distance in from the kerb, on the sidew
 const V_RIGHT = 4.5, V_LEFT = 6.5;
 const A_MAX = 2.0, B_COMF = 3.0, B_MAX = 8.0, S0 = 2.5, T_HEAD = 1.2;
 const GREEN = 12, YELLOW = 3, ALL_RED = 3;
+const PATIENCE = 6, PASS_SPEED = 3.5, PASS_SLOPE = 0.55; // seconds behind a standing vehicle, then round it
+const NEAR = 100;                // metres round `near` that fill with cars and people first
 const CYCLE = 2 * (GREEN + YELLOW + ALL_RED);
 
 const right = d => (d + 1) % 4;   // heading after a right turn (seen from above, +z is south)
@@ -119,11 +121,21 @@ export class Lights {
 }
 
 // ---------- cars ----------
+// The same place `lat` metres to the right, its nose turned by the slope of the way there.
+function beside({ x, z, hx, hz }, lat, slope = 0) {
+  const k = Math.hypot(1, slope);
+  return { x: x - hz * lat, z: z + hx * lat, hx: (hx - hz * slope) / k, hz: (hz + hx * slope) / k };
+}
 export class TrafficSim {
-  constructor({ seed = 1, count = 20 } = {}) {
+  // near: { x, z } to put the first cars round, so a big city does not start with empty streets.
+  constructor({ seed = 1, count = 20, near = null } = {}) {
     this.rand = rng(seed); this.t = 0; this.lights = new Lights(this.rand); this.cars = [];
-    const edges = allEdges();
+    let edges = allEdges();
     for (let k = edges.length - 1; k > 0; k--) { const r = Math.floor(this.rand() * (k + 1)); [edges[k], edges[r]] = [edges[r], edges[k]]; }
+    if (near) {
+      const close = ([n, d]) => Math.hypot(n.x + DIRS[d][0] * 28 - near.x, n.z + DIRS[d][1] * 28 - near.z) < NEAR;
+      edges = [...edges.filter(close), ...edges.filter(e => !close(e))];
+    }
     for (let k = 0; k < Math.min(count, edges.length); k++) {
       const [n, d] = edges[k];
       const car = { id: k, piece: edgePiece(n, d), s: 4 + this.rand() * 30, v: 4 + this.rand() * 5, vPref: V_MAX * (0.85 + 0.15 * this.rand()), a: 0, committed: false };
@@ -136,26 +148,41 @@ export class TrafficSim {
     const dOut = ex[Math.floor(this.rand() * ex.length)];
     car.turn = turnPiece(e.to, e.d, dOut); car.next = edgePiece(e.to, dOut); car.committed = false;
   }
-  // Puts a recycled car back on a stretch of lane that passes clear(x, z) (js/car-recycle.js).
-  // Returns the new car, or null when no stretch passes.
-  respawn({ id, model }, clear) {
+  // The first stretch of lane, from a random street on, that passes clear(x, z).
+  freeLane(clear) {
     const edges = allEdges(), first = Math.floor(this.rand() * edges.length);
     for (let k = 0; k < edges.length; k++) {
       const [n, d] = edges[(first + k) % edges.length], piece = edgePiece(n, d);
       for (const s of [6, 18, 30]) {
         const p = piece.at(s);
-        if (!clear(p.x, p.z)) continue;
-        const car = { id, model, occupied: true, piece, s, v: 0, vPref: V_MAX * (0.85 + 0.15 * this.rand()), a: 0, committed: false };
-        this.plan(car); this.cars.push(car); this.place();
-        return car;
+        if (clear(p.x, p.z)) return { piece, s };
       }
     }
     return null;
   }
+  // Puts a recycled car back on a stretch of lane that passes clear(x, z) (js/car-recycle.js).
+  // Returns the new car, or null when no stretch passes.
+  respawn({ id, model }, clear) {
+    const lane = this.freeLane(clear);
+    if (!lane) return null;
+    const car = { id, model, occupied: true, ...lane, v: 0, vPref: V_MAX * (0.85 + 0.15 * this.rand()), a: 0, committed: false };
+    this.plan(car); this.cars.push(car); this.place();
+    return car;
+  }
+  // Moves a car to another street (js/crowd-focus.js). Not one in a junction: others count on it there.
+  relocate(car, clear) {
+    if (car.piece.kind !== 'edge' || car.committed) return false;
+    const lane = this.freeLane((x, z) => clear(x, z) && this.cars.every(o => o === car || Math.hypot(o.x - x, o.z - z) >= 10));
+    if (!lane) return false;
+    Object.assign(car, lane, { v: car.vPref * 0.6, a: 0, waited: 0, pass: null, lat: 0, slope: 0 });
+    this.plan(car); this.place();
+    return true;
+  }
   route(car) { return car.piece.kind === 'edge' ? [car.piece, car.turn, car.next] : [car.piece, car.next]; }
   // distance from car to the rear-relevant centre of the nearest thing ahead on its route
   leaderGap(car, player, vehicles = []) {
-    const route = this.route(car); let best = Infinity, bestV = 0;
+    const route = this.route(car); let best = Infinity, bestV = 0; car.behind = null;
+    const at = (p, s) => (p === car.piece && car.lat ? beside(p.at(s), car.lat) : p.at(s));
     for (const o of this.cars) {
       if (o === car) continue;
       let acc = -car.s;
@@ -165,21 +192,23 @@ export class TrafficSim {
         if (p.kind === 'edge' && p !== car.piece && o.piece.kind === 'turn' && o.next.id === p.id && o.piece.id !== route[route.indexOf(p) - 1]?.id) {
           const g = acc - (o.piece.len - o.s); if (g > -CAR_LEN && g < best) { best = Math.max(g, 0.01); bestV = o.v; } break;
         }
+        // one that comes the other way in my lane, round a standing vehicle
+        if (o.pass?.oncoming === p.id) { const g = acc + p.len - o.s; if (g > 0 && g < best) { best = g; bestV = 0; } }
         acc += p.len;
       }
     }
     // Player cars no longer have a route. Keep following traffic behind them
     // even after the player steps out and walks away.
     for (const vehicle of vehicles) {
-      if (Math.hypot(car.x-vehicle.x, car.z-vehicle.z) > 32) continue;
+      if (Math.hypot(car.x-vehicle.x, car.z-vehicle.z) > 32 || car.pass?.vehicle === vehicle) continue;
       let acc = -car.s;
       ahead: for (const p of route) {
         for (let s = p === car.piece ? car.s : 0; s <= p.len; s++) {
           const gap = acc+s;
           if (gap > 30 || gap >= best) break ahead;
-          const q = p.at(s);
+          const q = at(p, s);
           if (Math.hypot(q.x-vehicle.x, q.z-vehicle.z) < CAR_WID) {
-            best = gap; bestV = 0; break ahead;
+            best = gap; bestV = 0; car.behind = vehicle; break ahead;
           }
         }
         acc += p.len;
@@ -192,7 +221,7 @@ export class TrafficSim {
       outer: for (const p of route) {
         for (let s = Math.max(0, car.s * (p === car.piece)); s <= p.len; s += 1) {
           const g = acc + s; if (g > 30) break outer; if (g <= 0) continue;
-          const q = p.at(s); if (Math.hypot(q.x - player.x, q.z - player.z) < 1.9) { if (g + CAR_LEN / 2 < best) { best = g + CAR_LEN / 2; bestV = 0; } break outer; }
+          const q = at(p, s); if (Math.hypot(q.x - player.x, q.z - player.z) < 1.9) { if (g + CAR_LEN / 2 < best) { best = g + CAR_LEN / 2; bestV = 0; car.behind = null; } break outer; }
         }
         acc += p.len;
       }
@@ -210,6 +239,38 @@ export class TrafficSim {
     if (!stop) { if (toLine < 3) car.committed = true; return Infinity; }
     return toLine;
   }
+  // How to get round the standing vehicle ahead: { vehicle, x, z, s, lat, oncoming }, lat in metres to
+  // the right of the lane. Null when there is no room, something comes, or the junction is too close.
+  wayRound(car, vehicle, vehicles) {
+    const { piece } = car;
+    if (piece.kind !== 'edge') return null;
+    const o = piece.at(0), along = v => (v.x - o.x) * o.hx + (v.z - o.z) * o.hz, across = v => (v.z - o.z) * o.hx - (v.x - o.x) * o.hz;
+    // half its width as seen from the lane, my own half width and a hand's breadth
+    const room = v => { const turn = Math.abs(Math.sin(v.heading ?? 0) * o.hx + Math.cos(v.heading ?? 0) * o.hz); return 1.4 + 1.2 * turn + 2.4 * Math.sqrt(Math.max(0, 1 - turn * turn)); };
+    const s = along(vehicle), u = across(vehicle), left = Math.min(0, u - room(vehicle)), right = Math.max(0, u + room(vehicle));
+    const lat = right <= 1.8 ? right : left;
+    if (s > piece.len - 9 || lat < -7.5) return null;
+    for (const v of vehicles) if (v !== vehicle && along(v) > car.s && along(v) < s + 9 && Math.abs(across(v) - lat) < room(v)) return null;
+    let oncoming = null;
+    if (lat < -0.9) {
+      oncoming = `${piece.to.i},${piece.to.j},${(piece.d + 2) % 4}`;
+      if (this.cars.some(c => (c.piece.id === oncoming && piece.len - c.s > car.s - CAR_LEN) || (c.piece.kind === 'turn' && c.next.id === oncoming))) return null;
+    }
+    return { vehicle, x: vehicle.x, z: vehicle.z, s, lat, oncoming };
+  }
+  // Counts the wait behind a standing vehicle, starts and ends the way round it, and eases sideways.
+  passing(car, vehicles, dt) {
+    const { pass } = car;
+    if (pass) {
+      if (car.piece.kind !== 'edge' || car.s > pass.s + CAR_LEN + 1.5 || Math.hypot(pass.vehicle.x - pass.x, pass.vehicle.z - pass.z) > 1) car.pass = null;
+    } else if (car.behind && car.v < 0.3 && Math.abs(car.behind.speed || 0) < 0.5) {
+      car.waited = (car.waited || 0) + dt;
+      if (car.waited > PATIENCE) { car.pass = this.wayRound(car, car.behind, vehicles); car.waited = car.pass ? 0 : PATIENCE - 1; }
+    } else if (car.v > 1) car.waited = 0;
+    const from = car.lat || 0, step = PASS_SLOPE * car.v * dt, to = car.pass?.lat ?? 0;
+    car.lat = from + Math.max(-step, Math.min(step, to - from));
+    car.slope = car.v > 0.05 ? (car.lat - from) / (car.v * dt) : car.slope || 0;
+  }
   idm(v, v0, gap, dv) {
     const ss = S0 + Math.max(0, v * T_HEAD + v * dv / (2 * Math.sqrt(A_MAX * B_COMF)));
     return A_MAX * (1 - Math.pow(v / v0, 4) - Math.pow(ss / Math.max(gap, 0.1), 2));
@@ -220,6 +281,7 @@ export class TrafficSim {
       let v0 = car.vPref;
       if (car.piece.kind === 'edge') v0 = Math.min(v0, Math.sqrt(car.turn.vmax ** 2 + 2 * B_COMF * 0.8 * Math.max(0, car.piece.len - car.s)));
       else v0 = Math.min(v0, car.piece.vmax);
+      if (car.pass) v0 = Math.min(v0, PASS_SPEED);
       v0 = Math.max(v0, 0.5);
       let a = A_MAX * (1 - Math.pow(car.v / v0, 4));
       const L = this.leaderGap(car, player, vehicles); if (L.gap < 80) a = Math.min(a, this.idm(car.v, v0, L.gap, car.v - L.v));
@@ -230,6 +292,7 @@ export class TrafficSim {
       car.a = acc[k];
       const v1 = Math.max(0, car.v + car.a * dt);
       car.s += (car.v + v1) / 2 * dt; car.v = v1;
+      this.passing(car, vehicles, dt);
       while (car.s >= car.piece.len) {
         car.s -= car.piece.len;
         if (car.piece.kind === 'edge') car.piece = car.turn; else { car.piece = car.next; this.plan(car); }
@@ -237,7 +300,7 @@ export class TrafficSim {
     });
     this.place();
   }
-  place() { for (const c of this.cars) { const p = c.piece.at(c.s); c.x = p.x; c.z = p.z; c.hx = p.hx; c.hz = p.hz; } }
+  place() { for (const c of this.cars) { const p = c.lat || c.slope ? beside(c.piece.at(c.s), c.lat, c.slope) : c.piece.at(c.s); c.x = p.x; c.z = p.z; c.hx = p.hx; c.hz = p.hz; } }
 }
 
 // ---------- pedestrians ----------
@@ -246,7 +309,7 @@ export const RUN_CLIP_SPEED = 5.4;   // the same for the run clip
 export const RUN_PHASE = 0.27;       // the run clip is this far of a cycle ahead of the walk, so the same foot leads
 
 export class PedSim {
-  constructor(loops, { seed = 2, count = 24 } = {}) {
+  constructor(loops, { seed = 2, count = 24, near = null } = {}) {
     this.rand = rng(seed);
     this.loops = loops.map(l => {
       const P = []; for (let i = 0; i < l.pts.length; i += 2) P.push([l.pts[i], l.pts[i + 1]]);
@@ -254,8 +317,10 @@ export class PedSim {
       return { P, cum, len: cum[P.length], dir: l.dir };
     });
     this.peds = [];
-    const per = Math.ceil(count / this.loops.length);
-    const order = this.loops.map((_, i) => i);
+    let order = this.loops.map((_, i) => i);
+    const close = i => { const [a, b] = [this.loops[i].P[0], this.at(this.loops[i], this.loops[i].len / 2)]; return Math.hypot((a[0] + b.x) / 2 - near.x, (a[1] + b.z) / 2 - near.z) < NEAR; };
+    if (near && order.some(close)) order = order.filter(close);
+    const per = Math.ceil(count / order.length);
     for (let k = order.length - 1; k > 0; k--) { const r = Math.floor(this.rand() * (k + 1)); [order[k], order[r]] = [order[r], order[k]]; }
     for (let n = 0; n < count; n++) {
       const li = order[n % order.length], L = this.loops[li], slot = Math.floor(n / order.length);
@@ -269,6 +334,21 @@ export class PedSim {
     let i = 0; while (i < L.P.length - 1 && L.cum[i + 1] <= s) i++;
     const a = L.P[i], b = L.P[(i + 1) % L.P.length], seg = L.cum[i + 1] - L.cum[i], f = seg ? (s - L.cum[i]) / seg : 0;
     return { x: a[0] + (b[0] - a[0]) * f, z: a[1] + (b[1] - a[1]) * f, hx: (b[0] - a[0]) / (seg || 1) * L.dir, hz: (b[1] - a[1]) / (seg || 1) * L.dir };
+  }
+  // Moves a walker to a place that passes clear(x, z), 3 m from the others on that loop.
+  relocate(ped, clear) {
+    const n = this.loops.length, first = Math.floor(this.rand() * n), shift = this.rand() * 6;
+    for (let k = 0; k < n; k++) {
+      const loop = (first + k) % n, L = this.loops[loop];
+      for (let s = shift; s < L.len; s += 6) {
+        const p = this.at(L, s);
+        if (!clear(p.x, p.z) || this.peds.some(o => o !== ped && o.loop === loop && Math.hypot(o.x - p.x, o.z - p.z) < 3)) continue;
+        Object.assign(ped, { loop, s, v: ped.vPref });
+        this.place();
+        return true;
+      }
+    }
+    return false;
   }
   update(dt, player = null) {
     for (const p of this.peds) {

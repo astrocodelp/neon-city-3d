@@ -1,28 +1,22 @@
-import { LINES, ROAD_HALF, WALK_CLIP_SPEED, RUN_CLIP_SPEED, RUN_PHASE } from './traffic-sim.js';
+import { WALK_CLIP_SPEED, RUN_CLIP_SPEED, RUN_PHASE } from './traffic-sim.js';
+import { ROAD_HALF, onRoad, verticalAt, horizontalAt, hasPavement } from './city-layout.js';
 
 const curb = ROAD_HALF + .5;
-function road(value) {
-  return LINES.find(line => Math.abs(value-line) <= ROAD_HALF);
-}
-export function onStreet({x,z}) {
-  return road(x) !== undefined || road(z) !== undefined;
-}
+export function onStreet({x,z}) { return onRoad(x, z); }
 
-// A street target is observed from the near pavement. Once a crossing starts,
-// finish it even if the reaction expires or the destination moves mid-crossing.
-function pavement(value, from) {
-  const line = road(value);
-  if (line === undefined) return value;
-  const side = Math.abs(line) === 84 ? -Math.sign(line) : Math.sign(from-line) || 1;
-  return line + side*curb;
-}
-function crossing(pos, goal) {
-  const exit = {};
-  for (const axis of ['x','z']) {
-    const line = road(pos[axis]);
-    exit[axis] = line === undefined ? pos[axis] : pavement(line,goal[axis]);
-  }
-  return exit;
+// A street target is observed from the near pavement: a point on the asphalt moves to the kerb on
+// the side of `from`, or to the other kerb where no block touches that side. Once a crossing
+// starts, finish it even if the reaction expires or the destination moves mid-crossing.
+function pavement(point, from) {
+  const near = (axis, line, value, along) => {
+    const side = Math.sign(value-line) || 1;
+    return line + (hasPavement(axis, line, side, along) ? side : -side)*curb;
+  };
+  const v = verticalAt(point.x, point.z), h = horizontalAt(point.x, point.z);
+  return {
+    x: v === undefined ? point.x : near('z', v, from.x, point.z),
+    z: h === undefined ? point.z : near('x', h, from.z, point.x),
+  };
 }
 
 // Unit separation vector away from neighbours inside personal space. Deterministic even when
@@ -107,10 +101,8 @@ export function moveActor(actor, home, player, heat, dt, collide, cars = [], nei
     x: pos.x-dx*(30-distance)/Math.max(distance,.01),
     z: pos.z-dz*(30-distance)/Math.max(distance,.01),
   } : player;
-  const goal = {
-    x: pavement(target.x,pos.x), z: pavement(target.z,pos.z),
-  };
-  if (!actor.crossing && onStreet(pos)) actor.crossing = crossing(pos, wantsMove ? goal : pos);
+  const goal = pavement(target, pos);
+  if (!actor.crossing && onStreet(pos)) actor.crossing = pavement(pos, wantsMove ? goal : pos);
   const dest = actor.crossing || goal;
   const x = dest.x-pos.x, z = dest.z-pos.z, len = Math.hypot(x,z);
   let moving = !!(actor.crossing || wantsMove) && len > .001, speed = 0;

@@ -10,7 +10,7 @@
 // Call it before traffic, routers or maps are made.
 
 export const SPACING = 56, ORIGIN = -84, ROAD_HALF = 6;   // ROAD_HALF: kerb to centre line
-export const PHASE = 0;                                   // the phase the game ships with
+export const PHASE = 1;                                   // the phase the game ships with
 export const LINES = [-84, -28, 28, 84];                  // core lines, for old importers only
 export const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];   // E, S, W, N in (x, z)
 

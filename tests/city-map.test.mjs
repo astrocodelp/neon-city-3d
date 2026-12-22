@@ -16,6 +16,7 @@ const view = (ctx, x, z, scale) => Object.assign((a, b) => [ctx.canvas.width / 2
 const named = (ctx, name) => ctx.calls.filter(c => c[0] === name).map(c => c.slice(1));
 
 test('the core map draws the eight lines the minimap draws today', () => {
+  setPhase(0);
   const ctx = canvas(240, 240);
   assert.equal(drawStreets(ctx, view(ctx, 0, 0, 1), { color: '#fff', width: 3 }), 8);
   const lines = named(ctx, 'moveTo').map((a, k) => [...a, ...named(ctx, 'lineTo')[k]].map(v => v - 120).join()).sort();
@@ -34,6 +35,7 @@ test('streets outside the view are skipped', () => {
 });
 
 test('district names wait until they fit, landmarks and sea belong to phase 2', () => {
+  setPhase(0);
   const ctx = canvas(600, 600), T = view(ctx, 50, 60, 1);
   assert.deepEqual([drawAreas(ctx, T), drawLandmarks(ctx, T), drawSea(ctx, T)], [0, 0, 0]);
   assert.equal(named(ctx, 'fillText').length + named(ctx, 'fillRect').length, 0);

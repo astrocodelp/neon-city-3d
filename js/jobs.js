@@ -6,14 +6,16 @@
 //
 // Every target is drawn from points the rest of the game already validates: sidewalk loops
 // (ped-paths.js, kept off the colliders by tests/colliders.test.mjs), door approach points
-// (interiors.js), contract stage points (heists.js), the traffic road lattice (traffic-sim.js
-// LINES) and the parked-car spawns (car-spawns.js). No coordinate is ever drawn at random.
+// (interiors.js), contract stage points (heists.js), the streets (city-layout.js)
+// and the parked-car spawns (car-spawns.js). No coordinate is ever drawn at random.
 //
 // Score (lower is better) = time + 0.5 * damage - 4 * stars evaded, in seconds. A job's medal
 // thresholds are its par time times a per-template factor. A finished job pays
 // base * district danger * medal tier; failing pays nothing.
-import { rng, LINES } from './traffic-sim.js';
+import { rng } from './traffic-sim.js';
+import { edgeMidpoints, edgePenalty } from './city-layout.js';
 import { PED_LOOPS } from './ped-paths.js';
+import { OUTER_PED_LOOPS } from './ped-paths-outer.js';
 import { HEISTS } from './heists.js';
 import { doors } from './interiors.js';
 import { CAR_SPAWNS, carModel } from './car-spawns.js';
@@ -51,10 +53,10 @@ let pools = null;
 export function targetPools() {
   if (pools) return pools;
   const sidewalk = [];
-  for (const loop of PED_LOOPS) {
+  for (const loop of [...PED_LOOPS, ...OUTER_PED_LOOPS]) {
     for (let i = 0; i + 1 < loop.pts.length; i += 6) {
       const x = loop.pts[i], z = loop.pts[i + 1];
-      if (Math.abs(x) <= 100 && Math.abs(z) <= 100) sidewalk.push({ x, z, place: 'a quiet corner', kind: 'sidewalk' });
+      if (edgePenalty(x, z) === 0) sidewalk.push({ x, z, place: 'a quiet corner', kind: 'sidewalk' });
     }
   }
   const door = doors.map(d => {
@@ -68,11 +70,7 @@ export function targetPools() {
     stage.push({ x: p.x, z: p.z, place: `the ${h.title} site`, kind: 'stage' });
   }
   // Road points: the middle of every road segment between junctions, on the centre line.
-  const road = [];
-  for (const L of LINES) for (let k = 0; k + 1 < LINES.length; k++) {
-    const m = (LINES[k] + LINES[k + 1]) / 2;
-    road.push({ x: L, z: m, place: 'a roadside pull-off', kind: 'road' }, { x: m, z: L, place: 'a roadside pull-off', kind: 'road' });
-  }
+  const road = edgeMidpoints().map(({ x, z }) => ({ x, z, place: 'a roadside pull-off', kind: 'road' }));
   const cars = CAR_SPAWNS.map((s, index) => {
     const near = doors.map(d => ({ d, g: dist(d, s) })).sort((a, b) => a.g - b.g)[0];
     return { x: s.x, z: s.z, index, model: carModel(index), occupied: s.occupied, place: near.g < 40 ? near.d.name : 'an empty kerb', kind: 'car' };
@@ -175,7 +173,7 @@ export function validateJob(job) {
   if (!Array.isArray(job.stages) || !job.stages.length) bad('no stages');
   for (const s of job.stages || []) {
     if (s.kind === 'tail') { if (!(s.seconds > 0 && s.radius > 0)) bad('bad tail stage'); continue; }
-    if (!Number.isFinite(s.x) || !Number.isFinite(s.z) || Math.abs(s.x) > 110 || Math.abs(s.z) > 110) bad('stage off the map');
+    if (!Number.isFinite(s.x) || !Number.isFinite(s.z) || edgePenalty(s.x, s.z) > 0) bad('stage off the map');
     if (!(s.radius > 0)) bad('stage without radius');
     if (s.kind === 'hold' && !(s.seconds > 0)) bad('hold without seconds');
     if (s.kind === 'steal' && !s.model) bad('steal without model');

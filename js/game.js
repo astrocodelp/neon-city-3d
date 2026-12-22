@@ -123,6 +123,9 @@ import { createTouchOptions, mountPedals, stickRoute, touchWords } from './touch
 
 
 // region world
+import { setPhase } from './city-layout.js';
+import { createCrowdFocus } from './crowd-focus.js';
+import { runOptions } from './run-options.js';
 // endregion world
 
 
@@ -863,6 +866,20 @@ function touchDriveNote() {
 
 
 // region world
+let crowdFocus = null;
+// A person somebody still counts on: hurt, writing a ticket, provoked, on duty, or in a scene.
+const busyPerson = v => v.incapacitated || v.ticketing || v.provoked || v.duty || v.intent || v.hostile > 0 || v.engage === true;
+function focusCrowd(dt) {
+  const tailed = jobs?.active && jobs.runner.stage?.kind === 'tail' ? jobs.markerTarget() : null;
+  crowdFocus?.update(dt, {
+    player, traffic, peds, vehicles: playerVehicles.list, hide: peds.hideDistance,
+    // the wall check last: it walks the whole line
+    hidden: (x, z) => !inView(x, z) || !lineOfSight(camera.position, { x, z }, 3),
+    keepCar: car => !!tailed && car.x === tailed.x && car.z === tailed.z,
+    keepPed: i => busyPerson(peds.list[i]),
+    moved: (kind, i) => (kind === 'car' ? traffic : peds).snap(i),
+  });
+}
 // endregion world
 
 
@@ -2142,6 +2159,7 @@ function frame(now) {
 
 
       // region world
+      focusCrowd(dt);
       // endregion world
 
 
@@ -2342,6 +2360,7 @@ async function boot() {
     document.addEventListener('gesturestart', e => e.preventDefault()); // iOS pinch ignores the viewport
     found = slots.boot();
     setP(10, 'Reading the city map...');
+    setPhase(runOptions.phase); // before anything asks where the streets are
     const manifest = await loadManifest();
     manifest.tileSet = new Set(manifest.tiles.map(t => t.k));
     await buildColliders();
@@ -2352,6 +2371,7 @@ async function boot() {
     setP(25, 'Building the streets...');
     const early = resumePlan(parseSave(found.text).data, { spawn: PLAYER_SPAWN });
     if (!BENCH && edgePenalty(early.x, early.z) === 0) { player.x = early.x; player.z = early.z; }
+    if (!BENCH) traffic.near = peds.near = { x: player.x, z: player.z };
     world.update(player.x, player.z);
     // Characters and cars do not depend on the tiles, so they load beside them.
     playerVehicles = new PlayerVehicles(scene, loader);
@@ -2370,6 +2390,7 @@ async function boot() {
     setP(80, 'Starting the traffic...');
     await street;
     carRecycler = createCarRecycler({ vehicles: playerVehicles.list, traffic });
+    if (!BENCH) crowdFocus = createCrowdFocus();
     setP(90, 'Almost there...');
     setupGameplaySystems();
     await police.init().catch(e => console.warn('police', e)); // wanted-police

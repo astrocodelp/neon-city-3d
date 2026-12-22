@@ -15,49 +15,21 @@
 // route crosses the road at the junction instead of jaywalking diagonally).
 // Driving queries follow the traffic-sim road lattice (roadRoute) and only use the grid for
 // the legs from and to the road.
-import { LINES, ROAD_HALF } from './traffic-sim.js';
+import { onRoad, nearCrossing, inAlley, nodeAt, step, projectToRoad, segmentEnds, sameStreet } from './city-layout.js';
+
+export { onRoad };
 
 const SNAP_RADIUS = 30;              // metres searched around start and end
 const PARTIAL_GAP = 3;               // a route ending further than this from its goal is partial
-const CROSSWALK = 4;                 // metres of road beyond a junction box that count as crosswalk
 const ROAD_COST = 3, ALLEY_COST = 2.5, OFFROAD_COST = 5;
-const SIDEWALK = 4.5;                // metres in from the kerb that count as sidewalk; deeper is an alley
 const SQRT2 = Math.SQRT2;
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-const LO = LINES[0], HI = LINES[LINES.length - 1];
-// Block centres sit halfway between road lines, plus one ring of blocks outside the lattice.
-const SPACING = LINES[1] - LINES[0], KERB = SPACING / 2 - ROAD_HALF;
-const BLOCKS = [LO - SPACING / 2, ...LINES.slice(1).map((L, i) => (L + LINES[i]) / 2), HI + SPACING / 2];
-const nearestBlock = v => BLOCKS.reduce((b, c) => (Math.abs(v - c) < Math.abs(v - b) ? c : b));
-// Passages between the buildings of one block: walkable, but the GPS prefers the sidewalk.
-function inAlley(x, z) {
-  const r = KERB - SIDEWALK;
-  return Math.abs(x - nearestBlock(x)) < r && Math.abs(z - nearestBlock(z)) < r;
-}
 
 /** Length of a polyline [{x,z}, ...] in metres. */
 export function routeLength(path) {
   let s = 0;
   for (let i = 1; i < (path?.length || 0); i++) s += distance(path[i - 1], path[i]);
   return s;
-}
-
-/** True when (x, z) is on a road of the traffic lattice (within ROAD_HALF of a road centre line). */
-export function onRoad(x, z, pad = 0) {
-  const span = HI + ROAD_HALF + pad;
-  for (const L of LINES) {
-    if (Math.abs(x - L) < ROAD_HALF + pad && Math.abs(z) <= span) return true;
-    if (Math.abs(z - L) < ROAD_HALF + pad && Math.abs(x) <= span) return true;
-  }
-  return false;
-}
-
-// Crosswalk band: the road just outside a junction box, so routes cross streets square-on
-// next to the junction rather than diagonally through it or in the middle of a block.
-function nearCrossing(x, z) {
-  const r = ROAD_HALF + CROSSWALK;
-  const dx = Math.min(...LINES.map(a => Math.abs(x - a))), dz = Math.min(...LINES.map(b => Math.abs(z - b)));
-  return dx <= r && dz <= r && (dx >= ROAD_HALF || dz >= ROAD_HALF);
 }
 
 /**
@@ -78,51 +50,21 @@ export function smooth(path, clear, g) {
   return out;
 }
 
-// Road graph: the 4 x 4 junction lattice of js/traffic-sim.js.
-function projectToRoad(p) {
-  let best = null;
-  for (const L of LINES) {
-    for (const q of [{ x: L, z: Math.max(LO, Math.min(HI, p.z)) }, { x: Math.max(LO, Math.min(HI, p.x)), z: L }]) {
-      const d = distance(p, q);
-      if (!best || d < best.d) best = { ...q, d };
-    }
-  }
-  return best;
-}
-const onLine = v => LINES.includes(v);
-// Junctions at the ends of the road segment holding q (q itself if it is a junction).
-function segmentEnds(q) {
-  const ends = [];
-  const around = v => { let k = 0; while (k < LINES.length - 2 && v > LINES[k + 1]) k++; return [LINES[k], LINES[k + 1]]; };
-  if (onLine(q.x) && onLine(q.z)) return [{ x: q.x, z: q.z }];
-  if (onLine(q.x)) for (const z of around(q.z)) ends.push({ x: q.x, z });
-  else for (const x of around(q.x)) ends.push({ x, z: q.z });
-  return ends;
-}
 const key = p => `${p.x},${p.z}`;
 const manhattan = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.z - b.z);
-// Two road points see each other along one road centre line.
-const sameRoad = (a, b) => (a.x === b.x && onLine(a.x)) || (a.z === b.z && onLine(a.z));
 
 /**
- * Driving route over the road lattice: [start, snapStart, ...junctions, snapEnd, end].
- * Dijkstra over the 16 junctions plus the two snapped points, Manhattan edge costs.
+ * Driving route over the streets of city-layout.js: [start, snapStart, ...junctions, snapEnd, end].
+ * Dijkstra over the junctions plus the two snapped points, Manhattan edge costs.
  */
 export function roadRoute(start, end) {
   const s = projectToRoad(start), e = projectToRoad(end);
   const S = { x: s.x, z: s.z }, E = { x: e.x, z: e.z };
-  const isJunction = n => onLine(n.x) && onLine(n.z);
   const toE = new Set(segmentEnds(E).map(key));
   const edges = n => {
-    const out = [];
-    if (isJunction(n)) {
-      const i = LINES.indexOf(n.x), j = LINES.indexOf(n.z);
-      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        if (LINES[i + di] !== undefined && LINES[j + dj] !== undefined) out.push({ x: LINES[i + di], z: LINES[j + dj] });
-      }
-      if (toE.has(key(n))) out.push(E);
-    } else if (n === S) out.push(...segmentEnds(S));
-    if (n === S && sameRoad(S, E)) out.push(E);
+    const ends = n === S ? segmentEnds(S) : [nodeAt(n.i, n.j)];
+    const out = ends.length > 1 ? ends : [0, 2, 1, 3].map(d => step(ends[0], d)).filter(Boolean);
+    if (toE.has(key(n)) || (n === S && sameStreet(S, E))) out.push(E);
     return out;
   };
   const dist = new Map([[key(S), 0]]), prev = new Map(), nodes = new Map([[key(S), S]]), done = new Set();
