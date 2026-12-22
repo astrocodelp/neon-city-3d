@@ -1,6 +1,6 @@
 // Glue between the pure wanted/police rules and the running game. game.js owns the world (camera,
 // vehicle, respawn); this module owns the per-frame chase step so game.js only needs one call.
-// Events emitted (via `events`): police:warn { officerId }, police:pit { slow, damage }, police:busted.
+// Events emitted (via `events`): police:warn { officerId }, police:call { x, z }, police:pit { slow, damage }, police:busted.
 // Everything that moves or arrests stays inside police.update, which tests may replace.
 import { createIncident } from './police-incident.js';
 import { CALL_FAR } from './police-rules.js';
@@ -42,6 +42,7 @@ export function createWantedGame({ wanted, police, events, story, state, sfx = {
     else if (event.type === 'call') {
       wanted.addHeat(event.heat, 'call');
       look = { x: event.x, z: event.z };
+      events.emit('police:call', { x: event.x, z: event.z });
       say(wanted.stars ? 'The call got through. The police know about it now.' : 'A patrol car is coming to look.');
     }
   }

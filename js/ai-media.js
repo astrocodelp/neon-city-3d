@@ -260,10 +260,15 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
   });
   events?.on('heist:failed', () => { briefing?.close(); audio.play('sfx.ui-error', { gain: 0.6 }); });
   events?.on('heist:abandon', () => briefing?.close());
+  let phoned = null;
+  events?.on('police:call', () => { if (phoned) dispatch(phoned, { force: phoned === 'death' }); phoned = null; });
+  for (const name of ['police:detained', 'police:flatlined']) events?.on(name, () => { phoned = null; });
   events?.on('crime', crime => {
     const type = crime?.type || 'assault';
     notify('crime:' + type);
-    dispatch(type, { force: type === 'death' });
+    // The radio only speaks once the police know: an officer saw it, or a witness got through.
+    if (crime?.witnessed) dispatch(type, { force: type === 'death' });
+    else if (crime?.reported) phoned = type;
     bark(type === 'vehicle-theft' ? 'theft' : 'flee', 600);
   });
   events?.on('weapon:fire', res => {

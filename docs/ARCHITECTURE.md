@@ -32,6 +32,9 @@ flowchart TB
     plc["PointerLockControls.js<br/>safe wrapper"]
     padui["pad-ui.js<br/>controller focus in menus"]
     guard["boot-guard.js<br/>failed or stalled load"]
+    saveui["save-ui.js<br/>Continue, New game, slots panel"]
+    phoneui["property-phone.js + phone/*<br/>home screen, apps, banners"]
+    touchui["touch.js, joystick.js,<br/>touch-options.js"]
   end
 
   subgraph ai["Story and AI"]
@@ -55,6 +58,9 @@ flowchart TB
     tsim["traffic-sim.js<br/>IDM traffic, signals"]
     budget["render-budget.js<br/>tile ownership, pixel ratio"]
     mfix["material-fix.js"]
+    saves["save-slots.js, save-store.js,<br/>save-world.js"]
+    police["police-incident.js, police-senses.js,<br/>police-rules.js"]
+    drive["chase-camera.js, wall-slide.js,<br/>drive-assist.js"]
   end
 
   subgraph render["Rendering and world"]
@@ -88,6 +94,8 @@ flowchart TB
     perfhud["perf-hud.js<br/>HUD, ?bench"]
     perfstats["perf-stats.js<br/>percentiles, GPU timer"]
     cgrid["collider-grid.js<br/>collision buckets"]
+    carbody["car-body.js<br/>one mesh per car"]
+    fgov["frame-governor.js<br/>30 fps menu, pixel limit"]
   end
 
   subgraph vendor["Vendored (MIT, not edited)"]
@@ -112,6 +120,8 @@ flowchart TB
   game --> gev & aim
   game --> gps & chev
   game --> graphics & perfhud & cgrid
+  game --> saves & saveui & phoneui & touchui & police & drive
+  graphics --> fgov
   game -. fetch .-> colliders
 
   gs --> input
@@ -182,7 +192,7 @@ menus inside `#venue`. `game.js` only creates it (`setupJobs()`), ticks it (`job
 4. It streams the first city tiles (`World.update`), loads the story characters, starts
    traffic and pedestrians, and places the player vehicles.
 5. It wires the gameplay systems (vehicles, combat, gear) and the interiors.
-6. It loads the save from `localStorage` (`neon-city-save-v1`), enables the start button and
+6. It puts the live save (`neon-city-save-v1`) through `applySave()`, enables the start button and
    starts `frame()`.
 
 ## Frame sequence
@@ -218,7 +228,7 @@ sequenceDiagram
     F->>F: nearest speaker, NPC facing, interact prompt
     F->>W: venues.refresh(), world.update() every 0.5 s
     F->>F: advanceTime() every 1 s, updateHUD(), drawMinimap()
-    F->>F: saveGame() every 8 s
+    F->>F: autosaveTick(): saveGame() every 8 s, also indoors and in conversations
     F-)D: pushNews('ambient city update') at random, about every 35 s
     F->>R: render(scene, camera), skipped with ?nogl
   end
@@ -240,6 +250,55 @@ All logic is in small modules; `game.js` only wires them (look for `// core-feel
 
 Story contacts are registered with `nonLethal`: damage floors health at 1, makes them flee, then hostile for 180 s
 (`combat-system.js`, `street-life.js`), and each hit reports an `assault` crime instead of a death.
+
+## Saves, slots and new games
+
+`js/save-slots.js` holds the rules (live autosave, three slots, two older autosaves), `save-store.js` is
+the only module that touches storage, and `save-world.js` captures and restores the place, car and heat.
+`save-ui.js` draws the start screen buttons and the "Your games" panel.
+
+- A system that has data in the save calls `slots.register(name, { serialize, restore })`. It never edits
+  `saveGame()` or the payload. The phone (wallpaper, banner switch) is the first user, under `phone`.
+- `slots.run` names the current game. A loaded record goes through `slots.fork()` first, so playing on from
+  an earlier save is its own branch. `keepCheck()` compares branches before a game is left.
+- A city in play cannot be reset. New game and Load from the pause screen write the new live save and reload;
+  on the title screen `applySave()` does it in place.
+- `detain()` and the flatline block end with `saveGame()`, so a reload brings no stars or fine back.
+
+## Police attention
+
+`wanted-system.js` still owns the one heat value. What leads to it is in `police-incident.js`: an officer
+notices a drawn weapon, warns, and adds a star only when he is ignored; a crime seen by an officer waits for
+his reaction time; a crime seen by a civilian waits for a phone call, which `hush()` can stop.
+`police-senses.js` says how well one officer sees the player, `police-rules.js` holds the numbers (`CAR_SIGHT`
+keeps officers on foot from recognising a passing car far away), and `police-ui.js` writes the `#notice` line.
+`wanted-game.js` joins them to the game and emits `police:warn` and `police:call`. The radio dispatch in
+`ai-media.js` plays for a crime an officer saw, or on `police:call`, never for one nobody reported.
+
+## The phone in the game
+
+`property-phone.js` owns the panel and `js/phone/shell.js` its frame: home screen, icon strip, Back, lock
+glimpse. An app is added with `phoneUI.addPage({ id, label, order, render })` and markup `#phone-<id>-app`.
+`phoneUI.notify({ app, title, text })` queues a banner (`phone/banner.js`), which waits until no message,
+hint, prompt or police notice needs the row. `setWaypoint({ name, x, z })` in `game.js` routes to any spot.
+
+## Touch layout
+
+`touch.css` is linked last and decides the rows for everything that floats over the city on a phone:
+contract card 78 px, route line 184, police notice 216, message slot 248 (message, hint, banner or story call,
+one at a time), prompt 136 from the bottom. Held sideways the notice and the slot share the row at 72.
+`tests/touch-layout-browser.cjs` measures it at five sizes. `touch-options.js` keeps the player's choices on
+the device and words every touch line for the controls in use.
+
+## Drawing rules
+
+- A car is one mesh named `car_body` after the city has drawn it (`car-body.js`). Do not look for its parts
+  by material name.
+- City tiles never update their matrices, so anything that moves is a child of the scene, not of a tile.
+- Code that shows a pedestrian outside `Pedestrians.draw` sets `holder.matrixWorldAutoUpdate = true` as well
+  as `holder.visible = true`.
+- The city is not drawn behind the start and pause menu, so `#start` stays opaque.
+- Ask `isLowEnd(id)` from `settings.js` for a weak device, never compare with `'low'`.
 
 ## AI in the game: the story director chain
 

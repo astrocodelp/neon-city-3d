@@ -1461,7 +1461,7 @@ function setupGameplaySystems() {
       if (director) director.remember('crime', outcome === 'none' ? 'Stole a vehicle without a police report.' : 'Stole an occupied vehicle.');
       story.updateRep();
     },
-    onCollision: info => { if (info.impact >= 6) roadViolation = 'collision'; story.showNarrative('Collision. Slow down and leave room to exit.'); gameEvents.emit('vehicle:collision', info); jobCollision(info?.impact); }, // core-feel payload { type, impact }; jobs-economy damage
+    onCollision: info => { if (info.impact >= 6) { roadViolation = 'collision'; story.showNarrative('Collision. Slow down and leave room to exit.'); } gameEvents.emit('vehicle:collision', info); jobCollision(info?.impact); }, // core-feel payload { type, impact }; jobs-economy damage
   });
   gear = createGear(scene,camera);
   combat = createCombatSystem({

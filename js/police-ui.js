@@ -3,7 +3,7 @@
 export function noticeFor({ stars = 0, phase = 'calm', notice = 0, patience = 0, calling = null, far = false }) {
   if (phase === 'warned') return { kind: 'warned', text: 'Put it away', fill: patience };
   if (calling !== null) return { kind: 'call', fill: calling,
-    text: far ? 'A witness is calling. Keep your distance.' : 'A witness is calling the police. Leave the area.' };
+    text: far ? 'A witness is calling. Keep your distance.' : 'A witness is calling the police. Leave.' };
   if (stars > 0 || phase === 'watching' || notice < 10) return null;
   return { kind: 'curious', text: 'An officer is looking at you', fill: Math.min(1, notice / 60) };
 }

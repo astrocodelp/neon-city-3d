@@ -7,15 +7,18 @@
 //   heist:accept        heist       a contract was accepted (journal or dialogue)
 //   heist:<type>        result      heists.js result: stage-complete | heist-complete | failed | interrupted
 //   heist:abandon     { heist }     the player dropped the active contract (journal or job board)
-//   crime               { type }    vehicle-theft | assault | assault-officer | death
+//   crime               { type, witnessed, reported }  vehicle-theft | assault | assault-officer | death
 //   weapon:fire         result      combat.fire() result ({ ok, hit, incapacitated })
 //   weapon:reload
 //   vehicle:collision   { type, impact }   impact speed in m/s
 //   wanted:change      { stars, prev, state, prevState, heat, reason }  stars or pursuit/search/clear state moved
+//   police:warn        { officerId }      an officer told the player to put the weapon away
+//   police:call        { x, z }           a witness got through to the police about a crime there
 //   police:pit         { slow, damage }   a cruiser PIT contact hurt the player's car
 //   police:busted      { stars }          arrest rule met (then police:detained)
 //   police:detained    { fine }           DETAINED: fined, released at the South Precinct
 //   police:flatlined   (none)             FLATLINED: player HP hit 0, woke in the clinic
+//   run:new            { slot }           a game without progress began
 //   job:start           job         a street job began (js/jobs-ui.js)
 //   job:end             result      a street job finished, failed or was abandoned
 //   vehicle:enter       { vehicle, stolen }  the player is now in the driver seat
@@ -23,8 +26,7 @@
 //
 // Reserved: nothing emits these yet. Use these names and details; do not add others.
 // A hold-up emits holdup:* and never `crime`: every crime plays a dispatch line.
-//   police:warn         { officerId }       police:order        { inCar }
-//   police:fined        { amount }
+//   police:order        { inCar }           police:fined        { amount }
 //   story:prologue      { reason }          story:choice        { heist, memory }
 //   story:call          { id }              story:ending        { id }
 //   secret:found        { id, n, total }
@@ -35,7 +37,6 @@
 //   flow:near           { police, gap, x, z }   flow:slide      { seconds }
 //   flow:bank           { pay, steps }      flow:lost           (none)
 //   phone:message       { from }            phone:post          { id }
-//   run:new             { slot }
 //
 // core-feel (js/fx/juice.js) subscribes to weapon:fire and vehicle:collision for camera shake and the
 // hitmarker, and polls state for damage, money and driving speed, so it needs no extra events.

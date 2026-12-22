@@ -50,6 +50,22 @@ async function run(browser, { missingManifest }) {
   assert.ok(!audioCalls.includes('loop:sfx.rain-city'), `${tag} no looping rain-city hiss`);
   assert.ok(!audioCalls.includes('play:sfx.radio-static'), `${tag} no harsh radio-static burst`);
 
+  // The police radio speaks for a crime an officer saw, or once a witness got through.
+  assert.deepEqual(await page.evaluate(() => {
+    const { audio } = window.__ncAiMedia, events = window.__nc.gameEvents, say = audio.say, heard = [];
+    let radio = 0;
+    audio.say = (ids, opts) => { if (opts?.priority === 'dispatch') radio++; return say(ids, opts); };
+    const after = (name, detail) => { events.emit(name, detail); heard.push(radio); };
+    after('crime', { type: 'death', witnessed: false, reported: false });
+    after('police:call', {});
+    after('crime', { type: 'death', witnessed: false, reported: true });
+    after('police:call', {});
+    after('police:call', {});
+    after('crime', { type: 'death', witnessed: true });
+    audio.say = say;
+    return heard;
+  }), [0, 0, 0, 1, 1, 2], `${tag} dispatch waits until the police know`);
+
   await page.evaluate(() => window.__ncAiMedia.playIntro());
   assert.equal(await page.locator('.ai-cine-full').count(), 1, `${tag} intro overlay opens`);
   await page.locator('.ai-cine-full .ai-skip').click();

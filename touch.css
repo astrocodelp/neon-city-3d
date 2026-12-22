@@ -160,7 +160,7 @@
   body.pedals.driving #interact-prompt { max-width: calc(100vw - 404px); }
   body #walking .street-buttons #fireWeapon { width: 56px; min-width: 56px; height: 56px; }
   body #narrative, body #hint-line { font-size: calc(13px * var(--t, 1)); line-height: 1.3; padding-block: 6px; }
-  body #narrative, body.driving #narrative, body #notice, body #story-call, body #hint-line, body:has(#skip-voicemail:not([hidden])):not(.inside) #narrative {
+  body #narrative, body.driving #narrative, body #notice, body #phone-banner, body #story-call, body #hint-line, body:has(#skip-voicemail:not([hidden])):not(.inside) #narrative {
     left: calc(226px + env(safe-area-inset-left, 0px)); right: calc(84px + env(safe-area-inset-right, 0px));
     width: fit-content; max-width: 300px; margin-inline: auto; transform: none; }
 }
