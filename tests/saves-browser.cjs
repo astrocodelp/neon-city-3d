@@ -70,6 +70,15 @@ const OLD = { version: 1, savedAt: '2026-11-02T10:00:00.000Z',
     await shot(page, 'title-first');
     passed('a first visit shows PLAY and nothing new');
 
+    // ---- a save from a newer build is left alone ----
+    page = await open({ seed: { ...OLD, version: 99 } });
+    for (const id of ['#new-game', '#saves-open']) assert.equal(await page.locator(id).isDisabled(), true, id);
+    assert.equal(await text(page, '#continue-line'), 'New game and Load are off: this save is from a newer version.');
+    await play(page);
+    await page.evaluate(() => __nc.saveGame());
+    assert.equal((await stored(page)).version, 99);
+    passed('a newer save turns New game and Load off and is never written over');
+
     // ---- an old save ----
     page = await open({ seed: OLD });
     assert.equal(await text(page, '#startBtn'), 'Continue');
