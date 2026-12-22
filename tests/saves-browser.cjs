@@ -176,6 +176,32 @@ const OLD = { version: 1, savedAt: '2026-11-02T10:00:00.000Z',
       (await stored(page, 'neon-city-slot-3')).state.money], [1000, 500, 3000]);
     passed('three full slots: nothing changes without a second confirm, and Cancel changes no stored byte');
 
+    // ---- two branches of one game ----
+    const point = (money, playtime) => ({ ...OLD, playtime, run: { id: 'one', slot: 'slot1' }, state: { ...OLD.state, money } });
+    page = await open({ seed: point(8000, 5000) });
+    await page.evaluate(data => localStorage.setItem('neon-city-slot-1', data), JSON.stringify(point(2000, 1000)));
+    await page.locator('#saves-open').click();
+    await page.locator('[data-save="slot1"] button', { hasText: 'Load' }).click();
+    await answer(page, 'Keep it and go on').click();
+    await page.waitForFunction(() => document.querySelector('#start').hidden && __nc.state.money === 2000);
+    await page.evaluate(() => { __nc.slots.addPlaytime(900); __nc.state.money = 3333; });
+    await page.waitForTimeout(300);
+    await pause(page);
+    await page.locator('#saves-open').click();
+    await page.locator('[data-save="slot2"] button', { hasText: 'Load' }).click();
+    assert.match(await text(page, '#saves-view .save-ask'), /\$3,333\) is only in the autosave\. Keep it in Slot 1\?/);
+    await reloaded(page, () => answer(page, 'Keep it and go on').click());
+    assert.deepEqual([(await stored(page)).state.money, (await stored(page, 'neon-city-slot-1')).state.money], [8000, 3333]);
+    passed('a game played on from an earlier save is not taken for kept because a later save exists');
+
+    // ---- what is said while the city stands still ----
+    await play(page);
+    await page.evaluate(() => __nc.story.openDialogue({ def: { name: 'Mara Chen' } }));
+    await page.waitForFunction(() => __nc.session.panel === 'dialogue');
+    await page.evaluate(() => { __nc.saveGame(); __nc.state.rep.trust = 42; });
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('neon-city-save-v1')).state.rep.trust === 42, null, { timeout: 15000 });
+    passed('the autosave goes on during a conversation');
+
     // ---- resume at the wheel, with stars ----
     page = await open();
     await play(page);

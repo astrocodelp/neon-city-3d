@@ -304,6 +304,28 @@ test('keepCheck asks only for a game that is nowhere else', () => {
   assert.equal(check({ live: save(), slot1: save() }), null);
 });
 
+test('loading an earlier save of the same run starts a branch that is not kept by the later one', () => {
+  const { store, slots } = make({ slot1: save({ run: { id: 'r', slot: 'slot1' }, playtime: 100 }) });
+  const load = id => { assert.equal(slots.makeLive(slots.fork(slots.read(id))), true); slots.adopt(slots.read('live')); };
+  load('slot1');
+  assert.equal(slots.keepCheck(), null, 'nothing was played since');
+  play(slots, 900);
+  assert.deepEqual(slots.keepCheck(), { suggest: 'slot1' });
+  assert.equal(slots.saveTo('slot2', null), true);
+  assert.equal(stored(store, 'slot2').run.slot, 'slot2', 'a copy belongs to the slot it is in');
+  assert.equal(slots.keepCheck(), null);
+  load('slot1');
+  play(slots, 300, 333);
+  assert.deepEqual(slots.keepCheck(), { suggest: 'slot1' }, 'slot2 has more play time, but of another branch');
+  // Slot 1 moves on along its own branch; a game from an older autosave must not replace it.
+  store.map.set('auto1', slots.read('live'));
+  play(slots, 600);
+  assert.equal(slots.saveTo('slot1', null), true);
+  load('auto1');
+  play(slots, 2000);
+  assert.deepEqual(slots.keepCheck(), { suggest: 'slot3' });
+});
+
 test('saveBlock gives the first reason that fits', () => {
   const ok = { locked: false, persistent: true, stars: 0, progress: true };
   assert.equal(saveBlock(ok), null);

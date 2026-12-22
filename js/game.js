@@ -676,7 +676,8 @@ function savePayload() {
 }
 
 function autosaveTick(dt, paused) {
-  if (!paused) { slots.addPlaytime(dt); dirty = true; }
+  if (!paused) slots.addPlaytime(dt);
+  if (!paused || dialogueOpen) dirty = true; // what is said in a conversation counts too
   saveTimer += dt;
   if (saveTimer <= 8 || !dirty) return;
   saveTimer = 0;
@@ -2519,7 +2520,8 @@ async function boot() {
       started: () => started,
       stars: () => (started ? wanted.stars : starsForHeat(resume?.heat ?? 0)),
       current: () => ({ ...savePayload(), playtime: slots.playtime }),
-      load(saved) {
+      load(record) {
+        const saved = slots.fork(record);
         slots.shelve();
         if (started) return reloadInto(saved);
         if (!applySave(saved)) { applySave(slots.read('live')); return 'This save could not be read.'; }
