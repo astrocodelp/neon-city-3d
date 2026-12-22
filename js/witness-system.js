@@ -47,8 +47,8 @@ export function assessCrime({
     if (random() < rule.policeNotice) return { seen: true, reported: true, source: 'police', witnesses: officers.length };
   }
   const bystanders = near(civilians, x, z, rule.bystanderRadius, los);
-  for (let i = 0; i < bystanders.length; i++) {
-    if (random() < rule.bystanderReport) return { seen: false, reported: true, source: 'civilian', witnesses: bystanders.length };
-  }
+  // One roll for the whole crowd, capped: a busy corner is risky but never certain to call.
+  const n = bystanders.length;
+  if (n && random() < Math.min(0.8, 1 - (1 - rule.bystanderReport) ** n)) return { seen: false, reported: true, source: 'civilian', witnesses: n };
   return { seen: false, reported: false, source: 'none', witnesses: officers.length + bystanders.length };
 }
