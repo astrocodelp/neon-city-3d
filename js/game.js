@@ -91,6 +91,10 @@ import { starsForHeat } from './wanted-system.js';
 
 
 // region police
+import { createIncident } from './police-incident.js';
+import { createPoliceUI } from './police-ui.js';
+import { skyAt, createSkyState } from './sky.js';
+import { randomFor } from './run-options.js';
 // endregion police
 
 
@@ -755,6 +759,12 @@ function resumeSeat(plan) {
 
 
 // region police
+const policeRandom = randomFor('police'); // ?seed= makes warnings, calls and witnesses repeatable
+const incident = createIncident({ random: policeRandom });
+const policeSky = createSkyState();
+let policeNight = 0, policeNightAt = 0;
+// An alarm is running: a contract getaway or handover, or a job that needs the heat off.
+const policeStrict = () => ['getaway', 'handover'].includes(heists.stage()?.kind) || !!(jobs?.active && jobs.runner.stage?.needCalm);
 // endregion police
 
 
@@ -1415,7 +1425,7 @@ function assessCrime(crime, { x, z, officerVictim = false } = {}) {
   const policeWitnesses = [], civilianWitnesses = [];
   for (const view of peds?.list || []) {
     const p = witnessPoint(view);
-    if (!p) continue;
+    if (!p || view.incapacitated || view.health <= 0) continue; // the dead phone nobody, not even about this shot
     if (view.police) policeWitnesses.push(p); else civilianWitnesses.push(p);
   }
   for (const cruiser of police?.cruisers || []) {
@@ -1428,14 +1438,11 @@ function assessCrime(crime, { x, z, officerVictim = false } = {}) {
   const at = Number.isFinite(x) && Number.isFinite(z) ? { x, z } : witnessPoint(crime) || player;
   return assessWitness({
     type: crime.type, x: at.x, z: at.z, police: policeWitnesses, civilians: civilianWitnesses,
-    lineOfSight, officerVictim,
+    lineOfSight, officerVictim, random: policeRandom,
   });
 }
-function applyCrimeReport(type, report) {
-  if (report.seen) { wanted.addCrime(type, { seen: true }); return 'seen'; }
-  if (report.reported) { wanted.addCrime(type, { seen: false }); return 'reported'; }
-  return 'none';
-}
+// Stars are not instant: the officer reacts first, a witness has to phone (js/police-incident.js).
+const applyCrimeReport = (type, report, extra = {}) => wantedGame.crime({ type, report, ...extra });
 
 // ---- driving and non-graphic combat ----
 function setupGameplaySystems() {
@@ -1443,12 +1450,12 @@ function setupGameplaySystems() {
     brakingScale: () => progression.has('brake-control') ? 1.2 : 1,
     onCrime: crime => {
       const report = assessCrime(crime);
-      const outcome = applyCrimeReport('vehicle-theft', report);
+      const outcome = applyCrimeReport('vehicle-theft', report, { x: crime.x, z: crime.z });
       state.rep.notoriety = clamp(state.rep.notoriety + 3, 0, 99);
       story.showNarrative(outcome === 'seen'
         ? 'VEHICLE THEFT · An officer saw you take it. Heat and notoriety increased.'
         : outcome === 'reported'
-          ? 'VEHICLE THEFT · A witness called it in. Heat and notoriety increased.'
+          ? 'VEHICLE THEFT · A witness is calling it in. Leave the area. Notoriety increased.'
           : 'VEHICLE THEFT · Nobody reported it. Notoriety increased.');
       gameEvents.emit('crime', { ...crime, type: 'vehicle-theft', witnessed: report.seen, reported: report.reported });
       if (director) director.remember('crime', outcome === 'none' ? 'Stole a vehicle without a police report.' : 'Stole an occupied vehicle.');
@@ -1465,7 +1472,7 @@ function setupGameplaySystems() {
         x: p?.x, z: p?.z, officerVictim: Boolean(crime.target?.police),
       });
       lastCrimeReport = { id: crime.target?.id, report };
-      applyCrimeReport(crime.type, report);
+      applyCrimeReport(crime.type, report, { ...(p || player), targetId: crime.target?.id, officer: Boolean(crime.target?.police) });
       gameEvents.emit('crime', { ...crime, witnessed: report.seen, reported: report.reported });
     },
     onDefeated: ({ npc }) => {
@@ -1475,17 +1482,17 @@ function setupGameplaySystems() {
       const p = witnessPoint(npc);
       const report = lastCrimeReport?.id === npc.id ? lastCrimeReport.report
         : assessCrime({ type: 'death' }, { x: p?.x, z: p?.z });
-      const outcome = applyCrimeReport('death', report);
+      const outcome = applyCrimeReport('death', report, { ...(p || player), targetId: npc.id, officer: Boolean(npc.police) });
       const response = outcome === 'seen' ? 'police are responding.'
-        : outcome === 'reported' ? 'a witness called the police.' : 'nobody reported it to police.';
+        : outcome === 'reported' ? 'a witness is calling the police.' : 'nobody reported it to police.';
       story.showNarrative(npc.name + ' died. Civilians are fleeing; ' + response);
       gameEvents.emit('crime', { type: 'death', witnessed: report.seen, reported: report.reported });
       if (director) director.remember('crime', 'Death of ' + npc.name + (outcome === 'none' ? ' went unreported.' : '.'));
       story.updateRep();
     },
   });
-  police = createPolice({ scene, THREE, loadModel: url => loader.loadAsync(versioned(url)), prepare: prepareCharacter }); // wanted-police
-  wantedGame = createWantedGame({ wanted, police, events: gameEvents, story, state, sfx, clamp, onBusted: detain });
+  police = createPolice({ scene, THREE, loadModel: url => loader.loadAsync(versioned(url)), prepare: prepareCharacter, random: policeRandom }); // wanted-police
+  wantedGame = createWantedGame({ wanted, police, events: gameEvents, story, state, sfx, clamp, onBusted: detain, incident, words, ui: createPoliceUI() });
   for (const n of npcList) {
     n.nonLethal = true; // core-feel: fixers flee and turn hostile for 3 minutes instead of dying
     n.health = 100; n.id = 'story-' + n.def.name; n.name = n.def.name; n.x = n.def.x; n.z = n.def.z;
@@ -1509,6 +1516,8 @@ function setupGameplaySystems() {
 
 
   // region police
+  // Released or patched up with the weapon away, or the next officer warns at once.
+  for (const name of ['police:detained', 'police:flatlined']) gameEvents.on(name, () => { combat.equip(false); $('crosshair').classList.remove('combat-hit'); });
   // endregion police
 
 
@@ -1657,11 +1666,12 @@ function fireWeapon() {
   const result = combat.fire({ x: player.x, z: player.z, yaw: camera.rotation.y, targets, blocked: session.blocked,
     losBlocked: target => !lineOfSight(player, target, 0.4) });
   gameEvents.emit('weapon:fire', result);
+  if (result.ok) wantedGame.shot(); // after the crime it may have caused; a miss is heard too
   if (result.hit) {
     $('crosshair').classList.add('combat-hit'); setTimeout(()=>$('crosshair').classList.remove('combat-hit'),130);
     const report = lastCrimeReport?.id === result.id ? lastCrimeReport.report : null;
     const policeNote = !report ? '' : report.seen ? ' Police are responding.'
-      : report.reported ? ' A witness called the police.' : ' No police report.';
+      : report.reported ? ' A witness is calling the police.' : ' No police report.';
     story.showNarrative((result.incapacitated ? 'Target down.'
       : result.nonLethal ? 'You shot a contact. They run, then hunt you for three minutes.'
       : 'Hit confirmed · target health '+result.health) + policeNote);
@@ -1707,9 +1717,12 @@ function updatePolice(dt) {
     ...(traffic.sim?.cars || []),
     ...playerVehicles.list.filter(vehicle => !vehicle.playerDriving),
   ];
+  if (performance.now() > policeNightAt) { policeNightAt = performance.now() + 500; policeNight = skyAt(state.minutes, policeSky).night; }
   wantedGame?.update(dt, {
     player, driving: vehicleSystem.driving?.vehicle || null, speed: Math.hypot(vel.x, vel.z),
     inView, obstacles, losBlocked: (a, b) => !lineOfSight(a, b),
+    night: policeNight, armed: !!combat?.equipped && !vehicleSystem.driving, strict: policeStrict(),
+    patrols: peds.list.filter(v => v.police), civilians: peds.list,
   });
 }
 function updateCitations(dt) {
@@ -2016,6 +2029,7 @@ function frame(now) {
 
 
       // region police
+      wantedGame?.indoor(dt, door);
       // endregion police
 
 
@@ -2797,6 +2811,7 @@ async function boot() {
 
 
     // region police
+    Object.assign(window.__nc, { incident, wantedGame });
     // endregion police
 
 

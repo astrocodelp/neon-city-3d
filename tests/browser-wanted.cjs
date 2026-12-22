@@ -48,6 +48,8 @@ const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8123').replace(/\/$/, ''
     assert.ok(first.d > 35 && first.d < 95, 'spawned out of close range: ' + first.d);
     assert.ok(await p.evaluate(() => __nc.police.cruisers.every(c => c.view && c.view.sync)), 'cruisers have views');
     // Lose them: put every cruiser far away so nobody has line of sight, then wait out the search.
+    // Patrols are eyes too now, and one was put beside the car above: take them off duty.
+    await p.evaluate(() => { for (const v of __nc.peds.list) v.police = false; });
     await p.evaluate(() => { __nc.vehicleSystem.driving.vehicle.speed = 0; for (const c of __nc.police.cruisers) { c.x = 400; c.z = 400; c.speed = 0; } });
     await p.waitForFunction(() => __nc.wanted.state === 'search', null, { timeout: 120000 });
     await p.waitForFunction(() => __nc.wanted.stars === 0, null, { timeout: 240000 });

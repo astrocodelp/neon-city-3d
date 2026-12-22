@@ -53,11 +53,12 @@ export function createWanted({ now = () => 0, onChange = () => {} } = {}) {
     notify(reason);
     return heat;
   }
-  function addCrime(type, { seen = true } = {}) {
+  // `scale` 0..1: part of the crime's heat, so a second hit on one person counts less than the first.
+  function addCrime(type, { seen = true, scale = 1 } = {}) {
     const base = CRIMES[type];
     if (!base) return heat;
     lastCrime = type;
-    return addHeat(base * (seen ? 1 : 0.5), type);
+    return addHeat(base * (seen ? 1 : 0.5) * Math.max(0, Math.min(1, scale)), type);
   }
   // seenByPolice: an officer or cruiser has line of sight to the player this frame.
   function update(dt, { seenByPolice = false } = {}) {

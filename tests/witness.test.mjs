@@ -58,3 +58,10 @@ test('witness positions may be plain points or objects with a position', () => {
   });
   assert.equal(result.seen, true);
 });
+
+test('a crowd is one capped roll, so a busy corner never makes a call certain', () => {
+  const crowd = Array.from({ length: 30 }, (_, i) => at(i % 5, i % 3));
+  const base = { type: 'assault', x: 0, z: 0, civilians: crowd };
+  assert.equal(assessCrime({ ...base, random: () => 0.81 }).reported, false);
+  assert.equal(assessCrime({ ...base, random: () => 0.79 }).reported, true);
+});

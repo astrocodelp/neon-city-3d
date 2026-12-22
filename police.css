@@ -1,1 +1,21 @@
 /* Styles for police notices and the arrest bar. */
+
+/* Somebody has noticed you: an eye, one line and the time left. Under the news ticker, never tapped. */
+#notice { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 92px); left: 50%; transform: translateX(-50%); z-index: 111; display: flex; align-items: center; gap: 8px; width: max-content; max-width: min(440px, 94vw); padding: 6px 14px 8px; overflow: hidden; background: var(--card); border: 1px solid currentColor; border-radius: 8px; color: var(--yellow); font-size: 13px; line-height: 17px; font-weight: 700; pointer-events: none; }
+#notice[hidden] { display: none; }
+#notice svg { flex: none; }
+#notice span { color: #fff; }
+#notice-bar { position: absolute; left: 0; bottom: 0; width: 100%; height: 3px; background: currentColor; transform: scaleX(0); transform-origin: left; }
+#notice[data-phase="warned"] { color: #ff8a5b; border-width: 2px; }
+#notice[data-phase="call"] { color: #ff8a5b; }
+body.inside #notice, body.photo-clean #notice { display: none; }
+
+/* Phones: below the contract card upright, under the top edge sideways; the message moves down. */
+@media (pointer: coarse) and (orientation: portrait) {
+  #notice { top: calc(env(safe-area-inset-top, 0px) + 216px); }
+  body:has(#notice:not([hidden])):not(.inside) #narrative { top: calc(env(safe-area-inset-top, 0px) + 272px); }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 560px) {
+  #notice { top: calc(env(safe-area-inset-top, 0px) + 72px); max-width: min(300px, 36vw); font-size: 12px; line-height: 15px; }
+  body:has(#notice:not([hidden])):not(.inside) #narrative { top: calc(env(safe-area-inset-top, 0px) + 126px); }
+}
