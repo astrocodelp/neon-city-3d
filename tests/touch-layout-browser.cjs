@@ -9,7 +9,7 @@ const SIZES = [[320, 640], [390, 844], [568, 320], [844, 390], [820, 1180]];
 const STATES = ['foot', 'armed', 'driving', 'pedals', 'pedalsLeft', 'hunted', 'left', 'large'];
 
 // Runs in the page, all in one task, so the game loop cannot undo the state being measured.
-function measure(state) {
+function measure([state, line]) {
   const $ = id => document.getElementById(id);
   const body = document.body;
   for (const name of ['driving', 'armed', 'pedals', 'hunted', 'hand-left', 'text-large', 'can-use']) body.classList.remove(name);
@@ -30,7 +30,10 @@ function measure(state) {
   $('interact-prompt').textContent = driving ? 'Tap Use / Car to exit' : 'Tap Use / Car to enter parked vehicle';
   $('interact-prompt').hidden = false;
   $('narrative').textContent = 'Mara Chen: Lift the ledger before the club closes, then let the city argue over who was robbed.';
-  $('narrative').hidden = false;
+  // One line at a time: the message, or the longest hint when no message shows.
+  $('narrative').hidden = line !== 'narrative';
+  $('hint-line').textContent = 'Follow the gold route to the marker · a parked car is faster: walk up and tap Use';
+  $('hint-line').hidden = line !== 'hint-line';
 
   const shown = el => {
     for (let n = el; n && n !== document.documentElement; n = n.parentElement) {
@@ -42,9 +45,9 @@ function measure(state) {
   };
   const name = el => el.id || el.textContent.trim().slice(0, 20) || el.className;
   const parts = ['#hud', '#heist-hud', '#job-hud', '#minimap', '#fx-speedo', '#walking .street-buttons button', '#walking .joystick',
-    '#actions button', '#interact-prompt', '#narrative'].flatMap(q => [...document.querySelectorAll(q)]).filter(shown);
+    '#actions button', '#interact-prompt', '#narrative', '#hint-line'].flatMap(q => [...document.querySelectorAll(q)]).filter(shown);
   const boxes = parts.map(el => ({ name: name(el), el, r: el.getBoundingClientRect() }));
-  const problems = [];
+  const problems = shown($(line)) ? [] : [`${line} is not shown`];
   for (let i = 0; i < boxes.length; i++) {
     const a = boxes[i];
     if (a.r.left < -0.5 || a.r.top < -0.5 || a.r.right > innerWidth + 0.5 || a.r.bottom > innerHeight + 0.5) problems.push(`${a.name} is off screen`);
@@ -123,8 +126,8 @@ function rows() {
       await page.waitForFunction(() => !document.querySelector('#walking').hidden);
       await page.waitForTimeout(600);
 
-      for (const state of STATES) {
-        for (const problem of await page.evaluate(measure, state)) failures.push(`${size} ${state}: ${problem}`);
+      for (const state of STATES) for (const line of ['narrative', 'hint-line']) {
+        for (const problem of await page.evaluate(measure, [state, line])) failures.push(`${size} ${state}: ${problem}`);
       }
       const at = await page.evaluate(rows);
       const sideways = height <= 560;

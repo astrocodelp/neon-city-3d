@@ -138,9 +138,11 @@
   body #notice { top: calc(env(safe-area-inset-top, 0px) + 72px); }
   body #narrative, body.driving #narrative, body:not(.inside):has(#skip-voicemail:not([hidden])) #narrative, body #story-call {
     top: calc(env(safe-area-inset-top, 0px) + 72px); }
-  body:has(#notice:not([hidden])):not(.inside) #narrative, body:has(#notice:not([hidden])) #story-call {
+  body:has(#notice:not([hidden])):not(.inside) #narrative, body:has(#notice:not([hidden])) #story-call,
+  body:has(#notice:not([hidden])) #hint-line {
     top: calc(env(safe-area-inset-top, 0px) + 104px); }
-  body #hint-line { top: auto; bottom: calc(114px + env(safe-area-inset-bottom, 0px)); }
+  /* The hint shares the message row: lower down it lay behind two rows of buttons. */
+  body #hint-line { top: calc(env(safe-area-inset-top, 0px) + 72px); bottom: auto; max-width: min(280px, 34vw); }
 }
 @media (pointer: coarse) and (max-height: 560px) and (max-width: 700px) {
   body #walking .street-buttons, body.pedals.driving #walking .street-buttons { width: 136px; }
@@ -157,8 +159,8 @@
   body.pedals.driving #walking #pedal-brake { width: 72px; min-width: 72px; height: 64px; min-height: 64px; }
   body.pedals.driving #interact-prompt { max-width: calc(100vw - 404px); }
   body #walking .street-buttons #fireWeapon { width: 56px; min-width: 56px; height: 56px; }
-  body #narrative { font-size: calc(13px * var(--t, 1)); line-height: 1.3; padding-block: 6px; }
-  body #narrative, body.driving #narrative, body #notice, body #story-call, body:has(#skip-voicemail:not([hidden])):not(.inside) #narrative {
+  body #narrative, body #hint-line { font-size: calc(13px * var(--t, 1)); line-height: 1.3; padding-block: 6px; }
+  body #narrative, body.driving #narrative, body #notice, body #story-call, body #hint-line, body:has(#skip-voicemail:not([hidden])):not(.inside) #narrative {
     left: calc(226px + env(safe-area-inset-left, 0px)); right: calc(84px + env(safe-area-inset-right, 0px));
     width: fit-content; max-width: 300px; margin-inline: auto; transform: none; }
 }

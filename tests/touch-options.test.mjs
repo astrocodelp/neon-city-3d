@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULTS, TOUCH_KEY, bodyClasses, readTouchOptions, stickRoute, writeTouchOptions } from '../js/touch-options.js';
+import { DEFAULTS, TOUCH_KEY, bodyClasses, readTouchOptions, stickRoute, touchWords, writeTouchOptions } from '../js/touch-options.js';
 
 const store = value => {
   const data = new Map(value === undefined ? [] : [[TOUCH_KEY, value]]);
@@ -37,4 +37,15 @@ test('one thumb walks and turns; with pedals the stick only steers', () => {
   assert.deepEqual(stickRoute(v, { ...DEFAULTS, walk: 'one' }, false), { move: { x: 0, y: -1 }, look: { x: 0.5 } });
   assert.deepEqual(stickRoute(v, { ...DEFAULTS, walk: 'one' }, true), { move: v, look: null });
   assert.deepEqual(stickRoute(v, { ...DEFAULTS, drive: 'pedals' }, true), { move: { x: 0.5, y: 0 }, look: null });
+});
+
+test('lines name the stick and the buttons that are on the screen', () => {
+  const seat = 'Driver seat. Left stick drives · right stick steers · Jump / Brake brakes · Use / Car to exit.';
+  const walk = 'Left stick moves, push fully to run · right stick looks · follow the gold route';
+  assert.equal(touchWords(seat, DEFAULTS), seat);
+  assert.equal(touchWords(seat, { ...DEFAULTS, drive: 'pedals' }), 'Driver seat. The stick steers · Gas drives · Brake brakes · Use / Car to exit.');
+  assert.equal(touchWords('Follow the gold chevrons · tap Jump / Brake', { ...DEFAULTS, drive: 'pedals' }), 'Follow the gold chevrons · hold Brake');
+  assert.equal(touchWords(walk, { ...DEFAULTS, hand: 'left' }), 'Right stick moves, push fully to run · left stick looks · follow the gold route');
+  assert.equal(touchWords(walk, { ...DEFAULTS, walk: 'one' }), 'The stick walks and turns, push fully to run · drag the view to look · follow the gold route');
+  assert.equal(touchWords(null, DEFAULTS), null);
 });

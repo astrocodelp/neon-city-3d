@@ -103,7 +103,7 @@ import { drawStreets } from './city-map.js';
 import { createChaseCamera, fovFor } from './chase-camera.js';
 import { wallSlide } from './wall-slide.js';
 import { createDriveAssist } from './drive-assist.js';
-import { createTouchOptions, mountPedals, stickRoute } from './touch-options.js';
+import { createTouchOptions, mountPedals, stickRoute, touchWords } from './touch-options.js';
 // endregion touch
 
 
@@ -137,7 +137,7 @@ const COARSE = matchMedia('(pointer: coarse)');
 let pad = null, padUI = null;
 // Whose words a prompt uses: the pad while it was the last device used, else touch or keyboard.
 const say = () => (pad?.active ? 'pad' : COARSE.matches);
-const words = (keyboard, touch, button) => (say() === 'pad' ? button : say() ? touch : keyboard);
+const words = (keyboard, touch, button) => (say() === 'pad' ? button : say() ? fingerWords(touch) : keyboard);
 let gfx, perf, mapT = 0;
 // HUD text is written only when it changes: every write is a DOM mutation and a style pass,
 // and a repeated write to a live region can be announced again.
@@ -670,6 +670,7 @@ const chase = createChaseCamera({ reduced: () => REDUCED.matches });
 const assist = createDriveAssist();
 let touchOptions = null, sticks = [], upright = innerHeight > innerWidth;
 const releaseSticks = () => { for (const stick of sticks) stick(); };
+const fingerWords = text => (touchOptions && fingerPlay() ? touchWords(text, touchOptions.value) : text);
 const fingerPlay = () => COARSE.matches && !pad?.active;
 function onResize() {
   camera.aspect = innerWidth / innerHeight;
@@ -694,16 +695,15 @@ function chaseView(v, dt) {
 function steerHelp(v, input, dt) {
   const on = fingerPlay() && touchOptions?.value.steerHelp && !wanted.stars;
   const help = on ? assist.update({ car: v, path: (propertyTarget ? propertyGps : gps)?.ahead(player),
-    steer: input.steer || (input.left ? 1 : 0) - (input.right ? 1 : 0), throttle: input.forward, brake: input.brake, dt }) : null;
+    steer: input.steer || (input.left ? 1 : 0) - (input.right ? 1 : 0), throttle: input.forward, brake: input.brake || input.back, dt }) : null;
   $('fx-speedo')?.classList.toggle('assist', !!help?.slow); // says why the car is slowing
   if (!help) return input;
   return help.slow ? { ...input, steer: help.steer, forward: false, back: false, brake: true } : { ...input, steer: help.steer };
 }
-// The seat line written for two sticks is wrong with pedals; the first drive also explains the help.
+// The first drive explains the steering help.
 function touchDriveNote() {
   if (!fingerPlay() || !touchOptions) return;
   const { drive, steerHelp: help, steerTold } = touchOptions.value;
-  if (drive === 'pedals') story.showNarrative('Driver seat. The stick steers. Gas and Brake are on the other side.', 'dialogue', { topic: 'drive' });
   if (help && !steerTold) setTimeout(() => {
     if (!vehicleSystem.driving || session.blocked || !gps?.ahead(player).length) return;
     story.showNarrative((drive === 'pedals' ? 'Hold Gas.' : 'Hold the stick up.') + ' The car follows the gold route.', 'dialogue', { topic: 'drive' });
@@ -993,13 +993,13 @@ function updateHint(dt) {
   updateHint.t = 0;
   const v = vehicleSystem?.driving;
   if (!moved && (v || Math.hypot(player.x - PLAYER_SPAWN.x, player.z - PLAYER_SPAWN.z) > 2)) moved = true;
-  renderHint($('hint-line'), hintFor({
+  renderHint($('hint-line'), fingerWords(hintFor({
     started, panelOpen: !!(session?.blocked || session?.panel || dialogueOpen || heistUI?.isOpen()), indoor: !!venues?.current,
     driving: !!v, speed: v ? v.vehicle.speed : 0, moved, hasContract: !!heists.active(), nearObjective: streetTask(),
     elapsed: playStart ? (performance.now() - playStart) / 1000 : Infinity, touch: COARSE.matches, pad: !!pad?.active,
     busy: heists.isBusy(), stageKind: heists.stage()?.kind, atDoor: atTaskDoor(), barred: policeAtDoor(), block: ringBlock(), wantedState: wanted.state,
     firstContract: heists.HEISTS.every(h => heists.get(h.id).status !== 'complete'),
-  }));
+  })));
 }
 function awardRep(rep) {
   for (const [k, v] of Object.entries(rep || {})) if (Number.isFinite(state.rep[k])) state.rep[k] = clamp(state.rep[k] + v, 0, 99);
@@ -1899,7 +1899,7 @@ function frame(now) {
 
 
       // region touch
-      // endregion touch
+    // endregion touch
 
 
 
@@ -1979,7 +1979,7 @@ function frame(now) {
 
 
       // region touch
-      // endregion touch
+    // endregion touch
 
 
 
@@ -2452,7 +2452,7 @@ async function boot() {
       const tip = document.querySelector('#start .tip-line.touch-only');
       if (tip) tip.textContent = 'Touch: one thumb moves, the other looks. The lit button does the next thing.';
     }
-      // endregion touch
+    // endregion touch
 
 
 

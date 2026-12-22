@@ -49,6 +49,23 @@ export function stickRoute(vector, options, driving) {
   return { move: { x, y }, look: null };
 }
 
+// Lines are written for two sticks, right-handed; this says them for the controls in use.
+export function touchWords(text, options) {
+  if (!text) return text;
+  let out = text;
+  if (options.drive === 'pedals') {
+    out = out.replace(/left stick drives · right stick steers/i, 'The stick steers · Gas drives').replaceAll('tap Jump / Brake', 'hold Brake')
+      .replaceAll('Tap Jump / Brake', 'Hold Brake').replaceAll('Jump / Brake', 'Brake');
+  }
+  if (options.walk === 'one') {
+    out = out.replace(/left stick moves/i, 'The stick walks and turns').replace(/right stick looks/i, 'drag the view to look').replace('the right stick', 'the stick');
+  }
+  if (options.hand === 'left') {
+    out = out.replace(/\b(left|right)( stick)/gi, (all, side, rest) => ({ left: 'right', Left: 'Right', right: 'left', Right: 'Left' })[side] + rest);
+  }
+  return out;
+}
+
 // Gas and Brake are ordinary held-key buttons; touch.css shows them with body.pedals.driving.
 export function mountPedals(buttons, doc = document) {
   for (const [id, key, label] of [['pedal-gas', 'KeyW', 'Gas'], ['pedal-brake', 'KeyS', 'Brake']]) {
