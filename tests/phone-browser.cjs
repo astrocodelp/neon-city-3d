@@ -41,6 +41,14 @@ const assert = require('node:assert/strict');
       await action('#phone-open', 'p');
       assert(await page.locator('#phone').isVisible());
       await click('#phone-gps'); // the phone opens on its home screen
+      if (!touch) { // Escape goes app, home, closed
+        await page.keyboard.press('Escape');
+        assert(await page.locator('#phone-home-app').isVisible());
+        await page.keyboard.press('Escape');
+        assert.equal(await page.locator('#phone').isVisible(), false);
+        await page.keyboard.press('p');
+        await click('#phone-gps');
+      }
       const before = await page.locator('#phone-map').evaluate(canvas => canvas.toDataURL());
       await page.locator('#phone-destination').selectOption('Skyline_Loft');
       await click('#phone-route');

@@ -752,8 +752,9 @@ function resumeSeat(plan) {
 
 
 // region phone
-// Wallpaper and banners. Part 'phone' of the save once there is a registry to put it in.
+// Wallpaper and banners, part 'phone' of the save: they belong to the run, not the device.
 const phonePrefs = createPhonePrefs(() => saveGame());
+slots.register('phone', phonePrefs);
 const PHONE_FACES = { 'Mara Chen': 'mara', 'Dex Holloway': 'dex', 'Victor Sato': 'victor', 'Luna Reyes': 'luna', Patch: 'patch' };
 const PHONE_JOBS = { 'Mara Chen': 'Club owner', 'Dex Holloway': 'Information broker', 'Victor Sato': 'Executive', 'Luna Reyes': 'Street artist', Patch: 'Mechanic', Rook: 'Garage and debts' };
 // endregion phone
@@ -2205,6 +2206,7 @@ async function boot() {
       onPhoto: () => photo?.open(), onPhotoClose: () => photo?.close(), photoKey: (...args) => photo?.key(...args),
       onPhone: () => { updatePropertyRoute(); phoneUI?.open(); },
       onPhoneClose: () => phoneUI?.close(),
+      onPhoneBack: () => phoneUI?.back() ?? false,
       saves: $('saves'), savesBack: () => saveUI?.back() ?? false,
       stats: () => perf.toggle(),
       interact, talk, tvRemote, arcadeKey: (...args) => pixelArena?.key(...args), indoor: () => venues?.current || venues?.loading, service: () => venues.activate(), jump, save: () => saveGame(true), toggleWeapon, fireWeapon, reload,
@@ -2500,10 +2502,9 @@ async function boot() {
     const phoneSettings = settingsPhone($('phone-settings-app'), {
       prefs: phonePrefs,
       onChange: () => phoneUI.setWall(),
-      // These two leave the phone for another screen, which needs the session's swap.
-      pauseMenu: session.swap ? () => session.swap(session.pause) : null,
+      pauseMenu: () => session.swap(session.pause),
     });
-    if (session.swap) phoneUI.addPage({ id: 'camera', label: 'Camera', order: 11, run: () => session.swap(session.openPhoto) });
+    phoneUI.addPage({ id: 'camera', label: 'Camera', order: 11, run: () => session.swap(session.openPhoto) });
     phoneUI.addPage({ id: 'settings', label: 'Settings', order: 12, render: phoneSettings.render });
     gameEvents.on('heist:heist-complete', () => {
       const next = HEISTS.find(h => heists.get(h.id).status === 'available');

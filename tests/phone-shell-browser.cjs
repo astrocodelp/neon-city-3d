@@ -108,13 +108,9 @@ const HUD = ['stick-move', 'stick-look', 'actions', 'minimap', 'touch-actions', 
           await page.keyboard.press(i < 20 ? 'Tab' : 'Shift+Tab');
           assert.equal(await page.evaluate(() => document.querySelector('#phone').contains(document.activeElement)), true, 'Tab stays in the phone');
         }
-        if (await page.evaluate(() => Boolean(__nc.session.back))) {
-          await page.keyboard.press('Escape');
-          assert.equal(await page.locator('#phone-home-app').isVisible(), true, 'Escape goes to home first');
-        } else {
-          console.log('NOT CHECKED: Escape app -> home (game-session has no back() yet)');
-          await page.evaluate(() => __nc.phoneUI.home());
-        }
+        await page.keyboard.press('Escape');
+        assert.equal(await page.locator('#phone-home-app').isVisible(), true, 'Escape goes to home first');
+        assert.equal(await phone(page), true);
         await page.keyboard.press('Escape');
         assert.equal(await phone(page), false, 'Escape closes from home');
       } else {
@@ -160,20 +156,34 @@ const HUD = ['stick-move', 'stick-look', 'actions', 'minimap', 'touch-actions', 
     const calm = await open(SIZES[0], { reducedMotion: 'reduce' });
     assert.equal(await calm.evaluate(() => { __nc.session.openPhone(); return document.querySelector('#phone-lock').hidden; }), true, 'no glimpse with reduced motion');
     passed('reduced motion skips the lock glimpse');
-    if (await calm.evaluate(() => Boolean(__nc.session.swap))) {
-      for (const [id, button, wanted] of [['camera', '#phone-camera', 'photo'], ['settings', '#phone-settings-app .phone-wide', null]]) {
-        await calm.evaluate(() => { if (!__nc.session.panel) __nc.session.openPhone(); __nc.phoneUI.home(); });
-        if (id === 'settings') await calm.locator('#phone-settings').click();
-        await calm.locator(button).click();
-        await calm.waitForTimeout(500);
-        assert.equal(await calm.evaluate(() => Boolean(document.pointerLockElement)), false, id + ' leaves the mouse free');
-        assert.equal(await calm.locator('#phone').isVisible(), false);
-        if (wanted) assert.equal(await calm.evaluate(() => __nc.session.panel), wanted);
-        else assert.equal(await calm.locator('#gfx-quality').isVisible(), true);
-        await calm.keyboard.press('Escape');
-      }
-      passed('Camera and Graphics and sound leave the phone cleanly');
-    } else console.log('NOT CHECKED: Camera and Graphics and sound (game-session has no swap() yet)');
+    for (const [id, button, wanted] of [['camera', '#phone-camera', 'photo'], ['settings', '#phone-settings-app .phone-wide', null]]) {
+      await calm.evaluate(() => { if (!__nc.session.panel) __nc.session.openPhone(); __nc.phoneUI.home(); });
+      if (id === 'settings') await calm.locator('#phone-settings').click();
+      await calm.locator(button).click();
+      await calm.waitForTimeout(500);
+      assert.equal(await calm.evaluate(() => Boolean(document.pointerLockElement)), false, id + ' leaves the mouse free');
+      assert.equal(await calm.locator('#phone').isVisible(), false);
+      if (wanted) assert.equal(await calm.evaluate(() => __nc.session.panel), wanted);
+      else assert.equal(await calm.locator('#gfx-quality').isVisible(), true);
+      await calm.keyboard.press('Escape');
+    }
+    passed('Camera and Graphics and sound leave the phone cleanly');
+
+    // One notice is one banner: after its time it goes and does not come back.
+    await banner(calm, 'Luna Reyes');
+    await calm.locator('#phone-banner').waitFor({ state: 'hidden' });
+    await calm.waitForTimeout(3000);
+    assert.equal(await calm.locator('#phone-banner').isVisible(), false);
+    passed('a notice shows once');
+
+    // The wallpaper and the banner switch belong to the run, so a reload keeps them.
+    await calm.evaluate(() => { __nc.session.openPhone(); __nc.phoneUI.openAt('settings'); });
+    await calm.locator('.phone-thumb[data-wall="ad-noodles"]').click();
+    await calm.locator('.phone-switch').click();
+    await calm.reload();
+    await calm.waitForFunction(() => window.__nc?.phonePrefs && !document.querySelector('#startBtn').disabled);
+    assert.deepEqual(await calm.evaluate(() => [__nc.phonePrefs.wall, __nc.phonePrefs.banners]), ['ad-noodles', false]);
+    passed('wallpaper and banner switch are saved with the game');
     await calm.context().close();
 
     const pad = await open(SIZES[0], { pad: true });
@@ -194,10 +204,9 @@ const HUD = ['stick-move', 'stick-look', 'actions', 'minimap', 'touch-actions', 
     await pad.evaluate(() => { window.__pad.axes[3] = 1; });
     await pad.waitForFunction(() => document.querySelector('#phone-main').scrollTop > 40);
     await pad.evaluate(() => { window.__pad.axes[3] = 0; });
-    if (await pad.evaluate(() => Boolean(__nc.session.back))) {
-      await tap('b');
-      assert.equal(await pad.locator('#phone-home-app').isVisible(), true, 'B goes back one step');
-    } else console.log('NOT CHECKED: B goes back one step (game-session has no back() yet)');
+    await tap('b');
+    assert.equal(await pad.locator('#phone-home-app').isVisible(), true, 'B goes back one step');
+    assert.equal(await phone(pad), true);
     await tap('view');
     assert.equal(await phone(pad), false);
     passed('the pad reaches every app and scrolls it');
