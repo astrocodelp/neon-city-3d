@@ -63,7 +63,7 @@ const photoReplyScript = ok =>
 const SHELL_SCRIPT = 'window.NEON_SHELL = { version: 1, photo: true }; true;';
 
 // Panels that Back closes before it may leave the app. Help can sit on top of the title screen.
-const PANEL_IDS = ['keyboard-help', 'heist-journal', 'casino', 'shop', 'phone', 'photo', 'dialogue', 'galaxy-ending'];
+const PANEL_IDS = ['saves', 'keyboard-help', 'heist-journal', 'casino', 'shop', 'phone', 'photo', 'dialogue', 'galaxy-ending'];
 
 // The voiced intro in js/ai-media.js is a full screen dialog with a class and no id.
 const PANEL_SELECTORS = [...PANEL_IDS.map(id => `#${id}:not([hidden])`), '.ai-cine-full'];

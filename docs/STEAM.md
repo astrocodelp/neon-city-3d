@@ -263,12 +263,17 @@ See Valve's official [Uploading to Steam](https://partner.steamgames.com/doc/sdk
 
 ## Saves and Steam Cloud
 
-The game saves to `localStorage` key `neon-city-save-v1`. The desktop shell also offers one save
-file through `window.neonDesktop.save` (`platform.readSave` / `platform.writeSave`), written to a
-temporary file and renamed, at most 1 MB of JSON. The previous good save is kept beside it as
-`.bak` and is used when the main file is corrupt.
+The game saves to `localStorage` key `neon-city-save-v1`. The desktop shell also keeps the saves
+as files through `window.neonDesktop.save`, each written to a temporary file and renamed, at most
+1 MB of JSON, with the previous good copy beside it as `.bak` for when the main file is corrupt:
 
-Steam Cloud must sync only that file. **Do not enable Auto-Cloud on the `Local Storage` folder.** It
+| File | What it is |
+|---|---|
+| `neon-city-save-v1.json` | the game being played (autosave) |
+| `neon-city-slot-1.json` to `neon-city-slot-3.json` | the three save slots |
+| `neon-city-auto-1.json`, `neon-city-auto-2.json` | two older autosaves |
+
+Steam Cloud must sync only those files. **Do not enable Auto-Cloud on the `Local Storage` folder.** It
 is Chromium's live database: its files change names and only work together, and it also holds the
 graphics preset, which would follow a player from a desktop to a Steam Deck.
 
@@ -278,7 +283,7 @@ In Steamworks Auto-Cloud, add one root path, not one per operating system:
 |---|---|
 | Root | `WinAppDataRoaming` |
 | Subdirectory | `neon-city-desktop/saves` |
-| Pattern | `neon-city-save-v1.json` |
+| Pattern | `neon-city-*.json` |
 | OS | Cross-Platform (the default; do not change it) |
 | Recursive | off |
 
@@ -299,7 +304,7 @@ the Linux build on a Steam Deck. The save is then in:
 | Linux | `~/.config/neon-city-desktop/saves/` |
 
 Window size and fullscreen are in `window.json` one folder up and are not synced. Check that the
-game writes the save file in your build and confirm the folder on each OS. Before enabling Cloud
+game writes the save files in your build and confirm the folder on each OS. Before enabling Cloud
 for players, save on one operating system, load it on a different one (Windows, then Steam Deck),
 and test a conflict.
 
