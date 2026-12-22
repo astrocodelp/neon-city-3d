@@ -84,3 +84,16 @@ test('the parts keep their own surface', () => {
   near(carSurface.getY(24), 0.6);
   near(carSurface.getZ(48), 0.5);
 });
+
+test('two-sided parts keep both faces, turned the right way', () => {
+  const { model } = car(), glass = model.children[1];
+  glass.material.side = THREE.DoubleSide;
+  const g = joinParts(model, [...model.children], surfaceKind), { position, normal } = g.attributes;
+  assert.equal(g.index.count, 4 * 36, 'three boxes, the glass twice');
+  const [a, b, c, n] = Array.from({ length: 4 }, () => new THREE.Vector3());
+  for (let i = 0; i < g.index.count; i += 3) {
+    [a, b, c].forEach((v, k) => v.fromBufferAttribute(position, g.index.getX(i + k)));
+    n.fromBufferAttribute(normal, g.index.getX(i));
+    assert.ok(b.sub(a).cross(c.sub(a)).dot(n) > 0, `triangle ${i / 3} faces its normal`);
+  }
+});

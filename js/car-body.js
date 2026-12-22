@@ -23,15 +23,17 @@ const joinable = o => o.isMesh && !o.isSkinnedMesh && !o.isInstancedMesh && o.ma
 
 /** Joins `meshes` (all under `root`) into one geometry in root's own space. */
 export function joinParts(root, meshes, kindOf, repaint = false) {
+  // Glass is seen from both sides, the bodywork is not (material-fix.js): glass goes in twice, once inside out.
+  const faces = meshes.flatMap(mesh => mesh.material.side === THREE.DoubleSide ? [[mesh, 1], [mesh, -1]] : [[mesh, 1]]);
   let vertices = 0, corners = 0;
-  for (const { geometry: g } of meshes) { vertices += g.attributes.position.count; corners += (g.index ?? g.attributes.position).count; }
+  for (const [{ geometry: g }] of faces) { vertices += g.attributes.position.count; corners += (g.index ?? g.attributes.position).count; }
   const position = new Float32Array(vertices * 3), normal = new Float32Array(vertices * 3), color = new Float32Array(vertices * 3);
   const surface = new Uint8Array(vertices * 4), index = new Uint16Array(corners);
   const toRoot = new THREE.Matrix4(), inverse = new THREE.Matrix4(), turn = new THREE.Matrix3(), v = new THREE.Vector3();
   root.updateWorldMatrix(true, true);
   inverse.copy(root.matrixWorld).invert();
   let start = 0, corner = 0;
-  for (const mesh of meshes) {
+  for (const [mesh, facing] of faces) {
     const { position: p, normal: n, color: c } = mesh.geometry.attributes, { material } = mesh;
     const part = carPart(material, kindOf(material.name), repaint), tint = part.painted ? [1, 1, 1] : part.color.toArray();
     toRoot.multiplyMatrices(inverse, mesh.matrixWorld);
@@ -39,12 +41,15 @@ export function joinParts(root, meshes, kindOf, repaint = false) {
     for (let i = 0; i < p.count; i++) {
       const k = start + i;
       v.fromBufferAttribute(p, i).applyMatrix4(toRoot).toArray(position, k * 3);
-      v.fromBufferAttribute(n, i).applyMatrix3(turn).normalize().toArray(normal, k * 3);
+      v.fromBufferAttribute(n, i).applyMatrix3(turn).normalize().multiplyScalar(facing).toArray(normal, k * 3);
       for (let j = 0; j < 3; j++) color[k * 3 + j] = tint[j] * (material.vertexColors && c ? c.getComponent(i, j) : 1);
       surface.set([part.roughness * 255, part.metalness * 255, LAMP[part.lamp] * 255, part.painted ? 255 : 0].map(Math.round), k * 4);
     }
     const from = mesh.geometry.index, count = (from ?? p).count;
-    for (let i = 0; i < count; i++) index[corner++] = start + (from ? from.getX(i) : i);
+    for (let i = 0; i < count; i++) {
+      const at = facing > 0 ? i : i - i % 3 + 2 - i % 3;      // the other way round
+      index[corner++] = start + (from ? from.getX(at) : at);
+    }
     start += p.count;
   }
   const joined = new THREE.BufferGeometry();
@@ -77,7 +82,7 @@ export function createCarBodies(kindOf) {
   }
   function material(paint) {
     if (!paints.has(paint)) {
-      const m = new THREE.MeshStandardMaterial({ name: 'Car body', color: paint ?? 0xffffff, vertexColors: true, side: THREE.DoubleSide });   // as in the models
+      const m = new THREE.MeshStandardMaterial({ name: 'Car body', color: paint ?? 0xffffff, vertexColors: true });
       m.userData.ncExtend = extend;
       m.userData.ncExtendKey = 'car-';
       m.onBeforeCompile = extend;
