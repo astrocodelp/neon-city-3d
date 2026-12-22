@@ -222,6 +222,51 @@ test('the save file round trips through IPC', t => {
   assert.deepEqual(readdirSync(path.join(userData, 'saves')), ['neon-city-save-v1.json']);
 });
 
+test('slots and older autosaves are stored, read back and removed through IPC', t => {
+  const { log, userData } = startMain(t);
+  const call = (channel, ...args) => { const event = {}; log.ipc.get(channel)(event, ...args); return event.returnValue; };
+  const ids = ['slot1', 'slot2', 'slot3', 'auto1', 'auto2'];
+  assert.deepEqual(call('save:read-all'), Object.fromEntries(ids.map(id => [id, null])));
+  for (const id of ['live', ...ids]) assert.equal(call('save:store', id, `{"id":"${id}"}`), true);
+  assert.deepEqual(readdirSync(path.join(userData, 'saves')).sort(), ['neon-city-auto-1.json', 'neon-city-auto-2.json',
+    'neon-city-save-v1.json', 'neon-city-slot-1.json', 'neon-city-slot-2.json', 'neon-city-slot-3.json']);
+  assert.deepEqual(call('save:read-all'), Object.fromEntries(ids.map(id => [id, `{"id":"${id}"}`])));
+  assert.equal(call('save:read'), '{"id":"live"}');
+  for (const bad of ['../x', 'slot4', '', undefined]) {
+    assert.equal(call('save:store', bad, '{}'), false);
+    assert.equal(call('save:remove', bad), false);
+  }
+  assert.equal(call('save:store', 'slot1', '[1]'), false);
+  assert.equal(call('save:remove', 'live'), false);
+  // The backup goes too, or the slot would come back from it.
+  call('save:store', 'slot1', '{"n":2}');
+  assert.equal(existsSync(path.join(userData, 'saves', 'neon-city-slot-1.json.bak')), true);
+  assert.equal(call('save:remove', 'slot1'), true);
+  assert.equal(call('save:read-all').slot1, null);
+  assert.equal(call('save:read'), '{"id":"live"}');
+});
+
+test('the preload passes the slot calls on synchronously', () => {
+  const sent = [];
+  let exposed;
+  const electron = {
+    contextBridge: { exposeInMainWorld: (name, value) => { exposed = value; } },
+    ipcRenderer: { send() {}, sendSync: (...args) => { sent.push(args); return true; }, invoke: async () => true },
+  };
+  const originalLoad = Module._load;
+  Module._load = function load(request, ...rest) {
+    return request === 'electron' ? electron : originalLoad.call(this, request, ...rest);
+  };
+  try {
+    delete require.cache[require.resolve('../desktop/preload.cjs')];
+    require('../desktop/preload.cjs');
+  } finally { Module._load = originalLoad; }
+  exposed.save.readAll();
+  assert.equal(exposed.save.store('slot1', '{}'), true);
+  assert.equal(exposed.save.remove('slot1'), true);
+  assert.deepEqual(sent, [['save:read-all'], ['save:store', 'slot1', '{}'], ['save:remove', 'slot1']]);
+});
+
 test('the save file keeps the previous good save and falls back to it', t => {
   const file = saveFile.savePath(scratch(t));
   assert.equal(saveFile.writeSave(file, '{"n":1}'), true);

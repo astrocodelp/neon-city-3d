@@ -7,7 +7,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { resolveLocalAIConfig } = require('./local-ai-core.cjs');
 const { MODELS, MODEL_ORDER } = require('./model-catalog.cjs');
-const { savePath, readSave, writeSave } = require('./save-file.cjs');
+const { SAVE_IDS, savePath, pathFor, readSave, writeSave, removeSave } = require('./save-file.cjs');
 const {
   MIN_WIDTH, MIN_HEIGHT, wantSteamOverlay, steamAppId, isGamePage, restoreWindowState, crashLoop,
 } = require('./shell-rules.cjs');
@@ -178,6 +178,21 @@ ipcMain.on('save:read', event => {
 });
 ipcMain.on('save:write', (_event, text) => {
   if (!writeSave(saveFile(), text)) console.warn('Save file not written.');
+});
+// Slots and older autosaves. Synchronous, so the page knows at once whether a save was kept.
+const fileFor = id => pathFor(app.getPath('userData'), id);
+ipcMain.on('save:read-all', event => {
+  const saves = {};
+  for (const id of SAVE_IDS) if (id !== 'live') saves[id] = readSave(fileFor(id));
+  event.returnValue = saves;
+});
+ipcMain.on('save:store', (event, id, text) => {
+  const file = fileFor(id);
+  event.returnValue = !!file && writeSave(file, text);
+});
+ipcMain.on('save:remove', (event, id) => {
+  const file = id === 'live' ? null : fileFor(id);
+  event.returnValue = !!file && removeSave(file);
 });
 
 ipcMain.handle('steam:available', () => Boolean(steam));

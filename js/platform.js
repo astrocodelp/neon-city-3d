@@ -155,6 +155,22 @@ export function createPlatform({ native = globalThis.neonDesktop ?? null } = {})
     try { native.save.write(json); return true; } catch { return false; }
   }
 
+  // Slots and older autosaves as files. An older shell has only read and write.
+  const hasSlotFiles = typeof native?.save?.readAll === 'function';
+
+  function readSaves() {
+    try { return native.save.readAll() || {}; } catch { return {}; }
+  }
+
+  function storeSave(id, json) {
+    if (typeof json !== 'string' || !json || json.length > SAVE_LIMIT) return false;
+    try { return native.save.store(id, json) === true; } catch { return false; }
+  }
+
+  function removeSave(id) {
+    try { return native.save.remove(id) === true; } catch { return false; }
+  }
+
   return {
     kind: native ? 'desktop' : 'web',
     init,
@@ -166,6 +182,10 @@ export function createPlatform({ native = globalThis.neonDesktop ?? null } = {})
     toggleFullscreen,
     readSave,
     writeSave,
+    hasSlotFiles,
+    readSaves,
+    storeSave,
+    removeSave,
     get available() { return available; },
     get steam() { return steam; },
     get aiPacks() { return aiPacks.map(pack => ({ ...pack })); },
