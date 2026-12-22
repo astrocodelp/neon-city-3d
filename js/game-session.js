@@ -1,7 +1,7 @@
 import { cycleFocus, focusFirst, isTypingTarget, trapTab } from './input.js';
 
 // Single owner for gameplay keyboard input, modal focus and pointer-lock recovery.
-export function createGameSession({ controls, canvas, story, heists, start, help, casino, shop, phone, photo, onPhoto = () => {}, onPhotoClose = () => {}, photoKey = () => {}, onPhone = () => {}, onPhoneClose = () => {}, interact, talk = () => {}, indoor = () => false, service = () => {}, tvRemote = () => {}, arcadeKey = () => {}, jump, save, reload = () => {}, toggleWeapon = () => {}, fireWeapon = () => {}, stats = () => {}, onKey = () => {}, onHardEscape = () => {}, usingPad = () => false, now = () => performance.now() }) {
+export function createGameSession({ controls, canvas, story, heists, start, help, casino, shop, phone, photo, onPhoto = () => {}, onPhotoClose = () => {}, photoKey = () => {}, onPhone = () => {}, onPhoneClose = () => {}, onPhoneBack = () => false, interact, talk = () => {}, indoor = () => false, service = () => {}, tvRemote = () => {}, arcadeKey = () => {}, jump, save, reload = () => {}, toggleWeapon = () => {}, fireWeapon = () => {}, stats = () => {}, onKey = () => {}, onHardEscape = () => {}, usingPad = () => false, now = () => performance.now() }) {
   const held = new Set();
   // Analogue sticks (-1..1 after the dead zone). Cleared wherever the held keys are.
   const axes = { move: { x: 0, y: 0 }, look: { x: 0, y: 0 } };
@@ -118,8 +118,8 @@ export function createGameSession({ controls, canvas, story, heists, start, help
       resume();
     } else if (visible(casino) || visible(phone) || visible(shop)) {
       const closing = visible(casino) ? casino : visible(shop) ? shop : phone;
-      closing.hidden = true;
-      if (closing === phone) onPhoneClose();
+      if (closing === phone) hidePhone();
+      else closing.hidden = true;
       resume();
     }
     else if (started) {
@@ -127,6 +127,26 @@ export function createGameSession({ controls, canvas, story, heists, start, help
       if (visible(start)) resume(true, true);
       else pause();
     }
+  }
+
+  function hidePhone() {
+    phone.hidden = true;
+    onPhoneClose();
+  }
+
+  // Back (Esc, B): the phone may step back inside itself before it closes.
+  function back() {
+    if (phone && panel() === phone && onPhoneBack()) return;
+    close();
+  }
+
+  // From the phone straight to another screen. close() would ask for the mouse, and the late
+  // lock would then trap it under the new panel.
+  function swap(next) {
+    if (!phone || panel() !== phone) return;
+    hidePhone();
+    resume(false);
+    next();
   }
 
   function openPanel(element) {
@@ -249,6 +269,8 @@ export function createGameSession({ controls, canvas, story, heists, start, help
   });
 
   document.addEventListener('keydown', event => {
+    // An input method uses Enter and Esc to finish a word; they are not for the game.
+    if (event.isComposing && (event.key === 'Enter' || event.key === 'Escape')) return;
     if (hardBlocked) {
       // An ending screen owns input: Esc leaves it, Tab and Enter keep their native behaviour.
       if (event.key === 'Escape') { event.preventDefault(); if (!event.repeat) onHardEscape(); }
@@ -286,7 +308,7 @@ export function createGameSession({ controls, canvas, story, heists, start, help
     }
     if (event.key === 'Escape') {
       event.preventDefault();
-      if (!event.repeat) close();
+      if (!event.repeat) back();
       return;
     }
     if (event.code === 'KeyP' && (!active || active === phone)) {
@@ -392,7 +414,7 @@ export function createGameSession({ controls, canvas, story, heists, start, help
   }
 
   return {
-    held, axes, clear, close, block, pause,
+    held, axes, clear, close, back, swap, block, pause,
     get fireGuard() { return fireGuard; }, openHeists, openHelp, openCasino, openShop, openPhone, openPhoto, beforeDialogue, resume, sync,
     get blocked() { return blocked; },
     get panelElement() { return panel(); },

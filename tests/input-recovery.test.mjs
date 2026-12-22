@@ -204,3 +204,47 @@ test('help opened from the pause screen closes back to it without asking for the
   assert.equal(session.blocked, true);
   assert.equal(controls.lockCalls, 0);
 });
+
+// ---- the phone's own Back, and leaving it for another screen --------------------------------------
+function phoneHarness(t, options = {}) {
+  const phone = element({ hidden: true });
+  const events = [];
+  const made = harness(t, { phone, onPhoneClose: () => events.push('closed'), ...options });
+  made.session.openPhone();
+  return { ...made, phone, events };
+}
+
+test('Esc and back() step back inside the phone before they close it', t => {
+  let pages = 2;
+  const { session, document, phone, events } = phoneHarness(t, { onPhoneBack: () => pages-- > 0 });
+  key(document, 'Escape', { key: 'Escape' });
+  session.back();
+  assert.equal(phone.hidden, false);
+  key(document, 'Escape', { key: 'Escape' });
+  assert.equal(phone.hidden, true);
+  assert.deepEqual(events, ['closed']);
+});
+
+test('close() leaves the phone at once, whatever page is open', t => {
+  const { session, phone } = phoneHarness(t, { onPhoneBack: () => true });
+  session.close();
+  assert.equal(phone.hidden, true);
+});
+
+test('swap() opens the next screen without asking for the mouse', t => {
+  const { session, controls, phone, start, events } = phoneHarness(t);
+  session.swap(session.pause);
+  assert.equal(phone.hidden, true);
+  assert.equal(start.hidden, false);
+  assert.equal(controls.lockCalls, 0);
+  assert.deepEqual(events, ['closed']);
+  session.swap(() => events.push('ran'));
+  assert.deepEqual(events, ['closed'], 'swap does nothing when the phone is not open');
+});
+
+test('Esc and Enter are left to the input method while it composes a word', t => {
+  const { document, phone } = phoneHarness(t);
+  const event = key(document, 'Escape', { key: 'Escape', isComposing: true });
+  assert.equal(phone.hidden, false);
+  assert.equal(event.prevented, false);
+});
