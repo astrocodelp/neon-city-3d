@@ -13,6 +13,7 @@ test('the simulation holds still while paused, in a panel or in a conversation',
   assert.equal(simulationPaused({ panel: 'help' }), true);
   assert.equal(simulationPaused({ dialogueOpen: true }), true);
   assert.equal(simulationPaused({ blocked: false, panel: null, dialogueOpen: false }), false);
+  assert.equal(simulationPaused({ startVisible: true }), true, 'the start screen alone is enough');
 });
 
 test('economy and service venues stay open during a contract; other story venues stay locked', () => {
@@ -72,4 +73,12 @@ test('wanted resets carry a reason the runner and the radio can recognise', () =
   assert.equal(seen.at(-1).reason, 'detained'); assert.ok(isWantedReset(seen.at(-1).reason));
   w.addCrime('vehicle-theft'); w.update(20, { seenByPolice: false });
   assert.ok(!isWantedReset(seen.at(-1).reason), 'decay is a real evasion');
+});
+
+test('no news reason talks about the player', async () => {
+  const { readFileSync } = await import('node:fs');
+  const source = readFileSync(new URL('../js/game.js', import.meta.url), 'utf8');
+  const reasons = [...source.matchAll(/pushNews\(\s*(['`])(.*?)\1/g)].map(m => m[2]);
+  assert.ok(reasons.length >= 4);
+  for (const reason of reasons) assert.doesNotMatch(reason, /\bplayer\b/i);
 });

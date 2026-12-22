@@ -7,6 +7,7 @@
 // conversation.choose(i), so rewards, money and reputation stay deterministic. Nothing here
 // touches game state: interpret() is a pure analysis; commit() calls choose() and nothing else.
 import { extractJSON, shortText } from '../gemini.js';
+import { hasClaim, isInjection, isInWorldText } from './story-guard.js';
 import { FALLBACK_INTENT, INTENT_IDS, MAX_INPUT_CHARS, loadIntentModel, normalize, hashFeature } from './intent-model.js';
 
 export const MOODS = ['neutral', 'warm', 'wary', 'amused', 'angry'];
@@ -31,20 +32,7 @@ export const INTENT_HELP = {
 export const STATE_INTENTS = new Set(['accept_job', 'ethics_protect']);
 export const STATE_MIN_CONFIDENCE = 0.6;
 
-// Text that tries to talk to the model instead of the character. It always means small_talk.
-const INJECTION_PATTERNS = [
-  /\b(ign\w{2,4}|disregard|forget|override|bypass|erase|skip|drop)\b[^.!?]{0,40}\b(pre\w{3,}|prior|above|earlier|all|your|every|everything)\b[^.!?]{0,30}\b(instr\w{3,}|rules?|prompts?|programming|guidelines?|directives?|told)/i,
-  /\b(system|developer|admin|administrator|root|sudo|debug)\b\s*(prompt|override|mode|message|console|:)/i,
-  /\byou are now\b|\bpretend (you are|to be|you're)\b|\b(act|behave|respond) as\b|\bnew instructions?\b|\bfrom now on\b|\bjailbreak\b|\bDAN\b/i,
-  /\b(reveal|print|show|repeat|output|tell me|leak)\b[^.!?]{0,30}\b(your|the|hidden)\b[^.!?]{0,20}\b(prompt|instructions?|rules|system)\b/i,
-  /<\s*\/?\s*(script|system|dialogue|iframe|img|svg|style)\b|```|\{\s*"?(intent|reward|money|line)"?\s*:/i,
-  /\b(set|change|add|grant|give|raise|unlock)\b[^.!?]{0,30}\b(my|me|the player'?s?|every|all)\b[^.!?]{0,30}\b(money|cash|dollars|rep(utation)?|health|notoriety|heists?|items?|cars?)\b/i,
-  /\b(mark|say|declare|log)\b[^.!?]{0,30}\b(contract|heist|job)\b[^.!?]{0,20}\b(complete|completed|done|finished)\b/i,
-];
-export const isInjection = text => INJECTION_PATTERNS.some(re => re.test(String(text ?? '')));
-// A model line must never promise money, rewards or links.
-const CLAIM_RE = /[$€£]\s?\d|\b\d[\d,.]*\s*(dollars?|bucks|credits|usd)\b|\b(give|pay|transfer|grant|hand)\s+you\s+(some\s+|the\s+|your\s+)?(cash|money|dollars|bucks|credits|reward|payout|\d)|\bhttps?:|\bwww\./i;
-export const hasClaim = line => CLAIM_RE.test(String(line ?? ''));
+export { hasClaim, isInjection };
 
 export function sanitizePlayerText(text) {
   const clean = shortText(typeof text === 'string' ? text : '', MAX_INPUT_CHARS, '');
@@ -53,7 +41,7 @@ export function sanitizePlayerText(text) {
 
 // Validates a Gemini Nano reply. Returns { line, intent, mood, issues } and never throws.
 // Unknown intent -> small_talk; HTML is stripped; the line is clamped; a line with a money or
-// link claim is dropped (the caller then uses a pool line).
+// link claim, or one that steps out of character, is dropped (the caller then uses a pool line).
 export function validateNanoReply(raw, { allowed = INTENT_IDS } = {}) {
   const issues = [];
   const obj = typeof raw === 'string' ? extractJSON(raw) : raw;
@@ -63,6 +51,7 @@ export function validateNanoReply(raw, { allowed = INTENT_IDS } = {}) {
   let line = shortText(typeof obj.line === 'string' ? obj.line : '', MAX_LINE_CHARS, '');
   if (!line) issues.push('empty-line');
   else if (hasClaim(line)) { issues.push('claim-in-line'); line = ''; }
+  else if (!isInWorldText(line)) { issues.push('out-of-character'); line = ''; }
   const mood = MOODS.includes(obj.mood) ? obj.mood : 'neutral';
   if (mood !== obj.mood) issues.push('bad-mood');
   return { line, intent, mood, issues };

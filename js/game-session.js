@@ -1,18 +1,38 @@
 import { cycleFocus, focusFirst, isTypingTarget, trapTab } from './input.js';
 
 // Single owner for gameplay keyboard input, modal focus and pointer-lock recovery.
-export function createGameSession({ controls, canvas, story, heists, start, help, casino, shop, phone, photo, onPhoto = () => {}, onPhotoClose = () => {}, photoKey = () => {}, onPhone = () => {}, onPhoneClose = () => {}, interact, talk = () => {}, indoor = () => false, service = () => {}, tvRemote = () => {}, arcadeKey = () => {}, jump, save, reload = () => {}, toggleWeapon = () => {}, fireWeapon = () => {}, stats = () => {}, onKey = () => {} }) {
+export function createGameSession({ controls, canvas, story, heists, start, help, casino, shop, phone, photo, onPhoto = () => {}, onPhotoClose = () => {}, photoKey = () => {}, onPhone = () => {}, onPhoneClose = () => {}, interact, talk = () => {}, indoor = () => false, service = () => {}, tvRemote = () => {}, arcadeKey = () => {}, jump, save, reload = () => {}, toggleWeapon = () => {}, fireWeapon = () => {}, stats = () => {}, onKey = () => {}, onHardEscape = () => {}, usingPad = () => false, now = () => performance.now() }) {
   const held = new Set();
+  // Analogue sticks (-1..1 after the dead zone). Cleared wherever the held keys are.
+  const axes = { move: { x: 0, y: 0 }, look: { x: 0, y: 0 } };
+  held.clear = () => {
+    Set.prototype.clear.call(held);
+    axes.move.x = axes.move.y = axes.look.x = axes.look.y = 0;
+  };
   let started = false;
   let blocked = false;
   let hardBlocked = false;
   let opener = null;
+  let helpFromPause = false;
   const movement = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight']);
   const look = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
   const visible = element => element && !element.hidden;
   const panel = () => visible(help) ? help : story.active() ? story.root : heists.isOpen() ? heists.root : visible(casino) ? casino : visible(shop) ? shop : visible(phone) ? phone : visible(photo) ? photo : null;
-  const clear = () => { held.clear(); blocked = true; fireGuard = true; };
+  // Chrome refuses a new pointer lock for about a second after the user leaves one with Esc.
+  // A refusal in that window is not a denial: stay in the game and try once more.
+  const COOLDOWN_MS = 1500;
+  let unlockedAt = -Infinity;   // last unlock that we did not ask for
+  let relock = 0;
+  let quietLock = false;        // this attempt may fail without falling back to keyboard only
+  const cancelRelock = () => {
+    if (relock) clearTimeout(relock);
+    relock = 0;
+  };
+  const clear = () => { cancelRelock(); held.clear(); blocked = true; fireGuard = true; };
   const startButton = () => start.querySelector('#startBtn');
+  const hint = start.querySelector('#start-hint');
+  const defaultHint = hint?.textContent;
+  const restoreHint = () => { if (hint) hint.textContent = defaultHint; };
   // Keyboard-only is a session choice, not just the most recent pointer-lock
   // error. Closing a panel calls resume(); retrying a known-denied lock would
   // reopen the pause screen behind the player's next movement key.
@@ -43,8 +63,9 @@ export function createGameSession({ controls, canvas, story, heists, start, help
     if (visible(start) && started) startButton().textContent = keyboardOnly ? 'Continue without mouse' : 'Resume game';
   }
 
-  function resume(capture = true) {
+  function resume(capture = true, quiet = false) {
     cancelUnlockPrompt();
+    cancelRelock();
     hardBlocked = false;
     held.clear();
     fireGuard = true;
@@ -57,9 +78,23 @@ export function createGameSession({ controls, canvas, story, heists, start, help
       canvas.focus({ preventScroll: true });
       // Keep the explicit keyboard-only choice for the whole play session.
       // The player can still opt into mouse capture by clicking the canvas.
-      if (capture && !keyboardOnly && !globalThis.matchMedia?.('(pointer: coarse)').matches) controls.lock();
+      // A pad press is not a gesture the browser accepts for mouse capture.
+      if (capture && !keyboardOnly && !usingPad() && !globalThis.matchMedia?.('(pointer: coarse)').matches) { quietLock = quiet; controls.lock(); }
     }
     sync();
+  }
+
+  // The one way into the pause screen for a key or button; the simulation stays blocked until resume().
+  function pause() {
+    if (!started || hardBlocked || panel()) return false;
+    cancelUnlockPrompt();
+    clear();
+    start.hidden = false;
+    restoreHint();
+    if (controls.isLocked) unlockForPanel();
+    sync();
+    startButton().focus({ preventScroll: true });
+    return true;
   }
 
   function close() {
@@ -67,7 +102,13 @@ export function createGameSession({ controls, canvas, story, heists, start, help
       help.hidden = true;
       const next = panel();
       if (next) { focusFirst(next); sync(); }
-      else if (started) resume();
+      else if (helpFromPause) {
+        // Back to the pause screen; an Esc press must not ask for mouse capture.
+        helpFromPause = false;
+        start.hidden = false;
+        sync();
+        startButton().focus({ preventScroll: true });
+      } else if (started) resume();
       else { sync(); opener?.focus?.({ preventScroll: true }); }
     } else if (story.active()) story.closeDialogue();
     else if (heists.isOpen()) heists.hide();
@@ -81,8 +122,11 @@ export function createGameSession({ controls, canvas, story, heists, start, help
       if (closing === phone) onPhoneClose();
       resume();
     }
-    else if (started && controls.isLocked) { clear(); controls.unlock(); }
-    else if (started) resume();
+    else if (started) {
+      // Esc is not a user gesture for pointer lock, so a refused capture here must not stick.
+      if (visible(start)) resume(true, true);
+      else pause();
+    }
   }
 
   function openPanel(element) {
@@ -122,6 +166,7 @@ export function createGameSession({ controls, canvas, story, heists, start, help
   function openHelp() {
     if (visible(help)) { close(); return true; }
     opener = document.activeElement;
+    helpFromPause = started && visible(start);
     clear();
     if (started) start.hidden = true;
     help.hidden = false;
@@ -137,7 +182,12 @@ export function createGameSession({ controls, canvas, story, heists, start, help
     sync();
   }
 
-  controls.addEventListener('lock', () => { panelUnlockPending = false; keyboardOnly = false; sync(); });
+  controls.addEventListener('lock', () => {
+    panelUnlockPending = false; keyboardOnly = false; quietLock = false;
+    cancelRelock();
+    restoreHint();
+    sync();
+  });
   controls.addEventListener('unlock', () => {
     held.clear();
     fireGuard = false;
@@ -154,11 +204,13 @@ export function createGameSession({ controls, canvas, story, heists, start, help
       sync();
       return;
     }
+    unlockedAt = now();
+    cancelRelock();
     cancelUnlockPrompt();
     unlockPrompt = setTimeout(() => {
       unlockPrompt = 0;
       if (started && !panel()) {
-        blocked = false;
+        blocked = true;
         start.hidden = false;
         keyboardOnly = false;
         startButton().textContent = 'Resume game';
@@ -169,8 +221,24 @@ export function createGameSession({ controls, canvas, story, heists, start, help
   });
   controls.addEventListener('error', () => {
     held.clear();
-    blocked = false;
+    if (hardBlocked) return;
+    const wait = unlockedAt + COOLDOWN_MS - now();
+    if (quietLock || wait > 0) {
+      quietLock = false;
+      // Once only; if it fails too, the next click on the city captures the mouse.
+      if (wait > 0 && !relock && started && !blocked && !panel()) {
+        relock = setTimeout(() => {
+          relock = 0;
+          if (!started || blocked || hardBlocked || panel() || visible(start) || controls.isLocked) return;
+          quietLock = true;
+          controls.lock();
+        }, wait);
+      }
+      sync();
+      return;
+    }
     if (started && !panel()) {
+      blocked = true;
       start.hidden = false;
       keyboardOnly = true;
       const note = start.querySelector('#start-hint');
@@ -181,6 +249,11 @@ export function createGameSession({ controls, canvas, story, heists, start, help
   });
 
   document.addEventListener('keydown', event => {
+    if (hardBlocked) {
+      // An ending screen owns input: Esc leaves it, Tab and Enter keep their native behaviour.
+      if (event.key === 'Escape') { event.preventDefault(); if (!event.repeat) onHardEscape(); }
+      return;
+    }
     const active = panel();
     const activity = active && (active === casino || active === shop || active === phone || active === photo);
     if (activity && event.code === 'F1') { event.preventDefault(); return; }
@@ -273,12 +346,12 @@ export function createGameSession({ controls, canvas, story, heists, start, help
     held.clear();
     // Pointer-lock release may blur the window while a modal is opening.
     // Modal panels, not this transient event, own focus and movement.
-    if (started && !panel()) { blocked = true; start.hidden = false; sync(); }
+    if (started && !hardBlocked && !panel()) { blocked = true; start.hidden = false; sync(); }
   });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) return;
     held.clear();
-    if (started && !panel()) {
+    if (started && !hardBlocked && !panel()) {
       // Leaving the tab can strand a browser lock without a useful unlock event. Clear our
       // state too so returning does not leave a free cursor over a "playing" game.
       if (controls.isLocked) controls.unlock();
@@ -299,6 +372,7 @@ export function createGameSession({ controls, canvas, story, heists, start, help
       canvas.focus({ preventScroll: true });
       // A direct canvas click is the explicit opt back into mouse capture.
       keyboardOnly = false;
+      quietLock = false;
       controls.lock();
       return;
     }
@@ -307,6 +381,8 @@ export function createGameSession({ controls, canvas, story, heists, start, help
   help.querySelector('#help-close').addEventListener('click', close);
 
   function block() {
+    cancelUnlockPrompt();
+    cancelRelock();
     hardBlocked = true;
     held.clear();
     blocked = true;
@@ -316,9 +392,10 @@ export function createGameSession({ controls, canvas, story, heists, start, help
   }
 
   return {
-    held, clear, close, block,
+    held, axes, clear, close, block, pause,
     get fireGuard() { return fireGuard; }, openHeists, openHelp, openCasino, openShop, openPhone, openPhoto, beforeDialogue, resume, sync,
     get blocked() { return blocked; },
+    get panelElement() { return panel(); },
     get panel() { const value = panel(); return value === help ? 'help' : value === story.root ? 'dialogue' : value === heists.root ? 'heists' : value && value === casino ? 'casino' : value && value === shop ? 'shop' : value && value === phone ? 'phone' : value && value === photo ? 'photo' : null; },
     begin() { started = true; held.clear(); blocked = false; sync(); },
   };

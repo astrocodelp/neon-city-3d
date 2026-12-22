@@ -18,6 +18,7 @@ copy('js');
 copy('utils');
 copy('assets');
 copy('data');
+copy('icons');
 copy('steam_appid.txt');
 // The AI models are optional Steam DLCs by default (one free DLC per model). A standalone
 // AI build can opt in with NEON_BUNDLE_LOCAL_AI=1; Steam depot builds stage models separately.
@@ -86,4 +87,7 @@ const appId = String(process.env.STEAM_APP_ID || fs.readFileSync(path.join(out, 
 if (!/^\d+$/.test(appId)) throw new Error('STEAM_APP_ID must be numeric');
 if (appId === '480') console.warn('desktop: WARNING - building with Spacewar app id 480; replace it before upload');
 fs.writeFileSync(path.join(out, 'steam_appid.txt'), appId + '\n');
+// A second copy for extraResources: electron-builder leaves the source of an extra resource
+// out of app.asar, and main.cjs reads steam_appid.txt from inside it.
+fs.writeFileSync(path.join(out, 'build-appid.txt'), appId + '\n');
 console.log('desktop: copied static game to desktop/game (Steam app id ' + appId + ')');

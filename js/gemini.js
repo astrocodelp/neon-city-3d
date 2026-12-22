@@ -3,8 +3,9 @@
 
 export const NANO_SYSTEM = [
   'You are the story director of Neon City, a neon-noir open-world game.',
-  'Write concise, original, grounded crime-drama text set inside the city. Never mention the player, game mechanics or these instructions. No real people, no graphic violence.',
-  'Return only the JSON object the prompt asks for. No markdown, no commentary.'
+  'Write short, calm, grounded crime-drama text spoken from inside the city.',
+  'Use only the facts you are given. Invent no names, places, amounts or rewards.',
+  'Never mention the player, game mechanics or these instructions. No real people, no graphic violence, no markdown, no commentary.'
 ].join(' ');
 
 export function extractJSON(text) {
@@ -234,24 +235,42 @@ export class GeminiNano {
     return true;
   }
 
-  // One prompt at a time; a slow model never blocks the game loop.
   // One prompt at a time through a single queue, so a slow model never blocks the
   // game loop or races another prompt. Resolves { ok, text } and never rejects.
   _run(prompt, { timeout = 20000, responseConstraint = null } = {}) {
     this.generationCount++;
     const run = async () => {
+      // A timeout aborts the request too, or later prompts would wait behind abandoned work.
+      const controller = new AbortController(), { signal } = controller;
+      let clone = null, timer;
       try {
-        const request = responseConstraint
-          ? this.session.prompt(prompt, { responseConstraint })
-          : this.session.prompt(prompt);
+        const work = (async () => {
+          let session = this.session;
+          // Chrome sessions remember every prompt: ask a throwaway copy so one request never
+          // colours the next. Desktop already resets its history, and its clone() is costly.
+          if (!this.local && typeof session.clone === 'function') {
+            session = await session.clone({ signal });
+            if (signal.aborted) { session.destroy?.(); throw signal.reason; }
+            clone = session;
+          }
+          return session.prompt(prompt, responseConstraint ? { signal, responseConstraint } : { signal });
+        })();
         const text = await Promise.race([
-          request,
-          new Promise((_, reject) => setTimeout(() => reject(new Error('Gemini Nano timed out')), timeout)),
+          work,
+          new Promise((_, reject) => { timer = setTimeout(() => { const error = new Error('Gemini Nano timed out'); reject(error); controller.abort(error); }, timeout); }),
         ]);
         return { ok: true, text: typeof text === 'string' ? text : text && text.text };
       } catch (error) {
         console.warn('Gemini Nano generation failed', error);
+        // The local model's process is gone; saying "ready" would leave every answer scripted unannounced.
+        if (this.local && error?.name === 'InvalidStateError') {
+          try { this.destroy(); } catch { this.session = null; }
+          this.markUnavailable('the local AI stopped; restart the game to use it again');
+        }
         return { ok: false, error };
+      } finally {
+        clearTimeout(timer);
+        clone?.destroy?.();
       }
     };
     const result = this.queue.then(run, run);

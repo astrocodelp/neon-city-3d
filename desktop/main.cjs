@@ -2,18 +2,26 @@
 // Run from the repository root after `npm --prefix desktop install`:
 //   npm run desktop
 // Steamworks is optional: without the SDK (or without the Steam client) the game still runs.
-const { app, BrowserWindow, ipcMain, shell, utilityProcess } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, Menu, screen, session, shell, utilityProcess } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { resolveLocalAIConfig } = require('./local-ai-core.cjs');
 const { MODELS, MODEL_ORDER } = require('./model-catalog.cjs');
+const { savePath, readSave, writeSave } = require('./save-file.cjs');
+const {
+  MIN_WIDTH, MIN_HEIGHT, wantSteamOverlay, steamAppId, isGamePage, restoreWindowState, crashLoop,
+} = require('./shell-rules.cjs');
 
 const packaged = () => app.isPackaged;
 const gameRoot = () => (packaged() ? path.join(__dirname, 'game') : path.join(__dirname, '..'));
 const indexFile = () => path.join(gameRoot(), 'index.html');
 
+// A second copy would get empty in-memory storage and silently lose everything played in it.
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) app.quit();
+
 // Steam overlay hooks are optional and must be installed before the app is ready.
-if (process.env.NEON_STEAM_OVERLAY === '1') {
+if (gotLock && wantSteamOverlay(process.env, process.platform)) {
   try { require('steamworks.js').electronEnableSteamOverlay?.(); } catch { /* optional */ }
 }
 
@@ -25,8 +33,10 @@ function initSteam() {
   const launchedBySteam = Boolean(process.env.SteamAppId || process.env.SteamGameId);
   if (process.env.NEON_NO_STEAM === '1' || (!launchedBySteam && process.env.NEON_STEAM !== '1')) return;
   try {
-    const appIdFile = path.join(gameRoot(), 'steam_appid.txt');
-    const appId = Number(process.env.STEAM_APP_ID || fs.readFileSync(appIdFile, 'utf8').trim()) || 480;
+    let fileText = '';
+    try { fileText = fs.readFileSync(path.join(gameRoot(), 'steam_appid.txt'), 'utf8'); } catch { /* optional */ }
+    const appId = steamAppId({ env: process.env, fileText, packaged: packaged() });
+    if (!appId) { console.warn('Steam skipped: this package has no valid AppID.'); return; }
     // steamworks.js is an optional native dependency; a normal desktop build can omit it.
     const steamworks = require('steamworks.js');
     steam = steamworks.init(appId);
@@ -36,39 +46,100 @@ function initSteam() {
   }
 }
 
+const windowStateFile = () => path.join(app.getPath('userData'), 'window.json');
+
+function loadWindowState() {
+  let stored = null;
+  try { stored = JSON.parse(fs.readFileSync(windowStateFile(), 'utf8')); } catch { /* first launch */ }
+  const workAreas = screen.getAllDisplays().map(display => display.workArea);
+  return restoreWindowState(stored, workAreas, { packaged: packaged() });
+}
+
+// Kept beside, not inside, the saves folder so Steam Cloud does not carry it to another screen.
+function saveWindowState(win) {
+  try {
+    fs.writeFileSync(windowStateFile(), JSON.stringify({
+      bounds: win.getNormalBounds(), fullscreen: win.isFullScreen(), maximized: win.isMaximized(),
+    }));
+  } catch (error) { console.warn('Window size not saved:', error?.message || error); }
+}
+
+let mainWindow = null;
+let quitting = false;
+let crashDialogOpen = false;
+const crashTimes = [];
+
+async function onRendererGone(win, details) {
+  if (details?.reason === 'clean-exit' || quitting || crashDialogOpen || win.isDestroyed()) return;
+  console.warn('Renderer stopped:', details?.reason, details?.exitCode);
+  const buttons = crashLoop(crashTimes, Date.now()) ? ['Quit'] : ['Restart', 'Quit'];
+  crashDialogOpen = true;
+  let choice = 'Quit';
+  try {
+    const { response } = await dialog.showMessageBox(win, {
+      type: 'error',
+      title: 'Neon City',
+      message: 'The game stopped unexpectedly.',
+      detail: 'Progress up to the last save is kept.',
+      buttons,
+      defaultId: 0,
+      cancelId: buttons.length - 1,
+    });
+    choice = buttons[response] || 'Quit';
+  } catch { /* the window went away */ }
+  crashDialogOpen = false;
+  if (win.isDestroyed()) return;
+  if (choice === 'Restart') { win.reload(); return; }
+  saveWindowState(win);
+  win.destroy();
+  app.quit();
+}
+
 function createWindow(aiHandler) {
   const webPreferences = {
     preload: path.join(__dirname, 'preload.cjs'),
     contextIsolation: true,
     nodeIntegration: false,
     sandbox: true,
+    spellcheck: false,
   };
   // Electron 45 can route the standard LanguageModel API to our local model. Keep the
   // experimental Blink surface off unless an actual model was found.
   if (aiHandler) webPreferences.enableBlinkFeatures = 'AIPromptAPI';
-  const win = new BrowserWindow({
-    width: 1280,
-    height: 800,
-    minWidth: 800,
-    minHeight: 600,
+  const state = loadWindowState();
+  const options = {
+    ...state.bounds,
+    minWidth: MIN_WIDTH,
+    minHeight: MIN_HEIGHT,
     backgroundColor: '#07071a',
     autoHideMenuBar: true,
-    fullscreen: process.env.NEON_FULLSCREEN === '1',
     show: false,
     webPreferences,
-  });
+  };
+  // An explicit `fullscreen: false` would disable the macOS fullscreen button, so set it only when on.
+  if (state.fullscreen || process.env.NEON_FULLSCREEN === '1') options.fullscreen = true;
+  if (process.platform === 'linux') options.icon = path.join(gameRoot(), 'icons', 'icon-512.png');
+  const win = new BrowserWindow(options);
+  mainWindow = win;
   if (aiHandler) win.webContents.session.registerLocalAIHandler(aiHandler);
-  win.once('ready-to-show', () => win.show());
+  win.once('ready-to-show', () => {
+    if (state.maximized) win.maximize();
+    win.show();
+  });
+  win.on('close', () => saveWindowState(win));
+  win.on('closed', () => { if (mainWindow === win) mainWindow = null; });
+  win.webContents.on('render-process-gone', (_event, details) => { onRendererGone(win, details); });
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https:\/\//.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (event, url) => {
-    if (!url.startsWith('file://')) event.preventDefault();
+    if (!isGamePage(url, indexFile())) event.preventDefault();
   });
   win.webContents.on('before-input-event', (event, input) => {
     if (input.type === 'keyDown' && (input.key === 'F11' || (input.alt && input.key === 'Enter'))) {
-      win.setFullScreen(!win.isFullScreen());
+      // A held key repeats; toggle once per press.
+      if (!input.isAutoRepeat) win.setFullScreen(!win.isFullScreen());
       event.preventDefault();
     }
   });
@@ -76,6 +147,38 @@ function createWindow(aiHandler) {
   else win.loadFile(indexFile());
   return win;
 }
+
+// The default menu binds Ctrl+W (close) and Ctrl+R (reload), both easy to hit while playing.
+function installMenu() {
+  if (process.env.NEON_DEBUG === '1') return;
+  Menu.setApplicationMenu(process.platform === 'darwin'
+    ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }])
+    : null);
+}
+
+const windowOf = event => BrowserWindow.fromWebContents(event.sender);
+
+ipcMain.on('app:quit', event => {
+  const win = windowOf(event);
+  if (!win) return;
+  // close(), not exit(), so the page's beforeunload save still runs. macOS would otherwise stay open.
+  win.once('closed', () => app.quit());
+  win.close();
+});
+ipcMain.on('app:toggle-fullscreen', event => {
+  const win = windowOf(event);
+  win?.setFullScreen(!win.isFullScreen());
+});
+
+const saveFile = () => savePath(app.getPath('userData'));
+ipcMain.on('save:read', event => {
+  let text = null;
+  try { text = readSave(saveFile()); } catch { /* no save file */ }
+  event.returnValue = text;
+});
+ipcMain.on('save:write', (_event, text) => {
+  if (!writeSave(saveFile(), text)) console.warn('Save file not written.');
+});
 
 ipcMain.handle('steam:available', () => Boolean(steam));
 ipcMain.handle('steam:unlock', (_event, id) => {
@@ -211,7 +314,19 @@ ipcMain.handle('ai:install-dlc', async (_event, requestedId) => {
   try { await shell.openExternal(`steam://install/${pack.dlcAppId}`); return true; } catch { return false; }
 });
 
+app.on('second-instance', () => {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+});
+
 app.whenReady().then(() => {
+  // app.quit() before ready does not stop this callback; the second copy must start nothing.
+  if (!gotLock) return;
+  // The game has no text to spell-check, and the checker downloads a dictionary from Google.
+  if (process.platform !== 'darwin') session.defaultSession.setSpellCheckerLanguages([]);
+  installMenu();
   initSteam();
   aiConfig = readAiConfig();
   applyAiEnv();
@@ -223,6 +338,7 @@ app.whenReady().then(() => {
 });
 
 app.on('before-quit', () => {
+  quitting = true;
   try { aiHandler?.kill(); } catch { /* already stopped */ }
   aiHandler = null;
 });

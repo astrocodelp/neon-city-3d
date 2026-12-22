@@ -307,3 +307,15 @@ test('debug globals other than ?debug hooks stay off in normal play', () => {
     for (const line of src.split('\n').filter(l => l.includes(`window.${name} =`))) assert.match(line, /if \(DEBUG\)/, line.trim());
   }
 });
+
+test('a phone on Low keeps 1.25, and drops under 0.8 only while frames stay over 33 ms', () => {
+  assert.equal(pixelRatio(3, PRESETS.low, 1, { mobile: true }), 1.25);
+  assert.equal(pixelRatio(3, PRESETS.low, 1), 1);
+  const run = ms => {
+    const d = createDynamicResolution({ min: 0.8, floor: 0.6 });
+    for (let now = 0; now < 30000; now += ms) d.update(ms, now);
+    return d.scale;
+  };
+  assert.equal(run(28), 0.8);
+  assert.equal(run(50), 0.6);
+});

@@ -72,7 +72,7 @@ const assert = require('node:assert/strict');
           advance(.05,null,playerVehicles.list); for(const c of traffic.sim.cars) Object.assign(c,{x:95,z:95});
           return v.holder===holder && holder.position.x===v.x && !traffic.sim.cars.includes(car) &&
             !traffic.cars.some(c=>c.holder===holder) && scene.children.filter(o=>o===holder).length===1 &&
-            playerVehicles.list.length+traffic.cars.length===28;
+            playerVehicles.list.length+traffic.cars.length===29;
         }));
         await hint('to exit');await use();assert.equal(await driving(),null);
         await hint('enter parked');await use();assert.equal(await driving(),"traffic-"+id);await hint("to exit");await use();assert.equal(await driving(),null);
@@ -82,7 +82,7 @@ const assert = require('node:assert/strict');
         heists.accept(heists.HEISTS[0].id);const {x,z}=heists.stage();
         Object.assign(playerVehicles.list[0],{x,z});camera.position.set(x,2.1,z);
       });
-      await hint('review the plan');await use();assert.equal(await driving(),null);
+      await hint('go over the plan');await use();assert.equal(await driving(),null);
       assert.notEqual(await p.evaluate(()=>__nc.heists.stage().kind),'prepare');
       assert.deepEqual(errors,[]);console.log(touch?'320px touch':'desktop','PASS');await p.close();
     }

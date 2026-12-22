@@ -1,11 +1,14 @@
 import { brief as message, nextLead, film } from './case-file.js';
 import { HEISTS } from './heists.js';
+import { formatTime, ratingLabel } from './heist-prompts.js';
 import { cycleFocus, focusFirst } from './input.js';
 
 // Contract journal. Pointer-lock and gameplay focus are owned by game-session.js.
 // jobs-economy: `extra` ({ top, bottom, opened, closed }) adds the street-jobs sections to the panel.
-export function createHeistUI({ root, system, onAccept, onOpen, onClose, extra }) {
+export function createHeistUI({ root, system, onAccept, onOpen, onClose, extra, getTouch = () => false, onAbandon }) {
   let open = false;
+  let pending = null, shown = false; // the finished contract waiting for its results screen
+  let confirming = null;             // contract id whose Abandon button was pressed once
   function button(label, className, handler, index) {
     const b = document.createElement('button');
     b.type = 'button';
@@ -14,6 +17,7 @@ export function createHeistUI({ root, system, onAccept, onOpen, onClose, extra }
       const key = document.createElement('kbd');
       key.textContent = String(index + 1);
       key.setAttribute('aria-hidden', 'true');
+      key.className = 'keyboard-only';
       b.appendChild(key);
       b.dataset.choiceIndex = index;
       b.setAttribute('aria-keyshortcuts', String(index + 1));
@@ -30,25 +34,73 @@ export function createHeistUI({ root, system, onAccept, onOpen, onClose, extra }
     title.textContent = 'HEISTS';
     head.appendChild(title);
     const close = button('Close', 'heist-close', () => hide());
-    const key = document.createElement('kbd'); key.textContent = 'Esc'; close.appendChild(key);
+    const key = document.createElement('kbd'); key.className = 'keyboard-only'; key.textContent = 'Esc'; close.appendChild(key);
     close.setAttribute('aria-label', 'Close heists (Escape)');
     head.appendChild(close);
     root.appendChild(head);
     const guide = document.createElement('p');
     guide.id = 'heist-keyboard-help';
-    guide.className = 'panel-guide';
-    guide.textContent = extra ? '↑ ↓ navigate · 1–5 accept contract · 6–8 street jobs · Enter select · Esc close' : '↑ ↓ navigate · 1–5 accept · Enter select · Esc close';
+    guide.className = 'panel-guide keyboard-only';
+    const busy = Boolean(system.active());
+    const accept = busy ? '' : extra ? '1–5 accept contract · ' : '1–5 accept · ';
+    guide.textContent = '↑ ↓ navigate · ' + accept + (extra ? '6–8 street jobs · ' : '') + 'Enter select · Esc close';
     root.appendChild(guide);
+    const touch = document.createElement('p');
+    touch.id = 'heist-touch-help';
+    touch.className = 'panel-guide touch-only';
+    touch.textContent = busy ? 'Your contract is marked below. Close returns to the city.' : 'Tap Accept contract to start. Close returns to the city.';
+    root.appendChild(touch);
+    const pad = document.createElement('p');
+    pad.id = 'heist-pad-help';
+    pad.className = 'panel-guide pad-only';
+    pad.textContent = 'D-pad moves · A selects · B closes';
+    root.appendChild(pad);
     const role = document.createElement('div');
     role.setAttribute('role', 'dialog');
     role.setAttribute('aria-modal', 'true');
     role.setAttribute('aria-labelledby', 'heist-title');
-    role.setAttribute('aria-describedby', 'heist-keyboard-help');
+    const mode = getTouch();
+    role.setAttribute('aria-describedby', mode === 'pad' ? pad.id : mode ? touch.id : guide.id);
     role.tabIndex = -1;
     // Move semantic dialog markup around the existing content without changing its style.
     root.appendChild(role);
-    role.appendChild(head); role.appendChild(guide);
+    role.appendChild(head); role.appendChild(guide); role.appendChild(touch); role.appendChild(pad);
     return role;
+  }
+  function element(tag, className, text) {
+    const e = document.createElement(tag);
+    e.className = className;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  function accept(h) {
+    if (system.accept(h.id)) { onAccept(h); hide(); }
+  }
+  function resultsSection() {
+    const { result, rep, moneyTotal, finale } = pending, h = result.heist;
+    const s = element('section', 'job-section heist-results');
+    s.setAttribute('aria-label', 'Contract results');
+    s.appendChild(element('p', 'heist-kicker', finale ? 'ALL FIVE CONTRACTS COMPLETE' : 'CONTRACT COMPLETE'));
+    s.appendChild(element('h3', '', h.title));
+    s.appendChild(element('div', 'job-medal heist-rating ' + result.rating, ratingLabel(result.rating)));
+    const dl = document.createElement('dl');
+    const row = (k, v) => { dl.appendChild(element('dt', '', k)); dl.appendChild(element('dd', '', v)); };
+    const money = n => '$' + Math.round(n).toLocaleString('en-US');
+    row('Payout', money(result.reward) + (result.bonus ? ' + ' + money(result.bonus) + ' bonus' : ''));
+    row('Time', formatTime(result.elapsed) + ' · par ' + formatTime(h.par));
+    const gained = Object.entries(rep || h.rep || {}).map(([k, v]) => `+${v} ${k}`).join(', ');
+    if (gained) row('Reputation', gained);
+    if (Number.isFinite(moneyTotal)) row('Cash', money(moneyTotal));
+    s.appendChild(dl);
+    s.appendChild(element('p', 'job-sub', `${h.fixer}: “${h.closing}”`));
+    const next = !finale && !system.active() && HEISTS.find(x => system.get(x.id).status !== 'complete');
+    const actions = element('div', 'job-actions');
+    const go = next ? button('Next: ' + next.title, 'choice', () => accept(next)) : button('Back to the city', 'choice', () => hide());
+    go.dataset.autofocus = '';
+    actions.appendChild(go);
+    s.appendChild(actions);
+    shown = true;
+    return s;
   }
   let dialog;
   function render() {
@@ -58,6 +110,7 @@ export function createHeistUI({ root, system, onAccept, onOpen, onClose, extra }
     root.replaceChildren();
     dialog = header();
     const hooks = { button, hide: () => hide(), rerender: () => render() };
+    if (pending) dialog.appendChild(resultsSection());
     extra?.top?.(dialog, hooks); // jobs-economy: results screen and debt ending come first
     const active = system.active();
     const lead = nextLead(system);
@@ -88,23 +141,36 @@ export function createHeistUI({ root, system, onAccept, onOpen, onClose, extra }
       const steps = document.createElement('ol'); steps.className = 'heist-steps';
       h.stages.forEach((s, i) => {
         const li = document.createElement('li'); li.textContent = s.title;
-        if (p.status === 'complete' || i < p.stage) li.className = 'done';
+        if (p.status === 'complete' || i < p.stage || i < p.checkpoint) li.className = 'done';
         if (p.status === 'active' && i === p.stage) li.className = 'current';
         steps.appendChild(li);
       });
       card.appendChild(steps);
+      if (p.status === 'active') {
+        const now = h.stages[p.stage], after = h.stages[p.stage + 1];
+        if (now) card.appendChild(element('p', 'heist-meta heist-now', `Now: ${now.title}` + (after ? ` · Next: ${after.title}` : '')));
+      }
       const row = document.createElement('div'); row.className = 'heist-actions';
       if (p.status === 'available') {
-        row.appendChild(button(active ? 'Finish the active contract first' : 'Accept contract', 'choice', () => {
-          if (system.accept(h.id)) { onAccept(h); hide(); }
-        }, index));
+        const label = p.checkpoint ? 'Resume at the getaway' : 'Accept contract';
+        row.appendChild(button(active ? 'Finish the active contract first' : label, 'choice', () => accept(h), index));
         if (active) row.lastChild.disabled = true;
       } else if (p.status === 'active') {
-        row.appendChild(button('Abandon contract', 'choice danger', () => {
-          system.abandon(h.id);
+        // No digit and two presses: a number key or a stray tap must not drop the contract.
+        const warning = () => `Abandon? You lose ${system.get(h.id).stage} of ${h.stages.length} steps`;
+        const drop = button(confirming === h.id ? warning() : 'Abandon contract', 'choice danger', () => {
+          if (confirming !== h.id) {
+            confirming = h.id;
+            drop.textContent = warning();
+            drop.focus({ preventScroll: true });
+            return;
+          }
+          confirming = null;
+          if (onAbandon) onAbandon(h); else system.abandon(h.id);
           render();
           focusFirst(dialog);
-        }, index));
+        });
+        row.appendChild(drop);
       } else {
         const done = document.createElement('span'); done.className = 'heist-done'; done.textContent = 'Contract complete'; row.appendChild(done);
       }
@@ -127,6 +193,7 @@ export function createHeistUI({ root, system, onAccept, onOpen, onClose, extra }
   });
   function show() {
     open = true;
+    confirming = null;
     root.hidden = false;
     extra?.opened?.();
     render();
@@ -137,6 +204,8 @@ export function createHeistUI({ root, system, onAccept, onOpen, onClose, extra }
   function hide(notify = true) {
     if (!open) return;
     open = false;
+    confirming = null;
+    if (shown) { pending = null; shown = false; }
     root.querySelector('video')?.pause();
     root.hidden = true;
     extra?.closed?.();
@@ -148,5 +217,11 @@ export function createHeistUI({ root, system, onAccept, onOpen, onClose, extra }
     target.click();
     return true;
   }
-  return { root, show, hide, render, choose, isOpen: () => open };
+  // The game calls this on payout, then opens the panel while wantsPanel() is true.
+  function showResult(result, { rep, moneyTotal, finale = HEISTS.every(h => system.get(h.id).status === 'complete') } = {}) {
+    pending = { result, rep, moneyTotal, finale };
+    shown = false;
+    render();
+  }
+  return { root, show, hide, render, choose, showResult, wantsPanel: () => Boolean(pending && !shown), isOpen: () => open };
 }

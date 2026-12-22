@@ -27,7 +27,7 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 }
 #start { transition: opacity 0.5s; }
 #start.leaving { opacity: 0; pointer-events: none; }
-#start .tag { color: var(--muted); margin: 8px 0 28px; letter-spacing: 0.08em; }
+#start .tag { color: var(--muted); margin: 8px 0 18px; letter-spacing: 0.08em; }
 .controls { display: grid; gap: 8px; margin-bottom: 28px; color: var(--muted); font-size: 15px; }
 kbd {
   display: inline-block; min-width: 26px; padding: 3px 7px; margin: 0 2px;
@@ -36,10 +36,11 @@ kbd {
 }
 #startBtn {
   padding: 16px 44px; border: 1px solid var(--blue); border-radius: 6px;
-  background: rgba(0,212,255,0.12); color: var(--text); font-size: 17px; font-weight: 700;
+  background: var(--blue); color: #07071a; font-size: 19px; font-weight: 800;
+  flex-shrink: 0; min-width: min(320px, 100%); margin-bottom: 14px;
   letter-spacing: 0.12em; transition: background 0.2s, transform 0.1s;
 }
-#startBtn:hover:not(:disabled) { background: rgba(0,212,255,0.28); }
+#startBtn:hover:not(:disabled) { background: #8cecff; }
 #startBtn:active:not(:disabled) { transform: scale(0.97); }
 #startBtn:disabled { opacity: 0.5; cursor: wait; }
 #start .hint { color: var(--muted); font-size: 13px; margin-top: 18px; max-width: 420px; }
@@ -245,7 +246,8 @@ canvas:focus-visible { outline: 2px solid #00d4ff; outline-offset: -2px; }
   .hud-stat { font-size:11px; padding-right:5px; }
   .hud-stat.health::before { font-size:9px; }
   .hud-stat.wanted { font-size:10px; letter-spacing:0; }
-  .hud-button { min-height:28px; padding:3px 6px; font-size:10px; }
+  .hud-button { min-height:44px; min-width:44px; padding:3px 6px; font-size:11px; }
+  #hud .hud-row { flex-wrap:nowrap; }
   .hud-button kbd { display:none; }
   #minimap { top:calc(env(safe-area-inset-top, 0px) + 78px); right:8px; bottom:auto; width:68px; height:68px; }
   #heist-hud, #heist-hud.active-phone { top:calc(env(safe-area-inset-top, 0px) + 78px); left:8px; bottom:auto; width:min(210px, calc(100vw - 96px)); padding:7px 9px; border-radius:8px; background:rgba(7,7,26,.74); pointer-events:none; }
@@ -254,15 +256,20 @@ canvas:focus-visible { outline: 2px solid #00d4ff; outline-offset: -2px; }
   #heist-stage { font-size:10px; line-height:1.35; }
   #heist-distance { display:none; }
   #heist-progress { height:5px; margin-top:6px; }
-  #narrative { top:24%; max-width:92vw; padding:8px 12px; font-size:12px; line-height:1.4; }
+  /* max-content: a half-screen offset must not squeeze the text into a narrow column. */
+  #narrative { top:calc(env(safe-area-inset-top, 0px) + 168px); width:max-content; max-width:92vw; padding:8px 12px; font-size:12px; line-height:1.4; }
   #ai-subtitle { bottom:calc(188px + env(safe-area-inset-bottom, 0px)); max-width:92vw; padding:5px 10px; font-size:12px; }
-  #hint-line { bottom:calc(226px + env(safe-area-inset-bottom, 0px)); max-width:92vw; padding:4px 10px; font-size:11px; }
-  #interact-prompt { bottom:calc(178px + env(safe-area-inset-bottom, 0px)); max-width:92vw; padding:5px 10px; font-size:11px; pointer-events:none; background:#102741; color:#fff; }
+  #hint-line { bottom:calc(226px + env(safe-area-inset-bottom, 0px)); width:max-content; max-width:92vw; padding:4px 10px; font-size:11px; }
+  body:has(#interact-prompt:not([hidden])) #hint-line { display:none; }
+  #interact-prompt { bottom:calc(188px + env(safe-area-inset-bottom, 0px)); max-width:92vw; padding:5px 10px; font-size:11px; pointer-events:none; background:#102741; color:#fff; }
   #actions { display:grid; grid-template-columns:1fr 1fr; gap:4px; left:50%; right:auto; bottom:calc(16px + env(safe-area-inset-bottom, 0px)); transform:translateX(-50%); width:128px; max-width:128px; overflow:visible; justify-content:stretch; z-index:124; }
-  #actions .action-btn { min-height:36px; padding:4px 4px; font-size:10px; white-space:nowrap; border-radius:7px; }
+  #actions .action-btn { min-height:44px; min-width:44px; padding:4px 2px; font-size:11px; white-space:nowrap; border-radius:7px; }
   #actions kbd { display:none; }
+  /* Four buttons make two full rows; Save moves to the pause screen. */
+  #actions #save-game { display:none; }
   #walking .street-buttons { position:fixed; left:8px; right:8px; bottom:calc(132px + env(safe-area-inset-bottom, 0px)); margin:0; gap:4px; flex-wrap:nowrap; justify-content:center; pointer-events:none; }
-  #walking .street-buttons button { pointer-events:auto; min-height:40px; padding:5px 7px; font-size:11px; border-radius:8px; }
+  #walking .street-buttons button { pointer-events:auto; min-height:48px; min-width:52px; padding:5px 6px; font-size:13px; border-radius:8px; }
+  body.driving :is(#toggleWeapon, #fireWeapon, #reload, #crosshair), body:not(.armed) :is(#fireWeapon, #reload), body:not(.driving) #radio-toggle { display:none; }
   #walking .touch-pad { position:static; display:block; }
   .joystick { position:fixed; bottom:calc(14px + env(safe-area-inset-bottom, 0px)); width:112px; height:112px; z-index:123; pointer-events:auto; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
   .joystick-move { left:12px; }
@@ -271,25 +278,59 @@ canvas:focus-visible { outline: 2px solid #00d4ff; outline-offset: -2px; }
   .joystick-base::before { content:""; position:absolute; inset:18px; border-radius:50%; border:1px dashed rgba(117,234,255,.22); }
   .joystick-knob { position:absolute; left:50%; top:50%; width:46px; height:46px; margin:-23px; border-radius:50%; background:radial-gradient(circle at 36% 30%, #e6fdff, #65cbe8 45%, #1b4c70 100%); border:2px solid #c6f7ff; box-shadow:0 0 18px rgba(0,212,255,.45); will-change:transform; }
   .joystick.active .joystick-knob { box-shadow:0 0 24px rgba(0,212,255,.75); }
-  .inside .street-buttons { display:none; }
-  #venue { z-index:124; top:32%; max-height:42vh; overflow:auto; }
-  body:has(#venue:not([hidden])) #heist-hud { display:none; }
+  .inside #walking .street-buttons { display:none; }
+  /* At a door the panel sits just above the street buttons and is the hint itself. */
+  #venue { z-index:124; top:auto; bottom:calc(188px + env(safe-area-inset-bottom, 0px)); max-height:42vh; overflow:auto; }
+  body:not(.inside):has(#venue:not([hidden])) #hint-line { display:none; }
+  /* The panel scrolls, so a drag that starts on a button must scroll it. */
+  #venue button, #photo :is(#photo-capture, #photo-reset, #photo-close) { touch-action:pan-y; }
+  #venue #pixel-pad button { touch-action:none; }
+  .inside #venue-pause { display:inline-block; }
+  /* Messages make room for what is on screen: the speedometer, the voicemail chip, the venue panel. */
+  body.driving #narrative { top:calc(env(safe-area-inset-top, 0px) + 184px); }
+  body:not(.inside):has(#skip-voicemail:not([hidden])) #narrative { top:calc(env(safe-area-inset-top, 0px) + 232px); }
+  body.inside #narrative { top:auto; bottom:calc(132px + env(safe-area-inset-bottom, 0px)); }
+  .inside #venue { top:calc(8px + env(safe-area-inset-top, 0px)); bottom:auto; max-height:min(56dvh, calc(100dvh - 300px)); }
+  #venue .garage-menu { max-height:none; }
+  /* Indoors the venue panel carries the task; at a door outdoors the contract card stays. */
+  .inside #heist-hud { display:none; }
+}
+/* An upright phone keeps the venue panel small: tighter buttons, its menu in two columns. */
+@media (pointer:coarse) and (orientation:portrait) and (max-width:600px) {
+  #venue { padding:3px; }
+  #venue button { padding:4px 7px; font-size:13px; }
+  #venue-status:not(:empty) { margin:2px 6px; font-size:13px; }
+  #venue-progress p { margin:2px 6px; }
+  #venue .garage-menu { grid-template-columns:1fr 1fr; gap:4px; margin:4px 0 0; }
+  #venue .garage-menu :not(button) { grid-column:1 / -1; margin:0; }
+}
+/* A short upright phone has no room for a message and a hint: the message goes first. */
+@media (pointer:coarse) and (orientation:portrait) and (max-height:700px) {
+  body:has(#narrative:not([hidden])) #hint-line { display:none; }
 }
 @media (pointer:coarse) and (max-height: 560px) {
+  body:has(#venue:not([hidden])) #heist-hud { display:none; }
   .joystick { width:92px; height:92px; bottom:calc(8px + env(safe-area-inset-bottom, 0px)); }
   .joystick-knob { width:38px; height:38px; margin:-19px; }
-  #walking .street-buttons { bottom:calc(106px + env(safe-area-inset-bottom, 0px)); }
-  #walking .street-buttons button { min-height:36px; padding:4px 6px; font-size:10px; }
-  #actions { bottom:calc(8px + env(safe-area-inset-bottom, 0px)); width:110px; }
-  #actions .action-btn { min-height:32px; font-size:9px; }
-  #hint-line { bottom:calc(190px + env(safe-area-inset-bottom, 0px)); }
-  #interact-prompt { bottom:calc(144px + env(safe-area-inset-bottom, 0px)); }
+  /* Sideways there is room between the thumbs: one row of menus along the bottom. */
+  #actions { grid-template-columns:repeat(4, 1fr); bottom:calc(8px + env(safe-area-inset-bottom, 0px)); width:232px; max-width:232px; }
+  #walking .street-buttons { bottom:calc(60px + env(safe-area-inset-bottom, 0px)); }
+  #venue { bottom:calc(116px + env(safe-area-inset-bottom, 0px)); }
+  body #hint-line { bottom:calc(114px + env(safe-area-inset-bottom, 0px)); max-width:min(440px, 52vw); }
+  #interact-prompt { bottom:calc(114px + env(safe-area-inset-bottom, 0px)); }
+  body #narrative, body.driving #narrative, body:not(.inside):has(#skip-voicemail:not([hidden])) #narrative { top:calc(env(safe-area-inset-top, 0px) + 72px); max-width:min(280px, 34vw); }
+  body.inside #narrative { top:auto; bottom:calc(12px + env(safe-area-inset-bottom, 0px)); }
+  .inside #venue { max-height:calc(100dvh - 24px); max-width:calc(100vw - 260px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)); }
 }
 .case-file {width:min(100%,560px);margin:10px auto;padding:12px;border-left:3px solid #ffe678;background:#10182d;text-align:left;color:white;line-height:1.45}
 .case-file h2 {font-size:19px;color:#ffe678}
 .case-file p {font-size:15px;margin:4px 0 8px}
 .case-file button,#heist-open {background:#ffe678;color:#10182d;font-weight:700;padding:9px;border:1px solid #ffe678;border-radius:5px;min-height:44px;cursor:pointer}
-.case-file button:hover,#heist-open:hover {background:white;color:#10182d}
+/* PLAY is the one solid button on the start screen; everything else is an outline. */
+.case-file button {background:transparent;color:#ffe678}
+.case-actions {display:flex;flex-wrap:wrap;gap:8px}
+.case-actions button {flex:1 1 140px}
+.case-file button:hover:not(:disabled),#heist-open:hover {background:white;color:#10182d}
 #heist-open kbd {color:inherit;border-color:currentColor}
 .case-file video {width:100%;max-height:32vh;margin-top:8px}
 .case-file :focus-visible {outline:3px solid #71faff;outline-offset:3px}
@@ -312,7 +353,7 @@ canvas:focus-visible { outline: 2px solid #00d4ff; outline-offset: -2px; }
 #bench-result { position: fixed; inset: 8% 10% auto; z-index: 2100; max-height: 80vh; overflow: auto; padding: 14px 16px; color: #fff; background: rgba(8,8,20,0.96); border: 1px solid var(--blue); border-radius: 8px; }
 #bench-result h2 { margin: 0 0 8px; font-size: 15px; }
 #bench-result pre { max-height: 50vh; overflow: auto; font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; background: #000; padding: 8px; }
-#bench-result button { margin-right: 8px; min-height: 32px; padding: 4px 12px; }
+#bench-result button { margin: 8px 8px 0 0; min-height: 32px; padding: 4px 12px; background: #102741; border: 1px solid var(--blue); border-radius: 5px; }
 #bench-result button:focus-visible, #bench-result pre:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
 
 /* ai-talk: free-text NPC chat in the dialogue panel (js/story.js, js/ai/npc-talk.js) */
@@ -454,3 +495,102 @@ body.easter-pixel canvas { image-rendering: pixelated; }
   /* WKWebView with the status bar hidden can report a zero top inset; clear the notch/Island. */
   #loading, #start { padding-top: max(72px, calc(24px + env(safe-area-inset-top, 0px))); }
 }
+
+/* Contract results, journal confirm and the touch task line (js/heist-ui.js, js/game.js) */
+#dialogue-note { margin: 0 0 8px; padding: 6px 10px; border-left: 3px solid var(--yellow); background: rgba(255,225,86,0.08); color: #ffe9a3; font-size: 13px; line-height: 1.4; }
+.heist-results { border-color: #ffd166; text-align: center; overflow-wrap: anywhere; }
+.heist-results h3 { font-size: 20px; letter-spacing: 0.04em; margin-top: 4px; }
+.heist-rating { display: inline-block; margin: 10px 0; padding: 4px 16px; border: 2px solid currentColor; border-radius: 6px; font-size: 24px; font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase; }
+.heist-rating.ghost { color: var(--blue); box-shadow: 0 0 14px rgba(0,212,255,0.35); }
+.heist-rating.clean { color: var(--yellow); }
+.heist-rating.loud { color: var(--muted); }
+.heist-results dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; max-width: 420px; margin: 4px auto 10px; text-align: left; font-size: 14px; }
+.heist-results dt { color: var(--muted); }
+.heist-results dd { font-variant-numeric: tabular-nums; }
+.heist-results .job-actions .choice { min-height: 44px; text-align: center; }
+.heist-now { margin: 0 0 10px; }
+.heist-actions .choice { min-height: 44px; }
+#venue-progress p { margin: 6px 6px 4px; color: #ffe9a3; font: bold 12px system-ui; }
+#venue-bar { display: block; width: min(240px, 80vw); height: 7px; margin: 0 auto 4px; accent-color: #ffe156; }
+@media (pointer:coarse) and (max-width: 360px) {
+  /* Narrow phones: smaller sticks leave the menu its own column between them. */
+  .joystick { width:96px; height:96px; }
+  #actions { width:96px; }
+  .heist-results { padding: 10px; }
+  .heist-results dl { grid-template-columns: 1fr; gap: 2px; }
+  .heist-results dd { margin-bottom: 4px; }
+  .heist-rating { font-size: 20px; }
+}
+
+/* ---- touch play ---- */
+html, body { touch-action:pan-x pan-y; } /* no pinch zoom: there is no way back from it in a game */
+#hud, #actions, #walking, #heist-hud, #job-hud { touch-action:none; }
+.start-links { margin-top:10px; font-size:13px; }
+.start-links a { color:var(--muted); display:inline-block; padding:14px 12px; }
+#venue-pause { display:none; }
+#pause-save { min-height:44px; min-width:min(320px, 100%); flex-shrink:0; margin-bottom:14px; background:transparent; border:1px solid var(--blue); border-radius:6px; }
+.skip-chip { position:absolute; top:calc(100% + 4px); left:0; min-height:44px; padding:6px 12px; pointer-events:auto; color:#fff; background:#102741; border:1px solid var(--yellow); border-radius:22px; font:bold 12px system-ui; }
+/* Waiting for a screenshot: only the message stays. */
+#photo.shot > :not(:last-child), #photo.shot > :last-child > button { display:none !important; }
+#phone header, #shop header { position:sticky; z-index:3; }
+#phone header { top:calc(-1 * clamp(.75rem, 3vw, 1.25rem)); margin-top:calc(-1 * clamp(.75rem, 3vw, 1.25rem)); padding:clamp(.75rem, 3vw, 1.25rem) 0 .25rem; background:#0e1524; }
+/* A grid item cannot stick past its own row, so the shop stacks as a column. */
+#shop { display:flex; flex-direction:column; }
+#shop > * { flex-shrink:0; }
+#shop header { top:-1rem; margin-top:-1rem; padding:1rem 0 .25rem; background:#12192a; }
+@media (pointer:coarse), (hover:none) {
+  body { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+  input, textarea { -webkit-user-select:text; user-select:text; }
+  #start summary { padding:14px 0; }
+  .gfx-box select, .gfx-check, #photo label, .ai-mixer input[type="range"] { min-height:44px; }
+  /* Notched phones held sideways: everything stays inside the side insets. */
+  #hud { left:calc(6px + env(safe-area-inset-left, 0px)); right:calc(6px + env(safe-area-inset-right, 0px)); }
+  .joystick-move { left:calc(12px + env(safe-area-inset-left, 0px)); }
+  .joystick-look { right:calc(12px + env(safe-area-inset-right, 0px)); }
+  #heist-hud, #heist-hud.active-phone, #job-hud { left:calc(8px + env(safe-area-inset-left, 0px)); }
+  #minimap { right:calc(8px + env(safe-area-inset-right, 0px)); }
+  body #fx-speedo { top:calc(env(safe-area-inset-top, 0px) + 152px); bottom:auto; right:calc(8px + env(safe-area-inset-right, 0px)); font-size:14px; }
+  #phone-navigation { right:calc(8px + env(safe-area-inset-right, 0px)); }
+  #walking .street-buttons { left:calc(8px + env(safe-area-inset-left, 0px)); right:calc(8px + env(safe-area-inset-right, 0px)); }
+  #photo { max-width:calc(100vw - 16px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)); bottom:calc(.75rem + env(safe-area-inset-bottom, 0px)); }
+  #loading, #start { padding-left:max(24px, env(safe-area-inset-left, 0px)); padding-right:max(24px, env(safe-area-inset-right, 0px)); }
+  #heist-journal { padding-left:max(14px, env(safe-area-inset-left, 0px)); padding-right:max(14px, env(safe-area-inset-right, 0px)); padding-top:max(14px, env(safe-area-inset-top, 0px)); }
+}
+@media (pointer:coarse) and (max-width: 480px) {
+  #hud { gap:3px; padding:5px 6px; }
+  #hud .hud-row { gap:3px 5px; }
+  #hud .hud-stat.time, #hud .hud-stat.debt::before { display:none; content:""; }
+  #hud .hud-stat.debt { font-size:10px; }
+}
+@media (pointer:coarse) and (max-width: 360px) {
+  #walking .street-buttons { gap:3px; left:4px; right:4px; }
+  #walking .street-buttons button { min-width:48px; padding:5px 4px; font-size:12px; }
+}
+@media (pointer:coarse) and (max-height: 560px) {
+  #loading, #start { padding-top:max(12px, env(safe-area-inset-top, 0px)); }
+  #start h1 { font-size:32px; margin-top:0; }
+  #start .tag { margin:4px 0 10px; }
+}
+/* The photo panel scrolls on a phone, so Save PNG comes right under the title. */
+@media (pointer:coarse), (hover:none) {
+  #photo { display:flex; flex-direction:column; }
+  #photo > * { flex-shrink:0; }
+  #photo > .photo-row { order:2; }
+  #photo > header.photo-row { order:0; }
+  #photo > .photo-row:last-child { order:1; }
+}
+
+/* Controller (js/gamepad.js): body.pad lasts while a pad is the last device used. */
+.pad-only { display:none !important; }
+body.pad .pad-only { display:revert !important; }
+body.pad :is(.keyboard-only, .touch-only:not(#pause-save, #venue-progress)) { display:none !important; }
+body.pad #walking { display:none !important; }
+body.pad #pause-save:not([hidden]) { display:block !important; }
+body.pad :is(#actions, #hud) kbd { display:none; }
+body.pad :is(button, a, select, input, summary, [tabindex]):not(canvas):focus { outline:3px solid #ffe156 !important; outline-offset:2px; }
+
+/* Desktop shell and the failed-load retry. */
+.desktop-actions { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; flex-shrink:0; }
+.desktop-actions:has(> :not([hidden])) { margin-bottom:14px; }
+.desktop-btn, #boot-retry { min-height:44px; padding:8px 20px; border:1px solid var(--blue); border-radius:6px; background:#102741; }
+#boot-retry { margin-top:18px; }

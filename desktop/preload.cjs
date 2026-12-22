@@ -31,6 +31,16 @@ const localAI = {
 contextBridge.exposeInMainWorld('neonDesktop', {
   platform: process.platform,
   ai: localAI,
+  app: {
+    quit: () => ipcRenderer.send('app:quit'),
+    toggleFullscreen: () => ipcRenderer.send('app:toggle-fullscreen'),
+  },
+  save: {
+    // Synchronous so the game can read it before it loads; call it once at boot.
+    read: () => ipcRenderer.sendSync('save:read'),
+    // Fire and forget, so it also works from beforeunload.
+    write: json => ipcRenderer.send('save:write', String(json)),
+  },
   steam: {
     available: () => ipcRenderer.invoke('steam:available'),
     unlock: id => ipcRenderer.invoke('steam:unlock', String(id)),

@@ -268,15 +268,15 @@ function tmp(name) { return join(tmpdir(), 'nc-ai-' + process.pid + '-' + name);
 
 async function art() {
   const jobs = ART.filter(a => wanted('art.' + a.id)).map(a => {
-    const prompt = a.prompt + STYLE;
-    const request = { tool: 'fal.image', model: IMAGE_MODEL, prompt, size: [1280, 720] };
+    const prompt = a.raw ? a.prompt : a.prompt + STYLE;
+    const request = { tool: 'fal.image', model: IMAGE_MODEL, prompt, size: [1280, 720], seed: a.seed };
     return { a, prompt, hash: sha(request).slice(0, 16), id: 'art.' + a.id };
   }).filter(j => !fresh(j.id, j.hash));
   console.log(`art: ${jobs.length} to generate (budget used ${falCount('image')}/${BUDGET.images})`);
   if (opt.dry) return;
   for (const { a, prompt, hash, id } of jobs) {
     if (falCount('image') >= BUDGET.images) { console.error('image budget reached; stopping'); break; }
-    const seed = seedFor(hash);
+    const seed = a.seed ?? seedFor(hash);
     const input = { prompt, image_size: { width: 1280, height: 720 }, num_inference_steps: 28, guidance_scale: 3.5, seed, num_images: 1, enable_safety_checker: true };
     const { out, requestId, seconds } = await falRun(IMAGE_MODEL, input, id);
     const src = out.images?.[0]?.url;

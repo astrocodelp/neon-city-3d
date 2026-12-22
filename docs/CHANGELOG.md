@@ -1,3 +1,63 @@
+# City graphics and video screens (unreleased)
+
+- The sky follows the clock, from morning to dusk to a starry night. Neon signs glow and light the streets around them on Medium and High.
+- Rain wets roads and pavements. High adds reflections of the real street, and sun and moon shadows. Low draws no more than before.
+- Six billboards and the casino wall play the existing AI clips without sound, only near the player, and stop when the game is paused or hidden. Low shows still pictures. Clips are listed in `assets/city/video-screens.json`.
+- Six new AI clips: soda, noodle, car and headphone ads on the billboards, and casino chip and diamond ads on the casino wall and two billboards.
+- Cars have varied paint, darker glass and lit lamps.
+
+# Controller, boot, offline and desktop (1.1.2, unreleased)
+
+- A standard-layout controller works from the title screen on, with button names in the prompts and a focus ring in menus. It does nothing until it is used.
+- The desktop app has Fullscreen and Quit to desktop, keeps a save file beside the browser storage (the newer one is loaded, and a save from a newer version is never replaced) and words its messages for a computer.
+- A failed or stalled load says so and offers Try again. An update no longer reloads a game in progress, and after one online visit the game starts offline with the streets and rooms already loaded (cache v7).
+- The benchmark has a Back to the game button. A local AI that stops is reported instead of staying ready.
+
+# Heists, prompts, pause and performance (unreleased)
+
+**Heists**
+
+- The last task of every contract raises an alarm (two or three stars). The getaway needs a car, no stars and a stop in the gold ring; the handover needs no stars.
+- An arrest or defeat during the getaway or handover resumes at the getaway. Abandoning or failing a contract no longer lowers heat.
+- Contracts end in a results screen with a Ghost, Clean or Loud rating, time against par, a 20% or 10% bonus on the first payout, reputation gained and a button for the next contract.
+- Abandoning takes two presses, here and for street jobs. A fixer whose contract is finished no longer offers it again.
+- A free getaway car was added on the west side.
+- Messages about a contract disappear when that contract is abandoned, failed, finished or replaced.
+
+**Prompts and guidance**
+
+- One writer decides the on-screen prompt each frame. It names the action, says why it is blocked (no car, police, still moving) and uses touch wording on touch.
+- Toasts, hints, the contract card, the route and the venue panel say what to do next, including progress indoors on touch.
+- A door that refuses you because of the police says so before you press it.
+
+**Prism Casino**
+
+- The room was rebuilt: slot cabinets, a half-round blackjack table, a roulette table with a numbered wheel, a bar, a cashier window, a chandelier and a wall screen.
+- European roulette replaces the poker table. Several bets fit in one spin, up to $100. A save with an open hand from the old table gets that wager back once.
+- Games now play on the 3D machine or table behind a slim control bar. Spins, deals and wheels can be skipped, and reduced motion shows the result at once. Slots and blackjack rules and payouts are unchanged.
+
+**Pause and input**
+
+- Esc pause, open panels and conversations now stop the clock, police, contracts, jobs and combat. Touch has a Pause button.
+- A mouse capture that the browser refuses straight after Esc no longer switches to keyboard only. Esc on the Interstellar ending returns to the city.
+
+**Fixes**
+
+- A cheat code typed on the loading screen no longer overwrites the save.
+- Retrying a street job can no longer be completed from where it already stands, so it cannot be repeated for free money.
+- Parked cars no longer stand in traffic lanes, and cars left there are cleared when out of sight. Before this, four parked cars alone could jam most of the traffic.
+- The sidearm no longer hits through buildings.
+- Hiding indoors lets stars clear, and doors refuse you while the police are watching.
+- AI briefings are built from the contract's own facts and rejected if they add amounts or names. Typed lines and hand-edited save memory stay out of director prompts.
+- Sound stops in a hidden tab and quietens while paused. The service worker no longer re-downloads models and media on each visit (cache v6).
+
+**Performance**
+
+- Characters and vehicles load beside the city tiles, with a 90 s tile timeout.
+- Fewer per-frame DOM writes, collision and traffic scans, and number formatting.
+
+---
+
 # Collision, pursuit and desktop release hardening
 
 - Bumped the Expo app to 1.1.1 (Android versionCode 3, iOS build 2) so a fresh production AAB can be uploaded to Google Play after versionCode 2 was already used.

@@ -2,7 +2,7 @@ export const CASINO = 'Neon_Casino';
 export const CASINO_STATIONS = [
   {game: 'slots', label: 'Slots', x: -3.3, z: -2.5},
   {game: 'blackjack', label: 'Blackjack', x: -2.7, z: .8},
-  {game: 'poker', label: 'Poker', x: 2.7, z: .8},
+  {game: 'roulette', label: 'Roulette', x: 2.7, z: .8},
 ];
 
 export function casinoStationAt({x, z}) {
@@ -27,28 +27,42 @@ export function blackjackTotal(cards) {
   return total;
 }
 
-// Payout multipliers include the original wager.
-export const POKER_PAYTABLE = [
-  ['Royal flush', 250], ['Straight flush', 50], ['Four of a kind', 25],
-  ['Full house', 9], ['Flush', 6], ['Straight', 4], ['Three of a kind', 3],
-  ['Two pair', 2], ['Jacks or better', 1], ['No payout', 0],
-];
+// European roulette: one zero. The order is the printed order around the wheel, clockwise.
+export const WHEEL = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
+const RED = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
+export const pocketColor = pocket => pocket === 0 ? 'green' : RED.has(pocket) ? 'red' : 'black';
+export const pocketLabel = pocket => pocket + ' ' + {green: 'Green', red: 'Red', black: 'Black'}[pocketColor(pocket)];
 
-export function pokerResult(cards) {
-  const values = cards.map(card => card % 13).sort((a, b) => a - b);
-  const groups = values.map(rank => values.filter(value => value === rank).length);
-  const unique = new Set(values).size;
-  const flush = cards.every(card => Math.floor(card / 13) === Math.floor(cards[0] / 13));
-  const straight = unique === 5 && (values[4] - values[0] === 4 || values.join(',') === '0,1,2,3,12');
-  if (flush && straight) return POKER_PAYTABLE[values[0] === 8 ? 0 : 1];
-  if (groups.includes(4)) return POKER_PAYTABLE[2];
-  if (groups.includes(3) && groups.includes(2)) return POKER_PAYTABLE[3];
-  if (flush) return POKER_PAYTABLE[4];
-  if (straight) return POKER_PAYTABLE[5];
-  if (groups.includes(3)) return POKER_PAYTABLE[6];
-  if (groups.filter(count => count === 2).length === 4) return POKER_PAYTABLE[7];
-  if (values.some((rank, i) => rank >= 9 && groups[i] === 2)) return POKER_PAYTABLE[8];
-  return POKER_PAYTABLE[9];
+// Every place on the felt that takes chips. `pays` is the odds to one; zero loses all outside bets.
+const outside = {
+  low: ['1 to 18', 1, n => n >= 1 && n <= 18],
+  even: ['Even', 1, n => n > 0 && n % 2 === 0],
+  red: ['Red', 1, n => RED.has(n)],
+  black: ['Black', 1, n => n > 0 && !RED.has(n)],
+  odd: ['Odd', 1, n => n % 2 === 1],
+  high: ['19 to 36', 1, n => n >= 19],
+};
+[['1st', 0], ['2nd', 1], ['3rd', 2]].forEach(([name, i]) => {
+  outside['dozen' + (i + 1)] = [name + ' dozen, ' + (i * 12 + 1) + ' to ' + (i * 12 + 12), 2, n => n > i * 12 && n <= i * 12 + 12];
+});
+for (let i = 1; i <= 3; i++) outside['column' + i] = ['Column ' + i + ', ' + i + ' to ' + (33 + i), 2, n => n > 0 && n % 3 === i % 3];
+export const ROULETTE_SPOTS = new Map([
+  ...Object.entries(outside).map(([id, [label, pays, covers]]) => [id, {label, pays, covers}]),
+  ...Array.from({length: 37}, (_, number) => [String(number), {label: pocketLabel(number), pays: 35, covers: n => n === number}]),
+]);
+export const ROULETTE_LIMIT = 100; // all chips in one spin
+
+export const rouletteTotal = bets => bets.reduce((sum, bet) => sum + bet.amount, 0);
+
+// Chips come in BETS values, so one place holds any multiple of the smallest chip.
+function readBets(bets) {
+  if (!Array.isArray(bets) || !bets.length || bets.length > ROULETTE_SPOTS.size) return null;
+  const merged = new Map();
+  for (const bet of bets) {
+    if (!bet || !ROULETTE_SPOTS.has(bet.spot) || !Number.isInteger(bet.amount) || bet.amount <= 0 || bet.amount % BETS[0]) return null;
+    merged.set(bet.spot, (merged.get(bet.spot) ?? 0) + bet.amount);
+  }
+  return [...merged].map(([spot, amount]) => ({spot, amount}));
 }
 
 export const REELS = ['Cherry', 'Bell', 'Diamond', 'Seven'];
@@ -73,14 +87,13 @@ function readRound(round) {
   const cards = [...round.deck, ...round.cards, ...round.dealer];
   if (cards.length !== 52 || new Set(cards).size !== 52 ||
       cards.some(card => !Number.isInteger(card) || card < 0 || card >= 52)) return null;
-  if (round.game === 'poker' && round.cards.length === 5 && !round.dealer.length) return round;
   if (round.game === 'blackjack' && round.cards.length >= 2 && round.dealer.length === 2 &&
       blackjackTotal(round.cards) < 21 && blackjackTotal(round.dealer) !== 21) return round;
   return null;
 }
 
 export function createCasino({state, save, random = Math.random, onResult = () => {}}) {
-  let round = null;
+  let round = null, refunded = 0;
 
   function commit(nextRound, change, message, result = {}) {
     const balance = state.money, previous = round;
@@ -117,10 +130,25 @@ export function createCasino({state, save, random = Math.random, onResult = () =
 
   return {
     get round() { return round; },
-    restore(value) { round = readRound(value); },
+    restore(value) {
+      round = readRound(value);
+      refunded = 0;
+      // Older saves can hold a paid poker hand; that table is gone. The wager goes back into the
+      // wallet that was loaded with it, and the next save writes both without the hand.
+      if (value?.game === 'poker' && BETS.includes(value.bet)) {
+        refunded = value.bet;
+        state.money = Math.min(cashLimit, state.money + refunded);
+      }
+    },
+    // The refund from restore(), once, so the first visit can say what happened.
+    takeRefund() {
+      const amount = refunded;
+      refunded = 0;
+      return amount;
+    },
     play(game, bet) {
       if (round) return {message: 'Finish your current hand first.'};
-      if (!BETS.includes(bet) || !['slots', 'blackjack', 'poker'].includes(game)) return {message: 'Choose a game and wager.'};
+      if (!BETS.includes(bet) || !['slots', 'blackjack'].includes(game)) return {message: 'Choose a game and wager.'};
       if (state.money < bet) return {message: 'You need more in-game cash for that wager.'};
       if (game === 'slots') {
         const symbols = [reel(random), reel(random), reel(random)];
@@ -130,16 +158,12 @@ export function createCasino({state, save, random = Math.random, onResult = () =
       }
       const deck = shuffle(random);
       const hand = {game, bet, deck, cards: [], dealer: []};
-      if (game === 'blackjack') {
-        hand.cards.push(deck.pop());
-        hand.dealer.push(deck.pop());
-        hand.cards.push(deck.pop());
-        hand.dealer.push(deck.pop());
-        if (blackjackTotal(hand.cards) === 21 || blackjackTotal(hand.dealer) === 21) return settleBlackjack(hand, bet);
-      } else {
-        hand.cards = deck.splice(-5);
-      }
-      return commit(hand, -bet, game === 'blackjack' ? 'Hit or stand.' : 'Select cards to hold, then draw.');
+      hand.cards.push(deck.pop());
+      hand.dealer.push(deck.pop());
+      hand.cards.push(deck.pop());
+      hand.dealer.push(deck.pop());
+      if (blackjackTotal(hand.cards) === 21 || blackjackTotal(hand.dealer) === 21) return settleBlackjack(hand, bet);
+      return commit(hand, -bet, 'Hit or stand.');
     },
     blackjack(action) {
       if (round?.game !== 'blackjack' || !['hit', 'stand'].includes(action)) return {message: 'Deal a blackjack hand first.'};
@@ -148,13 +172,23 @@ export function createCasino({state, save, random = Math.random, onResult = () =
       hand.cards.push(hand.deck.pop());
       return blackjackTotal(hand.cards) >= 21 ? settleBlackjack(hand) : commit(hand, 0, 'Hit or stand.');
     },
-    draw(held) {
-      if (round?.game !== 'poker') return {message: 'Deal a poker hand first.'};
-      const hand = structuredClone(round);
-      hand.cards = hand.cards.map((card, index) => held.has(index) ? card : hand.deck.pop());
-      const [label, multiplier] = pokerResult(hand.cards);
-      const payout = hand.bet * multiplier;
-      return commit(null, payout, label + ' · $' + payout + ' returned', {hand, won: multiplier > 0});
+    // One spin settles every bet with one debit and one payout. The pocket is drawn here, before
+    // anything moves on screen.
+    spin(list) {
+      if (round) return {message: 'Finish your current hand first.'};
+      const bets = readBets(list);
+      if (!bets) return {message: 'Place a chip on the table first.'};
+      const total = rouletteTotal(bets);
+      if (total > ROULETTE_LIMIT) return {message: 'The table limit is $' + ROULETTE_LIMIT + ' a spin.'};
+      if (state.money < total) return {message: 'You need more in-game cash for that wager.'};
+      const pocket = Math.min(36, Math.floor(random() * 37));
+      const settled = bets.map(bet => {
+        const {pays, covers} = ROULETTE_SPOTS.get(bet.spot);
+        return {...bet, payout: covers(pocket) ? bet.amount * (pays + 1) : 0};
+      });
+      const payout = settled.reduce((sum, bet) => sum + bet.payout, 0);
+      return commit(null, payout - total, pocketLabel(pocket) + ' · ' + (payout ? '$' + payout + ' returned' : 'No payout'),
+        {pocket, bets: settled, total, payout, won: payout > total});
     },
   };
 }

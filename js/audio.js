@@ -101,8 +101,11 @@ export function createAudio({
   Ctx = globalThis.AudioContext || globalThis.webkitAudioContext,
   fetchImpl = globalThis.fetch?.bind(globalThis),
   onLine = () => {}, onIdle = () => {},
+  isHidden = () => !!globalThis.document?.hidden,
 } = {}) {
   const volumes = readVolumes(storage);
+  const levels = {};   // temporary per-bus factors (pause screen); never saved
+  const level = name => volumes[name] * (levels[name] ?? 1);
   const buffers = new Map();
   let ctx = null, manifestPromise = null, manifest = null;
   const bus = {};
@@ -117,7 +120,7 @@ export function createAudio({
       bus[name] = ctx.createGain();
       bus[name].connect(['music', 'ambience', 'radio'].includes(name) ? duck : bus.master);
     }
-    for (const name of BUSES) bus[name].gain.value = volumes[name];
+    for (const name of BUSES) bus[name].gain.value = level(name);
     // Police-radio colour: band-limit to 400-3000 Hz and add light saturation.
     const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 400;
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3000;
@@ -199,11 +202,19 @@ export function createAudio({
     BUSES,
     unlock() {
       const c = graph();
-      if (c && c.state === 'suspended') c.resume().catch(() => {});
+      if (c && c.state === 'suspended' && !isHidden()) c.resume().catch(() => {});
       loadManifest();
       return !!c;
     },
     get unlocked() { return !!ctx && ctx.state !== 'closed'; },
+    // Stops the context's clock, so loops and the radio wait where they are. Optional calls: stub contexts.
+    suspend() { if (ctx && ctx.state !== 'closed') ctx.suspend?.()?.catch?.(() => {}); },
+    resume() { if (ctx && ctx.state !== 'closed' && !isHidden()) ctx.resume?.()?.catch?.(() => {}); },
+    setLevel(name, factor) {
+      if (!BUSES.includes(name) || (levels[name] ?? 1) === factor) return;
+      levels[name] = factor;
+      if (bus[name] && ctx) bus[name].gain.setTargetAtTime(level(name), ctx.currentTime, 0.1);
+    },
     get context() { return ctx; },
     output(name) {
       return ctx && bus[name] ? {context: ctx, destination: bus[name]} : null;
@@ -222,7 +233,7 @@ export function createAudio({
     setVolume(name, value) {
       if (!BUSES.includes(name)) return false;
       volumes[name] = clamp01(value);
-      if (bus[name] && ctx) bus[name].gain.setTargetAtTime(volumes[name], ctx.currentTime, 0.05);
+      if (bus[name] && ctx) bus[name].gain.setTargetAtTime(level(name), ctx.currentTime, 0.05);
       writeVolumes(storage, volumes);
       return true;
     },

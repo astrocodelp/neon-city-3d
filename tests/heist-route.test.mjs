@@ -2,7 +2,7 @@
 // tiles) and against the traffic lattice, not against the collider set the router itself uses.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { router, roadRoute, routeLength, smooth, onRoad } from '../js/heist-route.js';
+import { router, roadRoute, routeLength, smooth, onRoad, guidance } from '../js/heist-route.js';
 import { HEISTS, createHeistSystem } from '../js/heists.js';
 import { doors } from '../js/interiors.js';
 import { PED_LOOPS } from '../js/ped-paths.js';
@@ -152,4 +152,18 @@ test('paid saves cannot be reset or replayed',()=>{
  const h=createHeistSystem(),id=HEISTS[0].id;
  h.restore({activeId:id,progress:{[id]:{status:'active',rewarded:2500,stage:5}}});
  assert.equal(h.active(),null);assert.equal(h.abandon(id),false);assert.equal(h.accept(id),false);
+});
+
+test('getaway guidance prefers a free car, names a theft and asks for the stars first', () => {
+  const s = HEISTS[0].stages[4];
+  const h = { stage: () => s, stars: 0 }, player = { x: 0, z: 0 };
+  const taken = { x: 20, z: 0, occupied: true }, free = { x: 60, z: 0, occupied: false };
+  const go = (car, cars) => guidance(h, player, car, cars, null, [], false);
+  assert.equal(go(null, [taken, free]).target, free);
+  assert.equal(go(null, [taken, free]).action, 'Get in the marked car');
+  assert.equal(go(null, [taken, { x: 200, z: 0 }]).action, 'Steal the marked car');
+  assert.equal(go(null, [{ ...taken, playerOwned: true }, free]).action, 'Get in the marked car');
+  assert.equal(go({}, []).action, 'Stop in the gold ring');
+  h.stars = 2;
+  assert.deepEqual(go({}, []), { target: s, action: 'Lose the police first', key: '2 stars' });
 });

@@ -30,6 +30,8 @@ flowchart TB
     hui["heist-ui.js<br/>contract journal"]
     cf["case-file.js<br/>leads, briefs, prologue film"]
     plc["PointerLockControls.js<br/>safe wrapper"]
+    padui["pad-ui.js<br/>controller focus in menus"]
+    guard["boot-guard.js<br/>failed or stalled load"]
   end
 
   subgraph ai["Story and AI"]
@@ -44,7 +46,8 @@ flowchart TB
     route["heist-route.js<br/>grid router, guidance"]
     combat["combat-system.js"]
     witness["witness-system.js"]
-    platform["platform.js<br/>optional Steam bridge"]
+    platform["platform.js<br/>optional desktop bridge"]
+    pad["gamepad.js<br/>controller rules"]
     vsys["vehicle-system.js"]
     vacc["vehicle-access.js"]
     venue["venue-state.js"]
@@ -100,7 +103,8 @@ flowchart TB
     peds["js/ped-paths.js<br/>tools/gen_ped_paths.py"]
   end
 
-  game --> gs & hui & cf & plc & input
+  html --> guard
+  game --> gs & hui & cf & plc & input & padui & pad
   game --> story & director & gemini
   game --> heists & route & combat & witness & platform & vsys & vacc & venue & slife & budget & mfix
   game --> world & agents & pveh & interiors & hview & sfx & gear

@@ -14,7 +14,9 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const release = process.env.STEAM_RELEASE_DIR || path.join(root, 'release');
 const content = process.env.STEAM_CONTENT_DIR || path.join(root, 'steam', 'content');
 const generated = process.env.STEAM_GENERATED_DIR || path.join(root, 'steam', 'generated');
-const appId = process.env.STEAM_APP_ID || '480';
+// The same source as desktop/build.cjs, so what was built and what is staged agree.
+const appId = String(process.env.STEAM_APP_ID
+  || await readFile(path.join(root, 'steam_appid.txt'), 'utf8')).trim();
 const depotIds = {
   windows: process.env.STEAM_DEPOT_WINDOWS || '481',
   macos: process.env.STEAM_DEPOT_MACOS || '482',
@@ -55,17 +57,37 @@ for (const [id, depotId] of Object.entries(modelDepots)) {
 }
 if (appId === '480') console.warn('steam: using Spacewar AppID 480 for a local packaging check only; do not upload this.');
 
-await rm(content, { recursive: true, force: true });
-await rm(generated, { recursive: true, force: true });
-await mkdir(generated, { recursive: true });
-
+// The AppID inside each package must be the one the VDFs upload to.
+const buildAppIdFile = {
+  windows: ['resources', 'build-appid.txt'],
+  macos: ['Neon City.app', 'Contents', 'Resources', 'build-appid.txt'],
+  linux: ['resources', 'build-appid.txt'],
+};
 for (const [platform, { dir, required }] of Object.entries(sources)) {
   await access(path.join(dir, required)).catch(() => {
     throw new Error(`${platform}: expected ${required} in ${dir}. Build with: npm run steam:build`);
   });
+  const file = path.join(dir, ...buildAppIdFile[platform]);
+  const built = await readFile(file, 'utf8').then(text => text.trim(), () => '');
+  if (built !== appId) {
+    const advice = process.env.STEAM_APP_ID
+      ? `Rebuild it with STEAM_APP_ID=${appId}.`
+      : 'Build and stage with the same AppID: put the real one in steam_appid.txt or set STEAM_APP_ID.';
+    throw new Error(`${platform}: the package in ${dir} ${built ? `was built for AppID ${built}` : 'has no build-appid.txt'}, `
+      + `not ${appId}${process.env.STEAM_APP_ID ? '' : ' (from steam_appid.txt)'}. ${advice}`);
+  }
+}
+
+await rm(content, { recursive: true, force: true });
+await rm(generated, { recursive: true, force: true });
+await mkdir(generated, { recursive: true });
+
+for (const [platform, { dir }] of Object.entries(sources)) {
   const target = path.join(content, platform);
   await mkdir(target, { recursive: true });
-  await cp(dir, target, { recursive: true });
+  // verbatimSymlinks keeps the relative links inside the macOS .app; absolute ones would point
+  // at this machine and break the app and its signature.
+  await cp(dir, target, { recursive: true, verbatimSymlinks: true });
 }
 
 const stagedModels = [];

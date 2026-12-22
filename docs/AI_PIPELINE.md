@@ -5,9 +5,9 @@ downloads and no setup. One script makes all of it, logs every paid request, and
 voice clips with speech-to-text. The game runs unchanged if `assets/ai/` is missing.
 
 **Built with ElevenLabs:** 195 voiced lines in 17 voices, 20 sound effects and 4 music tracks.
-**fal.ai:** 7 key-art and briefing images, and 6 image-to-video cinematics.
+**fal.ai:** 13 images (key art, title, heist cards, ad pictures) and 12 image-to-video clips.
 
-## What was generated (16 Dec 2026)
+## What was generated (16 and 22 Dec 2026)
 
 | Stage | Tool / model | Output | Count | Size |
 |---|---|---|---|---|
@@ -15,12 +15,13 @@ voice clips with speech-to-text. The game runs unchanged if `assets/ai/` is miss
 | Voice QA | ElevenLabs speech-to-text `scribe_v1` | `assets/ai/qa.json` | 195 transcripts, mean match 0.998, 0 below 0.85 | — |
 | Sound effects | ElevenLabs `/v1/sound-generation`, `eleven_text_to_sound_v2` (4 seamless loops) | `assets/ai/sfx/*.mp3` | 20 | 0.65 MB |
 | Music | ElevenLabs Music `/v1/music`, instrumental | `assets/ai/music/*.mp3` | title theme (75 s) and 3 radio tracks (90 s each) | 4.1 MB |
-| Images | fal.ai `fal-ai/flux/dev`, 1280×720, 28 steps, fixed seeds | `assets/ai/art/*.webp` | key art, title, 5 heist cards | 0.6 MB |
+| Images | fal.ai `fal-ai/flux/dev`, 1280×720, 28 steps, fixed seeds | `assets/ai/art/*.webp` | key art, title, 5 heist cards, 4 ad and 2 casino pictures | 0.9 MB |
 | Cinematics | fal.ai `fal-ai/kling-video/v2.5-turbo/pro/image-to-video`, 5 s, from the images above | `assets/ai/video/*.mp4` and a `.webp` poster each | intro and 5 heist briefing clips | 4.6 MB |
+| Screen ads (22 Dec) | same models as above, run through the fal MCP connector | `assets/ai/video/ad-*.mp4`, `casino-*.mp4` and posters | 4 product ads and 2 casino ads for the billboards and the casino wall | 5.7 MB |
 
-**Total: 232 assets, about 20 MB.** Voices are fetched one clip at a time, only when they play.
+**Total: 244 assets, about 26 MB** (cap 40 MB). Voices are fetched one clip at a time, only when they play.
 At boot the game fetches only `manifest.json` (about 60 KB). Videos are H.264 High, 1280×720,
-30 fps, `+faststart`, no audio track. Each is 0.55–1.1 MB, under the 4 MB cap.
+`+faststart`, no audio track (30 fps; the screen ads keep the model's 24 fps). Each is 0.55–1.3 MB, under the 4 MB cap.
 
 ### Voice content
 
@@ -55,14 +56,14 @@ Charlie) share the pedestrian barks.
 | Service | Use | Cost |
 |---|---|---|
 | ElevenLabs | 16,927 TTS characters, 20 SFX, 4 music tracks (5.6 min), 2 × 195 STT transcriptions | Account quota (grant tier, 33M characters/year). The TTS used about 0.05% of it |
-| fal.ai flux/dev | 13 images at $0.025/megapixel (0.92 MP each) | about $0.30 |
+| fal.ai flux/dev | 19 images at $0.025/megapixel (0.92 MP each) | about $0.45 |
 | fal.ai flux/schnell | 1 connectivity probe | under $0.01 |
-| fal.ai Kling 2.5 Turbo Pro | 6 videos × 5 s at $0.35 | $2.10 |
+| fal.ai Kling 2.5 Turbo Pro | 12 videos × 5 s at $0.35 | $4.20 |
 
-Budget caps in `tools/ai-asset-spec.mjs`: 30 images and 8 videos. The script refuses to go past
-them, and it counts from `assets/ai/provenance.json`. Used so far: **15 images** (1 probe, 7 kept,
-1 lost to a local file-write error, 3 from a prompt experiment that was dropped, and 3 identical
-regenerations) and **6 videos**.
+Budget caps in `tools/ai-asset-spec.mjs`: 30 images and 12 videos (raised from 8 for the 6 screen ads). The script refuses to go past
+them, and it counts from `assets/ai/provenance.json`. Used so far: **21 images** (1 probe, 7 kept,
+1 lost to a local file-write error, 6 screen-ad pictures, 3 from a prompt experiment that was dropped, and 3 identical
+regenerations) and **12 videos**.
 
 The prompt experiment: on the first pass, flux/dev painted small pseudo-lettering on some neon signs.
 A second pass described signs as "abstract glowing shapes with no characters". That made the
@@ -226,3 +227,24 @@ trained from.
 `tools/train-intent-model.mjs`, `data/intent-training.json`, `data/npc-lines.json`
 (6 NPCs × 12 intents, written in each character's voice), `assets/ai/intent-model.json`,
 `tests/npc-talk.test.mjs`, `tests/npc-talk-browser.cjs` (`npm run test:e2e -- npc-talk-browser`).
+
+### Screen ads
+
+The ad pictures and clips have `ART` and `VIDEO` entries like the others. `raw: true` means the
+prompt is complete and `STYLE` is not appended; `seed` fixes the picture. The shipped car picture
+had a small scribbled badge painted out by hand (ffmpeg `delogo`), so regenerating it needs the same
+edit.
+
+To add a clip: add an `ART` entry and a `VIDEO` entry, raise `BUDGET` by what the owner approved,
+run `art` then `video` with `--only=art.<id>` and `--only=video.<id>`, then name it in
+`assets/city/video-screens.json`.
+
+## Films inside the city
+
+Billboards play the shipped films and screen ads. `assets/city/video-screens.json` lists the clips (a video and a
+poster), the billboards (place, size, which clips) and what the casino's video wall shows. To add a
+film, put the `.mp4` and its `.webp` poster in `assets/ai/video`, add it under `clips` and name it in
+a billboard. No code changes. Films are muted, load only when the player is close and facing the
+screen, and are released when the player leaves. A missing file falls back to the next clip, then
+to the poster. The films of the last two contracts are left out on purpose, so the streets do not
+give the ending away.

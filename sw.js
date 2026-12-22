@@ -1,10 +1,13 @@
 // Neon City service worker: installable PWA + offline shell and runtime asset cache.
-// Bump CACHE_VERSION when changing the shell or caching strategy.
-const CACHE_VERSION = 'v5';
+// Bump CACHE_VERSION when changing the shell or caching strategy, AND when replacing any binary
+// asset (models, textures, city tiles, films): those are served from the cache without refetching,
+// and most have no ?v= query, so ASSET_VERSION alone does not reach them.
+const CACHE_VERSION = 'v7';
 const CACHE = `neon-city-${CACHE_VERSION}`;
 const SHELL = [
   './',
   './index.html',
+  './js/boot-guard.js',
   './manifest.webmanifest',
   './game.css',
   './fx.css',
@@ -55,12 +58,17 @@ async function networkFirst(request, fallbackUrl) {
   }
 }
 
+// Same set vercel.json serves as immutable.
+const IMMUTABLE = /\/assets\/.*\.(glb|gltf|bin|png|jpe?g|webp|ktx2|mp4|webm)$/;
+
 async function staleWhileRevalidate(request) {
   const cache = await caches.open(CACHE);
   const cached = await cache.match(request);
-  // Bypass the browser HTTP cache for background updates so an earlier bad/404 response cannot
-  // poison a fresh visit. The Cache Storage copy below still serves repeat visits instantly.
-  const update = fetch(request, { cache: 'reload' }).then(response => {
+  // Refetching a cached binary would download the whole game again on every visit.
+  if (cached && IMMUTABLE.test(new URL(request.url).pathname)) return cached;
+  // Always ask the server, so an earlier bad/404 response cannot poison a fresh visit: a cached
+  // file is revalidated (304 when unchanged), a missing one is fetched in full.
+  const update = fetch(request, { cache: cached ? 'no-cache' : 'reload' }).then(response => {
     if (response && response.status === 200 && response.type === 'basic') {
       cache.put(request, response.clone()).catch(() => {});
     }
@@ -76,6 +84,29 @@ async function staleWhileRevalidate(request) {
     return new Response('', { status: 504, statusText: 'Offline' });
   }
 }
+
+// The page lists what it loaded before this worker controlled it; films are left to stream.
+async function warm(urls) {
+  const cache = await caches.open(CACHE);
+  const wanted = urls.filter(value => {
+    const url = new URL(value, self.location.origin);
+    return url.origin === self.location.origin && !url.pathname.endsWith('/sw.js')
+      && !/\.(mp4|webm)$/.test(url.pathname);
+  });
+  const add = async value => {
+    if (await cache.match(value)) return;
+    const response = await fetch(value);
+    if (response && response.status === 200 && response.type === 'basic') await cache.put(value, response);
+  };
+  for (let i = 0; i < wanted.length; i += 6) {
+    await Promise.all(wanted.slice(i, i + 6).map(value => add(value).catch(() => {})));
+  }
+}
+
+self.addEventListener('message', event => {
+  const data = event.data;
+  if (data?.type === 'cache' && Array.isArray(data.urls)) event.waitUntil(warm(data.urls));
+});
 
 self.addEventListener('fetch', event => {
   const request = event.request;

@@ -68,6 +68,14 @@ export function trapTab(event, panel) {
   return true;
 }
 
+// Analogue look from a stick: squared response, so a nudge aims finely and a full push turns fast.
+export function applyAxisLook(euler, axis, delta) {
+  if (!euler || !axis || (!axis.x && !axis.y)) return false;
+  euler.y -= LOOK_SPEED * axis.x * Math.abs(axis.x) * delta;
+  euler.x = Math.max(MIN_PITCH, Math.min(MAX_PITCH, euler.x - LOOK_SPEED * axis.y * Math.abs(axis.y) * delta));
+  return true;
+}
+
 export function applyKeyboardLook(euler, held, delta) {
   if (!euler || !held) return false;
   const yaw = Number(held.has('ArrowLeft')) - Number(held.has('ArrowRight'));

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createPlatform, presenceText, STEAM_ACHIEVEMENTS } from '../js/platform.js';
+import { createPlatform, pickSave, presenceText, STEAM_ACHIEVEMENTS } from '../js/platform.js';
 
 const fakeNative = () => {
   const calls = [];
@@ -9,7 +9,7 @@ const fakeNative = () => {
     calls,
     steam: {
       available: async () => true,
-      unlock: id => { calls.push(['unlock', id]); return true; },
+      unlock: async id => { calls.push(['unlock', id]); return true; },
       setRichPresence: text => { calls.push(['presence', text]); return true; },
     },
   };
@@ -44,6 +44,73 @@ test('unknown achievement ids and native failures do not throw', async () => {
   await platform.init();
   assert.equal(platform.unlockAchievement('not-a-real-achievement'), false);
   assert.equal(platform.unlockAchievement('explorer'), false);
+});
+
+const settle = () => new Promise(resolve => setImmediate(resolve));
+
+test('an unlock Steam refuses later is retried on the next sync', async () => {
+  const native = fakeNative();
+  const answers = [false, new Error('bridge closed'), true];
+  let calls = 0;
+  native.steam.unlock = () => {
+    const answer = answers[calls++] ?? true;
+    return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
+  };
+  const platform = createPlatform({ native });
+  await platform.init();
+  for (let i = 0; i < 5; i++) {
+    platform.syncAchievements({ earned: { explorer: 1 } });
+    await settle();
+  }
+  assert.equal(calls, 3, 'refused, rejected, accepted, then left alone');
+});
+
+test('a name Steam always refuses is tried five times a session', async () => {
+  const native = fakeNative();
+  let calls = 0;
+  native.steam.unlock = async () => { calls++; return false; };
+  const platform = createPlatform({ native });
+  await platform.init();
+  for (let i = 0; i < 9; i++) {
+    platform.syncAchievements({ earned: { explorer: 1 } });
+    await settle();
+  }
+  assert.equal(calls, 5);
+  assert.equal(platform.unlockAchievement('explorer'), false);
+});
+
+test('every in-game achievement has a Steam name', async () => {
+  const { ACHIEVEMENTS } = await import('../js/progression.js');
+  assert.deepEqual(Object.keys(STEAM_ACHIEVEMENTS).sort(), ACHIEVEMENTS.map(entry => entry.id).sort());
+});
+
+test('quit, fullscreen and the save file are inert in the browser', () => {
+  const platform = createPlatform({ native: null });
+  assert.doesNotThrow(() => { platform.quit(); platform.toggleFullscreen(); });
+  assert.equal(platform.readSave(), null);
+  assert.equal(platform.writeSave('{}'), false);
+});
+
+test('quit, fullscreen and the save file go through the desktop bridge', () => {
+  const calls = [];
+  const platform = createPlatform({ native: {
+    app: { quit: () => calls.push('quit'), toggleFullscreen: () => calls.push('full') },
+    save: { read: () => '{"n":1}', write: json => calls.push(json) },
+  } });
+  platform.quit();
+  platform.toggleFullscreen();
+  assert.equal(platform.readSave(), '{"n":1}');
+  assert.equal(platform.writeSave('{"n":2}'), true);
+  assert.equal(platform.writeSave(''), false);
+  assert.equal(platform.writeSave('x'.repeat(1024 * 1024 + 1)), false);
+  assert.deepEqual(calls, ['quit', 'full', '{"n":2}']);
+  const broken = createPlatform({ native: {
+    app: { quit: () => { throw new Error('gone'); } },
+    save: { read: () => { throw new Error('gone'); }, write: () => { throw new Error('gone'); } },
+  } });
+  assert.doesNotThrow(() => broken.quit());
+  assert.equal(broken.readSave(), null);
+  assert.equal(broken.writeSave('{}'), false);
 });
 
 test('rich presence describes district, driving and wanted state', () => {
@@ -99,4 +166,14 @@ test('desktop packaging is isolated from the browser build', async () => {
   assert.ok(pkg.optionalDependencies['node-llama-cpp'], 'local inference is optional for the desktop shell');
   const appid = (await readFile(new URL('../steam_appid.txt', import.meta.url), 'utf8')).trim();
   assert.match(appid, /^\d+$/, 'a numeric Steam app id placeholder is present');
+});
+test('boot takes the newer of the browser save and the desktop file', () => {
+  const save = (savedAt, version = 1) => JSON.stringify({ version, savedAt });
+  const old = save('2026-01-01T00:00:00Z'), recent = save('2026-02-01T00:00:00Z');
+  assert.deepEqual(pickSave(old, recent), { text: recent, newer: false });
+  assert.deepEqual(pickSave(recent, old), { text: recent, newer: false });
+  assert.deepEqual(pickSave(null, old), { text: old, newer: false });
+  assert.deepEqual(pickSave(old, 'not json'), { text: old, newer: false });
+  assert.deepEqual(pickSave(null, null), { text: null, newer: false });
+  assert.equal(pickSave(old, save('2025-01-01T00:00:00Z', 2)).newer, true, 'a later version is never written over');
 });

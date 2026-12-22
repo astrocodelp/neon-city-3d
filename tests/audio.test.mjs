@@ -80,7 +80,7 @@ test('asset budget: total AI asset weight stays under 40 MB, videos under 4 MB',
   assert.ok(total < 40 * 1024 * 1024, `total ${total}`);
   for (const v of assetsOfType(manifest, 'video')) assert.ok(v.bytes <= 4 * 1024 * 1024, v.id);
   const prov = JSON.parse(readFileSync(new URL('assets/ai/provenance.json', root), 'utf8'));
-  assert.ok(prov.filter(p => p.tool === 'fal.ai' && p.type === 'video').length <= 8);
+  assert.ok(prov.filter(p => p.tool === 'fal.ai' && p.type === 'video').length <= 12);
   assert.ok(prov.filter(p => p.tool === 'fal.ai' && p.type === 'image').length <= 30);
   for (const id of Object.keys(manifest.assets)) assert.ok(prov.some(p => p.id === id), `${id} has provenance`);
 });
@@ -312,4 +312,33 @@ test('game.js wiring stays thin and the pipeline never stores keys', () => {
     const text = readFileSync(new URL(f, root), 'utf8');
     assert.doesNotMatch(text, /xi-api-key|Authorization|sk_[a-f0-9]{20,}|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}:[a-f0-9]{32}/i, f);
   }
+});
+
+test('suspend and resume follow tab visibility, and temporary levels never touch saved volumes', () => {
+  const calls = [];
+  let hidden = false, context = null;
+  class Ctx extends StubAudioContext {
+    constructor() { super(); context = this; this.gains = []; }
+    createGain() { const n = this.node(); n.gain.setTargetAtTime = v => { n.gain.value = v; }; this.gains.push(n); return n; }
+    suspend() { this.state = 'suspended'; calls.push('suspend'); return Promise.resolve(); }
+    resume() { this.state = 'running'; calls.push('resume'); return Promise.resolve(); }
+  }
+  const audio = createAudio({ Ctx, fetchImpl: async () => ({ ok: false }), storage: null, isHidden: () => hidden });
+  audio.unlock();
+  hidden = true;
+  audio.suspend();
+  audio.unlock(); audio.resume();
+  assert.deepEqual(calls, ['suspend'], 'a hidden page stays silent');
+  hidden = false;
+  audio.resume();
+  assert.deepEqual(calls, ['suspend', 'resume']);
+  const radio = audio.output('radio').destination;
+  audio.setLevel('radio', 0.3);
+  assert.ok(Math.abs(radio.gain.value - DEFAULT_VOLUMES.radio * 0.3) < 1e-9);
+  audio.setVolume('radio', 0.5);
+  assert.equal(radio.gain.value, 0.15);
+  assert.equal(audio.volumes().radio, 0.5);
+  audio.setLevel('radio', 1);
+  assert.equal(radio.gain.value, 0.5);
+  assert.ok(context);
 });

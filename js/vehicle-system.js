@@ -37,7 +37,8 @@ export function createVehicleSystem({ onCrime = () => {}, onCollision = () => {}
     else v.speed *= Math.exp(-1.25 * dt);
 
     if (Math.abs(v.speed) < 0.015) v.speed = 0;
-    const steer = (input.left ? 1 : 0) - (input.right ? 1 : 0);
+    // input.steer is the analogue stick (+ is left); keys steer when it is centred.
+    const steer = input.steer ? Math.max(-1, Math.min(1, input.steer)) : (input.left ? 1 : 0) - (input.right ? 1 : 0);
     const turn = Math.min(1, Math.abs(v.speed) / 2.5) * Math.sign(v.speed || 1);
     v.steering = (v.steering||0)+(steer-(v.steering||0))*(1-Math.exp(-10*dt));
     v.heading += v.steering * turn * 1.65 * (v.grip || 1) * dt / (1+Math.abs(v.speed)*.035); // jobs-economy: tyre upgrades set v.grip
@@ -79,6 +80,7 @@ export function collisionPenalty(v, walls, parked, traffic) {
     if (outside > 0) penalty += outside;
     for (const c of walls) {
       const qx=Math.abs(x-c.x)-c.hx, qz=Math.abs(z-c.z)-c.hz;
+      if (qx >= 1.1 || qz >= 1.1) continue; // at least 1.1 away: no penalty, skip the square root
       // Signed distance from the disc centre to the box, negative inside. Using the nearest
       // face for an inside point makes the gradient point out of the wall.
       const signed = qx <= 0 && qz <= 0 ? -Math.min(-qx, -qz) : Math.hypot(Math.max(qx,0),Math.max(qz,0));

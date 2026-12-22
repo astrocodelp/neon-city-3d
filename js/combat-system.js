@@ -36,7 +36,7 @@ export function createCombatSystem({ onCrime = () => {}, onDefeated = () => {}, 
     }
     return reactions;
   }
-  function fire({ x, z, yaw, targets, blocked = false }) {
+  function fire({ x, z, yaw, targets, blocked = false, losBlocked = () => false }) {
     if (!equipped) return { ok: false, reason: 'Press Q to equip the pulse sidearm' };
     if (blocked) return { ok: false, reason: 'Holstered while a menu is open' };
     if (cooldown > 0) return { ok: false, reason: 'Recharging' };
@@ -52,7 +52,8 @@ export function createCombatSystem({ onCrime = () => {}, onDefeated = () => {}, 
       if (distance > weapons[active].range || distance < 0.01) continue;
       const dot = (dx * fx + dz * fz) / distance;
       const angle = Math.acos(Math.max(-1, Math.min(1, dot)));
-      if (angle <= 0.16 && distance < nearest) { hit = target; nearest = distance; }
+      // The wall test is the costly one, so it runs only for a target that would otherwise be hit.
+      if (angle <= 0.16 && distance < nearest && !losBlocked(target)) { hit = target; nearest = distance; }
     }
     if (!hit) return { ok: true, hit: false };
     const result = damage(hit.id, weapons[active].damage, { x, z, witnessed: true });

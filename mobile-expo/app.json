@@ -2,7 +2,7 @@
   "expo": {
     "name": "Neon City",
     "slug": "neon-city-3d",
-    "version": "1.1.1",
+    "version": "1.1.2",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -11,16 +11,22 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.astrocodelp.neoncity",
-      "buildNumber": "2"
+      "buildNumber": "3"
     },
     "android": {
       "package": "com.astrocodelp.neoncity",
-      "versionCode": 3,
+      "versionCode": 4,
       "adaptiveIcon": {
         "backgroundColor": "#07071a",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
-      }
+      },
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.VIBRATE"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -30,6 +36,16 @@
         "projectId": "2f927f90-aff3-446a-bd2d-df355fb5f4c1"
       }
     },
-    "owner": "stellarfirm.ai"
+    "owner": "stellarfirm.ai",
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#07071a",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 160
+        }
+      ]
+    ]
   }
 }

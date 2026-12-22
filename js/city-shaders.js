@@ -1,0 +1,221 @@
+// Shader detail for the city's own materials on Medium and High: neon light pools, wet streets,
+// lived-in windows, weathered walls, car paint and a haze that matches the sky.
+//
+// Nothing here adds a draw call. Each material keeps its MeshStandardMaterial shader and gets a few
+// lines spliced into it, and every patched material reads the same uniform objects, so changing
+// the time of day is a handful of writes. On Low (tier 0) the splice returns at once and
+// three.js compiles exactly the shader it had before.
+import { SKY_GLSL } from './sky.js';
+
+// What a material is, from its name in the tiles and models. Order matters.
+const KINDS = [
+  ['road', /asphalt/i],
+  ['pavement', /pavement|sidewalk/i],
+  ['window', /(warm|cool) window/i],
+  ['glass', /glass|^windows\b/i],
+  ['wall', /tower|facade panel|residential|commercial blue|industrial steel|concrete|roof|storefront sign background|skyline$/i],
+  ['neon', /neon|display|storefront/i],
+  ['paint', /^(white|blue|lightblue|yellow|orange|darkorange)\.\d+$/i],
+];
+export function surfaceKind(name) {
+  for (const [kind, pattern] of KINDS) if (pattern.test(name || '')) return kind;
+  return 'plain';
+}
+
+const VERTEX_HEAD = 'varying vec3 vNcPos;\n';
+const VERTEX_BODY = `
+  vec4 ncWorld = vec4(transformed, 1.0);
+#ifdef USE_INSTANCING
+  ncWorld = instanceMatrix * ncWorld;
+#endif
+  vNcPos = (modelMatrix * ncWorld).xyz;
+`;
+
+const HEAD = /* glsl */`
+varying vec3 vNcPos;
+uniform sampler2D ncLights;          // rgb: neon that falls on this square metre, a: how high it hangs
+uniform sampler2D ncNoise;
+uniform vec4 ncAir;                  // haze: distance scale, height falloff, strength, neon level
+uniform vec4 ncWeather;              // wet, rain, time, night
+${SKY_GLSL}
+vec2 ncMapUv(vec2 xz) { return xz * ${(1 / 288).toFixed(8)} + 0.5; }
+vec3 ncPool(vec4 t) { return t.rgb * t.rgb * 6.0; }
+float ncAirAmount(vec3 ray, float dist) {
+  // Beer-Lambert through air that is thicker near the ground.
+  float low = exp(-max(vNcPos.y, 0.0) * ncAir.y);
+  return 1.0 - exp(-pow(dist * ncAir.x, 1.5) * (0.55 + 0.75 * low));
+}
+`;
+
+// After the base colour is known.
+const COLOR = {
+  road: /* glsl */`
+  vec4 ncN1 = texture2D(ncNoise, vNcPos.xz * 0.021);
+  vec4 ncN2 = texture2D(ncNoise, vNcPos.xz * 0.17);
+  // tyre tracks, patches and cracks break up the repeating asphalt
+  diffuseColor.rgb *= 0.62 + 0.55 * ncN1.r + 0.22 * (ncN2.g - 0.5);
+  float ncPuddle = smoothstep(0.60, 0.74, ncN1.g * 0.72 + ncN2.b * 0.16 + ncWeather.x * 0.20) * smoothstep(0.25, 0.7, ncWeather.x);
+  diffuseColor.rgb *= mix(1.0, 0.42, ncWeather.x);
+`,
+  pavement: /* glsl */`
+  vec4 ncN1 = texture2D(ncNoise, vNcPos.xz * 0.033);
+  vec4 ncN2 = texture2D(ncNoise, vNcPos.xz * 0.19);
+  diffuseColor.rgb *= 0.60 + 0.42 * ncN1.r + 0.24 * (ncN2.g - 0.5);
+  float ncPuddle = smoothstep(0.66, 0.78, ncN1.g * 0.72 + ncN2.b * 0.16 + ncWeather.x * 0.18) * smoothstep(0.35, 0.8, ncWeather.x);
+  diffuseColor.rgb *= mix(1.0, 0.55, ncWeather.x);
+`,
+  wall: /* glsl */`
+  vec3 ncFlat = normalize(cross(dFdx(vNcPos), dFdy(vNcPos)));
+  vec2 ncWall = abs(ncFlat.x) > abs(ncFlat.z) ? vNcPos.zy : vNcPos.xy;
+  if (abs(ncFlat.y) > 0.7) ncWall = vNcPos.xz;
+  float ncBlotch = texture2D(ncNoise, ncWall * vec2(0.031, 0.027)).r;
+  float ncStreak = texture2D(ncNoise, ncWall * vec2(0.23, 0.012) + 0.37).g;
+  float ncGrain = texture2D(ncNoise, ncWall * 0.41).b;
+  diffuseColor.rgb *= (0.50 + 0.62 * ncBlotch) * (0.72 + 0.46 * ncStreak) * (0.90 + 0.2 * ncGrain);
+  // cladding joints, faded out before they can shimmer
+  vec2 ncCell = ncWall / vec2(2.4, 1.6);
+  vec2 ncWidth = fwidth(ncCell);
+  vec2 ncJoint = smoothstep(ncWidth * 1.5 + 0.012, ncWidth * 0.5 + 0.004, abs(fract(ncCell) - 0.5));
+  diffuseColor.rgb *= 1.0 - 0.42 * max(ncJoint.x, ncJoint.y) * smoothstep(0.35, 0.08, max(ncWidth.x, ncWidth.y));
+  // soot and shade gather where a wall meets the pavement
+  diffuseColor.rgb *= mix(0.6, 1.0, smoothstep(0.3, 2.4, vNcPos.y));
+`,
+};
+const ROUGHNESS = {
+  road: '\n  roughnessFactor = mix(roughnessFactor, 0.34, ncWeather.x);\n  roughnessFactor = mix(roughnessFactor, 0.07, ncPuddle);\n',
+  pavement: '\n  roughnessFactor = mix(roughnessFactor, 0.42, ncWeather.x);\n  roughnessFactor = mix(roughnessFactor, 0.09, ncPuddle);\n',
+};
+const NORMAL = {
+  road: '\n  normal = normalize(mix(normal, nonPerturbedNormal, max(ncPuddle, ncWeather.x * 0.35)));\n',
+  pavement: '\n  normal = normalize(mix(normal, nonPerturbedNormal, max(ncPuddle, ncWeather.x * 0.35)));\n',
+};
+
+// A wet floor mirrors a sign at height h from a point `h * distance / eye height` further on. Four
+// heights cover shop fronts to blade signs; the map says which heights are really lit there.
+const WET = /* glsl */`
+  {
+    vec3 ray = vNcPos - cameraPosition;
+    float flatDist = length(ray.xz) + 1e-4;
+    vec2 along = ray.xz / flatDist;
+    float eye = max(cameraPosition.y - vNcPos.y, 0.4);
+    float graze = eye / length(ray);
+    float fresnel = 0.05 + 0.95 * pow(1.0 - graze, 4.0);
+    vec2 wobble = (texture2D(ncNoise, vNcPos.xz * 0.33 + ncWeather.z * 0.05 * ncWeather.y).rg - 0.5) * (1.0 - ncPuddle * 0.8);
+    vec3 seen = vec3(0.0);
+    float reach = flatDist / eye;
+    for (int i = 0; i < 4; i++) {
+      float h = i == 0 ? 1.2 : i == 1 ? 3.0 : i == 2 ? 5.5 : 9.5;
+      float step_ = min(h * reach, 90.0);
+      vec4 t = texture2D(ncLights, ncMapUv(vNcPos.xz + along * step_ + wobble * (0.6 + step_ * 0.10)));
+      float match = exp(-pow((t.a * 24.0 - h) / (1.6 + h * 0.45), 2.0));
+      seen += ncPool(t) * match;
+    }
+    // Without the mirror pass this is all there is, so squeeze the peaks and let dry patches break it up.
+    if (NC_WET_GAIN > 0.5) seen = seen / (1.0 + 1.6 * max(seen.r, max(seen.g, seen.b))) * (0.35 + 1.1 * ncN2.g);
+    float shine = ncWeather.x * mix(NC_WET_GAIN > 0.5 ? 0.35 : 0.55, 1.0, ncPuddle);
+    totalEmissiveRadiance += seen * fresnel * shine * ncAir.w * NC_WET_GAIN;
+    totalEmissiveRadiance += ncHaze(vec3(along.x, 0.0, along.y)) * fresnel * shine * 0.20;
+  }
+`;
+const EMISSIVE = {
+  road: '\n  { vec4 t = texture2D(ncLights, ncMapUv(vNcPos.xz)); totalEmissiveRadiance += (diffuseColor.rgb + 0.012) * ncPool(t) * ncAir.w * 1.0; }\n' + WET,
+  pavement: '\n  { vec4 t = texture2D(ncLights, ncMapUv(vNcPos.xz)); totalEmissiveRadiance += (diffuseColor.rgb + 0.012) * ncPool(t) * ncAir.w * 0.8; }\n' + WET,
+  // Some roofs are one glowing slab in the models; seen from above they would burn out the picture.
+  neon: '\n  totalEmissiveRadiance *= mix(1.0, 0.10, smoothstep(0.7, 0.95, normalize(cross(dFdx(vNcPos), dFdy(vNcPos))).y));\n',
+  // Street-level glass: a dim shop behind it (some are dark), and the signs across the street in it.
+  shopglass: /* glsl */`
+  {
+    vec3 ncN = normalize(cross(dFdx(vNcPos), dFdy(vNcPos)));
+    float wallward = step(abs(ncN.y), 0.5) * smoothstep(5.6, 5.0, vNcPos.y);
+    float along = abs(ncN.x) > abs(ncN.z) ? vNcPos.z : vNcPos.x;
+    vec3 ray = normalize(vNcPos - cameraPosition);
+    // look through to a back wall 2.5 m behind the pane
+    float depth = 2.5 / max(abs(dot(ray, ncN)), 0.25);
+    vec3 back = vNcPos + ray * depth;
+    float backAlong = abs(ncN.x) > abs(ncN.z) ? back.z : back.x;
+    float shop = floor(along / 5.6);
+    float id = fract(sin(shop * 91.7 + floor(vNcPos.x * 0.02) * 13.1 + floor(vNcPos.z * 0.02) * 7.3) * 43758.5453);
+    float shelf = step(0.16, fract(back.y * 1.25)) * (0.35 + 0.65 * texture2D(ncNoise, vec2(backAlong * 0.33, floor(back.y * 1.25) * 0.31 + id)).g);
+    float goods = 0.35 + 0.65 * step(0.42, texture2D(ncNoise, vec2(floor(backAlong * 2.6) * 0.173, floor(back.y * 1.25) * 0.37 + id)).r);
+    float lampLine = smoothstep(0.35, 0.0, abs(back.y - 3.3)) * 1.6;
+    vec3 tone = id < 0.3 ? vec3(1.0, 0.52, 0.22) : id < 0.55 ? vec3(0.22, 0.75, 1.0) : id < 0.75 ? vec3(1.0, 0.22, 0.55) : vec3(0.10, 0.12, 0.18);
+    float bars = smoothstep(0.02, 0.05, abs(fract(along / 1.4) - 0.5));
+    totalEmissiveRadiance += tone * (shelf * goods * smoothstep(3.6, 1.2, back.y) + lampLine) * wallward * bars * (0.05 + 0.13 * ncWeather.w);
+    vec3 bounce = reflect(ray, ncN);
+    float fresnel = 0.06 + 0.94 * pow(1.0 - abs(dot(ray, ncN)), 4.0);
+    vec2 q = vNcPos.xz + normalize(bounce.xz + 1e-4) * 9.0;
+    totalEmissiveRadiance += ncPool(texture2D(ncLights, ncMapUv(q))) * fresnel * ncAir.w * 0.55 * wallward;
+  }
+`,
+  window: /* glsl */`
+  {
+    vec3 room = floor(vNcPos / vec3(2.05, 3.1, 2.05) + 0.013);
+    float id = fract(sin(dot(room, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+    float id2 = fract(id * 57.31);
+    float up = fract(vNcPos.y / 3.1);
+    float level = id < 0.22 ? 0.10 : 0.35 + 0.85 * id2;
+    // blinds in some rooms, a ceiling light in the others, and something standing on the sill
+    float blinds = id2 > 0.62 ? 0.62 + 0.38 * step(0.45, fract(vNcPos.y * 7.0)) : 0.62 + 0.5 * up;
+    float inside = texture2D(ncNoise, vec2(vNcPos.x + vNcPos.z, vNcPos.y) * 0.19 + id).g;
+    totalEmissiveRadiance *= level * blinds * mix(0.55, 1.15, smoothstep(0.35, 0.6, inside));
+    totalEmissiveRadiance *= mix(vec3(1.0, 0.78, 0.55), vec3(1.0), id2);
+  }
+`,
+};
+// Everything standing in the street picks up the colour of the nearest signs.
+const POOL_ON_SOLID = /* glsl */`
+  {
+    vec3 ncN = inverseTransformDirection(normal, viewMatrix);
+    vec4 t = texture2D(ncLights, ncMapUv(vNcPos.xz + ncN.xz * 2.6));
+    float drop = (vNcPos.y - t.a * 24.0) * 0.17;
+    float facing = 0.75 + 0.25 * ncN.y;
+    totalEmissiveRadiance += (diffuseColor.rgb + 0.03) * ncPool(t) * ncAir.w * exp(-drop * drop) * facing * NC_POOL_GAIN;
+    totalEmissiveRadiance += diffuseColor.rgb * NC_FILL;
+  }
+`;
+const HAZE = /* glsl */`
+#include <opaque_fragment>
+  {
+    vec3 ray = vNcPos - cameraPosition;
+    float dist = length(ray);
+    vec3 haze = ncHaze(ray / dist);
+    // neon tints the mist that hangs around it
+    haze += ncPool(texture2D(ncLights, ncMapUv(vNcPos.xz))) * ncAir.w * 0.08 * exp(-max(vNcPos.y, 0.0) * 0.10);
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, haze, ncAirAmount(ray, dist) * ncAir.z);
+  }
+`;
+
+const replace = (source, include, text, keep = true) => source.replace(`#include <${include}>`, (keep ? `#include <${include}>` : '') + text);
+
+/** Pure: the spliced shaders for a surface kind. Exported for the tests. */
+export function spliceShader(shader, kind, { lit = true, poolGain = 1, fill = 0 } = {}) {
+  let { vertexShader, fragmentShader } = shader;
+  vertexShader = replace(vertexShader, 'common', '\n' + VERTEX_HEAD);
+  vertexShader = replace(vertexShader, 'project_vertex', VERTEX_BODY);
+  fragmentShader = replace(fragmentShader, 'common', '\n' + HEAD);
+  if (lit) {
+    if (COLOR[kind]) fragmentShader = replace(fragmentShader, 'color_fragment', COLOR[kind]);
+    if (ROUGHNESS[kind]) fragmentShader = replace(fragmentShader, 'roughnessmap_fragment', ROUGHNESS[kind]);
+    if (NORMAL[kind]) fragmentShader = replace(fragmentShader, 'normal_fragment_maps', NORMAL[kind]);
+    fragmentShader = replace(fragmentShader, 'emissivemap_fragment',
+      (EMISSIVE[kind] ?? POOL_ON_SOLID).replaceAll('NC_POOL_GAIN', poolGain.toFixed(2)).replaceAll('NC_FILL', fill.toFixed(3)));
+  }
+  fragmentShader = fragmentShader.replace('#include <opaque_fragment>', HAZE).replace('#include <fog_fragment>', '');
+  return { vertexShader, fragmentShader };
+}
+
+/**
+ * Attach the splice to a material once. `look` is shared by all of them:
+ * { tier: 0 | 1 | 2, uniforms }. After look.tier changes, set material.needsUpdate.
+ */
+export function patchMaterial(material, kind, look, { poolGain = 1, fill = 0 } = {}) {
+  const lit = Boolean(material.isMeshStandardMaterial);
+  material.onBeforeCompile = shader => {
+    if (!look.tier) return;
+    Object.assign(shader.uniforms, look.uniforms);
+    Object.assign(shader, spliceShader(shader, kind, { lit, poolGain, fill }));
+    // Where the screen-space mirror runs (High) the map only fills in what the screen cannot show.
+    shader.fragmentShader = shader.fragmentShader.replaceAll('NC_WET_GAIN', look.mirror ? '0.60' : '1.30');
+  };
+  material.customProgramCacheKey = () => look.tier ? `nc-${kind}-${lit}-${poolGain}-${fill}-${look.mirror ? 1 : 0}` : 'nc-off';
+}

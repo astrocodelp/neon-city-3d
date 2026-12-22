@@ -346,16 +346,18 @@ export function router(walls, driving = false) {
 export function guidance(h,player,car,cars,room,doors,touch){
   const s=h.stage();if(!s)return null;
   const door=doors.find(d=>d.file===s.room);
-  const use=touch?'Use / Car':'E';
+  const pad=touch==='pad', use=pad?'A':touch?'Use / Car':'E';
   if(room){
     const task=room.door===door;
-    return {target:room.spawn, action:task?s.action:'Exit '+room.door.name,key:task?(touch?'Task':'R'):(touch?'Exit':'E'),inside:true};
+    return {target:room.spawn, action:task?s.action:'Exit '+room.door.name,key:pad?'A':task?(touch?'Task':'R'):(touch?'Exit':'E'),inside:true};
   }
-  if(door){return {target:door,action:car?'Park and exit':'Enter '+door.name,key:touch&&!car?'Enter':use};}
+  if(door){return {target:door,action:car?'Park and exit':'Enter '+door.name,key:!pad&&touch&&!car?'Enter':use};}
   if(s.kind==='getaway'&&!car){
-    const target=cars.reduce((best,c)=>!best||distance(c,player)<distance(best,player)?c:best,null);
-    return {target:target||s,action:target?'Get in the marked car':'Find a stopped car',key:use};
+    // Prefer a parked car: taking an occupied one is theft and adds stars.
+    const taken=c=>c.occupied&&!c.playerOwned, cost=c=>distance(c,player)+(taken(c)?60:0);
+    const target=cars.reduce((best,c)=>!best||cost(c)<cost(best)?c:best,null);
+    return {target:target||s,action:!target?'Find a stopped car':taken(target)?'Steal the marked car':'Get in the marked car',key:use};
   }
-  if(s.kind==='handover'&&h.stars>0)return {target:s,action:'Lose the police first',key:h.stars+(h.stars===1?' star':' stars')};
+  if((s.kind==='handover'||s.kind==='getaway')&&h.stars>0)return {target:s,action:'Lose the police first',key:h.stars+(h.stars===1?' star':' stars')};
   return {target:s,action:s.kind==='getaway'?'Stop in the gold ring':s.action,key:use};
 }

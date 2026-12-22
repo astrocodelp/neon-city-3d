@@ -39,6 +39,7 @@ export class Traffic {
       c.occupied = true;
       const body = scenes[i % scenes.length].clone(true);   // model nose points along +x
       const holder = new THREE.Group();
+      holder.name = 'traffic_car';                          // city-look.js paints these
       holder.add(body);
       this.scene.add(holder);
       this.cars.push({ holder, yaw: Math.atan2(-c.hz, c.hx) });
@@ -253,6 +254,7 @@ export function contactShadow() {
     ctx.fillStyle = fade; ctx.fillRect(0,0,64,64);
     shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.35,0.92), new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));
     shadow.rotation.x = -Math.PI/2; shadow.position.y = 0.018;
+    shadow.name = 'contact_shadow';                          // city-look.js draws all of them in one call
   }
   return shadow.clone();
 }

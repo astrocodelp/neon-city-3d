@@ -178,3 +178,20 @@ test('enable reports download progress, needs a click, and never sends temperatu
   for (const o of calls) { assert.equal('temperature' in o, false); assert.equal('topK' in o, false); }
   assert.deepEqual(calls.at(-1).expectedOutputs, LANG_OPTIONS.expectedOutputs);
 });
+
+test('a local model that has stopped is reported instead of staying ready', async () => {
+  const stopped = Object.assign(new Error('gone'), { name: 'InvalidStateError' });
+  const root = {
+    neonDesktop: { ai: { local: true, name: 'Gemma 4 E2B' } },
+    navigator: { userAgent: 'Electron' },
+    LanguageModel: { availability: async () => 'available', create: async () => ({ prompt: async () => { throw stopped; }, destroy() {} }) },
+  };
+  const nano = new GeminiNano({ root });
+  await nano.enable();
+  assert.equal(nano.mode, 'ready');
+  const warn = console.warn;
+  console.warn = () => {};
+  try { assert.equal((await nano.generateText('hi')).ok, false); } finally { console.warn = warn; }
+  assert.equal(nano.mode, 'unavailable');
+  assert.match(nano.status().message, /restart the game/);
+});

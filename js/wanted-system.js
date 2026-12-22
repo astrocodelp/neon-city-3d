@@ -84,7 +84,7 @@ export function createWanted({ now = () => 0, onChange = () => {} } = {}) {
   }
   return {
     addCrime, addHeat, update, reset, serialize, restore,
-    // Lower heat without counting it as a crime or touching the unseen clock (e.g. a heist reset).
+    // Lower heat without counting it as a crime or touching the unseen clock (e.g. cover after a heist stage).
     reduce(amount) { heat = Math.max(0, heat - Math.max(0, Number(amount) || 0)); notify('reduce'); },
     set(value) { heat = Math.max(0, Math.min(MAX_HEAT, Number(value) || 0)); if (heat > 0) unseen = 0; notify('set'); },
     get heat() { return heat; },

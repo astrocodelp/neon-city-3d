@@ -2,6 +2,9 @@ import { createPixelArena } from './pixel-arena.js';
 
 const INPUT = {KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'fire'};
 
+// Write only on change: an unchanged write still restyles the page, 60 times a second.
+function setHidden(element, value) { if (element.hidden !== value) element.hidden = value; }
+
 export function pixelArenaControls({target, focusTv, restoreView, saveBest, startingShields = () => 3}) {
   const root = document.querySelector('#pixel-arena');
   const play = root.querySelector('#pixel-play');
@@ -11,6 +14,7 @@ export function pixelArenaControls({target, focusTv, restoreView, saveBest, star
   const pad = root.querySelector('#pixel-pad');
   const buttons = [...pad.querySelectorAll('[data-pixel]')];
   const keys = new Set(), pointers = new Map();
+  const coarse = globalThis.matchMedia?.('(pointer: coarse)');
   let game = null, tvId = null, file = null, best = 0, paused = false, finished = false;
 
   function releaseInputs() {
@@ -70,12 +74,13 @@ export function pixelArenaControls({target, focusTv, restoreView, saveBest, star
     }
     const active = Boolean(game?.run.shields);
     document.body.classList.toggle('pixel-playing', Boolean(game));
-    root.hidden = !tv;
-    play.hidden = active;
-    stopButton.hidden = !game;
-    pad.hidden = !active;
-    help.hidden = !active;
-    const text = game ? 'G · Retry' : 'G · Play Pixel Arena';
+    setHidden(root, !tv);
+    setHidden(play, active);
+    setHidden(stopButton, !game);
+    setHidden(pad, !active);
+    setHidden(help, !active);
+    const key = coarse?.matches || document.body.classList.contains('pad') ? '' : 'G · ';
+    const text = key + (game ? 'Retry' : 'Play Pixel Arena');
     if (play.textContent !== text) play.textContent = text;
     const score = 'Best ' + Math.max(best, game?.run.score ?? 0);
     if (bestOutput.textContent !== score) bestOutput.textContent = score;

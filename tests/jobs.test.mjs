@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   TEMPLATES, TEMPLATE_RULES, TIER_MULTIPLIER, isWantedReset, generateJob, offerJobs, validateJob, targetPools, scoreRun, medalFor,
-  rewardFor, createJobRunner, createJobStore, refineJobText,
+  rewardFor, createJobRunner, createJobStore, refineJobText, retryJob,
 } from '../js/jobs.js';
 import { starsForHeat, SEARCH_AFTER, CLEAR_AFTER } from '../js/wanted-system.js';
 import { DISTRICTS } from '../js/districts.js';
@@ -359,4 +359,41 @@ test('refineJobText keeps the pool text unless Gemini Nano returns valid fields'
   assert.equal((await refineJobText(job, { status: () => ({ ready: true }), generateJSON: async () => { throw new Error('boom'); } })).source, 'pool');
   const html = await refineJobText(job, nano(true, { title: '<b>Bold move</b>', pitch: '<script>alert(1)</script>Deliver the parcel to the corner before midnight.', source: 'nano' }));
   assert.ok(!/[<>]/.test(html.title + html.pitch));
+});
+
+// ---- retry exploit -----------------------------------------------------------------------------
+test('a job restarted at its own target does not complete', () => {
+  const job = generateJob(5, { template: 'courier' }), drop = job.stages[0];
+  const r = createJobRunner();
+  r.start(job, at(drop));
+  assert.equal(run(r, 5, () => at(drop)), null);
+  const car = generateJob(4, { template: 'steal' }), [take, give] = car.stages;
+  const sitting = at(take, { inVehicle: true, vehicleModel: car.model });
+  const s = createJobRunner();
+  s.start(car, sitting);
+  assert.equal(run(s, 3, () => sitting), null, 'the car already driven does not count');
+  s.update(0.1, at(take));
+  assert.equal(s.update(0.1, sitting).type, 'stage', 'taking it again on foot does');
+  assert.equal(s.update(0.1, at(give, { inVehicle: true, vehicleModel: car.model })).type, 'complete');
+});
+
+test('retry replays near the start and otherwise builds a fresh job of the same kind from here', () => {
+  for (const template of ['courier', 'steal', 'hold', 'getaway']) {
+    const job = generateJob(5, { template, origin: origins[3] });
+    assert.equal(retryJob(job, { x: job.origin.x + 10, z: job.origin.z }, 99), job);
+    const here = job.stages[job.stages.length - 1];
+    const next = retryJob(job, here, 99);
+    assert.notEqual(next.id, job.id);
+    assert.equal(next.template, template);
+    assert.deepEqual(next.origin, { x: here.x, z: here.z });
+    const s = next.stages[0];
+    if (template !== 'steal') assert.ok(Math.hypot(s.x - here.x, s.z - here.z) > s.radius, `${template}: target is away from the player`);
+  }
+  const tail = generateJob(2, { template: 'tail' });
+  assert.equal(retryJob(tail, { x: 90, z: 90 }, 99), tail);
+});
+
+test('impossible stored bests from the old retry exploit are dropped', () => {
+  const store = createJobStore(fakeStorage({ 'neon-city-jobs-v1': JSON.stringify({ v: 1, seed: 2, best: { courier: { score: 1, time: 0.1, medal: 'gold' } } }) }));
+  assert.equal(store.best('courier'), null);
 });

@@ -1,6 +1,9 @@
 // Analog touch thumbsticks: left moves/drives, right looks/steers.
 // Pure vector/key helpers are exported for tests; attachJoystick wires pointer events to session.held.
 export const JOYSTICK_DEADZONE = 0.22;
+// Full push runs. The lower release point stops a thumb resting at the rim from flickering.
+export const SPRINT_ON = 0.85, SPRINT_OFF = 0.78;
+const SNAP = 0.383; // sin 22.5 deg: a few pixels of wobble must not become a second direction
 
 export function joystickVector(dx, dy, radius, deadzone = JOYSTICK_DEADZONE) {
   if (!(radius > 0)) return { x: 0, y: 0, magnitude: 0 };
@@ -16,14 +19,20 @@ export function joystickVector(dx, dy, radius, deadzone = JOYSTICK_DEADZONE) {
   };
 }
 
-export function stickKeys(kind, vector = {}) {
-  const { x = 0, y = 0 } = vector;
+export function snapVector({ x = 0, y = 0 } = {}) {
+  const size = Math.hypot(x, y);
+  return { x: Math.abs(x) < size * SNAP ? 0 : x, y: Math.abs(y) < size * SNAP ? 0 : y };
+}
+
+export function stickKeys(kind, vector = {}, sprinting = false) {
+  const { x, y } = snapVector(vector);
   const keys = [];
   if (kind === 'move') {
     if (y < 0) keys.push('KeyW');
     if (y > 0) keys.push('KeyS');
     if (x < 0) keys.push('KeyA');
     if (x > 0) keys.push('KeyD');
+    if (keys.length && Math.hypot(vector.x || 0, vector.y || 0) >= (sprinting ? SPRINT_OFF : SPRINT_ON)) keys.push('ShiftLeft');
   } else if (kind === 'look') {
     if (x < 0) keys.push('ArrowLeft');
     if (x > 0) keys.push('ArrowRight');
@@ -33,7 +42,8 @@ export function stickKeys(kind, vector = {}) {
   return keys;
 }
 
-export function attachJoystick(element, kind, held) {
+// `axis` is the live {x,y} of this stick (session.axes.move / .look).
+export function attachJoystick(element, kind, held, axis = null) {
   if (!element || !held) return () => {};
   const base = element.querySelector('.joystick-base') || element;
   const knob = element.querySelector('.joystick-knob');
@@ -46,6 +56,7 @@ export function attachJoystick(element, kind, held) {
     for (const key of next) held.add(key);
     owned = next;
   };
+  const setAxis = ({ x = 0, y = 0 }) => { if (axis) { axis.x = x; axis.y = y; } };
 
   const update = (clientX, clientY) => {
     const rect = base.getBoundingClientRect();
@@ -60,7 +71,9 @@ export function attachJoystick(element, kind, held) {
     const px = dx * clamped;
     const py = dy * clamped;
     if (knob) knob.style.transform = `translate(${px}px, ${py}px)`;
-    setKeys(stickKeys(kind, joystickVector(px, py, radius)));
+    const vector = joystickVector(px, py, radius);
+    setAxis(snapVector(vector));
+    setKeys(stickKeys(kind, vector, owned.has('ShiftLeft')));
   };
 
   const release = event => {
@@ -70,6 +83,7 @@ export function attachJoystick(element, kind, held) {
     element.classList.remove('active');
     if (knob) knob.style.transform = '';
     setKeys([]);
+    setAxis({});
   };
 
   const onDown = event => {

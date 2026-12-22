@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "about": "Video billboards. Add a clip under clips, then use its name in a screen's list; several names play in turn. x, y, z is the centre of the screen on its wall in metres, yaw the way it faces (0 is +z). Good walls are listed under walls in city-lights.json. Keep story endings out of the street.",
+  "clips": {
+    "soda": { "video": "assets/ai/video/ad-soda.mp4", "poster": "assets/ai/video/ad-soda.webp" },
+    "noodles": { "video": "assets/ai/video/ad-noodles.mp4", "poster": "assets/ai/video/ad-noodles.webp" },
+    "car": { "video": "assets/ai/video/ad-car.mp4", "poster": "assets/ai/video/ad-car.webp" },
+    "headphones": { "video": "assets/ai/video/ad-headphones.mp4", "poster": "assets/ai/video/ad-headphones.webp" },
+    "chips": { "video": "assets/ai/video/casino-chips.mp4", "poster": "assets/ai/video/casino-chips.webp" },
+    "diamond": { "video": "assets/ai/video/casino-diamond.mp4", "poster": "assets/ai/video/casino-diamond.webp" },
+    "skyline": { "video": "assets/ai/video/intro.mp4", "poster": "assets/ai/video/intro.webp" },
+    "rooftop": { "video": "assets/ai/video/brief-dead-drop-frequency.mp4", "poster": "assets/ai/video/brief-dead-drop-frequency.webp" },
+    "club": { "video": "assets/ai/video/brief-after-hours-ledger.mp4", "poster": "assets/ai/video/brief-after-hours-ledger.webp" },
+    "harbor": { "video": "assets/ai/video/brief-harbor-ghost.mp4", "poster": "assets/ai/video/brief-harbor-ghost.webp" }
+  },
+  "casinoWall": ["chips", "diamond", "club", "skyline"],
+  "screens": [
+    { "name": "Market Street", "x": -12, "y": 10.5, "z": 18.42, "yaw": 0, "width": 8, "height": 4.5, "tint": "#ff2f8e", "clips": ["soda", "car", "skyline"] },
+    { "name": "Second Avenue south", "x": 18.58, "y": 10.5, "z": 44, "yaw": 1.5708, "width": 8, "height": 4.5, "tint": "#25d8ff", "clips": ["noodles", "headphones", "club"] },
+    { "name": "Second Avenue north", "x": 37.4, "y": 10.5, "z": -12, "yaw": -1.5708, "width": 8, "height": 4.5, "tint": "#ff2f8e", "clips": ["car", "diamond", "rooftop"] },
+    { "name": "First Avenue south", "x": -37.78, "y": 10.5, "z": 44, "yaw": 1.5708, "width": 8, "height": 4.5, "tint": "#8a5cff", "clips": ["headphones", "soda", "harbor"] },
+    { "name": "Center block", "x": -12, "y": 10.5, "z": -17.93, "yaw": 3.1416, "width": 8, "height": 4.5, "tint": "#25d8ff", "clips": ["chips", "noodles", "club"] },
+    { "name": "Bank Street", "x": 44, "y": 10.5, "z": -37.73, "yaw": 0, "width": 8, "height": 4.5, "tint": "#ffa24a", "clips": ["soda", "headphones", "skyline"] }
+  ]
+}

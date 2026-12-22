@@ -5,20 +5,25 @@
 // Queue rules (all times in ms, passed in explicitly so the logic is deterministic):
 //  - A toast stays on screen at least `minMs`; after that a queued toast of equal or higher
 //    priority replaces it. A higher-priority push waits for the minimum, then preempts.
-//  - Otherwise a toast stays for its `ttl` (per-kind default) and the best queued one follows.
+//  - Otherwise a toast stays for its `ttl` (per-kind default; dialogue grows with its length, so a
+//    long briefing can be read) and the best queued one follows.
 //  - Identical kind+text is dropped while on screen, queued, or shown within `dedupeMs`
 //    (a repeat of the live toast just refreshes its time on screen).
 //  - Queued toasts that wait longer than `maxWaitMs` are stale and dropped; the queue is capped.
+//  - A toast may carry a `topic`; drop(topic) removes its toasts once what they say is no longer true.
 export const PRIORITY = { objective: 4, money: 3, dialogue: 2, news: 1 };
 export const TTL = { objective: 5200, money: 3600, dialogue: 4500, news: 7000 };
 export const DEFAULTS = { minMs: 1400, dedupeMs: 5000, maxWaitMs: 7000, maxQueue: 6 };
+export const MAX_DIALOGUE_TTL = 12000;
+// Only dialogue stretches: a long objective would outlast maxWaitMs and starve the queue behind it.
+export const ttlFor = (kind, text) => (kind === 'dialogue' ? Math.min(MAX_DIALOGUE_TTL, Math.max(TTL.dialogue, 1500 + text.length * 55)) : TTL[kind]);
 
 export function createToastQueue(options = {}) {
   const cfg = { ...DEFAULTS, ...options };
   let seq = 0;
-  let current = null;          // { id, kind, text, priority, shownAt, until }
+  let current = null;          // { id, kind, text, topic, priority, shownAt, until }
   let queue = [];              // { id, kind, text, priority, queuedAt, ttl }
-  const recent = new Map();    // "kind|text" -> last shown/queued time
+  const recent = new Map();    // "kind|text" -> { at: last shown/queued time, topic }
 
   const keyOf = (kind, text) => kind + '|' + text;
   const better = (a, b) => a.priority - b.priority || b.id - a.id;   // higher priority, then older, wins
@@ -26,14 +31,14 @@ export function createToastQueue(options = {}) {
 
   function show(item, now) {
     queue = queue.filter(t => t !== item);
-    current = { id: item.id, kind: item.kind, text: item.text, priority: item.priority, shownAt: now, until: now + item.ttl };
-    recent.set(keyOf(item.kind, item.text), now);
+    current = { id: item.id, kind: item.kind, text: item.text, topic: item.topic, priority: item.priority, shownAt: now, until: now + item.ttl };
+    recent.set(keyOf(item.kind, item.text), { at: now, topic: item.topic });
     return true;
   }
 
   function prune(now) {
     queue = queue.filter(t => now - t.queuedAt <= cfg.maxWaitMs);
-    for (const [key, at] of recent) if (now - at > cfg.dedupeMs) recent.delete(key);
+    for (const [key, seen] of recent) if (now - seen.at > cfg.dedupeMs) recent.delete(key);
   }
 
   // Advance the queue. Returns true when what is on screen changed.
@@ -54,13 +59,13 @@ export function createToastQueue(options = {}) {
     text = text.trim();
     const key = keyOf(kind, text);
     if (current && current.kind === kind && current.text === text) {
-      current.until = Math.max(current.until, now + (opts.ttl || TTL[kind]));
+      current.until = Math.max(current.until, now + (opts.ttl || ttlFor(kind, text)));
       return false;
     }
     if (queue.some(t => t.kind === kind && t.text === text)) return false;
-    const seen = recent.get(key);
+    const seen = recent.get(key)?.at;
     if (seen !== undefined && now - seen < cfg.dedupeMs) return false;
-    queue.push({ id: ++seq, kind, text, priority: PRIORITY[kind], queuedAt: now, ttl: opts.ttl || TTL[kind] });
+    queue.push({ id: ++seq, kind, text, topic: opts.topic, priority: PRIORITY[kind], queuedAt: now, ttl: opts.ttl || ttlFor(kind, text) });
     if (queue.length > cfg.maxQueue) {
       const worst = queue.reduce((w, t) => (better(t, w) < 0 ? t : w));
       queue = queue.filter(t => t !== worst);
@@ -69,8 +74,15 @@ export function createToastQueue(options = {}) {
     return true;
   }
 
+  // Also forgets them, so the same words may be said again when they are true again.
+  function drop(topic) {
+    if (current?.topic === topic) current = null;
+    queue = queue.filter(t => t.topic !== topic);
+    for (const [key, seen] of recent) if (seen.topic === topic) recent.delete(key);
+  }
+
   return {
-    push, tick,
+    push, tick, drop,
     clear() { current = null; queue = []; recent.clear(); },
     get current() { return current; },
     get pending() { return queue.map(t => ({ kind: t.kind, text: t.text })); },
@@ -107,6 +119,7 @@ export function createToasts({ narrative, ticker, now = () => performance.now(),
       return accepted;
     },
     step,
+    drop(topic) { main.drop(topic); render(); },
     clear() { main.clear(); wire.clear(); render(); },
     main, wire,
     dispose() { if (timer) clearInterval(timer); timer = 0; },

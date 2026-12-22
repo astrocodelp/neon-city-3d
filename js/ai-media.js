@@ -52,6 +52,12 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
   }
   for (const type of ['pointerdown', 'keydown', 'touchend']) win.addEventListener(type, unlock, { capture: true, passive: true });
 
+  // A hidden tab or a backgrounded app must be silent.
+  doc.addEventListener('visibilitychange', () => {
+    if (doc.hidden) audio.suspend();
+    else if (unlocked) audio.resume();
+  });
+
   // ---------- key art and the loading-screen cinematic ----------
   function decorate() {
     const loading = $('loading'), start = $('start');
@@ -251,7 +257,8 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
     audio.play('sfx.heist-sting', { gain: 0.9 });
     notify(`heist:${r.heist.id}:complete`);
   });
-  events?.on('heist:failed', () => audio.play('sfx.ui-error', { gain: 0.6 }));
+  events?.on('heist:failed', () => { briefing?.close(); audio.play('sfx.ui-error', { gain: 0.6 }); });
+  events?.on('heist:abandon', () => briefing?.close());
   events?.on('crime', crime => {
     const type = crime?.type || 'assault';
     notify('crime:' + type);
@@ -296,7 +303,10 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
         radio?.stop();
       }
     }
-    if (engine) {
+    const paused = !!st.paused;
+    audio.setLevel('radio', paused ? 0.3 : 1);
+    if (engine && paused) { engine.idle.setGain(0); engine.rev.setGain(0); }
+    else if (engine) {
       const s = Math.min(1, Math.abs(st.speed || 0) / 22);
       engine.idle.setGain(0.35 * (1 - s) + 0.05);
       engine.rev.setGain(0.4 * s);
@@ -305,9 +315,9 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
     }
     const heat = st.heat || 0;
     const sirenGain = heat >= 40 ? Math.min(0.55, 0.2 + (heat - 40) / 100) : 0;
-    if (sirenGain > 0 && !siren) siren = audio.loop('sfx.siren', { bus: 'ambience', gain: sirenGain, fadeIn: 1.5 });
+    if (sirenGain > 0 && !siren && !paused) siren = audio.loop('sfx.siren', { bus: 'ambience', gain: sirenGain, fadeIn: 1.5 });
     else if (siren && sirenGain === 0 && heat < 30) { siren.stop(2); siren = null; }
-    else siren?.setGain(sirenGain);
+    else siren?.setGain(paused ? 0 : sirenGain);
     if (heatBand(heat) > heatBand(lastHeat) && heat >= 40) dispatch('pursuit');
     if (heat >= 40 && nowS() - lastHeatNote > 90) { lastHeatNote = nowS(); notify('heat'); }
     peakHeat = Math.max(peakHeat, heat);
@@ -318,9 +328,17 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
   let radioOff = false;
   win.addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '')) return;
-    if (e.code === 'KeyN' && driving && radio) { radioOff = !radio.toggle(); subtitle.flash(STATION.name, radioOff ? 'Radio off' : 'Radio on'); }
+    if (e.code === 'KeyN') toggleRadio();
     if (e.code === 'KeyX' && briefing) briefing.close();
   });
+  function toggleRadio() {
+    if (!driving || !radio) return;
+    radioOff = !radio.toggle();
+    subtitle.flash(STATION.name, radioOff ? 'Radio off' : 'Radio on');
+  }
+  // Touch hides the briefing card (its Skip button and the X key), so the contract card gets a chip.
+  const chip = $('skip-voicemail');
+  if (chip) chip.onclick = () => briefing?.close();
 
   // ---------- heist briefing card: fal.ai clip + narrated brief + fixer voicemail ----------
   let briefing = null;
@@ -336,7 +354,7 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
     const tag = doc.createElement('p'); tag.className = 'ai-brief-tag'; tag.textContent = 'Incoming voicemail · ' + h.fixer;
     const title = doc.createElement('h3'); title.textContent = h.title;
     const text = doc.createElement('p'); text.textContent = h.brief;
-    const skip = doc.createElement('button'); skip.type = 'button'; skip.className = 'ai-skip'; skip.textContent = 'Skip · X';
+    const skip = doc.createElement('button'); skip.type = 'button'; skip.className = 'ai-skip'; skip.textContent = doc.body.classList?.contains('pad') ? 'Skip · D-pad down' : 'Skip · X';
     body.append(tag, title, text, skip);
     card.append(media, body);
     doc.body.append(card);
@@ -345,10 +363,13 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
       if (closed) return; closed = true;
       card.classList.add('leaving'); setTimeout(() => card.remove(), 400);
       audio.stopVoice('brief');
-      if (briefing === handle) briefing = null;
+      if (briefing !== handle) return;
+      briefing = null;
+      if (chip) chip.hidden = true;
     };
     const handle = { close };
     briefing = handle;
+    if (chip) chip.hidden = false;
     skip.onclick = close;
     audio.play('sfx.phone', { gain: 0.6 });
     const ids = [index.brief(h.id), index.voicemail(h.id)].filter(id => id && has(id));
@@ -386,7 +407,7 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
     doc.head.append(link);
   }
 
-  const api = { audio, ready, index, dispatch, bark, playIntro, showBriefing, get radio() { return radio; } };
+  const api = { audio, ready, index, dispatch, bark, playIntro, showBriefing, toggleRadio, get radio() { return radio; } };
   if (/[?&]debug\b/.test(win.location?.search || '')) win.__ncAiMedia = api;
   return api;
 }

@@ -6,6 +6,7 @@
 //   game:start                      the player entered the city (first gesture already happened)
 //   heist:accept        heist       a contract was accepted (journal or dialogue)
 //   heist:<type>        result      heists.js result: stage-complete | heist-complete | failed | interrupted
+//   heist:abandon     { heist }     the player dropped the active contract (journal or job board)
 //   crime               { type }    vehicle-theft | assault | assault-officer | death
 //   weapon:fire         result      combat.fire() result ({ ok, hit, incapacitated })
 //   weapon:reload

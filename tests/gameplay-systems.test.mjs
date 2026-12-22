@@ -92,3 +92,31 @@ test('arcade burst counter and timed reload',()=>{
  assert.equal(shot().ok,false);assert.equal(c.shots,8);assert.ok(c.reload());
  c.tick(.5);assert.equal(shot().ok,false);c.tick(.6);assert.equal(c.ammo,8);
 });
+
+test('a shot does not pass through a wall, and reaches the next target in the open', () => {
+  const asked = [];
+  const combat = createCombatSystem();
+  const behind = { id: 'behind', x: 0, z: -6, health: 100 }, open = { id: 'open', x: 0, z: -12, health: 100 };
+  const wide = { id: 'wide', x: 20, z: -6, health: 100 };
+  for (const npc of [behind, open, wide]) combat.register(npc.id, npc);
+  combat.equip(true);
+  const losBlocked = target => { asked.push(target.id); return target === behind; };
+  const result = combat.fire({ x: 0, z: 0, yaw: 0, targets: [behind, open, wide], losBlocked });
+  assert.equal(result.id, 'open');
+  assert.equal(behind.health, 100);
+  assert.deepEqual(asked, ['behind', 'open'], 'only targets in the sights are tested against walls');
+});
+
+test('a stick steers in proportion; no stick falls back to the keys', () => {
+  const turn = input => {
+    const car = { id: 'c', x: 0, z: 0, heading: 0, speed: 8, occupied: false };
+    const v = createVehicleSystem();
+    v.enter(car, { x: 0, z: 0 });
+    v.step({ forward: true, ...input }, .05);
+    return car.heading;
+  };
+  const full = turn({ steer: 1 });
+  assert.ok(Math.abs(full - turn({ left: true })) < 1e-9);
+  assert.ok(Math.abs(turn({ steer: 0.25 }) - full / 4) < 1e-9);
+  assert.equal(turn({ steer: 0, left: true }), full);
+});

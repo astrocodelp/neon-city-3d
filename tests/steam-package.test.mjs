@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { copyFile, cp, mkdtemp, mkdir, readFile, readlink, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,7 +12,10 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const DEEPSEEK_FILE = 'DeepSeek-R1-Distill-Qwen-7B-Q4_K_M.gguf';
 const GEMMA_FILE = 'gemma-4-E2B_q4_0-it.gguf';
 
-async function fakeRelease(base) {
+const RESOURCES = [['win-unpacked', 'resources'], ['mac-arm64', 'Neon City.app', 'Contents', 'Resources'],
+  ['linux-unpacked', 'resources']];
+
+async function fakeRelease(base, appId = '123456') {
   const release = path.join(base, 'release');
   await mkdir(path.join(release, 'win-unpacked'), { recursive: true });
   await mkdir(path.join(release, 'mac-arm64', 'Neon City.app', 'Contents', 'MacOS'), { recursive: true });
@@ -20,6 +23,10 @@ async function fakeRelease(base) {
   await writeFile(path.join(release, 'win-unpacked', 'Neon City.exe'), 'windows');
   await writeFile(path.join(release, 'mac-arm64', 'Neon City.app', 'Contents', 'MacOS', 'Neon City'), 'macos');
   await writeFile(path.join(release, 'linux-unpacked', 'neon-city-desktop'), 'linux');
+  for (const parts of RESOURCES) {
+    await mkdir(path.join(release, ...parts), { recursive: true });
+    await writeFile(path.join(release, ...parts, 'build-appid.txt'), appId + '\n');
+  }
   return release;
 }
 
@@ -161,7 +168,7 @@ test('steam packaging stages both model depots when both DLC IDs are set', async
 test('steam packaging fails clearly when a model depot has no model file', async t => {
   const base = await mkdtemp(path.join(tmpdir(), 'neon-steam-model-missing-'));
   t.after(() => rm(base, { recursive: true, force: true }));
-  const release = await fakeRelease(base);
+  const release = await fakeRelease(base, '480');
   await assert.rejects(
     run(process.execPath, ['steam/prepare.mjs'], {
       cwd: root,
@@ -201,4 +208,66 @@ test('steam packaging fails clearly when a platform build is missing', async t =
     }),
     /expected Neon City\.exe/,
   );
+});
+
+const stageEnv = base => modelEnv({
+  STEAM_RELEASE_DIR: path.join(base, 'release'),
+  STEAM_CONTENT_DIR: path.join(base, 'content'),
+  STEAM_GENERATED_DIR: path.join(base, 'generated'),
+  STEAM_APP_ID: '123456',
+});
+
+test('steam packaging keeps the relative links inside the macOS app', { skip: process.platform === 'win32' }, async t => {
+  const base = await mkdtemp(path.join(tmpdir(), 'neon-steam-links-'));
+  t.after(() => rm(base, { recursive: true, force: true }));
+  const release = await fakeRelease(base);
+  const framework = ['mac-arm64', 'Neon City.app', 'Contents', 'Frameworks', 'F.framework'];
+  await mkdir(path.join(release, ...framework, 'Versions', 'A'), { recursive: true });
+  await writeFile(path.join(release, ...framework, 'Versions', 'A', 'F'), 'binary');
+  await symlink('A', path.join(release, ...framework, 'Versions', 'Current'));
+  await symlink('Versions/Current/F', path.join(release, ...framework, 'F'));
+  await run(process.execPath, ['steam/prepare.mjs'], { cwd: root, env: stageEnv(base) });
+  const staged = path.join(base, 'content', 'macos', ...framework.slice(1));
+  assert.equal(await readlink(path.join(staged, 'Versions', 'Current')), 'A');
+  assert.equal(await readlink(path.join(staged, 'F')), 'Versions/Current/F');
+});
+
+test('steam packaging refuses a package built for another AppID', async t => {
+  const base = await mkdtemp(path.join(tmpdir(), 'neon-steam-appid-'));
+  t.after(() => rm(base, { recursive: true, force: true }));
+  const release = await fakeRelease(base);
+  const file = path.join(release, 'linux-unpacked', 'resources', 'build-appid.txt');
+  const stage = () => run(process.execPath, ['steam/prepare.mjs'], { cwd: root, env: stageEnv(base) });
+  await writeFile(file, '480\n');
+  await assert.rejects(stage(), /linux: .*was built for AppID 480, not 123456/);
+  await rm(file);
+  await assert.rejects(stage(), /linux: .*has no build-appid\.txt/);
+  await assert.rejects(readFile(path.join(base, 'content', 'windows', 'Neon City.exe')), /ENOENT/, 'nothing is staged');
+});
+
+test('steam packaging takes the AppID from steam_appid.txt when STEAM_APP_ID is unset', async t => {
+  const base = await mkdtemp(path.join(tmpdir(), 'neon-steam-idfile-'));
+  t.after(() => rm(base, { recursive: true, force: true }));
+  // A small copy of the repo, so the AppID file can differ from the checked-in one.
+  const repo = path.join(base, 'repo');
+  await cp(path.join(root, 'steam'), path.join(repo, 'steam'), {
+    recursive: true, filter: source => !/[\\/](content|generated|output)$/.test(source),
+  });
+  await mkdir(path.join(repo, 'desktop'), { recursive: true });
+  await copyFile(path.join(root, 'desktop', 'model-catalog.cjs'), path.join(repo, 'desktop', 'model-catalog.cjs'));
+  await writeFile(path.join(repo, 'steam_appid.txt'), '123456\n');
+  const release = await fakeRelease(base);
+  const env = stageEnv(base);
+  delete env.STEAM_APP_ID;
+  const stage = () => run(process.execPath, [path.join(repo, 'steam', 'prepare.mjs')], { cwd: repo, env });
+
+  const { stdout } = await stage();
+  assert.match(stdout, /for AppID 123456/);
+
+  await writeFile(path.join(release, 'linux-unpacked', 'resources', 'build-appid.txt'), '999\n');
+  await assert.rejects(stage(), error => {
+    assert.match(error.stderr, /linux: .*was built for AppID 999, not 123456 \(from steam_appid\.txt\)/);
+    assert.doesNotMatch(error.stderr, /480/);
+    return true;
+  });
 });

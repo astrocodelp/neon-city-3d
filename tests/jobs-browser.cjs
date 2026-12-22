@@ -67,12 +67,15 @@ const passed = text => console.log('PASS', text);
     const abandonBtn = page.locator('#heist-journal button[data-choice-index="5"]');
     assert.match(await abandonBtn.textContent(), /Abandon contract to take street jobs/);
     assert.equal(await page.locator('#heist-journal .job-card').count(), 0);
+    await page.keyboard.press('6'); // first press only asks
+    assert.match(await abandonBtn.textContent(), /Abandon\? Progress is lost/);
+    assert.ok(await page.evaluate(() => !!__nc.heists.active()), 'one press keeps the contract');
     await page.keyboard.press('6');
     await page.waitForFunction(() => !__nc.heists.active());
     await page.waitForFunction(() => document.querySelectorAll('#heist-journal .job-card').length === 3);
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => document.querySelector('#heist-journal').hidden);
-    passed('an active contract shows "Abandon contract to take street jobs" (key 6); the board returns afterwards');
+    passed('an active contract shows "Abandon contract to take street jobs" (key 6, pressed twice); the board returns afterwards');
 
     // ---- a full courier loop: finish -> results -> Enter = next job ----
     const finishCourier = async seed => {

@@ -99,3 +99,32 @@ test('renderer keeps news in its own ticker and never touches the narrative elem
   assert.equal(narrative.hidden, true);
   toasts.dispose();
 });
+
+test('a long dialogue toast stays long enough to read, up to a cap; other kinds keep their ttl', () => {
+  const q = createToastQueue();
+  q.push('dialogue', 'x'.repeat(130), 0);
+  assert.equal(q.current.until, 1500 + 130 * 55);
+  q.tick(60000);
+  q.push('dialogue', 'y'.repeat(400), 60000);
+  assert.equal(q.current.until, 60000 + 12000);
+  const o = createToastQueue();
+  o.push('objective', 'z'.repeat(200), 0);
+  assert.equal(o.current.until, TTL.objective);
+});
+
+test('a change of contract drops its stale toasts and leaves the others alone', () => {
+  let t = 0;
+  const narrative = el(), ticker = el();
+  const toasts = createToasts({ narrative, ticker, now: () => t });
+  toasts.push('objective', 'Contract accepted: A.', { topic: 'contract' });
+  toasts.push('money', '+$100');
+  toasts.push('objective', 'Contract abandoned. A is open again.', { topic: 'contract' });
+  toasts.drop('contract');
+  toasts.push('objective', 'Contract accepted: B.', { topic: 'contract' });
+  assert.equal(narrative.textContent, 'Contract accepted: B.', 'no wait behind messages that no longer apply');
+  assert.deepEqual(toasts.main.pending.map(x => x.text), ['+$100']);
+  // The same words may be said again once they are true again.
+  toasts.drop('contract');
+  assert.equal(toasts.push('objective', 'Contract accepted: B.', { topic: 'contract' }), true);
+  toasts.dispose();
+});

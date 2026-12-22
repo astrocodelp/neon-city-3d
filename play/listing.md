@@ -4,8 +4,10 @@
 
 - Package name: `com.astrocodelp.neoncity`
 - App name: **Neon City**
-- Version: `1.1.1` (versionCode `3`)
-- EAS production build (AAB, `stellarfirm.ai`):
+- Version: `1.1.2` (versionCode `4`)
+- No `1.1.2` build exists yet. Build one with `npm run build:android:release` in `mobile-expo/`.
+  The builds below are older and lack the current app shell, so do not submit them.
+- Older EAS production build `1.1.1` (versionCode `3`, AAB, `stellarfirm.ai`):
   - Build page: <https://expo.dev/accounts/stellarfirm.ai/projects/neon-city-3d/builds/80fadc6b-af9b-4bf1-aff7-451794917c8c>
   - AAB: <https://expo.dev/artifacts/eas/K5d2Sw7DE3shZfEcrYyq1Vt3rLqL85Ze89F3Aql7FFs.aab>
   - Earlier `1.1.0` (versionCode `2`, already consumed on Play): build `d0a4942b-d6fc-4683-b186-4e99d19ad494`
@@ -37,14 +39,14 @@ WHAT'S INSIDE
 • Touch controls on phone and tablet; no account and no ads
 
 PLAY YOUR WAY
-The game saves progress on your device. It works without an account, without purchases and without ads. The story director uses scripted content on Android/mobile, so the game plays the same offline once loaded.
+The game saves progress on your device. It works without an account, without purchases and without ads. The story director uses scripted content on phones. The city loads from the web the first time; after the first full online visit it also starts offline, with the streets and rooms you have already visited.
 
 Neon City is a fictional game. All characters, brands and locations are invented. No real people are depicted. Contains non-graphic action violence, crime themes and simulated gambling with in-game money only.
 ```
 
 **Category**: Games → Action (or Adventure)
 
-**Tags**: open world, crime, driving, story, single player, offline, pixel
+**Tags**: open world, crime, driving, story, single player, pixel
 
 **Contact email**: `hey@stellarfirm.ai`
 
@@ -82,8 +84,9 @@ Neon City is a fictional game. All characters, brands and locations are invented
    confirm the privacy policy URL returns 200.
 2. In Play Console, create the app for package `com.astrocodelp.neoncity` (if it does not exist),
    complete the store listing, graphics, content rating, data safety and privacy policy sections.
-3. Upload the production AAB (`Nh8aBZaYNuVuNnSauwwjO7dvH6_Oe0KlvqNT4ToU1DQ.aab` or EAS build
-   `d0a4942b-d6fc-4683-b186-4e99d19ad494`) to **Internal testing** first and test the installed build.
+3. Build the `1.1.2` production AAB (`npm run build:android:release` in `mobile-expo/`), upload it to
+   **Internal testing** first and test the installed build: launch with no network, retry, Back,
+   photo sharing, and launch offline after one full online visit.
 4. Promote the tested release to production and submit for review.
 
 EAS Submit can automate upload once a Play Console service account with **Release to testing tracks**
@@ -92,6 +95,6 @@ access is created and its JSON key is placed outside git:
 ```bash
 cd mobile-expo
 EXPO_ACCOUNT=stellarfirm.ai npx eas-cli submit -p android \
-  --id d0a4942b-d6fc-4683-b186-4e99d19ad494 \
+  --id <build-id-of-the-1.1.2-AAB> \
   --profile production --non-interactive
 ```

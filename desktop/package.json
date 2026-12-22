@@ -6,7 +6,7 @@
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
-    "dist": "node build.cjs && electron-builder --config electron-builder.json"
+    "dist": "node build.cjs && node pack.cjs"
   },
   "devDependencies": {
     "electron": "^45.8.2",

@@ -57,6 +57,17 @@ async function run(browser, { missingManifest }) {
 
   await page.evaluate(h => window.__ncAiMedia.showBriefing(h), HEIST);
   assert.equal(await page.locator('.ai-brief').count(), 1, `${tag} briefing card shows`);
+  // A conversation opened under the card keeps its Close button clear.
+  const covered = await page.evaluate(async () => {
+    const dialogue = document.querySelector('#dialogue');
+    dialogue.hidden = false;
+    await new Promise(done => setTimeout(done, 500)); // the card slides in
+    const card = document.querySelector('.ai-brief').getBoundingClientRect();
+    const close = document.querySelector('#dialogue-close').getBoundingClientRect();
+    dialogue.hidden = true;
+    return card.left < close.right && card.right > close.left && card.top < close.bottom && card.bottom > close.top;
+  });
+  assert.equal(covered, false, `${tag} the briefing card leaves Close uncovered`);
   await page.keyboard.press('KeyX');
   await page.waitForTimeout(500);
   assert.equal(await page.locator('.ai-brief').count(), 0, `${tag} X dismisses the briefing`);
