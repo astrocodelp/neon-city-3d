@@ -1,3 +1,5 @@
+import { edgePenalty } from './city-layout.js';
+
 export function exitOffsets(vehicle) {
   return [
       [-Math.cos(vehicle.heading) * 2.7, Math.sin(vehicle.heading) * 2.7],
@@ -76,7 +78,7 @@ export function collisionPenalty(v, walls, parked, traffic) {
   let penalty = 0;
   for (const d of [-1.25,0,1.25]) {
     const x=v.x+d*Math.sin(v.heading), z=v.z+d*Math.cos(v.heading);
-    const outside = Math.max(Math.abs(x),Math.abs(z)) - 109;
+    const outside = edgePenalty(x, z);
     if (outside > 0) penalty += outside;
     for (const c of walls) {
       const qx=Math.abs(x-c.x)-c.hx, qz=Math.abs(z-c.z)-c.hz;

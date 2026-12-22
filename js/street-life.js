@@ -78,6 +78,7 @@ export function react(actor, random = Math.random) {
   actor.remaining = 5 + random()*4;
 }
 export function moveActor(actor, home, player, heat, dt, collide, cars = [], neighbors = []) {
+  if (actor.duty) return false; // an officer on duty is moved by the police lanes
   const pos = (actor.holder || actor.obj).position;
   const dx = player.x-pos.x, dz = player.z-pos.z;
   const distance = Math.hypot(dx,dz);

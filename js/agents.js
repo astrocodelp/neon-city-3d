@@ -162,6 +162,7 @@ export class Pedestrians {
     officers.forEach(g => prepareCharacter(g.scene));
     const ok = gltfs.filter(Boolean);
     ok.forEach(g => prepareCharacter(g.scene));   // clones share these materials
+    this.officerModels = officers; this.peopleModels = ok; // loaded once: other systems clone these
     if (!ok.length) return;
     this.sim = new PedSim(PED_LOOPS, { seed: this.seed, count: this.count });
     this.sim.peds.forEach((p, i) => {

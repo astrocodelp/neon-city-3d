@@ -1,18 +1,19 @@
 // Street-life simulation for Neon City: no three.js in here, so it runs (and is tested) in node.
 //
-// Cars drive on the right on the 4 x 4 road grid (road centre lines at x/z = -84, -28, 28, 84,
-// roads 12 m wide, lanes 3 m from the centre line). Every junction with 3 or 4 roads has a
+// Cars drive on the right on the streets of js/city-layout.js (roads 12 m wide, lanes 3 m from
+// the centre line). Every junction with 3 or 4 roads has a
 // traffic light (north-south and east-west take turns, with yellow and all-red). Cars follow the
 // car ahead with the Intelligent Driver Model, slow down for turns, stop at red lights and for
 // the player, and never enter a junction whose exit is full. Only right turns and straight on are
 // allowed where there is cross traffic (so paths through a junction never cross); left turns are
-// made only at the 4 outer corners, where nothing crosses.
+// made only at corners with no other way out, where nothing crosses.
 //
 // Pedestrians walk baked loops around each block's sidewalk (js/ped-paths.js), keep a gap to the
 // person ahead and stop for the player.
 
-export const LINES = [-84, -28, 28, 84];
-export const ROAD_HALF = 6;      // half road width (kerb to centre line)
+import { LINES, ROAD_HALF, DIRS, NODES, step } from './city-layout.js';
+
+export { LINES, ROAD_HALF };
 export const LANE = 3;           // lane centre from the road centre line
 export const CAR_LEN = 4.8;
 export const CAR_WID = 2.4;
@@ -29,7 +30,6 @@ const A_MAX = 2.0, B_COMF = 3.0, B_MAX = 8.0, S0 = 2.5, T_HEAD = 1.2;
 const GREEN = 12, YELLOW = 3, ALL_RED = 3;
 const CYCLE = 2 * (GREEN + YELLOW + ALL_RED);
 
-const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]]; // E, S, W, N in (x, z)
 const right = d => (d + 1) % 4;   // heading after a right turn (seen from above, +z is south)
 const left = d => (d + 3) % 4;
 
@@ -39,11 +39,6 @@ export function rng(seed) {      // mulberry32
 }
 
 // ---------- road network ----------
-function nodeAt(i, j) { return (i >= 0 && i < 4 && j >= 0 && j < 4) ? { i, j, x: LINES[i], z: LINES[j] } : null; }
-function step(n, d) { return nodeAt(n.i + DIRS[d][0], n.j + DIRS[d][1]); }
-// Roads per junction never change (one side is missing per outer index), so no lookups per call.
-const DEG = [0, 1, 2, 3].map(i => [0, 1, 2, 3].map(j => (i > 0) + (i < 3) + (j > 0) + (j < 3)));
-function degree(n) { return DEG[n.i][n.j]; }
 const laneOff = d => [DIRS[right(d)][0] * LANE, DIRS[right(d)][1] * LANE];
 
 function edgePiece(n, d) {        // from junction n heading d, kerb-of-box to kerb-of-box
@@ -78,13 +73,13 @@ function allowedExits(n, dIn) {
   const out = [];
   if (step(n, dIn)) out.push(dIn);
   if (step(n, right(dIn))) out.push(right(dIn));
-  if (!out.length && step(n, left(dIn))) out.push(left(dIn)); // outer corners only
+  if (!out.length && step(n, left(dIn))) out.push(left(dIn)); // corners only
   return out;
 }
 
 function allEdges() {
   const edges = [];
-  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) for (let d = 0; d < 4; d++) { const n = nodeAt(i, j); if (step(n, d)) edges.push([n, d]); }
+  for (const n of NODES.values()) for (let d = 0; d < 4; d++) if (step(n, d)) edges.push([n, d]);
   return edges;
 }
 
@@ -93,9 +88,9 @@ function allEdges() {
 // or 4 roads (the only ones Lights controls). d is the heading of the cars it faces.
 export function signalLayout() {
   const out = [];
-  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
-    const n = nodeAt(i, j);
-    if (degree(n) < 3) continue;
+  for (const n of NODES.values()) {
+    if (n.degree < 3) continue;
+    const { i, j } = n;
     for (let d = 0; d < 4; d++) {
       if (!step(n, (d + 2) % 4)) continue;            // no road arrives heading d
       const [dx, dz] = DIRS[d], [rx, rz] = DIRS[right(d)];
@@ -110,10 +105,10 @@ export function signalLayout() {
   return out;
 }
 export class Lights {
-  constructor(rand) { this.offset = {}; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) this.offset[`${i},${j}`] = rand() * CYCLE; }
+  constructor(rand) { this.offset = {}; for (const id of NODES.keys()) this.offset[id] = rand() * CYCLE; }
   // 'G', 'Y' or 'R' for a car arriving at junction n heading d (d even = east-west)
   state(n, d, t) {
-    if (degree(n) < 3) return 'G';
+    if (n.degree < 3) return 'G';
     const p = ((t + this.offset[`${n.i},${n.j}`]) % CYCLE + CYCLE) % CYCLE;
     const half = GREEN + YELLOW + ALL_RED;
     const mine = (d % 2 === 1) ? 0 : 1;           // north-south first, then east-west

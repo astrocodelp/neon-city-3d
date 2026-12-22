@@ -19,6 +19,13 @@
 <link rel="stylesheet" href="casino.css">
 <link rel="stylesheet" href="phone.css">
 <link rel="stylesheet" href="storefront.css">
+<link rel="stylesheet" href="saves.css">
+<link rel="stylesheet" href="police.css">
+<link rel="stylesheet" href="story.css">
+<link rel="stylesheet" href="secrets.css">
+<link rel="stylesheet" href="street.css">
+<link rel="stylesheet" href="map.css">
+<link rel="stylesheet" href="touch.css">
 </head>
 <body>
 <div id="loading">
@@ -29,8 +36,14 @@
 <div id="start">
   <h1>NEON CITY</h1>
   <p class="tag">Seven districts. Five people. Your city. Your decisions. Your story.</p>
+  <!-- region story -->
+  <!-- endregion story -->
   <button id="startBtn" type="button" disabled>Loading the city...</button>
+  <!-- region saves -->
+  <!-- endregion saves -->
   <button type="button" id="pause-save" class="touch-only" hidden>Save</button>
+  <!-- region story -->
+  <!-- endregion story -->
   <div class="desktop-actions">
     <button type="button" id="desktop-fullscreen" class="desktop-btn" hidden>Fullscreen</button>
     <button type="button" id="desktop-quit" class="desktop-btn" hidden>Quit to desktop</button>
@@ -99,6 +112,51 @@
     <p id="gfx-note" role="status" aria-live="polite"></p>
     <p class="gfx-links keyboard-only"><kbd>F3</kbd> performance stats · <a href="?bench">Run the 60 s benchmark</a></p>
   </section>
+  <!-- region touch -->
+  <!-- endregion touch -->
+
+
+
+  <!-- region graphics -->
+  <!-- endregion graphics -->
+
+
+
+  <!-- region police -->
+  <!-- endregion police -->
+
+
+
+  <!-- region phone -->
+  <!-- endregion phone -->
+
+
+
+  <!-- region map -->
+  <!-- endregion map -->
+
+
+
+  <!-- region world -->
+  <!-- endregion world -->
+
+
+
+  <!-- region secrets -->
+  <!-- endregion secrets -->
+
+
+
+  <!-- region street -->
+  <!-- endregion street -->
+
+
+
+  <!-- region feel -->
+  <!-- endregion feel -->
+
+
+
   <p class="hint" id="start-hint">The city loads the streets around you as you walk. Progress saves in this browser.</p>
   <p class="start-links"><a id="privacy-link" href="https://neon-city-3d-khaki.vercel.app/privacy" target="_blank" rel="noopener">Privacy policy</a></p>
 </div>
@@ -110,6 +168,13 @@
     <div class="hud-stat wanted" id="wanted" role="img" aria-label="Wanted level: none" data-state="clear" title="Police attention"><span class="star">★</span><span class="star">★</span><span class="star">★</span><span class="star">★</span><span class="star">★</span></div>
     <div class="hud-stat time" id="time">Day 1 - 08:00</div>
     <button type="button" id="help-open" class="hud-button" aria-haspopup="dialog" aria-controls="keyboard-help"><kbd>F1</kbd> Help</button>
+    <!-- region saves -->
+    <!-- endregion saves -->
+
+
+
+    <!-- region street -->
+    <!-- endregion street -->
   </div>
   <div class="hud-location"><span id="location">Neon City</span> · <span id="weapon">Q · Equip</span> <span id="vehicle-speed"></span></div>
 </div>
@@ -242,6 +307,61 @@
     <h3 id="progress-achievement-title">Achievements</h3>
     <ul id="progress-achievements" aria-labelledby="progress-achievement-title"></ul>
   </section>
+  <!-- region saves -->
+  <!-- endregion saves -->
+
+
+
+  <!-- region graphics -->
+  <!-- endregion graphics -->
+
+
+
+  <!-- region police -->
+  <!-- endregion police -->
+
+
+
+  <!-- region phone -->
+  <!-- endregion phone -->
+
+
+
+  <!-- region map -->
+  <!-- endregion map -->
+
+
+
+  <!-- region touch -->
+  <!-- endregion touch -->
+
+
+
+  <!-- region world -->
+  <!-- endregion world -->
+
+
+
+  <!-- region story -->
+  <!-- endregion story -->
+
+
+
+  <!-- region secrets -->
+  <!-- endregion secrets -->
+
+
+
+  <!-- region street -->
+  <!-- endregion street -->
+
+
+
+  <!-- region feel -->
+  <!-- endregion feel -->
+
+
+
   <output id="phone-status" aria-live="polite"></output>
 </section>
 <section id="photo" role="dialog" aria-modal="true" aria-labelledby="photo-title" hidden>
@@ -275,6 +395,58 @@
 <div id="sleep-fade" aria-hidden="true"></div>
 <div id="crosshair" hidden></div>
 <div id="interact-prompt" role="status" aria-live="polite" hidden>Press E to talk</div>
+<!-- region saves -->
+<!-- endregion saves -->
+
+
+
+<!-- region graphics -->
+<!-- endregion graphics -->
+
+
+
+<!-- region police -->
+<!-- endregion police -->
+
+
+
+<!-- region phone -->
+<!-- endregion phone -->
+
+
+
+<!-- region map -->
+<!-- endregion map -->
+
+
+
+<!-- region touch -->
+<!-- endregion touch -->
+
+
+
+<!-- region world -->
+<!-- endregion world -->
+
+
+
+<!-- region story -->
+<!-- endregion story -->
+
+
+
+<!-- region secrets -->
+<!-- endregion secrets -->
+
+
+
+<!-- region street -->
+<!-- endregion street -->
+
+
+
+<!-- region feel -->
+<!-- endregion feel -->
 <div id="dialogue" role="dialog" aria-labelledby="dialogue-speaker" aria-describedby="dialogue-guide" aria-modal="true" tabindex="-1" hidden>
   <div class="dialogue-head"><div id="dialogue-speaker"></div><button id="dialogue-close" class="close-button" type="button" aria-label="Close conversation (Escape)">Close <kbd class="keyboard-only">Esc</kbd></button></div>
   <p id="dialogue-guide" class="panel-guide keyboard-only">↑ ↓ navigate · number keys choose · Enter select · Tab to type · Esc close</p>
@@ -344,6 +516,8 @@
     <p id="venue-task"></p>
     <progress id="venue-bar" aria-label="Task progress" max="100" value="0" hidden></progress>
   </div>
+  <!-- region street -->
+  <!-- endregion street -->
   <output id="venue-status" aria-live="polite"></output>
 </section>
 <div id="walking" role="group" aria-label="Touch controls">
@@ -400,6 +574,61 @@
     <p class="touch-only">Phone opens GPS, property and progress. Photo opens photo mode. Pause stops the city and shows Save, graphics and sound settings.</p>
   </section>
 </aside>
+<!-- region saves -->
+<!-- endregion saves -->
+
+
+
+<!-- region graphics -->
+<!-- endregion graphics -->
+
+
+
+<!-- region police -->
+<!-- endregion police -->
+
+
+
+<!-- region phone -->
+<!-- endregion phone -->
+
+
+
+<!-- region map -->
+<!-- endregion map -->
+
+
+
+<!-- region touch -->
+<!-- endregion touch -->
+
+
+
+<!-- region world -->
+<!-- endregion world -->
+
+
+
+<!-- region story -->
+<!-- endregion story -->
+
+
+
+<!-- region secrets -->
+<!-- endregion secrets -->
+
+
+
+<!-- region street -->
+<!-- endregion street -->
+
+
+
+<!-- region feel -->
+<!-- endregion feel -->
+
+
+
 <div id="easter-rainbow" aria-hidden="true"></div>
 <div id="ufo" hidden aria-hidden="true"></div>
 <div id="galaxy-ending" hidden role="dialog" aria-modal="true" aria-labelledby="galaxy-title">
