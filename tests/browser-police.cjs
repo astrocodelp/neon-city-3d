@@ -114,7 +114,7 @@ const read = () => ({
       await m.evaluate(stage);
       await m.tap('#toggleWeapon');
       await m.waitForFunction(() => __nc.incident.phase === 'warned');
-      await m.waitForFunction(() => /Tap Equip to holster/.test(document.querySelector('#narrative').textContent));
+      await m.waitForFunction(() => /Tap Holster/.test(document.querySelector('#narrative').textContent));
       const bad = await m.evaluate(() => {
         const rect = el => el.getBoundingClientRect(), a = rect(document.querySelector('#notice'));
         const hits = [...document.querySelectorAll('button, #narrative, #minimap, #interact-prompt, #heist-hud, #jobs-hud, #hud, #wanted')]

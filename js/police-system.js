@@ -14,7 +14,7 @@ import { LINES, ROAD_HALF } from './traffic-sim.js';
 import { roadRoute as defaultRoadRoute } from './heist-route.js';
 import { SEARCH_AFTER } from './wanted-system.js';
 import { createSenses } from './police-senses.js';
-import { rulesFor, NIGHT_LOSS } from './police-rules.js';
+import { rulesFor, CAR_SIGHT, NIGHT_LOSS } from './police-rules.js';
 
 export const MAX_CRUISERS = 4;
 export const SEE_DIST = 45;
@@ -116,7 +116,7 @@ export function createPolice({
     if (!stars && !armed && !look) { senses.clear(); return false; }
     const rules = rulesFor(stars), light = 1 - NIGHT_LOSS * night;
     const seen = senses.update(dt, watchers(player, patrols), player, {
-      rangeOf: o => (o.wide ? SEE_DIST : rules.sight) * light, crowd, lock: rules.lock, losBlocked,
+      rangeOf: o => (o.wide ? SEE_DIST : player.driving ? CAR_SIGHT : rules.sight) * light, crowd, lock: rules.lock, losBlocked,
     });
     return seen && stars > 0;
   }

@@ -138,6 +138,20 @@ test('leaving before the call ends halves it; hush stops it', () => {
   assert.equal(quiet.first('call'), undefined);
 });
 
+test('a call by the wounded person alone ends with that person; a bystander still gets through', () => {
+  const NOBODY = { seen: false, reported: false };
+  const alone = scene({ d: 80 });
+  alone.act('assault', { ...PHONED, witnesses: 1 });
+  assert.equal(alone.incident.calling, true);
+  alone.act('death', NOBODY);
+  assert.equal(alone.incident.calling, false);
+  const watched = scene({ d: 80 });
+  watched.act('assault', { ...PHONED, witnesses: 1 });
+  watched.act('assault', { ...PHONED, witnesses: 2 });
+  watched.act('death', NOBODY);
+  assert.equal(watched.incident.calling, true);
+});
+
 test('theft and anything against an officer count at once; a release buys quiet', () => {
   const s = scene();
   s.act('vehicle-theft', SEEN);

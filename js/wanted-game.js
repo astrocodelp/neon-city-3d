@@ -34,7 +34,7 @@ export function createWantedGame({ wanted, police, events, story, state, sfx = {
   function apply(event) {
     if (event.type === 'warn') {
       events.emit('police:warn', { officerId: event.officerId });
-      say('Officer: “Put it away.” ' + words('Press Q to holster.', 'Tap Equip to holster.', 'Press Y to holster.'));
+      say('Officer: “Put it away.” ' + words('Press Q to holster.', 'Tap Holster.', 'Press Y to holster.'));
     } else if (event.type === 'comply') say('Officer: “Good. Keep it that way.”');
     else if (event.type === 'star') { wanted.addHeat(event.heat, 'warned'); say('Officer: “You were warned.”'); }
     else if (event.type === 'crime') wanted.addCrime(event.crime, { scale: event.scale });

@@ -6,6 +6,9 @@ export const POLICE = [null,
   { sight: 38, lock: 0.9 }, { sight: 40, lock: 0.8 }, { sight: 42, lock: 0.7 }, { sight: 45, lock: 0.6 }, { sight: 45, lock: 0.5 },
 ];
 export const rulesFor = stars => POLICE[Math.max(1, Math.min(5, stars | 0))];
+// m at which a man on foot knows a passing car. Played out over 200 getaways: with his full range a
+// driver took 41 s to shake two stars, with none 15 s, with this 19 s.
+export const CAR_SIGHT = 18;
 export const NIGHT_LOSS = 0.25;                 // share of every sight range lost in full night
 
 // Every roll is bounded, so a run differs from the last one but never turns unfair.

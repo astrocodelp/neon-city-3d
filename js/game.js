@@ -1245,7 +1245,7 @@ function assessCrime(crime, { x, z, officerVictim = false } = {}) {
   const policeWitnesses = [], civilianWitnesses = [];
   for (const view of peds?.list || []) {
     const p = witnessPoint(view);
-    if (!p || view.incapacitated) continue; // the victim on the ground phones nobody
+    if (!p || view.incapacitated || view.health <= 0) continue; // the dead phone nobody, not even about this shot
     if (view.police) policeWitnesses.push(p); else civilianWitnesses.push(p);
   }
   for (const cruiser of police?.cruisers || []) {

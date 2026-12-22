@@ -196,6 +196,13 @@ test('patrols are eyes only while there are stars, and nothing is tested while c
   assert.equal(step(police, 2, ctx(1)).seen, true);
 });
 
+test('a patrol on foot knows a walker from afar but a passing car only close by', () => {
+  const at = (z, driving) => step(make(), 3, { stars: 1, player: player(28, 0, { speed: 0, driving }), patrols: [{ id: 'ped-0', x: 28, z, yaw: Math.PI }] }).seen;
+  assert.equal(at(25, false), true);
+  assert.equal(at(25, true), false);
+  assert.equal(at(8, true), true);
+});
+
 test('a look car drives to the scene, waits, and leaves without touching anybody', () => {
   const police = make();
   const look = { x: 28, z: 28 };

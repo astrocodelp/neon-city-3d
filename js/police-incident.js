@@ -45,8 +45,14 @@ export function createIncident({ random = Math.random } = {}) {
       queue.push({ type, scale, left: between(random, ...REACTION) });
       return { outcome: 'seen', now: null };
     }
-    if (!report.reported) return { outcome: 'none', now: null };
-    if (!call) { const total = between(random, ...CALL); call = { heat: 0, left: total, total, x, z }; }
+    if (!report.reported) {
+      if (type === 'death' && targetId !== null && call?.victim === targetId) call = null; // the only caller was the person who died
+      return { outcome: 'none', now: null };
+    }
+    // Only one witness to a wound: that is the wounded person.
+    const victim = report.witnesses === 1 ? targetId : null;
+    if (!call) { const total = between(random, ...CALL); call = { heat: 0, left: total, total, x, z, victim }; }
+    else if (call.victim !== victim) call.victim = null;
     call.heat += callHeat(type, scale);
     return { outcome: 'reported', now: null };
   }
