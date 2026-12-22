@@ -96,6 +96,19 @@ const seen = (f, what) => {
         const direct = await frame(page);
         seen(direct, 'without the glow pass');
         assert.equal(direct.size, null);
+
+        // The casino lights its chrome from its own map; a lost context must not swap it for the city's.
+        await page.evaluate(() => { document.querySelector('#startBtn').click(); const { camera } = window.__nc; camera.position.set(-22.6, camera.position.y, 15); });
+        await page.waitForFunction(() => window.__nc.venues.near?.file === 'Neon_Casino');
+        await page.evaluate(() => document.querySelector('#door').click());
+        await page.waitForFunction(() => window.__nc.venues.current && !window.__nc.venues.loading);
+        assert.ok(await page.evaluate(() => new Promise(done => {
+          const { renderer, venues } = window.__nc, canvas = renderer.domElement, own = venues.current.room.environment;
+          const ext = renderer.getContext().getExtension('WEBGL_lose_context');
+          canvas.addEventListener('webglcontextrestored', () => setTimeout(() => done(venues.current.room.environment === own), 50), { once: true });
+          canvas.addEventListener('webglcontextlost', () => setTimeout(() => ext.restoreContext(), 50), { once: true });
+          ext.loseContext();
+        })), 'the casino keeps its own reflections after a lost context');
       }
       assert.deepEqual(page.problems, []);
       await page.close();
@@ -169,6 +182,16 @@ const seen = (f, what) => {
     assert.ok(s.filter(x => x.video).length <= 2, 'at most two decode on High');
     s = await stand(0, 20, { active: false });
     assert.ok(s[0].state === 'held' && s[0].paused, 'pausing the game holds the picture');
+    await until(0, 20, 'playing');
+    // A hidden page draws no frames, so the screens have to stop on the event itself.
+    const hidden = await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+      document.dispatchEvent(new Event('visibilitychange'));
+      const screen = window.__nc.look.screens.list[0], seen = [screen.state, screen.video.paused];
+      delete document.hidden;
+      return seen;
+    });
+    assert.deepEqual(hidden, ['held', true], 'hiding the page holds the picture');
     await until(0, 20, 'playing');
     s = await until(0, 20, 'still', { turned: true });
     assert.equal(s[0].video, false, 'turning away lets the video go');

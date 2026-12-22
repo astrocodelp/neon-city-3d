@@ -20,13 +20,14 @@ const FAST = 8;                      // m/s
 // One short line for the player's current situation, or null. Text uses [X] for a key cap.
 // ctx: { started, panelOpen, indoor, driving, speed, moved, looked, hasContract, nearObjective,
 //        elapsed (seconds since PLAY), weapon, touch, pad,
-//        busy, stageKind, atDoor, block (heists.block), wantedState, firstContract }
+//        busy, stageKind, atDoor, barred (police refuse the door), block (heists.block), wantedState, firstContract }
 export function hintFor(ctx = {}) {
   const { started, panelOpen, indoor, driving, speed = 0, moved, hasContract, nearObjective, elapsed = 0, touch = false } = ctx;
-  const { busy, stageKind, atDoor, block, wantedState, firstContract } = ctx;
+  const { busy, stageKind, atDoor, barred, block, wantedState, firstContract } = ctx;
   // Until the first contract is done, its own steps keep their hints past the window.
   const late = elapsed > HINT_WINDOW_S;
   if (!started || panelOpen || indoor || (late && !(firstContract && hasContract))) return null;
+  if (atDoor && barred && !busy) return 'Lose the police before going inside';
   if (ctx.pad) return padHint(ctx, late);
   if (busy) return 'Stay in the ring until the bar fills';
   if (atDoor) {

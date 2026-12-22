@@ -82,6 +82,13 @@ test('task, door, block and getaway hints replace the wrong directions', () => {
   }
 });
 
+test('the hint does not send a wanted player through a door that will refuse them', () => {
+  const at = { started: true, atDoor: true, barred: true };
+  for (const input of [{}, { touch: true }, { pad: true }]) {
+    assert.equal(hintFor({ ...at, ...input }), 'Lose the police before going inside');
+  }
+});
+
 test('the first contract keeps its hints past the window, without control lessons', () => {
   const late = { started: true, elapsed: HINT_WINDOW_S + 50, hasContract: true, moved: true, firstContract: true };
   assert.match(hintFor(late), /gold route/);

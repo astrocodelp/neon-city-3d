@@ -8,7 +8,7 @@ import { skyAt, weatherAt, PHASES, createSkyState } from '../js/sky.js';
 import { surfaceKind, spliceShader, patchMaterial } from '../js/city-shaders.js';
 import { bakeLightMap, chooseSigns, MAP_SIZE, MAP_METRES } from '../js/city-glow.js';
 import { bloomSizes } from '../js/post.js';
-import { nextState, createSlots, clipSources } from '../js/video-screens.js';
+import { nextState, createSlots, clipSources, createVideoScreen } from '../js/video-screens.js';
 import * as THREE from '../js/three.module.js';
 
 const root = new URL('../', import.meta.url);
@@ -189,4 +189,20 @@ test('unknown clips in the data file are skipped', () => {
   const data = { clips: { one: { video: 'a.mp4', poster: 'a.webp' }, broken: {} } };
   assert.deepEqual(clipSources(data, ['missing', 'broken', 'one']), { sources: ['a.mp4'], poster: 'a.webp' });
   assert.deepEqual(clipSources(data, undefined), { sources: [], poster: null });
+});
+
+test('a held screen pauses its video without waiting for a frame, and plays again', () => {
+  const video = { paused: true, addEventListener() {}, removeEventListener() {}, setAttribute() {}, removeAttribute() {}, load() {},
+    play() { this.paused = false; return Promise.resolve(); }, pause() { this.paused = true; } };
+  const screen = createVideoScreen({ sources: ['clip.mp4'], doc: { createElement: () => video } });
+  const camera = new THREE.PerspectiveCamera(70, 16 / 9, 0.1, 400);
+  camera.position.z = 20;
+  camera.updateMatrixWorld(true);
+  screen.update(0.05, camera, true);
+  assert.equal(video.paused, false);
+  screen.hold();
+  assert.deepEqual([screen.state, video.paused], ['held', true]);
+  screen.update(0.05, camera, true);
+  assert.equal(video.paused, false);
+  screen.dispose();
 });

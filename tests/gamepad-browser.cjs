@@ -153,6 +153,57 @@ const fakePad = names => {
     await page.waitForFunction(() => !__nc.venues.current);
     passed('entering a venue, using its panel and leaving');
 
+    // The casino, with the pad alone: each table, a bet, a round, and out again.
+    await page.evaluate(() => { __nc.wanted.reset('load'); __nc.camera.position.set(-22.6, __nc.camera.position.y, 15); });
+    await page.waitForFunction(() => __nc.venues.near?.file === 'Neon_Casino');
+    await press(page, 'a');
+    await page.waitForFunction(() => __nc.venues.current?.door.file === 'Neon_Casino' && !__nc.venues.loading);
+    const reach = id => pick(page, `document.activeElement.id === '${id}'`, id);
+    const resting = () => page.waitForFunction(() => !document.querySelector('#casino').classList.contains('busy'));
+    const onScreen = () => page.evaluate(() => {
+      const element = document.activeElement, box = element.getBoundingClientRect();
+      return document.querySelector('#casino').contains(element) && !element.disabled && box.width > 0 && box.top >= 0 && box.bottom <= innerHeight
+        && getComputedStyle(element).outlineStyle !== 'none';
+    });
+    for (const [game, x, z, first] of [['slots', null, null, 'casino-play'], ['blackjack', -2.7, .8, 'casino-play'], ['roulette', 2.7, .8, 'casino-play']]) {
+      if (x === null) await pick(page, () => document.activeElement.id === 'service', 'Casino games');
+      else await page.evaluate(([x, z]) => __nc.camera.position.set(x, 1.7, z), [x, z]);
+      if (x !== null) await page.waitForFunction(name => document.querySelector('#service').textContent.toLowerCase().includes(name), game);
+      await press(page, 'a');
+      await page.waitForFunction(() => __nc.session.panel === 'casino');
+      await frames(page);
+      assert.equal(await focused(page), first, game + ' opens on its main button');
+      const clipped = await page.evaluate(() => [...document.querySelectorAll('#casino header :is(button, select)')].filter(e => e.getBoundingClientRect().top < 0).length);
+      assert.equal(clipped, 0, 'the casino header is on screen');
+      if (game === 'roulette') {
+        assert.doesNotMatch(await page.textContent('#casino-board'), /tap the felt/, 'a pad is not told to touch the felt');
+        await reach('casino-spot'); await press(page, 'right');
+        await reach('casino-place'); await press(page, 'a');
+        assert.match(await page.textContent('#casino-status'), /^\$\d+ on /);
+        await reach('casino-undo'); await press(page, 'a');
+        assert.equal(await onScreen(), true, 'a button that switches itself off hands the ring on');
+        await reach('casino-place'); await press(page, 'a');
+        await reach('casino-play');
+      } else { await reach('casino-chip-10'); await press(page, 'a'); await reach('casino-play'); }
+      const before = await page.textContent('#casino-status');
+      await press(page, 'a');
+      await resting();
+      assert.notEqual(await page.textContent('#casino-status'), before, game + ' played a round');
+      assert.equal(await onScreen(), true, game + ' keeps the ring after a round starts');
+      if (game === 'blackjack' && await page.locator('#casino-stand').isVisible()) {
+        await reach('casino-stand'); await press(page, 'a'); await resting();
+        assert.equal(await onScreen(), true, 'the ring returns when the hand ends');
+      }
+      await shot(page, 'pad-casino-' + game);
+      await press(page, 'b');
+      assert.equal(await panel(page), null, 'B closes the casino');
+    }
+    await page.evaluate(() => __nc.camera.position.copy(__nc.venues.current.spawn));
+    await page.waitForFunction(() => __nc.venues.canExit);
+    await press(page, 'a');
+    await page.waitForFunction(() => !__nc.venues.current);
+    passed('the casino, all three games, with the pad alone');
+
     await press(page, 'r3');
     assert.equal(await panel(page), 'photo');
     await press(page, 'b');

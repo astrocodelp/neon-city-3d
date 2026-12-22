@@ -80,7 +80,9 @@ export function casinoPanel(root, casino, balance, {stage = () => null, eyes, au
     if (game() === 'blackjack') return casino.round ? hands(casino.round, false) : result.hand ? hands(result.hand, true) : 'Blackjack pays 3:2. Dealer stands on 17.';
     const list = bets();
     return list.length ? dollars(rouletteTotal(list)) + ' down: ' + list.map(({spot, amount}) => ROULETTE_SPOTS.get(spot).label.split(',')[0] + ' ' + dollars(amount)).join(', ')
-      : result.bets ? 'Bets on that spin: ' + dollars(result.total) + '.' : 'Pick a chip and tap the felt, or choose a bet and press Place.';
+      : result.bets ? 'Bets on that spin: ' + dollars(result.total) + '.'
+      // A controller cannot touch the felt, so it is only told what it can do.
+      : document.body.classList.contains('pad') ? 'Pick a chip and a bet, then press Place.' : 'Pick a chip and tap the felt, or choose a bet and press Place.';
   }
 
   function render() {

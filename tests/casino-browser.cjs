@@ -214,9 +214,33 @@ const assert = require('node:assert/strict');
           assert.deepEqual(small, [], game + ' at ' + width + 'x' + height);
           const free = await page.evaluate(() => document.querySelector('#casino-scene').offsetHeight / innerHeight);
           assert(free > .5, game + ' keeps the table in view at ' + width + 'x' + height + ': ' + free);
+          assert.equal(await page.evaluate(() => new Set([...document.querySelectorAll('#casino .casino-chip')].filter(e => e.getClientRects().length).map(e => e.offsetTop)).size <= 1), true, 'chips stay in one row at ' + width);
         }
       }
+      // Under a notch: the controls and the message both clear the inset and each other.
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Emulation.setSafeAreaInsetsOverride', {insets: {top: 47, bottom: 34}});
+      await page.setViewportSize({width: 390, height: 844});
+      assert.deepEqual(await page.evaluate(() => {
+        const note = document.querySelector('#narrative'), hidden = note.hidden;
+        note.hidden = false;
+        const header = [...document.querySelectorAll('#casino header :is(button, select)')].map(e => e.getBoundingClientRect());
+        const result = [header.every(box => box.top >= 47), header.every(box => box.bottom <= note.getBoundingClientRect().top),
+          [...document.querySelectorAll('#casino .casino-bar :is(button, select)')].filter(e => e.getClientRects().length).every(e => e.getBoundingClientRect().bottom <= innerHeight - 34)];
+        note.hidden = hidden;
+        return result;
+      }), [true, true, true]);
+      await cdp.send('Emulation.setSafeAreaInsetsOverride', {insets: {}});
+      await cdp.detach();
       await page.setViewportSize(touch ? {width: 320, height: 640} : {width: 960, height: 540});
+      if (touch) {
+        const fingers = await page.context().newCDPSession(page);
+        await fingers.send('Input.synthesizePinchGesture', {x: 160, y: 300, scaleFactor: 3, gestureSourceType: 'touch'});
+        assert.equal(await page.evaluate(() => visualViewport.scale), 1, 'a pinch does not zoom the page');
+        await fingers.detach();
+        assert.equal(await page.evaluate(() => [...document.querySelectorAll('.joystick, #walking button, #actions button')].filter(e => e.getClientRects().length)
+          .filter(e => { const box = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)); }).length), 0, 'nothing under the casino is live');
+      }
       await close();
 
       // A save from before roulette, with a paid hand still open at the old table.

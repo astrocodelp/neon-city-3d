@@ -424,7 +424,10 @@ export function createCityLook(scene, renderer, makeRoomEnvironment) {
   }
 
   const canvas = renderer.domElement;
-  const onLost = () => { lost = true; };
+  const hold = () => { screens?.hold(); roomScreen?.hold(); };
+  const onLost = () => { lost = true; hold(); };
+  const onHidden = () => { if (document.hidden) hold(); };
+  document.addEventListener('visibilitychange', onHidden);
   const onRestored = () => {
     // three.js has rebuilt its own state by now; pictures that only lived on the GPU are ours to redo.
     lost = false;
@@ -453,6 +456,7 @@ export function createCityLook(scene, renderer, makeRoomEnvironment) {
     dropPost() { dropPost(); postFailed = true; },
     dispose() {
       disposed = true;
+      document.removeEventListener('visibilitychange', onHidden);
       canvas.removeEventListener('webglcontextlost', onLost);
       canvas.removeEventListener('webglcontextrestored', onRestored);
       enterRoom(null);

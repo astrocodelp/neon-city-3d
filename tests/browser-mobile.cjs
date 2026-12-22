@@ -168,6 +168,19 @@ const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8123').replace(/\/$/, ''
     assert.equal(await page.locator('#fireWeapon').textContent(), 'Fire ' + (ammo - 1), 'the button shows the ammo left');
     await tap('#heist-open');
     await page.waitForFunction(() => __nc.session.panel === 'heists');
+    // A tap leaves the button in its hover style, which must still be readable.
+    await tap('.case-file .choice');
+    await page.waitForTimeout(200);
+    const contrast = await page.locator('.case-file .choice').evaluate(button => {
+      const rgba = text => text.match(/[\d.]+/g).map(Number);
+      const over = (top, under) => under.map((c, i) => top[i] * (top[3] ?? 1) + c * (1 - (top[3] ?? 1)));
+      const light = colour => colour.map(c => c / 255).map(c => (c <= .03928 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4))
+        .reduce((sum, c, i) => sum + c * [.2126, .7152, .0722][i], 0);
+      const back = over(rgba(getComputedStyle(button).backgroundColor), rgba(getComputedStyle(button.parentElement).backgroundColor));
+      const [a, b] = [light(back), light(rgba(getComputedStyle(button).color).slice(0, 3))];
+      return (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+    });
+    assert.ok(contrast >= 4.5, 'the street footage button reads at ' + contrast.toFixed(1) + ':1');
     await tap('.heist-close');
     await page.waitForFunction(() => __nc.session.panel === null);
     await tap('#phone-open');
@@ -187,6 +200,10 @@ const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8123').replace(/\/$/, ''
     await page.waitForFunction(() => __nc.venues.current?.door.file === 'Nexus_Cafe');
     assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#walking')).display !== 'none'), true,
       'touch pad remains available indoors');
+    const panel = await page.locator('#venue').boundingBox();
+    assert.ok(panel.height <= 844 * .18, 'the venue panel stays compact on an upright phone: ' + panel.height);
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#venue button')].filter(e => e.getClientRects().length)
+      .map(e => e.getBoundingClientRect()).filter(box => box.width < 44 || box.height < 44).length), 0, 'venue targets stay 44 px');
     const inside = await page.evaluate(() => __nc.camera.position.toArray());
     await dragStick('#stick-move', 0, -34, 450);
     const insideMoved = await page.evaluate(() => __nc.camera.position.toArray());

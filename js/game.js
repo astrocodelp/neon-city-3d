@@ -29,7 +29,7 @@ import { PointerLockControls } from './PointerLockControls.js';
 import { applyAxisLook, applyKeyboardLook } from './input.js';
 import { attachDragLook, attachTaps, keepAwake } from './touch.js';
 import { createGameSession } from './game-session.js';
-import { World, addSkyAndFog, loadManifest, makeNeonEnvironment } from './world.js';
+import { World, addSkyAndFog, loadManifest } from './world.js';
 import { Traffic, Pedestrians } from './agents.js';
 import { GeminiNano } from './gemini.js';
 import { StoryDirector, heistBriefText, restoreMemory } from './director.js';
@@ -185,8 +185,8 @@ function setupScene() {
   perf = createPerf({ renderer, graphics: gfx, onBenchEnd: () => { $('start').hidden = false; },
     extra: () => ({ tiles: world.tileCount, cars: traffic.cars.length, peds: peds.list.length }) });
   document.body.prepend(renderer.domElement);
-  // Phones drop the GPU context in the background. three rebuilds its own state on restore, but
-  // not the render targets we filled once, so the environment map is made again.
+  // Phones drop the GPU context in the background. three rebuilds its own state on restore;
+  // js/city-look.js remakes the environment maps and glow targets, and leaves a room's own map alone.
   renderer.domElement.addEventListener('webglcontextlost', () => {
     contextLost = true;
     session?.pause();
@@ -195,8 +195,6 @@ function setupScene() {
   });
   renderer.domElement.addEventListener('webglcontextrestored', () => {
     contextLost = false;
-    scene.environment = makeNeonEnvironment(renderer);
-    if (venues?.current) venues.current.room.environment = scene.environment;
     setText('start-hint', 'Graphics are back. Tap Resume.');
   });
   addEventListener('resize', () => {
@@ -338,6 +336,8 @@ const outdoors = () => !venues?.current && !venues?.loading;
 function streetTask() {
   return outdoors() && !heists.stage()?.room && heists.canInteract(player.x, player.z, heistContext());
 }
+// A door is not an escape: hiding starts only once no officer is watching.
+const policeAtDoor = () => wanted.stars >= 2 || (wanted.stars > 0 && !!police?.seen);
 // Why the ring under the player cannot be used yet ('need-car' | 'wanted' | 'moving'), or null.
 const ringBlock = () => (outdoors() ? heists.block(player.x, player.z, heistContext()) : null);
 function ringPrompt(block) {
@@ -775,8 +775,10 @@ function raiseAlarm() {
   const h = heists.active();
   if (!h || heists.stage()?.kind !== 'getaway') return;
   wanted.addHeat(Math.max(0, h.alarmHeat - wanted.heat), 'heist-alarm');
-  story.showNarrative(alarmText(wanted.stars), 'objective'); // the real count: heat may already be higher
+  contractNote(alarmText(wanted.stars)); // the real count: heat may already be higher
 }
+// What a toast says about the contract stops being true when the contract changes (js/ui/toasts.js).
+const contractNote = (text, kind = 'objective') => story.showNarrative(text, kind, { topic: 'contract' });
 // core-feel: the generated (or scripted) briefing is shown when a contract is accepted, not discarded.
 function showHeistBrief(h) {
   if (!director) return;
@@ -785,14 +787,15 @@ function showHeistBrief(h) {
     // A slow answer must not brief a contract that was dropped or has moved on.
     const now = heists.get(h.id);
     if (heists.activeId !== h.id || now.attempt !== attempt || now.stage !== stage) return;
-    story.showNarrative(heistBriefText(h, r), 'dialogue');
+    contractNote(heistBriefText(h, r), 'dialogue');
   }).catch(() => {});
 }
 // Every accept path (PLAY, journal, conversation) ends here; a resumed checkpoint brings the chase back.
 function contractAccepted(h, text = 'Contract accepted: ' + h.title + '. Follow the gold marker.') {
   gameEvents.emit('heist:accept', h);
   director?.remember('contract', 'Accepted ' + h.title);
-  story.showNarrative(text, 'objective');
+  toasts.drop('contract');
+  contractNote(text);
   showHeistBrief(h);
   raiseAlarm();
   onHeistChange(); saveGame();
@@ -801,7 +804,8 @@ function abandonContract(text) {
   const h = heists.active();
   if (!h || !heists.abandon(h.id)) return false;
   gameEvents.emit('heist:abandon', { heist: h });
-  story.showNarrative(text || `Contract abandoned. ${h.title} is open again from the first step.`, 'objective');
+  toasts.drop('contract');
+  contractNote(text || `Contract abandoned. ${h.title} is open again from the first step.`);
   onHeistChange(); saveGame();
   return true;
 }
@@ -820,7 +824,7 @@ function updateHint(dt) {
     started, panelOpen: !!(session?.blocked || session?.panel || dialogueOpen || heistUI?.isOpen()), indoor: !!venues?.current,
     driving: !!v, speed: v ? v.vehicle.speed : 0, moved, hasContract: !!heists.active(), nearObjective: streetTask(),
     elapsed: playStart ? (performance.now() - playStart) / 1000 : Infinity, touch: COARSE.matches, pad: !!pad?.active,
-    busy: heists.isBusy(), stageKind: heists.stage()?.kind, atDoor: atTaskDoor(), block: ringBlock(), wantedState: wanted.state,
+    busy: heists.isBusy(), stageKind: heists.stage()?.kind, atDoor: atTaskDoor(), barred: policeAtDoor(), block: ringBlock(), wantedState: wanted.state,
     firstContract: heists.HEISTS.every(h => heists.get(h.id).status !== 'complete'),
   }));
 }
@@ -916,11 +920,12 @@ function showUfo() {
 function handleHeistResult(result) {
   if (!result) return;
   gameEvents.emit('heist:' + result.type, result);
-  if (result.type === 'interrupted') { story.showNarrative(interruptedText(say()), 'objective'); return; }
+  if (result.type === 'interrupted') { contractNote(interruptedText(say())); return; }
   if (result.type === 'heist-complete') {
     progression.award('contract', result.heist.id, state.day);
     state.money += result.reward + result.bonus;
     awardRep(result.heist.rep);
+    toasts.drop('contract');
     story.showNarrative('HEIST COMPLETE: ' + result.heist.title + ' +' + money(result.reward) + ' · ' + brief(heists), 'money');
     sfx.money();
     heistUI.showResult(result, { rep: result.heist.rep, moneyTotal: state.money }); // the frame loop opens it
@@ -929,13 +934,14 @@ function handleHeistResult(result) {
       director.pushNews('Completed heist: ' + result.heist.title);
     }
   } else if (result.type === 'stage-complete') {
-    story.showNarrative(stageToast(result, say()), 'objective');
+    contractNote(stageToast(result, say()));
     if (director) director.remember('objective', result.stage.title + ' · ' + result.heist.title);
     if (result.next.kind === 'getaway') raiseAlarm();
   } else if (result.type === 'failed') {
     // A failure raised inside tick() carries neither reason nor checkpoint.
-    story.showNarrative(failText({ heist: result.heist, reason: result.reason || 'You were incapacitated',
-      checkpoint: result.checkpoint ?? heists.get(result.heist.id).checkpoint }), 'objective');
+    toasts.drop('contract');
+    contractNote(failText({ heist: result.heist, reason: result.reason || 'You were incapacitated',
+      checkpoint: result.checkpoint ?? heists.get(result.heist.id).checkpoint }));
     sfx.hurt();
     if (director) director.remember('failed', 'Failed contract: ' + result.heist.title);
   }
@@ -965,13 +971,13 @@ function interact() {
   const block = ringBlock();
   if (streetTask()) { const result = heists.begin(player.x, player.z, heistContext()); if (result?.type) handleHeistResult(result); }
   // A chase must not throw the driver out of the car. At the handover E still exits.
-  else if (block && vehicleSystem?.driving && heists.stage().kind === 'getaway') story.showNarrative(ringPrompt(block), 'objective');
+  else if (block && vehicleSystem?.driving && heists.stage().kind === 'getaway') contractNote(ringPrompt(block));
   else if (vehicleSystem?.driving) exitVehicle();
   else if (venues?.near) return venues.interact();
   else {
     const {target, reason} = carAccess();
     if (target) enterVehicle(target);
-    else if (block) story.showNarrative(ringPrompt(block), 'objective'); // T still talks to the fixer
+    else if (block) contractNote(ringPrompt(block)); // T still talks to the fixer
     else if (nearestSpeaker(npcList, camera.position)) talk();
     else if (reason) story.showNarrative(reason);
   }
@@ -1434,7 +1440,7 @@ const story = createStory({
   getHeistStatus: id => heists.get(id)?.status,
   onHeist: id => {
     if (heists.get(id)?.status === 'complete') { story.showNarrative('Already paid. Another fixer has work.'); return; }
-    if (!heists.accept(id)) { story.showNarrative('Finish or abandon your active contract first.'); return; }
+    if (!heists.accept(id)) { contractNote('Finish or abandon your active contract first.', 'dialogue'); return; }
     const h = heistById(id);
     if (h) contractAccepted(h);
   },
@@ -1575,6 +1581,7 @@ function frame(now) {
   const listening = venues.current && !session.blocked && !session.panel && !document.hidden;
   tvAudio.update(listening ? venues.poweredTvs : [], camera.position);
   if (session.panel === 'photo') {
+    gfx.setPlaying(false);
     photo?.step(dt);
     return;
   }
@@ -1858,10 +1865,10 @@ async function boot() {
     tvVolume.onchange = () => tvRemote('volume', tvVolume.valueAsNumber);
     venues = new Interiors({quality: () => gfx.preset.id, city:scene,camera,session,loader,canvas:renderer.domElement,
       touch: say,
-      // A door is not an escape: hiding starts only once no officer is watching.
-      refused: () => {
-        if (!(wanted.stars >= 2 || (wanted.stars > 0 && police?.seen))) return false;
-        story.showNarrative('Lose the police before going inside');
+      // `quiet` only asks, so the door prompt can give the reason before it is pressed.
+      refused: quiet => {
+        if (!policeAtDoor()) return false;
+        if (!quiet) story.showNarrative('Lose the police before going inside');
         return true;
       },
       allowed: () => started && !session.blocked && !session.panel && !vehicleSystem.driving && Math.abs(camera.position.y-GROUND-EYE)<0.06,

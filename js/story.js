@@ -74,7 +74,7 @@ export function createStory(ctx) {
    }finally{sayBusy=false}
  }
  // core-feel: with a toast queue, kind ('objective'|'money'|'dialogue') sets priority; without one the legacy behaviour is kept.
- function showNarrative(text,kind='dialogue'){if(toasts){toasts.push(kind,shortText(text,300));return}const n=$('narrative');n.textContent=shortText(text,300);n.hidden=false;clearTimeout(showNarrative.t);showNarrative.t=setTimeout(()=>{n.hidden=true},4500)}
+ function showNarrative(text,kind='dialogue',opts){if(toasts){toasts.push(kind,shortText(text,300),opts);return}const n=$('narrative');n.textContent=shortText(text,300);n.hidden=false;clearTimeout(showNarrative.t);showNarrative.t=setTimeout(()=>{n.hidden=true},4500)}
  function updateRep(){for(const k of Object.keys(state.rep)){const el=$('rep-'+k);if(el)el.style.width=clamp(state.rep[k]*4,0,100)+'%'}}
  function closeDialogue(){token++;currentTurn=null;clearTimeout(sayCloseTimer);resetSay();$('dialogue').hidden=true;setDialogueOpen(false);onAfterClose()}
  function setSource(text){$('dialogue-source').textContent=text}

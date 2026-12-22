@@ -219,6 +219,8 @@ export function createVideoScreen({
     get video() { return video; },
     get failures() { return failures; },
     set level(value) { mixes.z = value; },
+    /** Stop decoding now, keeping the frame: a hidden page draws no frames to say so. */
+    hold() { if (state === 'playing' || state === 'loading') enter('held'); },
     update(dt, camera, active = true) {
       if (disposed) return;
       mesh.updateWorldMatrix(true, false);
@@ -294,6 +296,7 @@ export function createCityScreens(data, { uniforms, reduced = false } = {}) {
     group, list, slots, wallClips: clipSources(data, data.casinoWall),
     setLimit: n => slots.setLimit(n),
     setLevel(level) { for (const screen of list) screen.level = level; },
+    hold() { for (const screen of list) screen.hold(); },
     update(dt, camera, active) { for (const screen of list) screen.update(dt, camera, active); },
     dispose() { for (const screen of list) screen.dispose(); group.removeFromParent(); },
   };

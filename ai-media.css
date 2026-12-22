@@ -32,6 +32,8 @@
   pointer-events: none;
 }
 .ai-brief .ai-skip { pointer-events: auto; }
+/* A conversation is in front: the card narrows into the margin and passes under the box, never over Close. */
+body:has(#dialogue:not([hidden])) .ai-brief { z-index: 190; width: clamp(220px, calc(50vw - 348px), 380px); }
 .ai-brief.leaving { opacity: 0; transform: translateX(30px); }
 .ai-brief video, .ai-brief img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #000; }
 .ai-brief > div { padding: 12px 14px 14px; }

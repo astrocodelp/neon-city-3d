@@ -1,3 +1,10 @@
+# City graphics and video screens (unreleased)
+
+- The sky follows the clock, from morning to dusk to a starry night. Neon signs glow and light the streets around them on Medium and High.
+- Rain wets roads and pavements. High adds reflections of the real street, and sun and moon shadows. Low draws no more than before.
+- Six billboards and the casino wall play the existing AI clips without sound, only near the player, and stop when the game is paused or hidden. Low shows still pictures. Clips are listed in `assets/city/video-screens.json`.
+- Cars have varied paint, darker glass and lit lamps.
+
 # Controller, boot, offline and desktop (1.1.2, unreleased)
 
 - A standard-layout controller works from the title screen on, with button names in the prompts and a focus ring in menus. It does nothing until it is used.
@@ -14,11 +21,13 @@
 - Contracts end in a results screen with a Ghost, Clean or Loud rating, time against par, a 20% or 10% bonus on the first payout, reputation gained and a button for the next contract.
 - Abandoning takes two presses, here and for street jobs. A fixer whose contract is finished no longer offers it again.
 - A free getaway car was added on the west side.
+- Messages about a contract disappear when that contract is abandoned, failed, finished or replaced.
 
 **Prompts and guidance**
 
 - One writer decides the on-screen prompt each frame. It names the action, says why it is blocked (no car, police, still moving) and uses touch wording on touch.
 - Toasts, hints, the contract card, the route and the venue panel say what to do next, including progress indoors on touch.
+- A door that refuses you because of the police says so before you press it.
 
 **Prism Casino**
 

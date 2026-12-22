@@ -11,7 +11,7 @@
 }
 /* Street prompts and the contract card would sit over the table; notices move up under the header. */
 body:has(#casino:not([hidden])) :is(#venue, #walking, #heist-hud, #hint-line) { visibility: hidden; }
-body:has(#casino:not([hidden])) #narrative { top: 72px; bottom: auto; pointer-events: none; }
+body:has(#casino:not([hidden])) #narrative { top: calc(72px + env(safe-area-inset-top, 0px)); bottom: auto; pointer-events: none; }
 
 #casino header, #casino .casino-bar {
   position: relative;
@@ -130,6 +130,7 @@ body:has(#casino:not([hidden])) #narrative { top: 72px; bottom: auto; pointer-ev
   #casino-board { font-size: .78rem; max-height: 2.6em; overflow-y: auto; }
   #casino .casino-controls { flex-wrap: nowrap; }
   #casino .casino-betting { flex-wrap: nowrap; }
+  #casino .casino-chips { flex-wrap: nowrap; gap: .25rem; }
   #casino-spot { width: 8.5rem; }
   #casino .casino-actions button, #casino #casino-play { min-width: 5rem; }
 }

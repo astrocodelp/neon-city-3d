@@ -111,8 +111,11 @@ export class Interiors {
       this.near = next;
       this.panel.hidden = !next;
       this.status.textContent = '';
-      if (next) this.toggle.textContent = `${this.key('E · ')}Enter ${next.name}`;
     }
+    if (!next) return;
+    // A refused door says why before it is pressed, and no key is offered for it.
+    const prompt = this.refused(true) ? `Lose the police to enter ${next.name}` : `${this.key('E · ')}Enter ${next.name}`;
+    if (this.toggle.textContent !== prompt) this.toggle.textContent = prompt;
   }
   async interact() {
     if (this.session.blocked || this.session.panel || this.loading) return;
@@ -440,10 +443,12 @@ export class Interiors {
   }
   refreshCasinoService() {
     const station = this.station;
+    // The label follows the last device used, even while the player stands still.
+    const label = station ? this.key('E / R · ') + 'Play ' + station.label : this.key('R · ') + 'Casino games';
+    if (this.service.textContent !== label) this.service.textContent = label;
     if (station === this.lastStation && this.lastServiceRoom === this.current) return;
     this.lastStation = station;
     this.lastServiceRoom = this.current;
-    this.service.textContent = station ? this.key('E / R · ') + 'Play ' + station.label : this.key('R · ') + 'Casino games';
     this.status.textContent = station ? '' : 'Walk up to a table or open Casino games.';
   }
   activate() {

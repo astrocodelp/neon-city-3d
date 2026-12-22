@@ -295,6 +295,15 @@ canvas:focus-visible { outline: 2px solid #00d4ff; outline-offset: -2px; }
   /* Indoors the venue panel carries the task; at a door outdoors the contract card stays. */
   .inside #heist-hud { display:none; }
 }
+/* An upright phone keeps the venue panel small: tighter buttons, its menu in two columns. */
+@media (pointer:coarse) and (orientation:portrait) and (max-width:600px) {
+  #venue { padding:3px; }
+  #venue button { padding:4px 7px; font-size:13px; }
+  #venue-status:not(:empty) { margin:2px 6px; font-size:13px; }
+  #venue-progress p { margin:2px 6px; }
+  #venue .garage-menu { grid-template-columns:1fr 1fr; gap:4px; margin:4px 0 0; }
+  #venue .garage-menu :not(button) { grid-column:1 / -1; margin:0; }
+}
 /* A short upright phone has no room for a message and a hint: the message goes first. */
 @media (pointer:coarse) and (orientation:portrait) and (max-height:700px) {
   body:has(#narrative:not([hidden])) #hint-line { display:none; }
@@ -321,7 +330,7 @@ canvas:focus-visible { outline: 2px solid #00d4ff; outline-offset: -2px; }
 .case-file button {background:transparent;color:#ffe678}
 .case-actions {display:flex;flex-wrap:wrap;gap:8px}
 .case-actions button {flex:1 1 140px}
-.case-file button:hover,#heist-open:hover {background:white;color:#10182d}
+.case-file button:hover:not(:disabled),#heist-open:hover {background:white;color:#10182d}
 #heist-open kbd {color:inherit;border-color:currentColor}
 .case-file video {width:100%;max-height:32vh;margin-top:8px}
 .case-file :focus-visible {outline:3px solid #71faff;outline-offset:3px}
@@ -344,7 +353,7 @@ canvas:focus-visible { outline: 2px solid #00d4ff; outline-offset: -2px; }
 #bench-result { position: fixed; inset: 8% 10% auto; z-index: 2100; max-height: 80vh; overflow: auto; padding: 14px 16px; color: #fff; background: rgba(8,8,20,0.96); border: 1px solid var(--blue); border-radius: 8px; }
 #bench-result h2 { margin: 0 0 8px; font-size: 15px; }
 #bench-result pre { max-height: 50vh; overflow: auto; font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; background: #000; padding: 8px; }
-#bench-result button { margin-right: 8px; min-height: 32px; padding: 4px 12px; background: #102741; border: 1px solid var(--blue); border-radius: 5px; }
+#bench-result button { margin: 8px 8px 0 0; min-height: 32px; padding: 4px 12px; background: #102741; border: 1px solid var(--blue); border-radius: 5px; }
 #bench-result button:focus-visible, #bench-result pre:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
 
 /* ai-talk: free-text NPC chat in the dialogue panel (js/story.js, js/ai/npc-talk.js) */
@@ -523,9 +532,8 @@ html, body { touch-action:pan-x pan-y; } /* no pinch zoom: there is no way back 
 .skip-chip { position:absolute; top:calc(100% + 4px); left:0; min-height:44px; padding:6px 12px; pointer-events:auto; color:#fff; background:#102741; border:1px solid var(--yellow); border-radius:22px; font:bold 12px system-ui; }
 /* Waiting for a screenshot: only the message stays. */
 #photo.shot > :not(:last-child), #photo.shot > :last-child > button { display:none !important; }
-#phone header, #casino header, #shop header { position:sticky; z-index:3; }
+#phone header, #shop header { position:sticky; z-index:3; }
 #phone header { top:calc(-1 * clamp(.75rem, 3vw, 1.25rem)); margin-top:calc(-1 * clamp(.75rem, 3vw, 1.25rem)); padding:clamp(.75rem, 3vw, 1.25rem) 0 .25rem; background:#0e1524; }
-#casino header { top:calc(-1 * clamp(.8rem, 4vw, 1.65rem)); margin-top:calc(-1 * clamp(.8rem, 4vw, 1.65rem)); padding:clamp(.8rem, 4vw, 1.65rem) 0 .25rem; background:#151325; }
 /* A grid item cannot stick past its own row, so the shop stacks as a column. */
 #shop { display:flex; flex-direction:column; }
 #shop > * { flex-shrink:0; }
