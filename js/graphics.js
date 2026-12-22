@@ -101,7 +101,10 @@ export function createGraphics({ search = location.search, storage = safeStorage
     },
     // Per rendered frame, from the perf HUD's frame clock.
     onFrame(frameMs, now) {
-      if (covered) return;                 // nothing is drawn, so the time says nothing about the graphics
+      if (covered) {                       // nothing is drawn, so the time says nothing about the graphics
+        if (warm?.frames) warm = { frames: 0, start: 0, ms: [] };   // a pause cut the measurement short: take a whole one later
+        return;
+      }
       if (warm) {
         if (++warm.frames > WARMUP_SKIP) {
           if (!warm.start) warm.start = now;

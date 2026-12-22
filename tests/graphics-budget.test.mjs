@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from '../js/three.module.js';
 import { PRESETS, PRESET_ORDER, pixelRatio, isLowEnd } from '../js/settings.js';
 import { baseRatio } from '../js/render-budget.js';
+import { createGraphics } from '../js/graphics.js';
 import { surfaceKind } from '../js/city-shaders.js';
 import { createCarBodies, joinParts, carPart } from '../js/car-body.js';
 
@@ -96,4 +97,18 @@ test('two-sided parts keep both faces, turned the right way', () => {
     n.fromBufferAttribute(normal, g.index.getX(i));
     assert.ok(b.sub(a).cross(c.sub(a)).dot(n) > 0, `triangle ${i / 3} faces its normal`);
   }
+});
+
+test('a pause in the middle of the warm-up starts it again, so a few frames never decide the preset', () => {
+  const store = {}, storage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; } };
+  const gfx = createGraphics({ search: '', storage, webdriver: false });
+  let now = 0;
+  const run = (frames, ms, covered) => { for (let i = 0; i < frames; i++) { now += ms; gfx.pace(now, covered); gfx.onFrame(ms, now); } };
+  run(47, 90, false);               // two slow frames counted, then the player pauses for a while
+  run(300, 33, true);
+  assert.equal(gfx.lastWarmup, undefined, 'the menu decides nothing');
+  run(40, 16, false);
+  assert.equal(gfx.lastWarmup, undefined, 'nor do the two old frames');
+  run(300, 16, false);
+  assert.equal(gfx.lastWarmup.picked, 'medium');
 });
