@@ -72,6 +72,7 @@ export function createPadUI({ session, isStarted, doc = document, leave = () => 
     if (where?.id === 'cine' || where?.id === 'loading') where.element.querySelector('.ai-skip')?.click();
     else if (where?.id === 'bench') leave();
     else if (where?.id === 'galaxy') $('#galaxy-return')?.click();
+    else if (where?.id === 'phone' && session.back) session.back(); // one step, as in the phone
     else session.close(); // the same as Escape
   }
 
@@ -96,7 +97,9 @@ export function createPadUI({ session, isStarted, doc = document, leave = () => 
     scroll(amount) {
       const root = scope()?.element;
       if (!root) return;
-      const box = root.scrollHeight > root.clientHeight ? root : root.querySelector('.help-panel, [role="dialog"]') || root;
+      // A screen with a fixed frame marks the part that scrolls.
+      const box = root.querySelector('[data-scroll]')
+        || (root.scrollHeight > root.clientHeight ? root : root.querySelector('.help-panel, [role="dialog"]') || root);
       box.scrollTop += amount * 700;
     },
   };

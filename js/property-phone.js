@@ -3,16 +3,16 @@ import { progressPhone } from './progress-phone.js';
 import { APARTMENTS } from './apartments.js';
 import { furnitureEditor } from './furniture-editor.js';
 import { FURNITURE } from './furniture.js';
+import { createShell } from './phone/shell.js';
 
-export function propertyPhone(root, {properties, destinations, shops, commerce, useItem, moveSlot, ticketHistory, balance, owned, furniture, buy, customize, navigate, navigation, drawMap, pieces, manage, loadRoom, progression, unlockPerk}) {
+export function propertyPhone(root, {properties, destinations, shops, commerce, useItem, moveSlot, ticketHistory, balance, owned, furniture, buy, customize, navigate, navigation, drawMap, pieces, manage, loadRoom, progression, unlockPerk,
+  info, prefs, dismiss, openPhone, sound}) {
   const el = id => root.querySelector('#phone-' + id);
-  const gps = el('gps'), listings = el('listings'), propertiesButton = el('properties');
+  const listings = el('listings');
   const destination = el('destination'), form = el('furniture'), status = el('status');
   const selects = [];
   const cards = [];
-  let editing = null;
-  const progressButton = el('progress');
-  const profileButton = el('profile');
+  let editing = null, closed = true;
   const profile = commerceProfile(el('profile-app'), {commerce, useItem, moveSlot, ticketHistory, shops, directions: routeTo});
   const progress = progressPhone(el('progress-app'), {progression, unlock: unlockPerk,
     announce: message => { status.textContent = message; }});
@@ -22,6 +22,7 @@ export function propertyPhone(root, {properties, destinations, shops, commerce, 
     onBack: () => {
       el('layout').hidden = true;
       listings.hidden = false;
+      root.classList.remove('is-wide');
       cards.find(card => card.file === editing)?.layout.focus();
       editing = null;
       status.textContent = '';
@@ -36,38 +37,61 @@ export function propertyPhone(root, {properties, destinations, shops, commerce, 
     return item;
   }
 
+  // The canvas takes the size it is shown at, so the fixed-size marks stay readable.
+  function paintMap() {
+    const canvas = el('map');
+    const width = canvas.clientWidth, height = canvas.clientHeight;
+    if (width && height && (canvas.width !== width || canvas.height !== height)) Object.assign(canvas, {width, height});
+    drawMap(canvas);
+  }
+
   function render() {
     const current = navigation();
     el('balance').textContent = '$' + balance().toLocaleString('en-US') + ' in-game cash';
     el('directions').textContent = current.directions || 'Select a home to get directions.';
     el('clear').hidden = !current.target;
-    if (!el('map-app').hidden) drawMap(el('map'));
+    if (!el('map-app').hidden) paintMap();
     if (!el('progress-app').hidden) progress.render();
     if (!el('profile-app').hidden) profile.render();
-    for (const {file, caption, purchase, decor, layout} of cards) {
+    for (const {file, article, badge, caption, purchase, decor, layout} of cards) {
       const hasProperty = owned(file);
       purchase.hidden = hasProperty;
       decor.hidden = layout.hidden = !hasProperty;
       caption.textContent = hasProperty ? 'Owned' : 'For sale · $' + APARTMENTS[file].price;
+      badge.textContent = hasProperty ? 'Yours' : '$' + APARTMENTS[file].price.toLocaleString('en-US');
+      article.classList.toggle('owned', Boolean(hasProperty));
     }
   }
 
-  function showApp(name) {
-    for (const [id, button, pane] of [['gps', gps, 'map-app'], ['properties', propertiesButton, 'properties-app'],
-      ['progress', progressButton, 'progress-app'], ['profile', profileButton, 'profile-app']]) {
-      button.setAttribute('aria-pressed', String(name === id));
-      el(pane).hidden = name !== id;
-    }
-    status.textContent = '';
-    if (name === 'properties') editor.resume();
-    else editor.suspend();
-    render();
-  }
+  const shell = createShell(root, {info, prefs, dismiss, openPhone, sound, paintMap: drawMap});
+  shell.addPage({id: 'gps', label: 'Map', order: 1, pane: el('map-app'), render});
+  shell.addPage({id: 'properties', label: 'Homes', order: 7,
+    render() {
+      editor.resume(closed);
+      closed = false;
+      root.classList.toggle('is-wide', !el('layout').hidden);
+      render();
+    },
+    leave(closing) {
+      editor.suspend(closing);
+      root.classList.remove('is-wide');
+      closed ||= closing;
+    },
+    // Back from a furniture screen goes to the list of homes first.
+    back() {
+      if (!el('layout').hidden) el('layout-close').click();
+      else if (!form.hidden) el('furniture-close').click();
+      else return false;
+      return true;
+    },
+  });
+  shell.addPage({id: 'profile', label: 'Bag', order: 8, render});
+  shell.addPage({id: 'progress', label: 'Skills', order: 9, render});
 
   function routeTo(file) {
     destination.value = file;
     navigate(file);
-    showApp('gps');
+    shell.openAt('gps');
     el('route').focus();
   }
 
@@ -89,6 +113,11 @@ export function propertyPhone(root, {properties, destinations, shops, commerce, 
 
     const article = document.createElement('article');
     article.className = 'phone-listing';
+    const photo = document.createElement('div');
+    photo.className = 'phone-photo';
+    photo.dataset.home = file;
+    const badge = document.createElement('b');
+    photo.append(badge);
     const title = document.createElement('h3');
     title.textContent = name;
     const caption = document.createElement('p');
@@ -104,6 +133,7 @@ export function propertyPhone(root, {properties, destinations, shops, commerce, 
       listings.hidden = true;
       status.textContent = '';
       editor.open(property);
+      root.classList.add('is-wide');
     });
     const purchase = button('Buy for $' + price, () => {
       status.textContent = buy(file);
@@ -111,9 +141,9 @@ export function propertyPhone(root, {properties, destinations, shops, commerce, 
       if (purchase.hidden) decor.focus();
     });
     actions.append(route, purchase, decor, layout);
-    article.append(title, caption, details, actions);
+    article.append(photo, title, caption, details, actions);
     listings.append(article);
-    cards.push({file, caption, purchase, decor, layout});
+    cards.push({file, article, badge, caption, purchase, decor, layout});
   }
 
   for (const [key, {label, options}] of Object.entries(FURNITURE)) {
@@ -128,10 +158,6 @@ export function propertyPhone(root, {properties, destinations, shops, commerce, 
 
   el('route').onclick = () => { navigate(destination.value); render(); };
   el('clear').onclick = () => { navigate(null); render(); el('route').focus(); };
-  profileButton.onclick = () => showApp('profile');
-  progressButton.onclick = () => showApp('progress');
-  gps.onclick = () => showApp('gps');
-  propertiesButton.onclick = () => showApp('properties');
   el('furniture-close').onclick = () => {
     form.hidden = true;
     listings.hidden = false;
@@ -146,11 +172,9 @@ export function propertyPhone(root, {properties, destinations, shops, commerce, 
   };
 
   return {
-    open() {
-      status.textContent = '';
-      if (!el('properties-app').hidden) editor.resume(true);
-      render();
-    },
-    close() { editor.suspend(true); },
+    open: shell.open, close: shell.close, home: shell.home, openAt: shell.openAt, addPage: shell.addPage,
+    notify: shell.notify, back: shell.back, refresh: shell.refresh, setFree: shell.setFree,
+    setWall: shell.setWall, tickBanner: shell.tickBanner,
+    get page() { return shell.page; },
   };
 }

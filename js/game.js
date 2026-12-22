@@ -90,6 +90,10 @@ import { drawStreets } from './city-map.js';
 
 
 // region phone
+import { contactsPhone } from './phone/contacts-page.js';
+import { createPhonePrefs, settingsPhone } from './phone/settings-page.js';
+import { weatherAt } from './sky.js';
+import { HEISTS } from './heists.js';
 // endregion phone
 
 
@@ -648,11 +652,20 @@ const casino = createCasino({state, onResult: result => easterEggs?.casinoResult
 
 
 // region phone
+// Wallpaper and banners. Part 'phone' of the save once there is a registry to put it in.
+const phonePrefs = createPhonePrefs(() => saveGame());
+const PHONE_FACES = { 'Mara Chen': 'mara', 'Dex Holloway': 'dex', 'Victor Sato': 'victor', 'Luna Reyes': 'luna', Patch: 'patch' };
+const PHONE_JOBS = { 'Mara Chen': 'Club owner', 'Dex Holloway': 'Information broker', 'Victor Sato': 'Executive', 'Luna Reyes': 'Street artist', Patch: 'Mechanic', Rook: 'Garage and debts' };
 // endregion phone
 
 
 
 // region map
+// A route to any spot, not only a door. It clears itself on arrival.
+function setWaypoint(spot) {
+  propertyTarget = spot ? { name: spot.name, x: spot.x, z: spot.z, waypoint: true } : null;
+  updatePropertyRoute();
+}
 // endregion map
 
 
@@ -1916,6 +1929,11 @@ function frame(now) {
 
 
       // region map
+      if (propertyTarget?.waypoint && Math.hypot(propertyTarget.x - player.x, propertyTarget.z - player.z) < (vehicleSystem.driving ? 6 : 2.4)) {
+        const there = propertyTarget.name;
+        setWaypoint(null);
+        story.showNarrative('You are at ' + there + '.');
+      }
       // endregion map
 
 
@@ -2015,6 +2033,7 @@ function frame(now) {
 
 
   // region phone
+  phoneUI?.tickBanner(dt);
   // endregion phone
 
 
@@ -2191,6 +2210,12 @@ async function boot() {
       },
       navigation: () => ({target: propertyTarget, directions: propertyDirections}),
       drawMap: drawPhoneMap,
+      prefs: phonePrefs,
+      info: () => ({ day: state.day, minutes: state.minutes, cash: state.money, z: player.z,
+        weather: weatherAt(state.minutes, state.day).rain > 0.2 ? 'rain' : 'clear', district: districtAt(player.x, player.z)?.name }),
+      dismiss: () => session.close(),
+      openPhone: () => session.openPhone(),
+      sound: () => (media?.audio?.unlocked ? media.audio.play('sfx.phone', { gain: 0.25 }) : sfx.click()),
     });
     $('phone-open').onclick = $('venue-phone').onclick = session.openPhone;
     $('phone-close').onclick = session.close;
@@ -2356,6 +2381,34 @@ async function boot() {
 
 
     // region phone
+    // Nothing pops up over talk, a panel, a room or a chase.
+    phoneUI.setFree(() => started && !session.blocked && !session.panel && !wanted.stars && !dialogueOpen && !venues.current);
+    const rook = doors.find(door => door.file === 'Neon_Motors_Garage');
+    const contacts = contactsPhone($('phone-contacts-app'), {
+      people: [...NPCS.map(n => ({ name: n.name, face: PHONE_FACES[n.name], job: PHONE_JOBS[n.name], place: n.district, x: n.x, z: n.z })),
+        ...(rook ? [{ name: 'Rook', face: 'rook', job: PHONE_JOBS.Rook, place: 'Torque Works', x: rook.x, z: rook.z }] : [])],
+      status(name) {
+        const theirs = HEISTS.filter(h => h.fixer === name);
+        if (!theirs.length) return '';
+        if (heists.active()?.fixer === name) return 'Contract running';
+        return theirs.every(h => heists.get(h.id).status === 'complete') ? 'Paid in full' : 'Has a contract for you';
+      },
+      route(person) { setWaypoint(person); phoneUI.openAt('gps'); },
+    });
+    phoneUI.addPage({ id: 'contacts', label: 'Contacts', order: 6, render: contacts.render });
+    const phoneSettings = settingsPhone($('phone-settings-app'), {
+      prefs: phonePrefs,
+      onChange: () => phoneUI.setWall(),
+      // These two leave the phone for another screen, which needs the session's swap.
+      pauseMenu: session.swap ? () => session.swap(session.pause) : null,
+    });
+    if (session.swap) phoneUI.addPage({ id: 'camera', label: 'Camera', order: 11, run: () => session.swap(session.openPhoto) });
+    phoneUI.addPage({ id: 'settings', label: 'Settings', order: 12, render: phoneSettings.render });
+    gameEvents.on('heist:heist-complete', () => {
+      const next = HEISTS.find(h => heists.get(h.id).status === 'available');
+      if (next) phoneUI.notify({ app: 'contacts', title: next.fixer, face: PHONE_FACES[next.fixer], text: 'Has a contract for you.' });
+    });
+    phoneUI.refresh();
     // endregion phone
 
 
@@ -2477,6 +2530,7 @@ async function boot() {
 
 
     // region phone
+    if (window.__nc) Object.assign(window.__nc, { phoneUI, phonePrefs, setWaypoint, waypoint: () => propertyTarget });
     // endregion phone
 
 
