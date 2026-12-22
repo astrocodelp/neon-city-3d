@@ -162,6 +162,7 @@ export class Pedestrians {
     officers.forEach(g => prepareCharacter(g.scene));
     const ok = gltfs.filter(Boolean);
     ok.forEach(g => prepareCharacter(g.scene));   // clones share these materials
+    this.officerModels = officers; this.peopleModels = ok; // loaded once: other systems clone these
     if (!ok.length) return;
     this.sim = new PedSim(PED_LOOPS, { seed: this.seed, count: this.count });
     this.sim.peds.forEach((p, i) => {
@@ -176,11 +177,13 @@ export class Pedestrians {
       const mixer = new THREE.AnimationMixer(obj);
       const walkClip = g.animations.find(a => /^walk$/i.test(a.name)) || g.animations.find(a => /walk/i.test(a.name));
       const idleClip = g.animations.find(a => /idle/i.test(a.name));
+      const runClip = g.animations.find(a => /^run$/i.test(a.name));
       const walk = walkClip ? mixer.clipAction(walkClip) : null;
       const idle = idleClip ? mixer.clipAction(idleClip) : null;
       if (walk) { walk.time = Math.random() * walkClip.duration; walk.play(); }
       if (idle) { idle.play(); idle.setEffectiveWeight(0); }
-      this.list.push({ holder, mixer, walk, idle, blend: 0, yaw: Math.atan2(p.hx, p.hz) });
+      const run = runClip ? mixer.clipAction(runClip).play().setEffectiveWeight(0) : null;   // street-life.js fades it in
+      this.list.push({ holder, mixer, walk, idle, run, blend: 0, yaw: Math.atan2(p.hx, p.hz) });
     });
     this.ready = true;
     this.draw(0);
@@ -200,15 +203,16 @@ export class Pedestrians {
       const target = Math.atan2(p.hx, p.hz);
       let dy = target - v.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
       v.yaw += dy * Math.min(1, dt * 8 || 1);
-      if (v.incapacitated) { v.holder.visible = true; return; }
-      if (v.intent) { v.holder.visible=true; v.mixer.update(dt); syncAccessory(v); return; }
+      if (v.incapacitated) { v.holder.visible = v.holder.matrixWorldAutoUpdate = true; return; }
+      if (v.intent) { v.holder.visible = v.holder.matrixWorldAutoUpdate = true; v.mixer.update(dt); syncAccessory(v); return; }
       v.holder.position.set(p.x, SIDEWALK_Y, p.z);
       v.holder.rotation.y = v.yaw;
       v.blend += (Math.min(1, p.v / 0.55) - v.blend) * (1 - Math.exp(-12 * dt));
       const moving = v.blend;
+      v.run?.setEffectiveWeight(0); v.gait = 0;       // back on the route after running
       const dist = Math.hypot(p.x-(this.playerX||0),p.z-(this.playerZ||0));
       const near = dist < hide;
-      v.holder.visible = near;
+      v.holder.visible = v.holder.matrixWorldAutoUpdate = near;   // nobody needs the bones of a hidden person
       if (v.walk) { v.walk.timeScale = Math.max(p.v, 0.05) / WALK_CLIP_SPEED; v.walk.setEffectiveWeight(v.idle ? moving : 1); }
       if (v.idle) v.idle.setEffectiveWeight(1 - moving);
       // Skeletons cost CPU every update: skip people off screen, and step distant ones at

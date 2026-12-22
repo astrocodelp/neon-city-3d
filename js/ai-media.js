@@ -27,7 +27,8 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
   const audio = createAudio({
     onLine: (id, item) => {
       const line = index.get(id);
-      if (line && SUBTITLE_KINDS.has(line.kind)) subtitle.show(cast[line.speaker]?.name || line.speaker, line.say, item.radio ? 'POLICE RADIO' : 'AI VOICE');
+      if (line?.kind === 'brief' && briefing) subtitle.hide(); // the card beside it shows these very words
+      else if (line && SUBTITLE_KINDS.has(line.kind)) subtitle.show(cast[line.speaker]?.name || line.speaker, line.say, item.radio ? 'POLICE RADIO' : 'AI VOICE');
     },
     onIdle: () => subtitle.hide(),
   });
@@ -42,7 +43,8 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
   // ---------- first gesture: unlock audio, title music on the start screen ----------
   let titleMusic = null, unlocked = false;
   function unlock() {
-    if (unlocked) return;
+    // The first touch after a phone call is the gesture that may wake the sound again.
+    if (unlocked) { if (audio.context?.state !== 'running') audio.resume(); return; }
     unlocked = audio.unlock();
     if (!unlocked) return;
     ready.then(() => {
@@ -259,10 +261,15 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
   });
   events?.on('heist:failed', () => { briefing?.close(); audio.play('sfx.ui-error', { gain: 0.6 }); });
   events?.on('heist:abandon', () => briefing?.close());
+  let phoned = null;
+  events?.on('police:call', () => { if (phoned) dispatch(phoned, { force: phoned === 'death' }); phoned = null; });
+  for (const name of ['police:detained', 'police:flatlined']) events?.on(name, () => { phoned = null; });
   events?.on('crime', crime => {
     const type = crime?.type || 'assault';
     notify('crime:' + type);
-    dispatch(type, { force: type === 'death' });
+    // The radio only speaks once the police know: an officer saw it, or a witness got through.
+    if (crime?.witnessed) dispatch(type, { force: type === 'death' });
+    else if (crime?.reported) phoned = type;
     bark(type === 'vehicle-theft' ? 'theft' : 'flee', 600);
   });
   events?.on('weapon:fire', res => {
@@ -272,7 +279,9 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
     else if (Math.random() < 0.15) bark('weapon', 500);
   });
   events?.on('weapon:reload', () => audio.play('sfx.reload', { gain: 0.6 }));
-  events?.on('vehicle:collision', () => {
+  events?.on('vehicle:collision', info => {
+    // Sliding along a wall is a scrape, not a crash: quieter, and nobody shouts.
+    if (info?.type === 'vehicle-scrape') return audio.play('sfx.crash', { gain: 0.35 });
     audio.play('sfx.crash', { gain: 0.8 });
     if (Math.random() < 0.5) bark('car', 400);
   });

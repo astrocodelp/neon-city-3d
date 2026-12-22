@@ -1,3 +1,46 @@
+# Your game, your phone, fairer police (unreleased)
+
+**Saves**
+
+- Continue puts you back where you stopped, in your car and with your stars.
+- New game is on the start screen and in the pause menu. It asks before it leaves a game that is not kept.
+- There are three save slots, plus older autosaves you can load. If you load an earlier save and play on, the game asks before you leave that version of your game.
+- The game saves every 8 seconds, also indoors and during a conversation. It also loads and plays when the browser blocks site data; then nothing can be kept.
+
+**Playing on a phone**
+
+- The action buttons sit under your right thumb, and the button that does the next thing lights up. The prompt can be tapped too.
+- The move stick comes to your thumb wherever it lands on that side, and a light push walks slowly.
+- New Touch controls on the start and pause screen: left or right hand, one thumb, gas and brake pedals, look speed, steering help and larger text. Hints name the controls you chose.
+- Steering help: hold the stick up and the car follows the gold route. Any turn or brake of yours wins, and a police chase is always yours to drive.
+- You see more road: a wider view upright and a smoother camera behind the car. Cars slide along walls instead of bouncing back.
+- Turning the phone no longer leaves you walking, and game sounds are woken again after a call or an app switch.
+
+**The phone in the game**
+
+- It has a real home screen with app icons, a clock, a small map and your newest notice.
+- New Contacts app: see who has work for you and get a route to them, marked on the map.
+- New settings: six wallpapers, and a switch for banners. Both are saved with your game.
+- Short banners tell you when somebody has a contract for you. They stay away during a chase.
+- Back, Esc and B go one step back inside the phone before it closes. On a controller, up and down move through the icons row by row.
+
+**Police**
+
+- One shot no longer brings the police. An officer who sees your weapon looks at you, then tells you to put it away.
+- Holster it and he lets it go. Keep shooting and you get one star, not four.
+- Witnesses have to phone the police, which takes a few seconds. Get away before the call ends and it counts for less. The police radio only speaks once the police know.
+- Repeated hits on the same person add less heat, so one fight no longer jumps to four stars.
+- Officers on foot keep you in sight during a chase, but they only recognise a passing car up close.
+- How fast officers notice, how patient they are and how long calls take differ every time you play.
+
+**Performance**
+
+- The city is no longer drawn behind the start and pause menu, so phones stay cooler and use less battery there.
+- Busy streets take about a quarter less drawing work, with the same look.
+- Very large and 4K screens run lighter, with a limit on how many pixels the city draws. High is as sharp as your screen allows on larger displays.
+- The touch controls and the top strip no longer blur the city behind them, which saves work on phones.
+- The headline ticker no longer hides behind the top bar (cache v9).
+
 # City graphics and video screens (unreleased)
 
 - The sky follows the clock, from morning to dusk to a starry night. Neon signs glow and light the streets around them on Medium and High.
@@ -5,6 +48,8 @@
 - Six billboards and the casino wall play the existing AI clips without sound, only near the player, and stop when the game is paused or hidden. Low shows still pictures. Clips are listed in `assets/city/video-screens.json`.
 - Six new AI clips: soda, noodle, car and headphone ads on the billboards, and casino chip and diamond ads on the casino wall and two billboards.
 - Cars have varied paint, darker glass and lit lamps.
+- The 36 street trees are back in their planters, swaying a little unless reduced motion is on.
+- People who flee or give chase now run instead of walking very fast (cache v8).
 
 # Controller, boot, offline and desktop (1.1.2, unreleased)
 

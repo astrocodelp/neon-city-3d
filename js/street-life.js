@@ -1,4 +1,4 @@
-import { LINES, ROAD_HALF } from './traffic-sim.js';
+import { LINES, ROAD_HALF, WALK_CLIP_SPEED, RUN_CLIP_SPEED, RUN_PHASE } from './traffic-sim.js';
 
 const curb = ROAD_HALF + .5;
 function road(value) {
@@ -48,6 +48,29 @@ function crowdPush(actor, x, z, neighbors) {
   return [ax, az];
 }
 
+// Below the first speed (m/s) a person walks, above the second they run, between they blend.
+const RUN_FROM = 2.6, RUN_FULL = 4.2;
+
+/**
+ * Walk, run and idle weights for a person covering `speed` metres a second. Both strides share one
+ * cycle rate, so the feet match the ground and the blend does not scissor the legs.
+ */
+export function setGait(actor, speed, moving, dt = 0) {
+  const { walk, run, idle } = actor;
+  idle?.setEffectiveWeight(moving ? 0 : 1);
+  if (!moving) { walk?.setEffectiveWeight(0); run?.setEffectiveWeight(0); actor.gait = 0; return; }
+  // ease into a new pace, so nobody snaps from a walk into a sprint
+  actor.gait = actor.gait ? actor.gait + (speed - actor.gait) * (1 - Math.exp(-8 * dt)) : speed;
+  if (!run || !walk) { walk?.setEffectiveWeight(1).setEffectiveTimeScale(actor.gait / WALK_CLIP_SPEED); return; }
+  const t = Math.min(1, Math.max(0, (actor.gait - RUN_FROM) / (RUN_FULL - RUN_FROM))), w = t * t * (3 - 2 * t);
+  const walkLength = walk.getClip().duration, runLength = run.getClip().duration;
+  const stride = WALK_CLIP_SPEED * walkLength * (1 - w) + RUN_CLIP_SPEED * runLength * w;   // metres per cycle
+  const cycles = actor.gait / stride;
+  walk.setEffectiveWeight(1 - w).setEffectiveTimeScale(cycles * walkLength);
+  run.setEffectiveWeight(w).setEffectiveTimeScale(cycles * runLength);
+  run.time = ((walk.time / walkLength + RUN_PHASE) % 1) * runLength;
+}
+
 // Reactions temporarily own the actor's position, then guide them back to their route.
 export function react(actor, random = Math.random) {
   actor.intent = actor.police || random() < .35 ? 'fight' : 'run';
@@ -55,6 +78,7 @@ export function react(actor, random = Math.random) {
   actor.remaining = 5 + random()*4;
 }
 export function moveActor(actor, home, player, heat, dt, collide, cars = [], neighbors = []) {
+  if (actor.duty) return false; // an officer on duty is moved by the police lanes
   const pos = (actor.holder || actor.obj).position;
   const dx = player.x-pos.x, dz = player.z-pos.z;
   const distance = Math.hypot(dx,dz);
@@ -74,7 +98,7 @@ export function moveActor(actor, home, player, heat, dt, collide, cars = [], nei
   const back = actor.intent === 'return', flee = actor.intent === 'run';
   if (!actor.crossing && back && Math.hypot(home.x-pos.x,home.z-pos.z) < .3) {
     actor.intent = null; pos.x=home.x; pos.z=home.z;
-    if (actor.obj) { actor.obj.rotation.y=Math.PI; actor.walk?.setEffectiveWeight(0); actor.idle?.setEffectiveWeight(1); }
+    if (actor.obj) { actor.obj.rotation.y=Math.PI; setGait(actor, 0, false); }
     return false;
   }
   const reach = actor.intent === 'citation' ? 3 : actor.police ? 7 : 1.6;
@@ -89,12 +113,13 @@ export function moveActor(actor, home, player, heat, dt, collide, cars = [], nei
   if (!actor.crossing && onStreet(pos)) actor.crossing = crossing(pos, wantsMove ? goal : pos);
   const dest = actor.crossing || goal;
   const x = dest.x-pos.x, z = dest.z-pos.z, len = Math.hypot(x,z);
-  let moving = !!(actor.crossing || wantsMove) && len > .001;
+  let moving = !!(actor.crossing || wantsMove) && len > .001, speed = 0;
   if (moving) {
     // Police approach at a walk, not a sprint. They still catch a walking player but a
     // sprint or a car breaks contact; close range is slower still.
     const pace = back ? 2.7 : flee ? 4.6 : actor.police ? (distance < 10 ? 2.0 : 2.9) : 3.6;
     const step = Math.min(len, dt*pace);
+    speed = pace;
     let [nx,nz] = collide(pos.x+x/len*step,pos.z+z/len*step);
     // Local separation: officers converging on the same target used to occupy the same
     // coordinates. Nudge away from nearby people before committing the step.
@@ -127,8 +152,7 @@ export function moveActor(actor, home, player, heat, dt, collide, cars = [], nei
     }
   }
   (actor.holder || actor.obj).rotation.y = Math.atan2(x,z);
-  actor.walk?.setEffectiveWeight(moving ? 1 : 0).setEffectiveTimeScale(2);
-  actor.idle?.setEffectiveWeight(moving ? 0 : 1);
+  setGait(actor, speed, moving, dt);
   return actor.intent !== 'citation' && !back && !flee && distance <= reach;
 }
 

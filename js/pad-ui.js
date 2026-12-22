@@ -42,6 +42,24 @@ export function createPadUI({ session, isStarted, doc = document, leave = () => 
     if (target && !target.disabled) focus(target);
   }
 
+  // Up and down among the phone's icons go by rows, and off the edge row out of the icons.
+  function row(items, current, direction) {
+    const nav = current?.closest('.phone-apps');
+    if (!nav || (direction !== 'up' && direction !== 'down')) return null;
+    const sign = direction === 'up' ? -1 : 1, from = current.getBoundingClientRect();
+    let best = null, least = Infinity;
+    for (const item of items) {
+      if (item === current || !nav.contains(item)) continue;
+      const to = item.getBoundingClientRect(), down = sign * (to.top - from.top);
+      const far = down * 10 + Math.abs(to.left - from.left);
+      if (down > 4 && far < least) { best = item; least = far; }
+    }
+    if (best) return best;
+    const inside = items.filter(item => nav.contains(item));
+    const edge = items.indexOf(sign < 0 ? inside[0] : inside.at(-1));
+    return items[(edge + sign + items.length) % items.length];
+  }
+
   function navigate(direction) {
     const where = scope();
     const root = where ? where.element : venue();
@@ -50,6 +68,8 @@ export function createPadUI({ session, isStarted, doc = document, leave = () => 
     if (!items.length) return;
     const current = focused(items);
     if (current && adjustControl(current, direction)) return;
+    const icon = row(items, current, direction);
+    if (icon) { focus(icon); return; }
     const step = direction === 'up' || direction === 'left' ? -1 : 1;
     const at = current ? items.indexOf(current) : (step > 0 ? -1 : 0);
     focus(items[(at + step + items.length) % items.length]);
@@ -72,6 +92,7 @@ export function createPadUI({ session, isStarted, doc = document, leave = () => 
     if (where?.id === 'cine' || where?.id === 'loading') where.element.querySelector('.ai-skip')?.click();
     else if (where?.id === 'bench') leave();
     else if (where?.id === 'galaxy') $('#galaxy-return')?.click();
+    else if (where?.id === 'phone' && session.back) session.back(); // one step, as in the phone
     else session.close(); // the same as Escape
   }
 
@@ -96,7 +117,9 @@ export function createPadUI({ session, isStarted, doc = document, leave = () => 
     scroll(amount) {
       const root = scope()?.element;
       if (!root) return;
-      const box = root.scrollHeight > root.clientHeight ? root : root.querySelector('.help-panel, [role="dialog"]') || root;
+      // A screen with a fixed frame marks the part that scrolls.
+      const box = root.querySelector('[data-scroll]')
+        || (root.scrollHeight > root.clientHeight ? root : root.querySelector('.help-panel, [role="dialog"]') || root);
       box.scrollTop += amount * 700;
     },
   };

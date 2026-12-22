@@ -57,9 +57,9 @@ export function hintFor(ctx = {}) {
       ? 'Follow the gold route to the marker · a parked car is faster: walk up and tap Use'
       : 'Follow the gold route to the marker · a parked car is faster: walk up and press [E]')
     : (touch
-      ? 'Follow the gold route · open Heists for contracts · open Help for controls'
+      ? 'Follow the gold route · open Heists for contracts · open Pause for controls'
       : 'Follow the gold route · [H] contracts · [F1] all controls');
-  return touch ? 'Open Heists for contracts · open Help for controls' : '[H] contracts · [F1] all controls';
+  return touch ? 'Open Heists for contracts · open Pause for controls' : '[H] contracts · [F1] all controls';
 }
 
 // The same situations for a controller (js/gamepad.js).

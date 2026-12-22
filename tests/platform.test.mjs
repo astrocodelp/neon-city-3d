@@ -177,3 +177,17 @@ test('boot takes the newer of the browser save and the desktop file', () => {
   assert.deepEqual(pickSave(null, null), { text: null, newer: false });
   assert.equal(pickSave(old, save('2025-01-01T00:00:00Z', 2)).newer, true, 'a later version is never written over');
 });
+
+test('the slot files are inert in the browser and when the bridge throws', () => {
+  const web = createPlatform({ native: null });
+  assert.equal(web.hasSlotFiles, false);
+  assert.deepEqual(web.readSaves(), {});
+  assert.equal(web.storeSave('slot1', '{}'), false);
+  assert.equal(web.removeSave('slot1'), false);
+  const boom = () => { throw new Error('gone'); };
+  const broken = createPlatform({ native: { save: { readAll: boom, store: boom, remove: boom } } });
+  assert.equal(broken.hasSlotFiles, true);
+  assert.deepEqual(broken.readSaves(), {});
+  assert.equal(broken.storeSave('slot1', '{}'), false);
+  assert.equal(broken.removeSave('slot1'), false);
+});

@@ -204,3 +204,81 @@ test('help opened from the pause screen closes back to it without asking for the
   assert.equal(session.blocked, true);
   assert.equal(controls.lockCalls, 0);
 });
+
+// ---- the phone's own Back, and leaving it for another screen --------------------------------------
+function phoneHarness(t, options = {}) {
+  const phone = element({ hidden: true });
+  const events = [];
+  const made = harness(t, { phone, onPhoneClose: () => events.push('closed'), ...options });
+  made.session.openPhone();
+  return { ...made, phone, events };
+}
+
+test('Esc and back() step back inside the phone before they close it', t => {
+  let pages = 2;
+  const { session, document, phone, events } = phoneHarness(t, { onPhoneBack: () => pages-- > 0 });
+  key(document, 'Escape', { key: 'Escape' });
+  session.back();
+  assert.equal(phone.hidden, false);
+  key(document, 'Escape', { key: 'Escape' });
+  assert.equal(phone.hidden, true);
+  assert.deepEqual(events, ['closed']);
+});
+
+test('close() leaves the phone at once, whatever page is open', t => {
+  const { session, phone } = phoneHarness(t, { onPhoneBack: () => true });
+  session.close();
+  assert.equal(phone.hidden, true);
+});
+
+test('swap() opens the next screen without asking for the mouse', t => {
+  const { session, controls, phone, start, events } = phoneHarness(t);
+  session.swap(session.pause);
+  assert.equal(phone.hidden, true);
+  assert.equal(start.hidden, false);
+  assert.equal(controls.lockCalls, 0);
+  assert.deepEqual(events, ['closed']);
+  session.swap(() => events.push('ran'));
+  assert.deepEqual(events, ['closed'], 'swap does nothing when the phone is not open');
+});
+
+test('Esc and Enter are left to the input method while it composes a word', t => {
+  const { document, phone } = phoneHarness(t);
+  const event = key(document, 'Escape', { key: 'Escape', isComposing: true });
+  assert.equal(phone.hidden, false);
+  assert.equal(event.prevented, false);
+});
+
+function savesHarness(t, options = {}) {
+  const saves = element({ hidden: true });
+  const made = harness(t, { saves, ...options });
+  return { ...made, saves };
+}
+
+test('the save panel opens over the start screen and Esc returns there without starting', t => {
+  const { session, controls, document, start, saves } = savesHarness(t);
+  start.hidden = false;
+  assert.equal(session.openSaves(), true);
+  assert.equal(session.panel, 'saves');
+  assert.equal(start.inert, true);
+  key(document, 'Escape', { key: 'Escape' });
+  assert.equal(saves.hidden, true);
+  assert.equal(start.hidden, false);
+  assert.equal(start.inert, false);
+  assert.equal(controls.lockCalls, 0);
+});
+
+test('Esc takes the save panel question back before it closes the panel', t => {
+  let question = true;
+  const { session, document, saves } = savesHarness(t, { savesBack: () => { const had = question; question = false; return had; } });
+  session.openSaves();
+  key(document, 'Escape', { key: 'Escape' });
+  assert.equal(saves.hidden, false);
+  session.close(); // the controller's B
+  assert.equal(saves.hidden, true);
+});
+
+test('a session without a save panel refuses to open one', t => {
+  const { session } = harness(t);
+  assert.equal(session.openSaves(), false);
+});

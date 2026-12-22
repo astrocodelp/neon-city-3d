@@ -49,6 +49,7 @@ for (const file of files) {
       assert.ok(max < n, `${file}: index ${max} past ${n} vertices`);
       for (const s of p.listSemantics()) assert.equal(p.getAttribute(s).getCount(), n, `${file}: ${s} count differs from POSITION`);
     }
+    assert.deepEqual(doc.getRoot().listAnimations().map(a => a.getName().toLowerCase()).sort(), ['idle', 'run', 'walk'], `${file}: clips`);
     const after = summarize(doc);
     assert.ok(after.needsFix.every(Boolean), `${file}: merged materials must keep the invisible-by-export quirk fixed by material-fix.js`);
     if (!orig) return; // no history: structural checks only

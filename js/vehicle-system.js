@@ -1,3 +1,5 @@
+import { edgePenalty } from './city-layout.js';
+
 export function exitOffsets(vehicle) {
   return [
       [-Math.cos(vehicle.heading) * 2.7, Math.sin(vehicle.heading) * 2.7],
@@ -52,6 +54,20 @@ export function createVehicleSystem({ onCrime = () => {}, onCollision = () => {}
     v.speed *= -0.16;
     if (collisionCooldown <= 0 && impact > 3) { onCollision({ type: 'vehicle-collision', impact }); collisionCooldown = 0.65; }
   }
+  // A slide along a wall (js/wall-slide.js): a brush costs little, a steep hit costs speed once.
+  function scrape({ keep, heading, impact }, dt, free) {
+    if (!driving) return;
+    const v = driving.vehicle;
+    if (collisionCooldown <= 0) {
+      v.speed *= keep;
+      if (impact > 3) onCollision({ type: 'vehicle-scrape', impact });
+      collisionCooldown = 0.65;
+    }
+    v.speed *= Math.exp(-((1 - keep) * 6 + 0.4) * dt);
+    const off = Math.atan2(Math.sin(heading - v.heading), Math.cos(heading - v.heading));
+    const turned = v.heading + off * (1 - Math.exp(-6 * dt));
+    if (free(v.x, v.z, turned)) v.heading = turned;
+  }
   function exit(vehicle, player, findSafePosition) {
     if (!driving || driving.vehicle !== vehicle) return { ok: false, reason: 'Not driving' };
     const candidates = exitOffsets(vehicle);
@@ -62,7 +78,7 @@ export function createVehicleSystem({ onCrime = () => {}, onCollision = () => {}
     driving = null;
     return { ok: true, position };
   }
-  return { enter, step, exit, collision, get driving() { return driving; },
+  return { enter, step, exit, collision, scrape, get driving() { return driving; },
     reset() { if (driving) driving.vehicle.playerDriving = false; driving = null; } };
 }
 function performanceNow() { return globalThis.performance?.now?.() || Date.now(); }
@@ -76,7 +92,7 @@ export function collisionPenalty(v, walls, parked, traffic) {
   let penalty = 0;
   for (const d of [-1.25,0,1.25]) {
     const x=v.x+d*Math.sin(v.heading), z=v.z+d*Math.cos(v.heading);
-    const outside = Math.max(Math.abs(x),Math.abs(z)) - 109;
+    const outside = edgePenalty(x, z);
     if (outside > 0) penalty += outside;
     for (const c of walls) {
       const qx=Math.abs(x-c.x)-c.hx, qz=Math.abs(z-c.z)-c.hz;

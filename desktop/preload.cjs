@@ -40,6 +40,10 @@ contextBridge.exposeInMainWorld('neonDesktop', {
     read: () => ipcRenderer.sendSync('save:read'),
     // Fire and forget, so it also works from beforeunload.
     write: json => ipcRenderer.send('save:write', String(json)),
+    // Slots and older autosaves, all confirmed.
+    readAll: () => ipcRenderer.sendSync('save:read-all'),
+    store: (id, json) => ipcRenderer.sendSync('save:store', String(id), String(json)),
+    remove: id => ipcRenderer.sendSync('save:remove', String(id)),
   },
   steam: {
     available: () => ipcRenderer.invoke('steam:available'),

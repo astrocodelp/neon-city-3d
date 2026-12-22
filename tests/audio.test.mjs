@@ -192,6 +192,13 @@ test('volumes persist, clamp and ignore junk', () => {
   assert.deepEqual(readVolumes({ getItem() { throw new Error('denied'); } }), DEFAULT_VOLUMES);
 });
 
+test('audio starts when the browser blocks site data and even asking for storage throws', () => {
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw new Error('SecurityError'); } });
+  try { assert.equal(createAudio({ Ctx: undefined }).setVolume('music', 0.3), true); }
+  finally { if (before) Object.defineProperty(globalThis, 'localStorage', before); else delete globalThis.localStorage; }
+});
+
 test('audio engine is inert without Web Audio (node, old browsers) and before unlock', async () => {
   const store = new Map();
   const audio = createAudio({ Ctx: undefined, fetchImpl: async () => ({ ok: true, json: async () => manifest }), storage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) } });

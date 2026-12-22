@@ -19,6 +19,9 @@ const BUDGET = 350;
     page.on('pageerror', e => errors.push(e.message));
     await page.goto(BASE + '/?debug&quality=medium');
     await page.waitForFunction(() => !document.querySelector('#startBtn').disabled, null, { timeout: 280000 });
+    // The street trees load after Start; count with them in the picture.
+    await page.evaluate(() => window.__nc.look.loadTrees());
+    await page.waitForFunction(() => window.__nc.look.trees.shown > 0, null, { timeout: 120000 });
     const r = await page.evaluate(() => {
       const { renderer, scene, camera, world } = window.__nc;
       const missing = [...world.want].filter(k => !world.tiles.has(k));

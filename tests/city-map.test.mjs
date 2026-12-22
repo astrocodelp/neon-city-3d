@@ -1,0 +1,60 @@
+// The shared map drawing, on a canvas that only records. Run: node --test tests/
+import { test, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { drawStreets, drawAreas, drawLandmarks, drawSea } from '../js/city-map.js';
+import { setPhase, PHASE, streets } from '../js/city-layout.js';
+
+afterEach(() => setPhase(PHASE));
+
+function canvas(width, height) {
+  const calls = [];
+  const ctx = { canvas: { width, height }, calls, measureText: t => ({ width: t.length * 6 }) };
+  for (const name of ['save', 'restore', 'beginPath', 'moveTo', 'lineTo', 'stroke', 'fill', 'arc', 'fillRect', 'fillText']) ctx[name] = (...a) => calls.push([name, ...a]);
+  return ctx;
+}
+const view = (ctx, x, z, scale) => Object.assign((a, b) => [ctx.canvas.width / 2 + (a - x) * scale, ctx.canvas.height / 2 + (b - z) * scale], { scale });
+const named = (ctx, name) => ctx.calls.filter(c => c[0] === name).map(c => c.slice(1));
+
+test('the core map draws the eight lines the minimap draws today', () => {
+  const ctx = canvas(240, 240);
+  assert.equal(drawStreets(ctx, view(ctx, 0, 0, 1), { color: '#fff', width: 3 }), 8);
+  const lines = named(ctx, 'moveTo').map((a, k) => [...a, ...named(ctx, 'lineTo')[k]].map(v => v - 120).join()).sort();
+  const old = [-84, -28, 28, 84].flatMap(L => [[L, -112, L, 112], [-112, L, 112, L]]).map(l => l.join()).sort();
+  assert.deepEqual(lines, old);
+  assert.equal(ctx.strokeStyle, '#fff');
+});
+
+test('streets outside the view are skipped', () => {
+  setPhase(2);
+  const ctx = canvas(120, 120);
+  const drawn = drawStreets(ctx, view(ctx, 0, 0, 1));
+  assert.equal(drawn, 4, 'only x and z = -28 and 28 are within 60 m');
+  const all = canvas(600, 600);
+  assert.equal(drawStreets(all, view(all, 50, 60, 1)), streets().length);
+});
+
+test('district names wait until they fit, landmarks and sea belong to phase 2', () => {
+  const ctx = canvas(600, 600), T = view(ctx, 50, 60, 1);
+  assert.deepEqual([drawAreas(ctx, T), drawLandmarks(ctx, T), drawSea(ctx, T)], [0, 0, 0]);
+  assert.equal(named(ctx, 'fillText').length + named(ctx, 'fillRect').length, 0);
+  setPhase(1);
+  assert.equal(drawAreas(ctx, T), 4);
+  assert.equal(drawAreas(ctx, view(ctx, 50, 60, 0.5)), 2, 'the narrow districts lose their names first');
+  setPhase(2);
+  assert.equal(drawAreas(ctx, T), 7);
+  assert.equal(drawLandmarks(ctx, T), 2);
+  assert.equal(drawSea(ctx, T), 2);
+  assert.equal(drawSea(ctx, view(ctx, 0, -100, 2)), 0, 'no sea in view up north');
+});
+
+test('the sea reaches the canvas edges and never covers the land', () => {
+  setPhase(2);
+  const ctx = canvas(400, 400), T = view(ctx, 78, 240, 2);
+  drawSea(ctx, T);
+  const [west, east] = named(ctx, 'fillRect');
+  assert.deepEqual([west[0], west[1] + west[3]], [0, 400]);
+  assert.deepEqual([east[0] + east[2], east[1] + east[3]], [400, 400]);
+  assert.equal(west[1], T(0, 220.5)[1]);
+  assert.equal(east[1], T(0, 258.5)[1]);
+  assert.equal(west[0] + west[2], east[0]);
+});

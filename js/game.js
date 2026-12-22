@@ -27,7 +27,7 @@ import * as THREE from './three.module.js';
 import { GLTFLoader } from './GLTFLoader.js';
 import { PointerLockControls } from './PointerLockControls.js';
 import { applyAxisLook, applyKeyboardLook } from './input.js';
-import { attachDragLook, attachTaps, keepAwake } from './touch.js';
+import { attachDragLook, attachFloatStick, attachTaps, keepAwake } from './touch.js';
 import { createGameSession } from './game-session.js';
 import { World, addSkyAndFog, loadManifest } from './world.js';
 import { Traffic, Pedestrians } from './agents.js';
@@ -48,7 +48,7 @@ import { createGraphics } from './graphics.js';
 import { createPerf, benchSeconds, BENCH_SEED } from './perf-hud.js';
 import { createColliderGrid } from './collider-grid.js';
 import { createGameEvents } from './game-events.js';
-import { createPlatform, pickSave, presenceText } from './platform.js';
+import { createPlatform, presenceText } from './platform.js';
 import { activate, createGamepad } from './gamepad.js';
 import { createPadUI } from './pad-ui.js';
 import { registerPWA } from './pwa.js';
@@ -71,6 +71,79 @@ import { autoAcceptTarget, hintFor, renderHint } from './onboarding.js';
 import { createJobsGame, money } from './jobs-ui.js';
 import { JobMarker } from './job-marker.js';
 import { districtAt } from './districts.js';
+import { createMapLayers } from './map-layers.js';
+import { outsideCity } from './city-layout.js';
+import { drawStreets } from './city-map.js';
+// region saves
+import { createSaveSlots, hasProgress, parseSave } from './save-slots.js';
+import { createSaveStore } from './save-store.js';
+import { captureWorld, matchCar, resumePlan } from './save-world.js';
+import { createSaveUI } from './save-ui.js';
+import { edgePenalty } from './city-layout.js';
+import { starsForHeat } from './wanted-system.js';
+// endregion saves
+
+
+
+// region graphics
+// endregion graphics
+
+
+
+// region police
+import { createIncident } from './police-incident.js';
+import { createPoliceUI } from './police-ui.js';
+import { skyAt, createSkyState } from './sky.js';
+import { randomFor } from './run-options.js';
+// endregion police
+
+
+
+// region phone
+import { contactsPhone } from './phone/contacts-page.js';
+import { createPhonePrefs, settingsPhone } from './phone/settings-page.js';
+import { weatherAt } from './sky.js';
+import { HEISTS } from './heists.js';
+// endregion phone
+
+
+
+// region map
+// endregion map
+
+
+
+// region touch
+import { createChaseCamera, fovFor } from './chase-camera.js';
+import { wallSlide } from './wall-slide.js';
+import { createDriveAssist } from './drive-assist.js';
+import { createTouchOptions, mountPedals, stickRoute, touchWords } from './touch-options.js';
+// endregion touch
+
+
+
+// region world
+// endregion world
+
+
+
+// region story
+// endregion story
+
+
+
+// region secrets
+// endregion secrets
+
+
+
+// region street
+// endregion street
+
+
+
+// region feel
+// endregion feel
 const BENCH = benchSeconds(location.search) != null;
 const NOGL = /[?&]nogl\b/.test(location.search);
 const DEBUG = /[?&]debug\b/.test(location.search);
@@ -78,7 +151,7 @@ const COARSE = matchMedia('(pointer: coarse)');
 let pad = null, padUI = null;
 // Whose words a prompt uses: the pad while it was the last device used, else touch or keyboard.
 const say = () => (pad?.active ? 'pad' : COARSE.matches);
-const words = (keyboard, touch, button) => (say() === 'pad' ? button : say() ? touch : keyboard);
+const words = (keyboard, touch, button) => (say() === 'pad' ? button : say() ? fingerWords(touch) : keyboard);
 let gfx, perf, mapT = 0;
 // HUD text is written only when it changes: every write is a DOM mutation and a style pass,
 // and a repeated write to a live region can be announced again.
@@ -170,6 +243,7 @@ function setupScene() {
   camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.1, 400);
   camera.position.set(PLAYER_SPAWN.x, GROUND + EYE, PLAYER_SPAWN.z);
   camera.rotation.order = 'YXZ';
+  camera.rotation.y = START_YAW;
   gfx = createGraphics({ fixed: BENCH });
   renderer = new THREE.WebGLRenderer({ antialias: gfx.antialias, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -197,11 +271,8 @@ function setupScene() {
     contextLost = false;
     setText('start-hint', 'Graphics are back. Tap Resume.');
   });
-  addEventListener('resize', () => {
-    camera.aspect = innerWidth / innerHeight;
-    camera.updateProjectionMatrix();
-    gfx.resize();
-  });
+  addEventListener('resize', onResize);
+  addEventListener('orientationchange', () => setTimeout(onResize, 250)); // iOS reports the size late
   world = new World(scene);
   juice = createJuice({ events: gameEvents, camera }); // core-feel
   traffic = new Traffic(scene, gfx.trafficOptions(BENCH ? BENCH_SEED.traffic : null));
@@ -236,7 +307,9 @@ async function loadNpcs() {
     if (idle) { mixer.clipAction(idle).play(); mixer.setTime(Math.abs(n.x * 0.37) % idle.duration); }
     const walkClip=gltf.animations.find(a=>/walk/i.test(a.name));
     const walk=walkClip ? mixer.clipAction(walkClip).play().setEffectiveWeight(0) : null;
-    npcList.push({ def: n, obj, mixer, ring: r, walk, idle:idle ? mixer.clipAction(idle) : null });
+    const runClip=gltf.animations.find(a=>/^run$/i.test(a.name));
+    const run=runClip ? mixer.clipAction(runClip).play().setEffectiveWeight(0) : null;
+    npcList.push({ def: n, obj, mixer, ring: r, walk, run, idle:idle ? mixer.clipAction(idle) : null });
   }));
 }
 
@@ -244,6 +317,7 @@ async function loadNpcs() {
 // Start on the street just south of the central junction. The old spawn
 // at (0, 30) was inside solid building colliders and could trap the player.
 const PLAYER_SPAWN = { x: 0, z: 26 };
+const START_YAW = Math.atan2(0.6, -0.8); // toward the first stretch of the gold route, to Mara
 // Axis-aligned building footprints, generated from the tile geometry by
 // tools/gen_colliders.py (colliders.json v2: {version, generator, sourceTiles,
 // cells:[{x,z,hx,hz,top}]}; v1 files were a bare {cells}). The manifest only carries a bounding-sphere radius,
@@ -296,13 +370,15 @@ function updatePlayer(dt) {
   const analogue = !!stick && (stick.x !== 0 || stick.y !== 0);
   const f = analogue ? -stick.y : (keys.f ? 1 : 0) - (keys.b ? 1 : 0);
   const s = analogue ? stick.x : (keys.r ? 1 : 0) - (keys.l ? 1 : 0);
+  // A light push walks slowly; near the rim it is the full walking pace.
+  const pace = analogue && !keys.sprint ? speed * (0.45 + 0.55 * Math.min(1, Math.hypot(stick.x, stick.y) / 0.8)) : speed;
   const dir = moveDir;
   camera.getWorldDirection(dir);
   dir.y = 0;
   dir.normalize();
   const right = moveRight.crossVectors(dir, WORLD_UP);
   const move = moveDelta.set(0,0,0).addScaledVector(dir, f).addScaledVector(right, s);
-  if (move.lengthSq() > 0) move.normalize().multiplyScalar(speed);
+  if (move.lengthSq() > 0) move.normalize().multiplyScalar(pace);
   if (venues.current) return venues.move(move.x*dt,move.z*dt);
   vel.x = move.x; vel.z = move.z;
   const p = camera.position;
@@ -364,6 +440,7 @@ function updatePropertyRoute() {
   propertyGps.update(player, indoor || arrived ? null : {target: propertyTarget}, driving, performance.now() / 1000);
   const turn = propertyGps.nextTurn(player);
   const next = indoor ? 'Step outside to follow the route'
+    : arrived && propertyTarget.waypoint ? 'You are here'
     : arrived ? driving ? 'Arrived · Park and walk to the door' : words('Arrived · E to enter', 'Arrived · E to enter', 'Arrived · A to enter')
     : turn ? `${Math.ceil(propertyGps.remaining(player))} m · ${bearing(camera, turn)}`
     : 'Return to a street or sidewalk';
@@ -371,43 +448,102 @@ function updatePropertyRoute() {
   if (label.textContent !== propertyDirections) label.textContent = propertyDirections;
 }
 
+// Both maps draw through these layers (js/map-layers.js); each draw returns how many marks it made.
+const mapLayers = createMapLayers();
+const mapTransform = (scale, ox, oy) => Object.assign((x, z) => [ox + x * scale, oy + z * scale], { scale });
+function dot(g, x, y, r) { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }
+mapLayers.add({ id: 'buildings', order: 15, draw(g, T) {
+  if (!mapLayer) return 0;
+  const [x, y] = T(mapLayer.x0, mapLayer.z0), ratio = T.scale / mapLayer.scale;
+  g.drawImage(mapLayer.canvas, x, y, mapLayer.canvas.width * ratio, mapLayer.canvas.height * ratio);
+  return 1;
+} });
+mapLayers.add({ id: 'streets', order: 20, draw: (g, T, { where }) =>
+  drawStreets(g, T, { color: where === 'mini' ? 'rgba(0,212,255,0.25)' : '#49637b' }) });
+// On the city map the route runs under the doors; on the minimap it is drawn over them, below.
+function propertyRoute(g, T) {
+  if (!propertyTarget) return 0;
+  drawRoute(g, T, propertyGps.ahead(player), '#8cddff');
+  return 1;
+}
+const routeLegend = { label: 'Your route', color: '#8cddff' };
+mapLayers.add({ id: 'route', order: 40, where: 'city', draw: propertyRoute, legend: routeLegend });
+// Patrol squares sit under the other marks until the police lane replaces this layer.
+mapLayers.add({ id: 'police', order: 45, where: 'mini', draw(g, T) {
+  let marks = 0;
+  g.fillStyle = '#69d9ff';
+  for (const a of peds.list) if (a.police && !a.incapacitated) {
+    const [x, y] = T(a.holder.position.x, a.holder.position.z);
+    g.fillRect(x - 3, y - 3, 6, 6); marks++;
+  }
+  return marks;
+} });
+mapLayers.add({ id: 'fixers', order: 50, where: 'mini', draw(g, T) {
+  for (const n of NPCS) {
+    g.fillStyle = '#' + n.color.toString(16).padStart(6, '0');
+    dot(g, ...T(n.x, n.z), 4);
+  }
+  return NPCS.length;
+} });
+mapLayers.add({ id: 'doors', order: 50, legend: { label: 'Homes and shops', color: '#eac18c' }, draw(g, T, { where, w, h }) {
+  g.textAlign = 'center';
+  if (where === 'city') {
+    g.font = 'bold 15px system-ui';
+    for (const door of routeDoors) {
+      const [x, y] = T(door.x, door.z);
+      g.fillStyle = door === propertyTarget ? '#8cddff' : '#eac18c';
+      g.fillRect(x - 12, y - 12, 24, 24);
+      g.fillStyle = '#0e1927';
+      g.fillText(markerFor(door.file), x, y + 5);
+    }
+    return routeDoors.length;
+  }
+  let marks = 0;
+  g.font = 'bold 10px system-ui';
+  g.lineWidth = 1;
+  g.strokeStyle = '#ffbc64';
+  for (const {file, x, z} of routeDoors) {
+    const [mx, my] = T(x, z);
+    if (mx <= 8 || mx >= w - 8 || my <= 8 || my >= h - 8) continue;
+    g.fillStyle = '#251639';
+    g.fillRect(mx - 7, my - 7, 14, 14);
+    g.strokeRect(mx - 7, my - 7, 14, 14);
+    g.fillStyle = '#ffdcaa';
+    g.fillText(markerFor(file), mx, my + 3.5);
+    marks++;
+  }
+  return marks;
+} });
+mapLayers.add({ id: 'objective', order: 50, where: 'mini', draw(g, T, { w, h }) {
+  const goal = guide?.target;
+  if (!goal || !(heists.active() || jobs?.active)) return 0; // jobs-economy: jobs draw their route too
+  drawRoute(g, T, gps?.ahead(player) || []);
+  const [x, y] = T(goal.x, goal.z);
+  if (x > 0 && x < w && y > 0 && y < h) {
+    g.fillStyle = '#ffe156'; dot(g, x, y, 4);
+    g.strokeStyle = '#ff2d7b'; g.lineWidth = 1.5; g.stroke();
+  }
+  return 1;
+} });
+mapLayers.add({ id: 'route-mini', order: 50, where: 'mini', draw: propertyRoute, legend: routeLegend });
+mapLayers.add({ id: 'player', order: 90, legend: { label: 'You', color: '#fff' }, draw(g, T, { where }) {
+  const [x, y] = T(player.x, player.z);
+  g.fillStyle = '#fff';
+  if (where === 'city') { dot(g, x, y, 5); return 1; }
+  // The minimap arrow points where the camera looks.
+  camera.getWorldDirection(mapDir);
+  g.translate(x, y); g.rotate(Math.PI - Math.atan2(mapDir.x, mapDir.z));
+  g.beginPath(); g.moveTo(0, -8); g.lineTo(5, 6); g.lineTo(-5, 6); g.closePath(); g.fill();
+  return 1;
+} });
+
 function drawPhoneMap(canvas) {
   const ctx = canvas.getContext('2d');
   const {width, height} = canvas;
   const scale = Math.min(1.36, (height / 2 - 25) / Math.max(Math.abs(player.x), Math.abs(player.z), 110));
-  const transform = (x, z) => [width / 2 + x * scale, height / 2 + z * scale];
   ctx.fillStyle = '#10192a';
   ctx.fillRect(0, 0, width, height);
-  if (mapLayer) {
-    const [x, y] = transform(mapLayer.x0, mapLayer.z0);
-    const ratio = scale / ($('minimap').width / 240);
-    ctx.drawImage(mapLayer.canvas, x, y, mapLayer.canvas.width * ratio, mapLayer.canvas.height * ratio);
-  }
-  ctx.strokeStyle = '#49637b';
-  ctx.lineWidth = 3;
-  for (const lane of [-84, -28, 28, 84]) {
-    ctx.beginPath();
-    ctx.moveTo(...transform(lane, -112));
-    ctx.lineTo(...transform(lane, 112));
-    ctx.moveTo(...transform(-112, lane));
-    ctx.lineTo(...transform(112, lane));
-    ctx.stroke();
-  }
-  if (propertyTarget) drawRoute(ctx, transform, propertyGps.ahead(player), '#8cddff');
-  ctx.font = 'bold 15px system-ui';
-  ctx.textAlign = 'center';
-  for (const door of routeDoors) {
-    const [x, y] = transform(door.x, door.z);
-    ctx.fillStyle = door === propertyTarget ? '#8cddff' : '#eac18c';
-    ctx.fillRect(x - 12, y - 12, 24, 24);
-    ctx.fillStyle = '#0e1927';
-    ctx.fillText(markerFor(door.file), x, y + 5);
-  }
-  const [x, y] = transform(player.x, player.z);
-  ctx.fillStyle = '#fff';
-  ctx.beginPath();
-  ctx.arc(x, y, 5, 0, Math.PI * 2);
-  ctx.fill();
+  mapLayers.draw(ctx, mapTransform(scale, width / 2, height / 2), { where: 'city', full: false, w: width, h: height });
 }
 
 function drawMinimap() {
@@ -417,57 +553,7 @@ function drawMinimap() {
   const g = mapCtx;
   g.clearRect(0, 0, W, H);
   g.fillStyle = 'rgba(10,10,18,0.9)'; g.fillRect(0, 0, W, H);
-  const px = player.x, pz = player.z;
-  const T = (x, z) => [W / 2 + (x - px) * s, H / 2 + (z - pz) * s];
-  if (mapLayer) g.drawImage(mapLayer.canvas, W / 2 + (mapLayer.x0 - px) * s, H / 2 + (mapLayer.z0 - pz) * s);
-  // roads
-  g.strokeStyle = 'rgba(0,212,255,0.25)'; g.lineWidth = 3;
-  for (const L of [-84, -28, 28, 84]) {
-    let a = T(L, -112), b = T(L, 112); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
-    a = T(-112, L); b = T(112, L); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
-  }
-  for (const a of peds.list) if (a.police && !a.incapacitated) {
-    const [x,y]=T(a.holder.position.x,a.holder.position.z);
-    g.fillStyle='#69d9ff'; g.fillRect(x-3,y-3,6,6);
-  }
-  // story characters
-  for (const n of NPCS) {
-    const [x, y] = T(n.x, n.z);
-    g.fillStyle = '#' + n.color.toString(16).padStart(6, '0');
-    g.beginPath(); g.arc(x, y, 4, 0, Math.PI * 2); g.fill();
-  }
-  for (const {file, x, z} of routeDoors) {
-    const [mx, my] = T(x, z);
-    if (mx <= 8 || mx >= W - 8 || my <= 8 || my >= H - 8) continue;
-    const icon = markerFor(file);
-    g.fillStyle = '#251639';
-    g.fillRect(mx - 7, my - 7, 14, 14);
-    g.strokeStyle = '#ffbc64';
-    g.lineWidth = 1;
-    g.strokeRect(mx - 7, my - 7, 14, 14);
-    g.fillStyle = '#ffdcaa';
-    g.font = 'bold 10px system-ui';
-    g.textAlign = 'center';
-    g.fillText(icon, mx, my + 3.5);
-    g.textAlign = 'start';
-  }
-  // active heist objective
-  const hs = guide?.target;
-  if (hs && (heists.active() || jobs?.active)) { // jobs-economy: jobs draw their route too
-    drawRoute(g, T, gps?.ahead(player) || []);
-    const [hx, hy] = T(hs.x, hs.z);
-    if (hx > 0 && hx < W && hy > 0 && hy < H) {
-      g.fillStyle = '#ffe156'; g.beginPath(); g.arc(hx, hy, 4, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = '#ff2d7b'; g.lineWidth = 1.5; g.stroke();
-    }
-  }
-  if (propertyTarget) drawRoute(g, T, propertyGps.ahead(player), '#8cddff');
-  // player arrow
-  const d = mapDir; camera.getWorldDirection(d);
-  const a = Math.atan2(d.x, d.z);
-  g.save(); g.translate(W / 2, H / 2); g.rotate(Math.PI-a);
-  g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, -8); g.lineTo(5, 6); g.lineTo(-5, 6); g.closePath(); g.fill();
-  g.restore();
+  mapLayers.draw(g, mapTransform(s, W / 2 - player.x * s, H / 2 - player.z * s), { where: 'mini', full: false, w: W, h: H });
 }
 
 // ---- sound, made in the browser (no audio files) ----
@@ -476,7 +562,10 @@ const sfx = (() => {
   const ac = () => (ctx ||= new (window.AudioContext || window.webkitAudioContext)());
   function blip(freq, dur, type, gain) {
     try {
-      const c = ac(), o = c.createOscillator(), g = c.createGain();
+      const c = ac();
+      // iOS says 'interrupted' after a call or an app switch, so ask for anything but running.
+      if (c.state !== 'running') { c.resume?.()?.catch?.(() => {}); if (document.hidden) return; }
+      const o = c.createOscillator(), g = c.createGain();
       o.type = type; o.frequency.value = freq;
       g.gain.setValueAtTime(gain, c.currentTime);
       g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + dur);
@@ -513,6 +602,7 @@ document.addEventListener('visibilitychange', () => {
 // Touch has no key list on screen, so the buttons themselves say what the weapon is doing.
 function updateTouchHud() {
   document.body.classList.toggle('driving', !!vehicleSystem?.driving);
+  document.body.classList.toggle('hunted', wanted.stars > 0); // a chase clears the extra buttons
   if (!combat) return;
   document.body.classList.toggle('armed', !!combat.equipped);
   if (!COARSE.matches) return;
@@ -566,33 +656,255 @@ const casino = createCasino({state, onResult: result => easterEggs?.casinoResult
   if (saved) updateHUD();
   return saved;
 }});
+// region saves
+let storage = null;
+try { storage = localStorage; } catch (e) { /* storage is optional */ }
+const saveStore = createSaveStore({ platform, storage });
+const slots = createSaveSlots({ store: saveStore });
+let saveUI = null, resume = null, freshText = '', lastCarId = null;
+let dirty = false;     // played since the last save: a tab left behind must not write over a newer game
+let milestone = false; // a contract was finished: an older autosave is due soon
+let leaving = false;   // reloading into another game: the unload save must not write the old one back
+gameEvents.on('vehicle:enter', ({ vehicle }) => { lastCarId = vehicle.id; });
+
+// The game without the city around it.
+function basePayload() {
+  return {
+    version: 1, venueState, homes, commerce, citations, progression: progression.data, pixelBest: pixelArena?.best, casino: casino.round,
+    savedAt: new Date().toISOString(),
+    state: { money: state.money, health: state.health, day: state.day, minutes: state.minutes, rep: { ...state.rep } },
+    heists: heists.serialize(),
+    jobs: jobs?.serialize(), // jobs-economy: upgrades and debt
+    memory: director ? director.memory.slice(0, 8) : [],
+  };
+}
+function savePayload() {
+  const payload = basePayload();
+  // Until the loaded game is put back into the city, its place, heat and job are the stored ones.
+  if (resume) return { ...payload, ...resume.raw };
+  return {
+    ...payload,
+    world: captureWorld({
+      camera, driving: vehicleSystem?.driving, outside: venues?.saved ?? null,
+      place: venues?.current?.door.name ?? null, cars: playerVehicles?.list || [], lastCarId,
+    }),
+    wanted: { heat: Math.round(wanted.heat * 10) / 10 },
+    ...(jobs?.active && { droppedJob: jobs.runner.job?.title }),
+  };
+}
+
+function autosaveTick(dt, paused) {
+  if (!paused) slots.addPlaytime(dt);
+  if (!paused || dialogueOpen) dirty = true; // what is said in a conversation counts too
+  saveTimer += dt;
+  if (saveTimer <= 8 || !dirty) return;
+  saveTimer = 0;
+  if (saveGame() && !wanted.stars && slots.rotate({ milestone })) { milestone = false; saveUI?.mark('saved'); }
+}
+
+// Title screen and boot only: there is no way to reset a city that is in play.
+function applySave(text) {
+  loadGame(freshText); // nothing from the previous game leaks into the next
+  const ok = !!text && loadGame(text);
+  if (ok) slots.adopt(text); else slots.startRun();
+  resume = ok ? resumePlan(JSON.parse(text), { spawn: PLAYER_SPAWN }) : null;
+  placeForResume();
+  story.updateRep(); updateHUD(); onHeistChange();
+  return ok;
+}
+function placeForResume() {
+  if (BENCH) return; // the benchmark starts from the same place every time
+  const known = resume?.known.place && edgePenalty(resume.x, resume.z) === 0;
+  const at = known ? resume : { ...PLAYER_SPAWN, yaw: START_YAW };
+  const [x, z] = collide(at.x, at.z);
+  camera.position.set(x, GROUND + EYE, z);
+  camera.rotation.set(0, at.yaw, 0, 'YXZ');
+  player.x = x; player.z = z; vy = 0;
+  world.update(x, z);
+}
+// The parked cars go back where they were, and a player who saved at the wheel wakes there.
+function resumeSeat(plan) {
+  if (BENCH) return;
+  // Positions are stored to 10 cm, which can leave a car that touched a wall just inside it.
+  const park = (car, saved) => {
+    const old = { x: car.x, z: car.z, heading: car.heading };
+    for (const [dx, dz] of [[0, 0], [.1, 0], [-.1, 0], [0, .1], [0, -.1], [.2, 0], [-.2, 0], [0, .2], [0, -.2]]) {
+      Object.assign(car, { x: saved.x + dx, z: saved.z + dz, heading: saved.h, speed: 0 });
+      if (!blockedPose(car, colliders, playerVehicles.list, [])) return true;
+    }
+    Object.assign(car, old);
+    return false;
+  };
+  lastCarId = plan.cars.find(c => !c.id.startsWith('owned-'))?.id ?? null;
+  for (const saved of plan.cars) {
+    const car = saved.id !== plan.seat?.id && matchCar(playerVehicles.list, saved);
+    if (car) park(car, saved);
+  }
+  const saved = plan.seat && plan.cars.find(c => c.id === plan.seat.id);
+  const car = saved && edgePenalty(saved.x, saved.z) === 0 && matchCar(playerVehicles.list, plan.seat, { seat: true });
+  if (car && park(car, saved)) {
+    car.occupied = false; // so that taking the seat is not reported as a theft
+    camera.position.x = car.x; camera.position.z = car.z;
+    enterVehicle(car);
+    if (vehicleSystem.driving) vehicleSystem.driving.stolen = plan.stolen;
+    else placeForResume();
+  }
+  playerVehicles.sync();
+}
+// endregion saves
+
+
+
+// region graphics
+// endregion graphics
+
+
+
+// region police
+const policeRandom = randomFor('police'); // ?seed= makes warnings, calls and witnesses repeatable
+const incident = createIncident({ random: policeRandom });
+const policeSky = createSkyState();
+let policeNight = 0, policeNightAt = 0;
+// An alarm is running: a contract getaway or handover, or a job that needs the heat off.
+const policeStrict = () => ['getaway', 'handover'].includes(heists.stage()?.kind) || !!(jobs?.active && jobs.runner.stage?.needCalm);
+// endregion police
+
+
+
+// region phone
+// Wallpaper and banners, part 'phone' of the save: they belong to the run, not the device.
+const phonePrefs = createPhonePrefs(() => saveGame());
+slots.register('phone', phonePrefs);
+const PHONE_FACES = { 'Mara Chen': 'mara', 'Dex Holloway': 'dex', 'Victor Sato': 'victor', 'Luna Reyes': 'luna', Patch: 'patch' };
+const PHONE_JOBS = { 'Mara Chen': 'Club owner', 'Dex Holloway': 'Information broker', 'Victor Sato': 'Executive', 'Luna Reyes': 'Street artist', Patch: 'Mechanic', Rook: 'Garage and debts' };
+// The picture on the home screen is the minimap's view, larger and always centred on the player:
+// the whole city at that size is a pile of door letters.
+function drawHomeMap(canvas) {
+  const width = canvas.clientWidth || canvas.width, height = canvas.clientHeight || canvas.height;
+  const sharp = Math.min(2, devicePixelRatio || 1);
+  Object.assign(canvas, { width: Math.round(width * sharp), height: Math.round(height * sharp) });
+  const ctx = canvas.getContext('2d'), scale = Math.max(width, height) / 190;
+  ctx.scale(sharp, sharp);
+  ctx.fillStyle = '#10192a';
+  ctx.fillRect(0, 0, width, height);
+  mapLayers.draw(ctx, mapTransform(scale, width / 2 - player.x * scale, height / 2 - player.z * scale), { where: 'mini', full: false, w: width, h: height });
+}
+// endregion phone
+
+
+
+// region map
+// A route to any spot, not only a door. It clears itself on arrival.
+function setWaypoint(spot) {
+  propertyTarget = spot ? { name: spot.name, x: spot.x, z: spot.z, waypoint: true } : null;
+  updatePropertyRoute();
+}
+// A door has its letter on the map; any other spot gets a ring.
+mapLayers.add({ id: 'waypoint', order: 65, draw(g, T) {
+  if (!propertyTarget?.waypoint) return 0;
+  g.fillStyle = '#ff4f9a';
+  dot(g, ...T(propertyTarget.x, propertyTarget.z), 7);
+  g.fillStyle = '#fff';
+  dot(g, ...T(propertyTarget.x, propertyTarget.z), 3);
+  return 1;
+} });
+// endregion map
+
+
+
+// region touch
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)');
+const chase = createChaseCamera({ reduced: () => REDUCED.matches });
+const assist = createDriveAssist();
+let touchOptions = null, sticks = [], upright = innerHeight > innerWidth;
+const releaseSticks = () => { for (const stick of sticks) stick(); };
+const fingerWords = text => (touchOptions && fingerPlay() ? touchWords(text, touchOptions.value) : text);
+const fingerPlay = () => COARSE.matches && !pad?.active;
+function onResize() {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  gfx.resize();
+  if (juice) {
+    const fov = fovFor(camera.aspect), held = camera.fov;
+    juice.setBaseFov(fov);
+    // A seated arcade game owns the view: keep its fit and hand the new one back afterwards.
+    if (arcadeFov !== undefined) { arcadeFov = fov; camera.fov = held; camera.updateProjectionMatrix(); }
+  }
+  // Turning the phone moves the sticks from under the thumbs: nothing may stay held.
+  if (upright !== innerHeight > innerWidth) { upright = !upright; releaseSticks(); session?.held.clear(); }
+}
+function chaseView(v, dt) {
+  const clear = (x, z) => !(colliderGrid?.near(x, z) ?? colliders).some(c => Math.abs(x - c.x) < c.hx + 0.5 && Math.abs(z - c.z) < c.hz + 0.5);
+  const view = chase.update(v, dt, { aspect: camera.aspect, clear });
+  camera.position.set(view.x, view.y, view.z);
+  camera.lookAt(view.lx, view.ly, view.lz);
+}
+// Touch only: follow the drawn route while the wheel is left alone. A chase is steered by hand.
+function steerHelp(v, input, dt) {
+  const on = fingerPlay() && touchOptions?.value.steerHelp && !wanted.stars;
+  const help = on ? assist.update({ car: v, path: (propertyTarget ? propertyGps : gps)?.ahead(player),
+    steer: input.steer || (input.left ? 1 : 0) - (input.right ? 1 : 0), throttle: input.forward, brake: input.brake || input.back, dt }) : null;
+  $('fx-speedo')?.classList.toggle('assist', !!help?.slow); // says why the car is slowing
+  if (!help) return input;
+  return help.slow ? { ...input, steer: help.steer, forward: false, back: false, brake: true } : { ...input, steer: help.steer };
+}
+// The first drive explains the steering help.
+function touchDriveNote() {
+  if (!fingerPlay() || !touchOptions) return;
+  const { drive, steerHelp: help, steerTold } = touchOptions.value;
+  if (help && !steerTold) setTimeout(() => {
+    if (!vehicleSystem.driving || session.blocked || !gps?.ahead(player).length) return;
+    story.showNarrative((drive === 'pedals' ? 'Hold Gas.' : 'Hold the stick up.') + ' The car follows the gold route.', 'dialogue', { topic: 'drive' });
+    touchOptions.set('steerTold', true);
+  }, 4500);
+}
+// endregion touch
+
+
+
+// region world
+// endregion world
+
+
+
+// region story
+// endregion story
+
+
+
+// region secrets
+// endregion secrets
+
+
+
+// region street
+// endregion street
+
+
+
+// region feel
+// endregion feel
+
+
+
 function saveGame(showNotice = false) {
-  if (!loaded) return false;
+  if (!loaded || leaving) return false;
   if (saveLocked) {
     if (showNotice) story.showNarrative(NEWER);
     return false;
   }
   try {
-    const payload = {
-      version: 1, venueState, homes, commerce, citations, progression: progression.data, pixelBest: pixelArena?.best, casino: casino.round,
-      savedAt: new Date().toISOString(),
-      state: { money: state.money, health: state.health, day: state.day, minutes: state.minutes, rep: { ...state.rep } },
-      heists: heists.serialize(),
-      jobs: jobs?.serialize(), // jobs-economy: upgrades and debt
-      vehicle: vehicleSystem?.driving ? { id: vehicleSystem.driving.vehicle.id, stolen: vehicleSystem.driving.stolen } : null,
-      weaponEquipped: !!combat?.equipped,
-      playerHealth: state.health,
-      vehicleHeat: combat?.heat || 0,
-      memory: director ? director.memory.slice(0, 8) : [],
-    };
-    const json = JSON.stringify(payload);
-    // Desktop also keeps a file, which survives a cleared browser profile and syncs as one piece.
-    const filed = platform.writeSave(json);
-    try { localStorage.setItem(SAVE_KEY, json); } catch (e) { if (!filed) throw e; }
-    platform.syncAchievements(progression.data);
-    if (showNotice && started) story.showNarrative(SAVED);
-    return true;
+    const ok = slots.writeLive(slots.stamp(savePayload()));
+    if (ok) { dirty = false; platform.syncAchievements(progression.data); }
+    saveUI?.mark(ok ? 'ok' : 'failed');
+    if (showNotice) {
+      if (!ok) story.showNarrative(UNSAVED);
+      else if (started) story.showNarrative(SAVED);
+    }
+    return ok;
   } catch (e) {
+    console.warn('save failed', e);
+    saveUI?.mark('failed');
     if (showNotice) story.showNarrative(UNSAVED);
     return false;
   }
@@ -787,7 +1099,10 @@ function showHeistBrief(h) {
     // A slow answer must not brief a contract that was dropped or has moved on.
     const now = heists.get(h.id);
     if (heists.activeId !== h.id || now.attempt !== attempt || now.stage !== stage) return;
-    contractNote(heistBriefText(h, r), 'dialogue');
+    // The scripted briefing is already on the voicemail card (touch has no card), and Mara is not its narrator.
+    const scripted = (r?.body || r?.line) === h.brief;
+    if (scripted && say() !== true) return;
+    contractNote(scripted ? h.title + ': ' + h.brief : heistBriefText(h, r), 'dialogue');
   }).catch(() => {});
 }
 // Every accept path (PLAY, journal, conversation) ends here; a resumed checkpoint brings the chase back.
@@ -820,13 +1135,13 @@ function updateHint(dt) {
   updateHint.t = 0;
   const v = vehicleSystem?.driving;
   if (!moved && (v || Math.hypot(player.x - PLAYER_SPAWN.x, player.z - PLAYER_SPAWN.z) > 2)) moved = true;
-  renderHint($('hint-line'), hintFor({
+  renderHint($('hint-line'), fingerWords(hintFor({
     started, panelOpen: !!(session?.blocked || session?.panel || dialogueOpen || heistUI?.isOpen()), indoor: !!venues?.current,
     driving: !!v, speed: v ? v.vehicle.speed : 0, moved, hasContract: !!heists.active(), nearObjective: streetTask(),
     elapsed: playStart ? (performance.now() - playStart) / 1000 : Infinity, touch: COARSE.matches, pad: !!pad?.active,
     busy: heists.isBusy(), stageKind: heists.stage()?.kind, atDoor: atTaskDoor(), barred: policeAtDoor(), block: ringBlock(), wantedState: wanted.state,
     firstContract: heists.HEISTS.every(h => heists.get(h.id).status !== 'complete'),
-  }));
+  })));
 }
 function awardRep(rep) {
   for (const [k, v] of Object.entries(rep || {})) if (Number.isFinite(state.rep[k])) state.rep[k] = clamp(state.rep[k] + v, 0, 99);
@@ -922,6 +1237,7 @@ function handleHeistResult(result) {
   gameEvents.emit('heist:' + result.type, result);
   if (result.type === 'interrupted') { contractNote(interruptedText(say())); return; }
   if (result.type === 'heist-complete') {
+    milestone = true;
     progression.award('contract', result.heist.id, state.day);
     state.money += result.reward + result.bonus;
     awardRep(result.heist.rep);
@@ -935,6 +1251,7 @@ function handleHeistResult(result) {
     }
   } else if (result.type === 'stage-complete') {
     contractNote(stageToast(result, say()));
+    if (result.stage.plan) contractNote(result.stage.plan, 'dialogue');
     if (director) director.remember('objective', result.stage.title + ' · ' + result.heist.title);
     if (result.next.kind === 'getaway') raiseAlarm();
   } else if (result.type === 'failed') {
@@ -1033,7 +1350,7 @@ function syncPlayerInput(dt) {
   if (vehicleSystem?.driving || !controls) return;
   const rotation = controls.camera.rotation;
   const stick = !session?.blocked && !session?.panel && !dialogueOpen && session?.axes.look;
-  if ((stick && applyAxisLook(rotation, stick, dt)) || applyKeyboardLook(rotation, held, dt)) {
+  if ((stick && applyAxisLook(rotation, stick, fingerPlay() ? dt * (touchOptions?.value.look ?? 1) : dt)) || applyKeyboardLook(rotation, held, dt)) {
     controls.camera.quaternion.setFromEuler(rotation);
   }
 }
@@ -1114,7 +1431,7 @@ function assessCrime(crime, { x, z, officerVictim = false } = {}) {
   const policeWitnesses = [], civilianWitnesses = [];
   for (const view of peds?.list || []) {
     const p = witnessPoint(view);
-    if (!p) continue;
+    if (!p || view.incapacitated || view.health <= 0) continue; // the dead phone nobody, not even about this shot
     if (view.police) policeWitnesses.push(p); else civilianWitnesses.push(p);
   }
   for (const cruiser of police?.cruisers || []) {
@@ -1127,14 +1444,11 @@ function assessCrime(crime, { x, z, officerVictim = false } = {}) {
   const at = Number.isFinite(x) && Number.isFinite(z) ? { x, z } : witnessPoint(crime) || player;
   return assessWitness({
     type: crime.type, x: at.x, z: at.z, police: policeWitnesses, civilians: civilianWitnesses,
-    lineOfSight, officerVictim,
+    lineOfSight, officerVictim, random: policeRandom,
   });
 }
-function applyCrimeReport(type, report) {
-  if (report.seen) { wanted.addCrime(type, { seen: true }); return 'seen'; }
-  if (report.reported) { wanted.addCrime(type, { seen: false }); return 'reported'; }
-  return 'none';
-}
+// Stars are not instant: the officer reacts first, a witness has to phone (js/police-incident.js).
+const applyCrimeReport = (type, report, extra = {}) => wantedGame.crime({ type, report, ...extra });
 
 // ---- driving and non-graphic combat ----
 function setupGameplaySystems() {
@@ -1142,18 +1456,18 @@ function setupGameplaySystems() {
     brakingScale: () => progression.has('brake-control') ? 1.2 : 1,
     onCrime: crime => {
       const report = assessCrime(crime);
-      const outcome = applyCrimeReport('vehicle-theft', report);
+      const outcome = applyCrimeReport('vehicle-theft', report, { x: crime.x, z: crime.z });
       state.rep.notoriety = clamp(state.rep.notoriety + 3, 0, 99);
       story.showNarrative(outcome === 'seen'
         ? 'VEHICLE THEFT · An officer saw you take it. Heat and notoriety increased.'
         : outcome === 'reported'
-          ? 'VEHICLE THEFT · A witness called it in. Heat and notoriety increased.'
+          ? 'VEHICLE THEFT · A witness is calling it in. Leave the area. Notoriety increased.'
           : 'VEHICLE THEFT · Nobody reported it. Notoriety increased.');
       gameEvents.emit('crime', { ...crime, type: 'vehicle-theft', witnessed: report.seen, reported: report.reported });
       if (director) director.remember('crime', outcome === 'none' ? 'Stole a vehicle without a police report.' : 'Stole an occupied vehicle.');
       story.updateRep();
     },
-    onCollision: info => { if (info.impact >= 6) roadViolation = 'collision'; story.showNarrative('Collision. Slow down and leave room to exit.'); gameEvents.emit('vehicle:collision', info); jobCollision(info?.impact); }, // core-feel payload { type, impact }; jobs-economy damage
+    onCollision: info => { if (info.impact >= 6) { roadViolation = 'collision'; story.showNarrative('Collision. Slow down and leave room to exit.'); } gameEvents.emit('vehicle:collision', info); jobCollision(info?.impact); }, // core-feel payload { type, impact }; jobs-economy damage
   });
   gear = createGear(scene,camera);
   combat = createCombatSystem({
@@ -1164,7 +1478,7 @@ function setupGameplaySystems() {
         x: p?.x, z: p?.z, officerVictim: Boolean(crime.target?.police),
       });
       lastCrimeReport = { id: crime.target?.id, report };
-      applyCrimeReport(crime.type, report);
+      applyCrimeReport(crime.type, report, { ...(p || player), targetId: crime.target?.id, officer: Boolean(crime.target?.police) });
       gameEvents.emit('crime', { ...crime, witnessed: report.seen, reported: report.reported });
     },
     onDefeated: ({ npc }) => {
@@ -1174,17 +1488,17 @@ function setupGameplaySystems() {
       const p = witnessPoint(npc);
       const report = lastCrimeReport?.id === npc.id ? lastCrimeReport.report
         : assessCrime({ type: 'death' }, { x: p?.x, z: p?.z });
-      const outcome = applyCrimeReport('death', report);
+      const outcome = applyCrimeReport('death', report, { ...(p || player), targetId: npc.id, officer: Boolean(npc.police) });
       const response = outcome === 'seen' ? 'police are responding.'
-        : outcome === 'reported' ? 'a witness called the police.' : 'nobody reported it to police.';
+        : outcome === 'reported' ? 'a witness is calling the police.' : 'nobody reported it to police.';
       story.showNarrative(npc.name + ' died. Civilians are fleeing; ' + response);
       gameEvents.emit('crime', { type: 'death', witnessed: report.seen, reported: report.reported });
       if (director) director.remember('crime', 'Death of ' + npc.name + (outcome === 'none' ? ' went unreported.' : '.'));
       story.updateRep();
     },
   });
-  police = createPolice({ scene, THREE, loadModel: url => loader.loadAsync(versioned(url)), prepare: prepareCharacter }); // wanted-police
-  wantedGame = createWantedGame({ wanted, police, events: gameEvents, story, state, sfx, clamp, onBusted: detain });
+  police = createPolice({ scene, THREE, loadModel: url => loader.loadAsync(versioned(url)), prepare: prepareCharacter, random: policeRandom }); // wanted-police
+  wantedGame = createWantedGame({ wanted, police, events: gameEvents, story, state, sfx, clamp, onBusted: detain, incident, words, ui: createPoliceUI() });
   for (const n of npcList) {
     n.nonLethal = true; // core-feel: fixers flee and turn hostile for 3 minutes instead of dying
     n.health = 100; n.id = 'story-' + n.def.name; n.name = n.def.name; n.x = n.def.x; n.z = n.def.z;
@@ -1197,6 +1511,63 @@ function setupGameplaySystems() {
     if (view.police) view.name = 'Patrol officer';
     dress(view,i); combat.register(view.id, view);
   }
+  // region saves
+  // endregion saves
+
+
+
+  // region graphics
+  // endregion graphics
+
+
+
+  // region police
+  // Released or patched up with the weapon away, or the next officer warns at once.
+  for (const name of ['police:detained', 'police:flatlined']) gameEvents.on(name, () => { combat.equip(false); $('crosshair').classList.remove('combat-hit'); });
+  // endregion police
+
+
+
+  // region phone
+  // endregion phone
+
+
+
+  // region map
+  // endregion map
+
+
+
+  // region touch
+  // endregion touch
+
+
+
+  // region world
+  // endregion world
+
+
+
+  // region story
+  // endregion story
+
+
+
+  // region secrets
+  // endregion secrets
+
+
+
+  // region street
+  // endregion street
+
+
+
+  // region feel
+  // endregion feel
+
+
+
   if (DEBUG) window.__ncGameplay = { vehicleSystem, combat, playerVehicles, heists, peds, player, state, enterVehicle, exitVehicle, updateVehicle, updateCombat, fireWeapon, toggleWeapon };
 }
 function resetMotion() {
@@ -1224,6 +1595,7 @@ function enterVehicle(vehicle) {
     words('W/S accelerate/reverse · A/D steer · Space brake · E exit.',
       'Left stick drives · right stick steers · Jump / Brake brakes · Use / Car to exit.',
       'RT accelerates · LT brakes and reverses · left stick steers · LB handbrake · A exits.'));
+  gameEvents.emit('vehicle:enter', { vehicle, stolen: result.stolen });
 }
 function exitPoint(v) {
   const people = [...npcList, ...peds.list].filter(n => !n.incapacitated).map(n => (n.holder || n.obj).position);
@@ -1239,13 +1611,14 @@ function exitVehicle(respawn = false) {
   camera.lookAt(v.x,GROUND + EYE,v.z);
   player.x = result.position.x; player.z = result.position.z;
   story.showNarrative('Exited safely. On-foot controls restored.');
+  gameEvents.emit('vehicle:exit', { vehicle: v });
 }
 function updateVehicle(dt) {
   if (!vehicleSystem?.driving || session.blocked || session.panel) return;
   const v = vehicleSystem.driving.vehicle;
   const before = {x:v.x,z:v.z};
-  const input={forward:keys.f,back:keys.b,left:keys.l||session.held.has('ArrowLeft'),right:keys.r||session.held.has('ArrowRight'),brake:session.held.has('Space'),
-    steer:-(session.axes.move.x+session.axes.look.x)}; // + is left
+  const input=steerHelp(v, {forward:keys.f,back:keys.b,left:keys.l||session.held.has('ArrowLeft'),right:keys.r||session.held.has('ArrowRight'),brake:session.held.has('Space'),
+    steer:-(session.axes.move.x+session.axes.look.x)}, dt); // + is left
   for(let time=dt; time>1e-6; time-=1/60){
     const heading=v.heading;
     const parked=playerVehicles.list, trafficCars=traffic.sim?.cars||[];
@@ -1258,20 +1631,23 @@ function updateVehicle(dt) {
       // every direction "blocked" and the car could not be driven at all.
       if (nowPenalty >= wasPenalty - 1e-6) {
         v.x-=move.dx; v.z-=move.dz; v.heading=heading;
+        // Move the car itself to test: a copy would collide with the original, which is in `parked`.
+        const free=(x,z,turned)=>{
+          const ox=v.x, oz=v.z, oh=v.heading;
+          v.x=x; v.z=z; v.heading=turned;
+          const hit=blockedPose(v,colliders,parked,trafficCars);
+          v.x=ox; v.z=oz; v.heading=oh;
+          return !hit;
+        };
+        const slide=wallSlide(v,move,free);
+        if(slide){ v.x+=slide.dx; v.z+=slide.dz; vehicleSystem.scrape(slide,Math.min(time,1/60),free); continue; }
         vehicleSystem.collision(Math.abs(v.speed)); break;
       }
     }
   }
   if (Math.abs(v.speed) > 2 && crossedRedSignal(before, v, traffic.sim)) roadViolation = 'signal';
   player.x = v.x; player.z = v.z; playerVehicles.sync();
-  // Shorten the camera boom before a facade occludes the car.
-  let boom=7;
-  for(let d=2;d<=7;d+=.5){
-    const x=v.x-Math.sin(v.heading)*d,z=v.z-Math.cos(v.heading)*d;
-    if((colliderGrid?.near(x,z)??colliders).some(c=>Math.abs(x-c.x)<c.hx+.5&&Math.abs(z-c.z)<c.hz+.5)){boom=d-.5;break;}
-  }
-  camera.position.set(v.x-Math.sin(v.heading)*boom,4.2,v.z-Math.cos(v.heading)*boom);
-  camera.lookAt(v.x, 1.1, v.z);
+  chaseView(v, dt);
 }
 function toggleWeapon() {
   if (venues?.current || venues?.loading) return;
@@ -1296,11 +1672,12 @@ function fireWeapon() {
   const result = combat.fire({ x: player.x, z: player.z, yaw: camera.rotation.y, targets, blocked: session.blocked,
     losBlocked: target => !lineOfSight(player, target, 0.4) });
   gameEvents.emit('weapon:fire', result);
+  if (result.ok) wantedGame.shot(); // after the crime it may have caused; a miss is heard too
   if (result.hit) {
     $('crosshair').classList.add('combat-hit'); setTimeout(()=>$('crosshair').classList.remove('combat-hit'),130);
     const report = lastCrimeReport?.id === result.id ? lastCrimeReport.report : null;
     const policeNote = !report ? '' : report.seen ? ' Police are responding.'
-      : report.reported ? ' A witness called the police.' : ' No police report.';
+      : report.reported ? ' A witness is calling the police.' : ' No police report.';
     story.showNarrative((result.incapacitated ? 'Target down.'
       : result.nonLethal ? 'You shot a contact. They run, then hunt you for three minutes.'
       : 'Hit confirmed · target health '+result.health) + policeNote);
@@ -1346,9 +1723,12 @@ function updatePolice(dt) {
     ...(traffic.sim?.cars || []),
     ...playerVehicles.list.filter(vehicle => !vehicle.playerDriving),
   ];
+  if (performance.now() > policeNightAt) { policeNightAt = performance.now() + 500; policeNight = skyAt(state.minutes, policeSky).night; }
   wantedGame?.update(dt, {
     player, driving: vehicleSystem.driving?.vehicle || null, speed: Math.hypot(vel.x, vel.z),
     inView, obstacles, losBlocked: (a, b) => !lineOfSight(a, b),
+    night: policeNight, armed: !!combat?.equipped && !vehicleSystem.driving, strict: policeStrict(),
+    patrols: peds.list.filter(v => v.police), civilians: peds.list,
   });
 }
 function updateCitations(dt) {
@@ -1397,6 +1777,7 @@ function detain() {
   wantedUI.showScreen('detained', 'Fine $' + fine + ' · released at South Precinct');
   story.showNarrative('DETAINED · fine $' + fine + '. Released at South Precinct.');
   gameEvents.emit('police:detained', { fine }); updateHUD();
+  saveGame(); // a reload must not bring the stars or the fine back
 }
 // paused: nobody moves, reloads or cools down, but poses and the weapon's visibility stay right.
 function updateCombat(dt, paused) {
@@ -1412,10 +1793,11 @@ function updateCombat(dt, paused) {
     const pos=(view.holder || view.obj).position;
     pos.y=onStreet(pos) ? 0 : GROUND;
     if (view.ring) view.ring.visible=!view.intent;
-    if (attacking && policeCooldown<=0) {
+    if (attacking && policeCooldown<=0 && !(view.police && wantedGame?.yields)) {
       const cost=view.police ? 8 : 5;
       policeCooldown=2.4; if (!easterEggs?.godMode()) state.health=clamp(state.health-cost,0,100);
-      story.showNarrative((view.police?'Patrol stun pulse':'Counterattack')+' · −'+cost+' HP'); sfx.hurt();
+      story.showNarrative((view.police?'Patrol stun pulse':'Counterattack')+' · −'+cost+' HP'
+        +(view.police && wanted.stars && !vehicleSystem.driving ? ' · To give up, stand still with the gun away' : '')); sfx.hurt();
       if (state.health<=0) {
         if (heists.activeId) handleHeistResult(heists.fail('Incapacitated by police'));
         state.health=50; state.money=Math.max(0,state.money-100); jobs?.fail('flatlined'); wanted.reset('flatlined'); police?.clear(); calmNpcs(npcList);
@@ -1423,6 +1805,7 @@ function updateCombat(dt, paused) {
         if (vehicleSystem.driving) { vehicleSystem.driving.vehicle.speed=0; exitVehicle(true); }
         camera.position.set(PLAYER_SPAWN.x,GROUND+EYE,PLAYER_SPAWN.z);
         story.showNarrative('You wake in a clinic. Medical fee $100.');
+        saveGame(); // as in detain()
       }
     }
   }
@@ -1473,6 +1856,7 @@ function promptText() {
   const use = words('Press E', 'Tap Use / Car', 'Press A');
   if (driving) {
     const v = vehicleSystem.driving.vehicle;
+    if (say() === true && Math.abs(v.speed) > 4) return null; // on a phone the line would sit there all drive
     return Math.abs(v.speed)>1 ? 'Brake before exiting' : exitPoint(v) ? use+' to exit' : 'Move to a clear spot to exit';
   }
   if (venues.near) return null; // the venue panel speaks at a door
@@ -1486,6 +1870,8 @@ function updatePrompt() {
   const prompt = $('interact-prompt'), text = promptText();
   if (text) setText(prompt, text);
   if (prompt.hidden !== !text) prompt.hidden = !text;
+  // Touch: Use lights up when it would do something (a door counts).
+  document.body.classList.toggle('can-use', (!!text?.startsWith('Tap') && !(vehicleSystem.driving && wanted.stars)) || (!!venues.near && !vehicleSystem.driving));
 }
 
 // ---- controller and desktop ----
@@ -1568,6 +1954,7 @@ const clock = new THREE.Clock();
 let tileT = 0, timeAcc = 0;
 function frame(now) {
   requestAnimationFrame(frame);
+  if (!gfx.pace(now, !$('start').hidden)) return; // graphics: the menu runs at 30 fps
   perf.beginFrame(now);
   if (contextLost) return;
   document.body.classList.toggle('easter-rainbow', Boolean(easterEggs?.rainbow()));
@@ -1575,7 +1962,7 @@ function frame(now) {
   if (galaxyEnding) return;
   const dt = Math.min(clock.getDelta(), 0.1);
   // ?nogl: run every update but skip the WebGL draw (software-GL test machines).
-  const draw = !NOGL;
+  const draw = !NOGL && gfx.shouldDraw(!$('start').hidden); // graphics: nothing behind the menu
   // Debug freeze applies only to the 3D world draw; the real player loop still runs.
   pixelArena?.update(dt, Boolean(session.blocked || session.panel || document.hidden));
   const listening = venues.current && !session.blocked && !session.panel && !document.hidden;
@@ -1597,7 +1984,7 @@ function frame(now) {
     dt,
     outdoors: !venues?.current && !venues?.loading,
     onFoot: !vehicleSystem?.driving,
-    outsideMap: world?.hasTileAt ? !world.hasTileAt(camera.position.x, camera.position.z) : false,
+    outsideMap: outsideCity(camera.position.x, camera.position.z), // the city plan, not which tiles exist
     distance: Math.hypot(camera.position.x, camera.position.z),
     moving: Boolean(keys.f || keys.b || keys.l || keys.r),
     minutes: state.minutes,
@@ -1637,6 +2024,60 @@ function frame(now) {
         }
       }
       if (heists.active() || result) onHeistChange();
+      // region saves
+      autosaveTick(dt, false);
+      // endregion saves
+
+
+
+      // region graphics
+      // endregion graphics
+
+
+
+      // region police
+      wantedGame?.indoor(dt, door);
+      // endregion police
+
+
+
+      // region phone
+      // endregion phone
+
+
+
+      // region map
+      // endregion map
+
+
+
+      // region touch
+    // endregion touch
+
+
+
+      // region world
+      // endregion world
+
+
+
+      // region story
+      // endregion story
+
+
+
+      // region secrets
+      // endregion secrets
+
+
+
+      // region street
+      // endregion street
+
+
+
+      // region feel
+      // endregion feel
     }
     updateVenueTask();
     if (draw) perf.render(venues.current.room, venues.current.model.userData.stage?.view ?? camera);
@@ -1665,6 +2106,63 @@ function frame(now) {
       carRecycler?.update(dt, { player, inView, keep: (v, i) => !!jobs?.active && jobs.runner.job?.carIndex === i });
       // Contract results. The journal keeps its old scroll position, and the results sit at the top.
       if (heistUI.wantsPanel() && !heistUI.isOpen()) { openHeists(); heistUI.root.scrollTop = 0; }
+      // region saves
+      // endregion saves
+
+
+
+      // region graphics
+      // endregion graphics
+
+
+
+      // region police
+      // endregion police
+
+
+
+      // region phone
+      // endregion phone
+
+
+
+      // region map
+      if (propertyTarget?.waypoint && Math.hypot(propertyTarget.x - player.x, propertyTarget.z - player.z) < (vehicleSystem.driving ? 6 : 2.4)) {
+        const there = propertyTarget.name;
+        setWaypoint(null);
+        story.showNarrative('You are at ' + there + '.');
+      }
+      // endregion map
+
+
+
+      // region touch
+    // endregion touch
+
+
+
+      // region world
+      // endregion world
+
+
+
+      // region story
+      // endregion story
+
+
+
+      // region secrets
+      // endregion secrets
+
+
+
+      // region street
+      // endregion street
+
+
+
+      // region feel
+      // endregion feel
     }
   }
   // Traffic yields to parked cars, the player's car and police cruisers alike; previously
@@ -1704,8 +2202,7 @@ function frame(now) {
   if (started) {
     updateHUD();
     mapT += dt; if (mapT >= 1 / 15) { mapT = 0; drawMinimap(); } // minimap at 15 Hz
-    saveTimer += dt;
-    if (saveTimer > 8) { saveTimer = 0; saveGame(); }
+    autosaveTick(dt, paused);
     platformTimer += dt;
     if (platformTimer > 5) {
       platformTimer = 0;
@@ -1717,6 +2214,62 @@ function frame(now) {
     }
     if (director && started && !paused && Math.random() < dt / 35) director.pushNews('ambient city update');
   }
+  // region saves
+  // endregion saves
+
+
+
+  // region graphics
+  // endregion graphics
+
+
+
+  // region police
+  // endregion police
+
+
+
+  // region phone
+  phoneUI?.tickBanner(dt);
+  // endregion phone
+
+
+
+  // region map
+  // endregion map
+
+
+
+  // region touch
+  // endregion touch
+
+
+
+  // region world
+  // endregion world
+
+
+
+  // region story
+  // endregion story
+
+
+
+  // region secrets
+  // endregion secrets
+
+
+
+  // region street
+  // endregion street
+
+
+
+  // region feel
+  // endregion feel
+
+
+
   // core-feel: shake, FOV kick and overlays wrap the world draw; the camera is restored afterwards.
   juice.update(dt, { started, health: state.health, driving: vehicleSystem.driving ? { speed: vehicleSystem.driving.vehicle.speed } : null });
   if (started) updateHint(dt);
@@ -1727,6 +2280,7 @@ function frame(now) {
 
 async function boot() {
   const fill = $('loader-fill'), text = $('load-text');
+  let found; // the stored game, read before the city so that its streets load first
   const setP = (p, t) => { fill.style.width = p + '%'; if (t) text.textContent = t; window.__neonBoot?.progress(); };
   loader.manager.onProgress = () => window.__neonBoot?.progress(); // every model and texture that arrives
   try {
@@ -1754,6 +2308,8 @@ async function boot() {
       onPhoto: () => photo?.open(), onPhotoClose: () => photo?.close(), photoKey: (...args) => photo?.key(...args),
       onPhone: () => { updatePropertyRoute(); phoneUI?.open(); },
       onPhoneClose: () => phoneUI?.close(),
+      onPhoneBack: () => phoneUI?.back() ?? false,
+      saves: $('saves'), savesBack: () => saveUI?.back() ?? false,
       stats: () => perf.toggle(),
       interact, talk, tvRemote, arcadeKey: (...args) => pixelArena?.key(...args), indoor: () => venues?.current || venues?.loading, service: () => venues.activate(), jump, save: () => saveGame(true), toggleWeapon, fireWeapon, reload,
       // A code typed on the loading screen would be spent on a game that is not there yet.
@@ -1778,12 +2334,13 @@ async function boot() {
     $('pause-game').addEventListener('click', () => session.pause());
     $('save-game').addEventListener('click', () => saveGame(true));
     // A phone can end a backgrounded page without beforeunload, so save as soon as it hides.
-    const saveNow = () => { if (started) saveGame(); };
+    const saveNow = () => { if (started && dirty) saveGame(); };
     for (const type of ['beforeunload', 'pagehide']) addEventListener(type, saveNow);
     document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
     $('pause-save').addEventListener('click', () => setText('start-hint', saveGame() ? SAVED : saveLocked ? NEWER : UNSAVED));
     $('venue-pause').addEventListener('click', () => session.pause());
     document.addEventListener('gesturestart', e => e.preventDefault()); // iOS pinch ignores the viewport
+    found = slots.boot();
     setP(10, 'Reading the city map...');
     const manifest = await loadManifest();
     manifest.tileSet = new Set(manifest.tiles.map(t => t.k));
@@ -1793,6 +2350,8 @@ async function boot() {
     propertyGps = createGps({walk, drive});
     mapLayer = footprintLayer(colliders, $('minimap').width / 240);
     setP(25, 'Building the streets...');
+    const early = resumePlan(parseSave(found.text).data, { spawn: PLAYER_SPAWN });
+    if (!BENCH && edgePenalty(early.x, early.z) === 0) { player.x = early.x; player.z = early.z; }
     world.update(player.x, player.z);
     // Characters and cars do not depend on the tiles, so they load beside them.
     playerVehicles = new PlayerVehicles(scene, loader);
@@ -1853,7 +2412,14 @@ async function boot() {
         updatePropertyRoute();
       },
       navigation: () => ({target: propertyTarget, directions: propertyDirections}),
-      drawMap: drawPhoneMap,
+      drawMap: drawPhoneMap, drawHomeMap,
+      prefs: phonePrefs,
+      info: () => ({ day: state.day, minutes: state.minutes, cash: state.money,
+        weather: weatherAt(state.minutes, state.day).rain > 0.2 ? 'rain' : 'clear', district: districtAt(player.x, player.z)?.name }),
+      dismiss: () => session.close(),
+      openPhone: () => session.openPhone(),
+      openKey: () => (say() === 'pad' ? 'View' : 'P'),
+      sound: () => (media?.audio?.unlocked ? media.audio.play('sfx.phone', { gain: 0.25 }) : sfx.click()),
     });
     $('phone-open').onclick = $('venue-phone').onclick = session.openPhone;
     $('phone-close').onclick = session.close;
@@ -1971,11 +2537,20 @@ async function boot() {
         saveGame();
       },
     });
-    attachJoystick($('stick-move'), 'move', session.held, session.axes.move);
-    attachJoystick($('stick-look'), 'look', session.held, session.axes.look);
-    attachTaps(['walking', 'actions', 'hud', 'venue', 'heist-hud'].map($));
-    attachDragLook(renderer.domElement, camera,
-      () => started && !session.blocked && !session.panel && !dialogueOpen && !vehicleSystem?.driving);
+    let storage = null;
+    try { storage = localStorage; } catch (e) { /* storage is optional */ }
+    touchOptions = createTouchOptions({ root: $('touch-box'), storage, body: document.body, touch: COARSE.matches,
+      onChange: key => { if (key !== 'steerTold') releaseSticks(); } });
+    const mirrored = () => document.body.classList.contains('hand-left');
+    const route = vector => stickRoute(vector, touchOptions.value, !!vehicleSystem?.driving);
+    sticks = [attachJoystick($('stick-move'), 'move', session.held, session.axes.move, { route, lookAxis: session.axes.look }),
+      attachJoystick($('stick-look'), 'look', session.held, session.axes.look)];
+    mountPedals(document.querySelector('#walking .street-buttons')); // before the held-button wiring below
+    attachTaps(['walking', 'actions', 'hud', 'venue', 'heist-hud', 'interact-prompt'].map($));
+    const free = () => started && !session.blocked && !session.panel && !dialogueOpen;
+    attachDragLook(renderer.domElement, camera, () => free() && !vehicleSystem?.driving, undefined,
+      { mirrored, gain: () => touchOptions.value.look });
+    attachFloatStick(renderer.domElement, sticks[0], free, { mirrored });
     for (const button of document.querySelectorAll('[data-walk]')) {
       const code = button.dataset.walk;
       const press = () => {
@@ -2003,7 +2578,108 @@ async function boot() {
     }
     gfx.bindUI($('gfx-box'));
     startGamepad();
+    // region saves
+    // endregion saves
+
+
+
+    // region graphics
+    // endregion graphics
+
+
+
+    // region police
+    // endregion police
+
+
+
+    // region phone
+    // Nothing pops up over talk, a panel, a room or a chase.
+    phoneUI.setFree(() => started && !session.blocked && !session.panel && !wanted.stars && !dialogueOpen && !venues.current
+      // At a wheel the exit prompt never goes away, so it only holds the banner back on foot.
+      && (vehicleSystem.driving || $('interact-prompt').hidden));
+    const rook = doors.find(door => door.file === 'Neon_Motors_Garage');
+    const contacts = contactsPhone($('phone-contacts-app'), {
+      people: [...NPCS.map(n => ({ name: n.name, face: PHONE_FACES[n.name], job: PHONE_JOBS[n.name], place: n.district, x: n.x, z: n.z })),
+        ...(rook ? [{ name: 'Rook', face: 'rook', job: PHONE_JOBS.Rook, place: 'Torque Works', x: rook.x, z: rook.z }] : [])],
+      status(name) {
+        const theirs = HEISTS.filter(h => h.fixer === name);
+        if (!theirs.length) return '';
+        if (heists.active()?.fixer === name) return 'Contract running';
+        return theirs.every(h => heists.get(h.id).status === 'complete') ? 'Paid in full' : 'Has a contract for you';
+      },
+      route(person) { setWaypoint(person); phoneUI.openAt('gps'); },
+    });
+    phoneUI.addPage({ id: 'contacts', label: 'Contacts', order: 6, render: contacts.render });
+    const phoneSettings = settingsPhone($('phone-settings-app'), {
+      prefs: phonePrefs,
+      onChange: () => phoneUI.setWall(),
+      pauseMenu: () => session.swap(session.pause),
+    });
+    phoneUI.addPage({ id: 'camera', label: 'Camera', order: 11, run: () => session.swap(session.openPhoto) });
+    phoneUI.addPage({ id: 'settings', label: 'Settings', order: 12, render: phoneSettings.render });
+    gameEvents.on('heist:heist-complete', () => {
+      const next = HEISTS.find(h => heists.get(h.id).status === 'available');
+      if (next) phoneUI.notify({ app: 'contacts', title: next.fixer, face: PHONE_FACES[next.fixer], text: 'Has a contract for you.' });
+    });
+    phoneUI.refresh();
+    // endregion phone
+
+
+
+    // region map
+    // endregion map
+
+
+
+    // region touch
+    onResize(); // the first field of view, now the effects layer exists
+    gameEvents.on('vehicle:enter', ({ vehicle }) => {
+      chase.reset(); chaseView(vehicle, 0);
+      for (const stick of sticks) stick.refresh(); // a held thumb changes meaning at once
+      touchDriveNote();
+    });
+    gameEvents.on('vehicle:exit', () => {
+      chase.reset();
+      toasts.drop('drive'); // driving advice still queued is stale on foot
+      for (const stick of sticks) stick.refresh();
+    });
+    if (COARSE.matches) {
+      const prompt = $('interact-prompt'); // on touch the line is a button too
+      prompt.setAttribute('role', 'button');
+      prompt.dataset.tap = 'up';
+      prompt.addEventListener('click', () => { if (started && !session.blocked && !session.panel && !venues.current) interact(); });
+      const tip = document.querySelector('#start .tip-line.touch-only');
+      if (tip) tip.textContent = 'Touch: one thumb moves, the other looks. Use lights up when it can do something.';
+    }
+    // endregion touch
+
+
+
+    // region world
+    // endregion world
+
+
+
+    // region story
+    // endregion story
+
+
+
+    // region secrets
+    // endregion secrets
+
+
+
+    // region street
+    // endregion street
+
+
+
+    // region feel
+    // endregion feel
     setP(100, 'Ready');
+    gfx.look?.loadTrees(); // not awaited: the trees appear a moment later
   } catch (err) {
     console.error(err);
     const reason = !/WebGL/.test(err.message) ? 'Could not load the city: ' + err.message
@@ -2013,21 +2689,66 @@ async function boot() {
     window.__neonBoot?.fail(reason);
     return;
   }
-  let local = null;
-  try { local = localStorage.getItem(SAVE_KEY); } catch (e) { /* storage is optional */ }
-  const picked = pickSave(local, platform.readSave());
-  saveLocked = picked.newer;
-  loadGame(picked.text);
+  freshText = JSON.stringify(basePayload()); // before anything is loaded: what a new game is
+  saveLocked = found.newer;
+  if (!applySave(found.text) && found.text && !found.newer) saveStore.keepBroken(found.text);
   if (saveLocked) setText('start-hint', NEWER);
   loaded = true; // also for a new player: there was nothing to read
   director = director || new StoryDirector({ nano, getState: () => state, getHeists: () => heists, onNews: () => {} });
   // Route dialogue through the director without rebuilding the story module.
-  story.updateRep(); updateHUD(); onHeistChange();
   window.__neonBoot?.ready();
   $('loading').hidden = true;
   if (BENCH) $('start').hidden = true; // the benchmark measures the city, not the menu
   const btn = $('startBtn');
-  btn.disabled = false; btn.textContent = 'PLAY'; // core-feel: one PLAY button
+  btn.disabled = false; // core-feel: one button, PLAY or Continue
+  saveUI = createSaveUI({
+    root: $('saves'), slots, damaged: found.damaged, words: { unsaved: UNSAVED, newer: NEWER },
+    actions: {
+      started: () => started,
+      stars: () => (started ? wanted.stars : starsForHeat(resume?.heat ?? 0)),
+      current: () => ({ ...savePayload(), playtime: slots.playtime }),
+      load(record) {
+        const saved = slots.fork(record);
+        slots.shelve();
+        if (started) return reloadInto(saved);
+        if (!applySave(saved)) { applySave(slots.read('live')); return 'This save could not be read.'; }
+        saveGame(); // it is the current game from here on
+        session.closeSaves(); enter(false);
+        return null;
+      },
+      // claim false: the player chose "Start without a slot". replace: the slot given up for it.
+      newGame({ claim = true, replace = null } = {}) {
+        slots.shelve();
+        if (started) {
+          const error = reloadInto(claim ? JSON.stringify({ ...JSON.parse(freshText), run: { claim: true } }) : freshText);
+          if (!error && replace) slots.remove(replace);
+          return error;
+        }
+        if (replace) slots.remove(replace);
+        applySave(null);
+        slots.run.claim = claim;
+        if (!claim) saveGame();
+        session.closeSaves(); enter(false);
+        return null;
+      },
+      open: () => session.openSaves(),
+      close: () => session.closeSaves(),
+      toast: message => story.showNarrative(message),
+    },
+  });
+  // A game in play cannot be reset, so another one is written as the live save and the page reloads.
+  function reloadInto(saved) {
+    if (slots.persistent && !slots.makeLive(saved)) return UNSAVED;
+    leaving = true;
+    requestAnimationFrame(() => location.reload());
+    return null;
+  }
+  saveUI.title();
+  // Pausing stores the game, so that a question on the pause screen changes nothing when cancelled.
+  new MutationObserver(() => {
+    if (started && !$('start').hidden && dirty) saveGame();
+    saveUI.title();
+  }).observe($('start'), { attributes: true, attributeFilter: ['hidden'] });
   const prologue = film($('prologue'), 0, 'Silent aerial over Neon City descending to the club district.');
   prologue.hidden = true;
   $('watch').onclick = () => {
@@ -2061,16 +2782,90 @@ async function boot() {
     if (journal) session.openHeists();
     if (first) {
       playStart = performance.now(); // core-feel
+      const blank = !hasProgress({ ...savePayload(), playtime: slots.playtime });
+      const plan = resume;
+      if (plan) resumeSeat(plan);
+      resume = null; // from here the city is what gets saved
+      if (plan?.heat) wanted.addHeat(plan.heat, 'resume'); // loading wiped the sheet
       const auto = journal ? null : autoAcceptTarget({ get: heists.get, activeId: heists.active()?.id });
+      const chased = wanted.stars > 0 && plan?.heat >= 10;
       if (auto && heists.accept(auto.id)) contractAccepted(auto, 'Contract accepted: ' + auto.title + '. Follow the gold route to the marker.');
-      else if (!journal) story.showNarrative(brief(heists) + words(' · H / Heists', ' · Open Heists', ' · D-pad up / Heists'));
-      raiseAlarm(); // a reload wipes the stars; a saved getaway must not become a free one
-      director.pushNews('A newcomer arrived in Neon City with $500 and a small apartment.', { force: true });
+      else if (!journal && !chased && !plan?.droppedJob) story.showNarrative(brief(heists) + words(' · H / Heists', ' · Open Heists', ' · D-pad up / Heists'));
+      if (chased) story.showNarrative('The police are still after you. Break line of sight.', 'objective');
+      if (plan?.droppedJob) story.showNarrative('Your street job was dropped. Open Heists to start it again.', 'objective');
+      // An older save has no stars in it: a saved getaway must not become a free one.
+      if (!plan?.known.wanted) raiseAlarm();
+      if (blank) director.pushNews('A newcomer arrived in Neon City with $500 and a small apartment.', { force: true });
+      if (slots.run.claim) {
+        const id = slots.claim(savePayload());
+        if (id) story.showNarrative(`New game in Slot ${id.slice(-1)}.`, 'objective');
+      }
+      if (blank) gameEvents.emit('run:new', { slot: slots.run.slot });
     }
   }
   if (/[?&]debug\b/.test(location.search)) {
     window.__nc.jobs = jobs; // jobs-economy
     Object.assign(window.__nc, { wanted, police, wantedUI, gameEvents, toasts, juice, venues, tickets, heists, director, nano, easterEggs, heistUI, saveGame, loadGame, story, openHeists, closeHeists, session, controls, interact, keys, vehicleSystem, combat, playerVehicles, player, camera, renderer, world, peds, traffic, platform });
+    // region saves
+    Object.assign(window.__nc, { slots, saveUI, applySave });
+    // endregion saves
+
+
+
+    // region graphics
+    // endregion graphics
+
+
+
+    // region police
+    Object.assign(window.__nc, { incident, wantedGame });
+    // endregion police
+
+
+
+    // region phone
+    if (window.__nc) Object.assign(window.__nc, { phoneUI, phonePrefs, setWaypoint, waypoint: () => propertyTarget });
+    // endregion phone
+
+
+
+    // region map
+    // endregion map
+
+
+
+    // region touch
+    if (DEBUG) {
+      window.__nc.route = () => (propertyTarget ? propertyGps : gps)?.ahead(player);
+      window.__nc.touch = () => touchOptions;
+      window.__nc.held = () => [...session.held];
+    }
+    // endregion touch
+
+
+
+    // region world
+    // endregion world
+
+
+
+    // region story
+    // endregion story
+
+
+
+    // region secrets
+    // endregion secrets
+
+
+
+    // region street
+    // endregion street
+
+
+
+    // region feel
+    // endregion feel
   }
   frame();
 }

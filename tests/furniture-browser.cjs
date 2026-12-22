@@ -68,12 +68,13 @@ const assert = require('node:assert/strict');
       await plan[touch ? 'tap' : 'click']({position: {x: width * 265 / 380, y: height * 140 / 310}});
       await button('#phone-place-item');
       assert.deepEqual((await saved()).homes.pieces.Garden_Flat[0].pose, {x: 2.5, z: -.5, turn: 1});
-      await action('#phone-close', 'Escape');
+      await action('#phone-close', 'p'); // Escape steps back inside the phone first
       await enter('Garden_Flat', -22.6);
       assert(await checkPiece(2.5, -.5, 1));
       assert(await page.evaluate(() => __nc.venues.blocked(-3.15, -1.28) && !__nc.venues.blocked(1.55, -2.85)));
 
       await action('#venue-phone', 'p');
+      await button('#phone-properties'); // the phone opens on its home screen
       await place(3.5, -.5);
       await button('#phone-rotate-item');
       await button('#phone-place-item');
@@ -90,7 +91,7 @@ const assert = require('node:assert/strict');
       assert.equal((await saved()).state.money, 100);
       await press(suite.getByRole('button', {name: 'Directions'}));
       assert.match(await page.locator('#phone-directions').textContent(), /Apex Suite.*Step outside/);
-      await action('#phone-close', 'Escape');
+      await action('#phone-close', 'p'); // Escape steps back inside the phone first
       await page.evaluate(() => __nc.camera.position.copy(__nc.venues.current.spawn));
       await page.waitForFunction(() => !document.querySelector('#door').hidden);
       await action('#door', 'e');

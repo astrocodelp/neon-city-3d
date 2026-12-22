@@ -56,3 +56,48 @@ test('the stick writes its analogue position to the axis and zeroes it on releas
   assert.deepEqual(axis, { x: 0, y: 0 });
   assert.equal(held.size, 0);
 });
+
+function fakeStick(left = 12, top = 700) {
+  const listeners = {};
+  const element = {
+    addEventListener: (type, fn) => { listeners[type] = fn; }, setPointerCapture() {}, style: {},
+    querySelector: () => null, classList: { add() {}, remove() {} },
+    getBoundingClientRect() {
+      const [x = 0, y = 0] = (element.style.translate || '0 0').split(' ').map(parseFloat);
+      return { left: left + x, top: top + y, width: 100, height: 100, bottom: top + y + 100, right: left + x + 100 };
+    },
+  };
+  return { element, listeners };
+}
+const finger = (x, y) => ({ pointerId: 1, pointerType: 'touch', button: 0, clientX: x, clientY: y, preventDefault() {} });
+
+test('a floating stick moves its centre under the thumb, stays on screen and goes home', () => {
+  globalThis.innerWidth = 390;
+  const { element } = fakeStick();
+  const held = new Set();
+  const stick = attachJoystick(element, 'move', held);
+  stick.begin(finger(120, 660), finger(120, 620));
+  assert.equal(element.style.translate, '58px -90px');
+  assert.ok(held.has('KeyW'));
+  stick();
+  assert.equal(element.style.translate, '');
+  assert.equal(held.size, 0);
+  stick.begin(finger(-40, 660));
+  assert.equal(element.style.translate, '-4px -90px', '8 px from the edge');
+  delete globalThis.innerWidth;
+});
+
+test('a route can send the sideways push to another axis, and release zeroes both', () => {
+  const { element, listeners } = fakeStick(0, 0);
+  const held = new Set(), axis = { x: 0, y: 0 }, look = { x: 0, y: 0 };
+  let one = true;
+  const stick = attachJoystick(element, 'move', held, axis,
+    { route: v => (one ? { move: { x: 0, y: v.y }, look: { x: v.x } } : { move: v, look: null }), lookAxis: look });
+  listeners.pointerdown(finger(100, 50));
+  assert.deepEqual([axis.x, look.x, [...held]], [0, 1, []]);
+  one = false;
+  stick.refresh();
+  assert.deepEqual([axis.x, look.x, held.has('KeyD')], [1, 0, true]);
+  stick();
+  assert.deepEqual([axis.x, look.x, held.size], [0, 0, 0]);
+});

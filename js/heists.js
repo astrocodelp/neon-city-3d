@@ -28,23 +28,23 @@ const rooms = { 'after-hours-ledger': ['After_Dark_Nightclub'], 'dead-drop-frequ
 // Per contract: the heat the alarm raises, the par time in seconds, the fixer's line on payout,
 // and one row per task (prompt after "Press E to ", progress label, completion line).
 const extras = {
-  'after-hours-ledger': { alarmHeat:40, par:300, closing:'Three buyers, four signatures. You just became the most interesting person on the Strip.', handover:'hand the ledger to Mara Chen', tasks:[
+  'after-hours-ledger': { plan:'Mara: “Go into Violet Hour. Photograph the guest list, loop the cameras, crack the ledger. The alarm will go off. Lose the police, then bring it to me.”', alarmHeat:40, par:300, closing:'Three buyers, four signatures. You just became the most interesting person on the Strip.', handover:'hand the ledger to Mara Chen', tasks:[
     ['photograph the guest list','Photographing the guest list','Guest list captured. Four names, and one is yours.'],
     ['plant the camera loop','Looping the street cameras','Cameras are looping. You have a blind spot.'],
     ['crack the private ledger','Cracking the ledger','Ledger secured. Somebody heard the lock.']] },
-  'harbor-ghost': { alarmHeat:45, par:330, closing:'These go back to the people on them. You did right by the harbor.', handover:'return the drives to Patch', tasks:[
+  'harbor-ghost': { plan:'Patch: “Copy the manifest, open the ghost container, take the drives. The yard alarm will go. Lose them, then bring the drives to me.”', alarmHeat:45, par:330, closing:'These go back to the people on them. You did right by the harbor.', handover:'return the drives to Patch', tasks:[
     ['copy the manifest','Copying the manifest','Two manifests, one stamp. You have both.'],
     ['open the ghost container','Cutting the container seal','The seal is off. The drives are still inside.'],
     ['secure the community drives','Packing the drives','Drives secured. The yard alarm is live.']] },
-  'dead-drop-frequency': { alarmHeat:50, par:330, closing:'Silence has a price, and tonight we set it.', handover:'hand the core to Dex Holloway', tasks:[
+  'dead-drop-frequency': { plan:'Dex: “Tune the relay, clone the codes, pull the core. They will hear it go quiet. Lose them, then hand me the core.”', alarmHeat:50, par:330, closing:'Silence has a price, and tonight we set it.', handover:'hand the core to Dex Holloway', tasks:[
     ['tune the relay','Tuning the relay','Signal found. It is reading names.'],
     ['clone the access codes','Cloning the codes','Codes cloned. The transmitter will open for you.'],
     ['pull the transmitter core','Pulling the core','Core out. The dead band went silent, and they noticed.']] },
-  'heights-ransom': { alarmHeat:62, par:360, closing:'An audit, as I said. Every debt in that archive is now a question they must answer.', handover:'deliver the archive to Victor Sato', tasks:[
+  'heights-ransom': { plan:'Victor: “Clone the key, blind the grid, copy the archive. Security will call it in. Lose them, then deliver it to me.”', alarmHeat:62, par:360, closing:'An audit, as I said. Every debt in that archive is now a question they must answer.', handover:'deliver the archive to Victor Sato', tasks:[
     ['clone the executive key','Cloning the executive key','Key cloned. It still thinks you are management.'],
     ['blind the mansion grid','Blinding the grid','The grid is dark. Move.'],
     ['copy the blackmail archive','Copying the archive','Archive copied. Private security has called it in.']] },
-  'eastside-dawn': { alarmHeat:40, par:330, closing:'The lights are back on. The wall has room for one more name.', handover:'bring the record home to Luna Reyes', tasks:[
+  'eastside-dawn': { plan:'Luna: “Collect the paint, get the fund back, swap the ledger. It will get loud. Lose them, then bring the record home.”', alarmHeat:40, par:330, closing:'The lights are back on. The wall has room for one more name.', handover:'bring the record home to Luna Reyes', tasks:[
     ['collect the paint and plans','Collecting the paint and plans','Paint and plans in hand. The lookouts are in place.'],
     ['recover the community fund','Recovering the fund','The fund is back. Every cent of it.'],
     ['replace the market ledger','Swapping the ledger','The true ledger is in place. The false one is already missed.']] },
@@ -53,7 +53,7 @@ export const HEISTS = plans.map(([id,title,fixer,district,reward,rep,brief,actio
   id,title,fixer,district,reward,rep,brief, getaway: hi % 2 === 0 ? [84,66] : [84,-16],
   alarmHeat:extras[id].alarmHeat, par:extras[id].par, closing:extras[id].closing,
   stages: [
-    { kind:'prepare', title:'Meet the fixer', action:'Review the plan with '+fixer, text:brief, prompt:'go over the plan with '+fixer, doing:'Going over the plan', done:'You know the plan.', x:drop[0], z:drop[1], radius:6 },
+    { kind:'prepare', title:'Meet the fixer', action:'Review the plan with '+fixer, text:brief, prompt:'go over the plan with '+fixer, doing:'Going over the plan', done:'You know the plan.', plan:extras[id].plan, x:drop[0], z:drop[1], radius:6 },
     ...actions.map((action,i)=>({ room:rooms[id]?.[i], kind:i===1?'entry':'objective', title:action, action, text:rooms[id]?.[i]?'Go inside the marked venue and start the task there.':'Start the task in the ring, then hold your ground.', prompt:extras[id].tasks[i][0], doing:extras[id].tasks[i][1], done:extras[id].tasks[i][2], x:points[i][0],z:points[i][1],radius:5,duration:1.5+i*.35 })),
     { kind:'getaway', title:'Lose the pursuit', action:'Reach the safe route', text:'Take a car to the gold ring. Lose every star, then stop inside it.', prompt:'switch to the clean route', doing:'Switching routes', done:'You are clear.', x:84,z:hi%2===0?66:-16,radius:8 },
     { kind:'handover', title:'Complete the handover', action:'Return to '+fixer, text:'Bring the objective back to the fixer. The contract pays only on handover.', prompt:extras[id].handover, doing:'Handing it over', done:'Handover complete.',x:drop[0],z:drop[1],radius:6 },

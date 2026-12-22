@@ -58,8 +58,15 @@ test('cruisers re-plan every 0.5 s along real roads and close in on the player',
 
 test('line of sight is distance < 45 m and reports seenByPolice', () => {
   const police = make();
-  police.add(28 + SEE_DIST - 1, 0);
-  assert.equal(police.update(0.05, { stars: 2, player: player(28, 0, { speed: 0 }) }).seen, true);
+  const car = police.add(28 + SEE_DIST - 1, 0);
+  // Changed on purpose: a sighting used to count on the first frame, now it takes a moment to be sure.
+  assert.equal(police.update(0.05, { stars: 2, player: player(28, 0, { speed: 0 }) }).seen, false, 'not on the first frame');
+  let seen = false;
+  for (let t = 0; t < 2 && !seen; t += 0.05) { // held in place: the spot is off the road and it would drive away
+    Object.assign(car, { x: 28 + SEE_DIST - 1, z: 0, speed: 0, heading: 0 });
+    seen = police.update(0.05, { stars: 2, player: player(28, 0, { speed: 0 }) }).seen;
+  }
+  assert.equal(seen, true, 'within 2 s');
   const far = make();
   far.add(28 + SEE_DIST + 3, 0);
   assert.equal(far.update(0.05, { stars: 2, player: player(28, 0, { speed: 0 }) }).seen, false);
@@ -176,3 +183,39 @@ test('cruiser views are pooled, strobe red/blue and dispose cleanly (no WebGL)',
   assert.equal(scene.added.filter(h => h.visible).length, 0);
   assert.equal(views.spawn({ x: 0, z: 0, heading: 0 }) !== null, true, 'slots are reusable after clear');
 });
+
+test('patrols are eyes only while there are stars, and nothing is tested while calm and unarmed', () => {
+  const patrol = { id: 'ped-0', x: 28, z: 10, yaw: Math.PI };
+  let walls = 0;
+  const police = make();
+  const ctx = stars => ({ stars, player: player(28, 0, { speed: 0, driving: false }), patrols: [patrol], losBlocked: () => { walls++; return false; } });
+  step(police, 2, ctx(0));
+  assert.equal(walls, 0);
+  assert.equal(step(police, 2, { ...ctx(0), armed: true }).seen, false, 'no hunt without stars');
+  assert.ok(police.vis('ped-0') > 0.5, 'but the officer does see the weapon');
+  assert.equal(step(police, 2, ctx(1)).seen, true);
+});
+
+test('a patrol on foot knows a walker from afar but a passing car only close by', () => {
+  const at = (z, driving) => step(make(), 3, { stars: 1, player: player(28, 0, { speed: 0, driving }), patrols: [{ id: 'ped-0', x: 28, z, yaw: Math.PI }] }).seen;
+  assert.equal(at(25, false), true);
+  assert.equal(at(25, true), false);
+  assert.equal(at(8, true), true);
+});
+
+test('a look car drives to the scene, waits, and leaves without touching anybody', () => {
+  const police = make();
+  const look = { x: 28, z: 28 };
+  const pl = player(-84, -84, { speed: 0 });
+  let arrived = false;
+  for (let t = 0; t < 45 && !look.done; t += 0.05) {
+    police.update(0.05, { stars: 1, player: pl, look });
+    const c = police.cruisers[0];
+    if (c && Math.hypot(c.x - look.x, c.z - look.z) < 8) arrived = true;
+  }
+  assert.ok(look.done);
+  assert.ok(arrived, 'it reached the scene');
+  police.update(0.05, { stars: 1, player: pl, look });
+  assert.ok(police.cruisers.every(c => c.mode === 'leave'));
+});
+

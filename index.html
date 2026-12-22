@@ -19,6 +19,13 @@
 <link rel="stylesheet" href="casino.css">
 <link rel="stylesheet" href="phone.css">
 <link rel="stylesheet" href="storefront.css">
+<link rel="stylesheet" href="saves.css">
+<link rel="stylesheet" href="police.css">
+<link rel="stylesheet" href="story.css">
+<link rel="stylesheet" href="secrets.css">
+<link rel="stylesheet" href="street.css">
+<link rel="stylesheet" href="map.css">
+<link rel="stylesheet" href="touch.css">
 </head>
 <body>
 <div id="loading">
@@ -29,8 +36,19 @@
 <div id="start">
   <h1>NEON CITY</h1>
   <p class="tag">Seven districts. Five people. Your city. Your decisions. Your story.</p>
+  <!-- region story -->
+  <!-- endregion story -->
   <button id="startBtn" type="button" disabled>Loading the city...</button>
+  <!-- region saves -->
+  <p id="continue-line" hidden></p>
+  <div class="save-actions desktop-actions">
+    <button type="button" id="new-game" class="desktop-btn" hidden>New game</button>
+    <button type="button" id="saves-open" class="desktop-btn" aria-haspopup="dialog" aria-controls="saves" hidden>Load game</button>
+  </div>
+  <!-- endregion saves -->
   <button type="button" id="pause-save" class="touch-only" hidden>Save</button>
+  <!-- region story -->
+  <!-- endregion story -->
   <div class="desktop-actions">
     <button type="button" id="desktop-fullscreen" class="desktop-btn" hidden>Fullscreen</button>
     <button type="button" id="desktop-quit" class="desktop-btn" hidden>Quit to desktop</button>
@@ -44,7 +62,7 @@
       <button type="button" id="watch">Watch prologue · 8s</button>
     </div>
   </section>
-  <p class="tip-line keyboard-only">Walk with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> · <kbd>E</kbd> to interact · <kbd>F1</kbd> shows every control. PLAY accepts Mara's contract and marks the route.</p>
+  <p class="tip-line keyboard-only">Walk with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> · <kbd>E</kbd> to interact · <kbd>F1</kbd> shows every control. A gold route shows where to go.</p>
   <p class="tip-line touch-only">Touch: left stick moves (push fully to run), right stick looks and steers, Use / Car interacts, Jump / Brake works on foot and in a car.</p>
   <p class="tip-line pad-only">Controller: left stick walks, right stick looks, A interacts, D-pad up opens contracts, Start pauses.</p>
   <details class="controls pad-only">
@@ -63,8 +81,8 @@
   </details>
   <details class="controls touch-only">
     <summary>All touch controls</summary>
-    <p>Left stick moves and steers; push fully to run · right stick looks, or drag on the right half of the view · Use / Car interacts · Jump / Brake works on foot and in a car.</p>
-    <p>On-screen action buttons use, equip, fire, pause and open the phone, contracts, photo mode and help.</p>
+    <p>The move stick walks and drives; push it fully to run. The other stick looks and steers. You can also drag the view to look. Change hand, sticks or pedals under Touch controls.</p>
+    <p>The lit button does the next thing, and you can tap the prompt too. Other buttons equip, fire, pause and open the phone, contracts and photo mode.</p>
   </details>
   <section class="nano-box" aria-labelledby="nano-title">
     <h2 id="nano-title">AI story director</h2>
@@ -99,6 +117,65 @@
     <p id="gfx-note" role="status" aria-live="polite"></p>
     <p class="gfx-links keyboard-only"><kbd>F3</kbd> performance stats · <a href="?bench">Run the 60 s benchmark</a></p>
   </section>
+  <!-- region touch -->
+  <section class="gfx-box touch-only" id="touch-box" aria-labelledby="touch-title">
+    <h2 id="touch-title">Touch controls</h2>
+    <div class="gfx-row"><label for="touch-hand">Hand</label>
+      <select id="touch-hand"><option value="right">Right</option><option value="left">Left</option></select></div>
+    <div class="gfx-row"><label for="touch-walk">Walking</label>
+      <select id="touch-walk"><option value="two">Two sticks</option><option value="one">One thumb</option></select></div>
+    <div class="gfx-row"><label for="touch-drive">Driving</label>
+      <select id="touch-drive"><option value="sticks">Sticks</option><option value="pedals">Gas and brake</option></select></div>
+    <div class="gfx-row"><label for="touch-look">Look speed</label>
+      <input type="range" id="touch-look" min="0.5" max="2" step="0.1"></div>
+    <label class="gfx-check"><input type="checkbox" id="touch-steer"> Steering help</label>
+    <label class="gfx-check"><input type="checkbox" id="touch-large"> Larger text</label>
+    <p id="touch-note" role="status" aria-live="polite"></p>
+  </section>
+  <!-- endregion touch -->
+
+
+
+  <!-- region graphics -->
+  <!-- endregion graphics -->
+
+
+
+  <!-- region police -->
+  <!-- endregion police -->
+
+
+
+  <!-- region phone -->
+  <!-- endregion phone -->
+
+
+
+  <!-- region map -->
+  <!-- endregion map -->
+
+
+
+  <!-- region world -->
+  <!-- endregion world -->
+
+
+
+  <!-- region secrets -->
+  <!-- endregion secrets -->
+
+
+
+  <!-- region street -->
+  <!-- endregion street -->
+
+
+
+  <!-- region feel -->
+  <!-- endregion feel -->
+
+
+
   <p class="hint" id="start-hint">The city loads the streets around you as you walk. Progress saves in this browser.</p>
   <p class="start-links"><a id="privacy-link" href="https://neon-city-3d-khaki.vercel.app/privacy" target="_blank" rel="noopener">Privacy policy</a></p>
 </div>
@@ -110,6 +187,14 @@
     <div class="hud-stat wanted" id="wanted" role="img" aria-label="Wanted level: none" data-state="clear" title="Police attention"><span class="star">★</span><span class="star">★</span><span class="star">★</span><span class="star">★</span><span class="star">★</span></div>
     <div class="hud-stat time" id="time">Day 1 - 08:00</div>
     <button type="button" id="help-open" class="hud-button" aria-haspopup="dialog" aria-controls="keyboard-help"><kbd>F1</kbd> Help</button>
+    <!-- region saves -->
+    <div id="save-mark" class="hud-stat" aria-hidden="true" hidden></div>
+    <!-- endregion saves -->
+
+
+
+    <!-- region street -->
+    <!-- endregion street -->
   </div>
   <div class="hud-location"><span id="location">Neon City</span> · <span id="weapon">Q · Equip</span> <span id="vehicle-speed"></span></div>
 </div>
@@ -151,98 +236,174 @@
 <div id="hint-line" role="status" aria-live="polite" hidden></div>
 <canvas id="minimap" width="180" height="180" role="img" aria-label="Minimap: the white arrow is you, coloured dots are contacts, gold is the active heist objective, C is Prism Casino, H is the starter home, L is Glassline Loft, G is Juniper Flat, S is Apex Suite" hidden></canvas>
 <output id="phone-navigation" hidden></output>
-<section id="phone" role="dialog" aria-modal="true" aria-labelledby="phone-title" hidden>
-  <header class="phone-header">
+<section id="phone" role="dialog" aria-modal="true" aria-labelledby="phone-title" data-page="home" hidden>
+  <div class="phone-wall" aria-hidden="true" data-wall="keyart"></div>
+  <div class="phone-screen">
+    <div class="phone-status" aria-hidden="true"><span id="phone-clock-small"></span><span class="phone-radio"></span></div>
     <h2 id="phone-title">Phone</h2>
-    <button type="button" id="phone-close" aria-label="Close phone">Close</button>
-  </header>
-  <nav class="phone-apps" aria-label="Phone apps">
-    <button type="button" id="phone-gps" aria-pressed="true">GPS</button>
-    <button type="button" id="phone-properties" aria-pressed="false">Properties</button>
-    <button type="button" id="phone-profile" aria-pressed="false">Profile</button>
-    <button type="button" id="phone-progress" aria-pressed="false">Progress</button>
-  </nav>
-  <section id="phone-map-app" aria-label="GPS">
-    <canvas id="phone-map" width="512" height="384" role="img" aria-label="City map with player, homes and selected route"></canvas>
-    <div class="phone-map-controls">
-      <label>Destination <select id="phone-destination"></select></label>
-      <button type="button" id="phone-route">Set route</button>
-      <button type="button" id="phone-clear" hidden>Clear</button>
+    <div id="phone-main" class="phone-main" data-scroll>
+      <section id="phone-home-app" aria-label="Home">
+        <div class="phone-clock"><strong id="phone-clock"></strong><p><span id="phone-day"></span><small id="phone-sum"></small></p></div>
+        <button type="button" id="phone-glance" class="phone-card" hidden></button>
+        <button type="button" id="phone-where" aria-label="Open the map"><canvas id="phone-mini" width="340" height="360" aria-hidden="true"></canvas><span>Where to?</span></button>
+      </section>
+      <section id="phone-map-app" aria-label="Map" hidden>
+        <header class="phone-bar"><h3>Map</h3></header>
+        <canvas id="phone-map" width="512" height="384" role="img" aria-label="City map with player, homes and selected route"></canvas>
+        <div class="phone-sheet">
+          <p id="phone-directions"></p>
+          <div class="phone-map-controls">
+            <select id="phone-destination" aria-label="Destination"></select>
+            <button type="button" id="phone-route" data-first aria-label="Set route">Go</button>
+            <button type="button" id="phone-clear" hidden>Clear</button>
+          </div>
+        </div>
+      </section>
+      <section id="phone-properties-app" aria-label="Homes" hidden>
+        <header class="phone-bar"><h3>Homes</h3><p id="phone-balance"></p></header>
+        <div id="phone-listings"></div>
+        <form id="phone-furniture" hidden>
+          <h3 id="phone-furniture-title"></h3>
+          <div id="phone-swatches"></div>
+          <button type="submit">Save furniture</button>
+          <button type="button" id="phone-furniture-close">Back</button>
+        </form>
+        <section id="phone-layout" aria-labelledby="phone-layout-title" hidden>
+          <h3 id="phone-layout-title"></h3>
+          <p>Drag or tap to move a piece. Rotate it, check the fit, then save its position.</p>
+          <div class="phone-layout-row">
+            <label>Catalog <select id="phone-catalog"></select></label>
+            <button type="button" id="phone-preview-item">Preview item</button>
+            <button type="button" id="phone-buy-item">Buy furniture</button>
+          </div>
+          <label class="phone-piece-picker">Your furniture <select id="phone-pieces"></select></label>
+          <div class="phone-layout-row" aria-label="Layout views">
+            <button type="button" id="phone-view-3d" aria-pressed="true">3D room</button>
+            <button type="button" id="phone-view-plan" aria-pressed="false">Floor plan</button>
+          </div>
+          <div id="phone-room-view">
+            <canvas id="phone-room-preview" width="640" height="450" role="img" aria-label="3D apartment preview"></canvas>
+            <div class="phone-layout-row">
+              <button type="button" id="phone-orbit-left">View left</button>
+              <button type="button" id="phone-orbit-right">View right</button>
+            </div>
+            <p id="phone-preview-note" role="status" hidden></p>
+          </div>
+          <canvas id="phone-floorplan" hidden width="380" height="310" role="img" aria-label="Apartment floor plan showing furnishings and allowed placement areas"></canvas>
+          <fieldset id="phone-placement" hidden>
+            <legend>Placement</legend>
+            <div class="phone-layout-row">
+              <label>East / west (m) <input id="phone-place-x" type="number" step=".25" min="-5.56" max="5.56"></label>
+              <label>South / north (m) <input id="phone-place-z" type="number" step=".25" min="-4.56" max="4.56"></label>
+            </div>
+            <div class="phone-layout-row">
+              <button type="button" id="phone-rotate-item">Rotate <span id="phone-angle">0°</span></button>
+              <button type="button" id="phone-place-item">Save placement</button>
+              <button type="button" id="phone-reset-item">Reset draft</button>
+              <button type="button" id="phone-store-item">Store</button>
+            </div>
+          </fieldset>
+          <p id="phone-layout-hint" aria-live="polite"></p>
+          <button type="button" id="phone-layout-close">Back</button>
+        </section>
+      </section>
+      <section id="phone-profile-app" aria-label="Bag" hidden>
+        <header class="phone-bar"><h3>Bag</h3></header>
+        <div class="profile-identity">
+          <canvas id="profile-portrait" width="256" height="256" role="img" aria-label="Your current hairstyle and facial hair"></canvas>
+          <p id="profile-style"></p>
+        </div>
+        <h3>Seven-slot inventory</h3>
+        <div id="profile-bag"></div>
+        <h3>Owned vehicles</h3>
+        <div id="profile-garage"></div>
+        <h3>Traffic tickets</h3>
+        <div id="profile-tickets"></div>
+        <h3>Shops</h3>
+        <div id="profile-shops" class="shop-actions"></div>
+        <output id="profile-status" aria-live="polite"></output>
+      </section>
+      <section id="phone-progress-app" aria-label="Character progression" hidden>
+        <header class="phone-bar"><h3>Skills</h3></header>
+        <h3 id="progress-level">Level 1</h3>
+        <progress id="progress-xp" aria-label="Experience toward the next level" value="0" max="60"></progress>
+        <p id="progress-summary"></p>
+        <div id="progress-skills"></div>
+        <h3 id="progress-achievement-title">Achievements</h3>
+        <ul id="progress-achievements" aria-labelledby="progress-achievement-title"></ul>
+      </section>
+      <section id="phone-contacts-app" aria-label="Contacts" hidden></section>
+      <section id="phone-settings-app" aria-label="Settings" hidden></section>
+      <!-- region saves -->
+      <!-- endregion saves -->
+
+
+
+      <!-- region graphics -->
+      <!-- endregion graphics -->
+
+
+
+      <!-- region police -->
+      <!-- endregion police -->
+
+
+
+      <!-- region phone -->
+      <!-- endregion phone -->
+
+
+
+      <!-- region map -->
+      <!-- endregion map -->
+
+
+
+      <!-- region touch -->
+      <!-- endregion touch -->
+
+
+
+      <!-- region world -->
+      <!-- endregion world -->
+
+
+
+      <!-- region story -->
+      <!-- endregion story -->
+
+
+
+      <!-- region secrets -->
+      <!-- endregion secrets -->
+
+
+
+      <!-- region street -->
+      <!-- endregion street -->
+
+
+
+      <!-- region feel -->
+      <!-- endregion feel -->
+
+
+
+      <output id="phone-status" aria-live="polite"></output>
     </div>
-    <p id="phone-directions"></p>
-  </section>
-  <section id="phone-properties-app" aria-label="Properties" hidden>
-    <p id="phone-balance"></p>
-    <div id="phone-listings"></div>
-    <form id="phone-furniture" hidden>
-      <h3 id="phone-furniture-title"></h3>
-      <div id="phone-swatches"></div>
-      <button type="submit">Save furniture</button>
-      <button type="button" id="phone-furniture-close">Back</button>
-    </form>
-    <section id="phone-layout" aria-labelledby="phone-layout-title" hidden>
-      <h3 id="phone-layout-title"></h3>
-      <p>Drag or tap to move a piece. Rotate it, check the fit, then save its position.</p>
-      <div class="phone-layout-row">
-        <label>Catalog <select id="phone-catalog"></select></label>
-        <button type="button" id="phone-preview-item">Preview item</button>
-        <button type="button" id="phone-buy-item">Buy furniture</button>
-      </div>
-      <label class="phone-piece-picker">Your furniture <select id="phone-pieces"></select></label>
-      <div class="phone-layout-row" aria-label="Layout views">
-        <button type="button" id="phone-view-3d" aria-pressed="true">3D room</button>
-        <button type="button" id="phone-view-plan" aria-pressed="false">Floor plan</button>
-      </div>
-      <div id="phone-room-view">
-        <canvas id="phone-room-preview" width="640" height="450" role="img" aria-label="3D apartment preview"></canvas>
-        <div class="phone-layout-row">
-          <button type="button" id="phone-orbit-left">View left</button>
-          <button type="button" id="phone-orbit-right">View right</button>
-        </div>
-        <p id="phone-preview-note" role="status" hidden></p>
-      </div>
-      <canvas id="phone-floorplan" hidden width="380" height="310" role="img" aria-label="Apartment floor plan showing furnishings and allowed placement areas"></canvas>
-      <fieldset id="phone-placement" hidden>
-        <legend>Placement</legend>
-        <div class="phone-layout-row">
-          <label>East / west (m) <input id="phone-place-x" type="number" step=".25" min="-5.56" max="5.56"></label>
-          <label>South / north (m) <input id="phone-place-z" type="number" step=".25" min="-4.56" max="4.56"></label>
-        </div>
-        <div class="phone-layout-row">
-          <button type="button" id="phone-rotate-item">Rotate <span id="phone-angle">0°</span></button>
-          <button type="button" id="phone-place-item">Save placement</button>
-          <button type="button" id="phone-reset-item">Reset draft</button>
-          <button type="button" id="phone-store-item">Store</button>
-        </div>
-      </fieldset>
-      <p id="phone-layout-hint" aria-live="polite"></p>
-      <button type="button" id="phone-layout-close">Back</button>
-    </section>
-  </section>
-  <section id="phone-profile-app" aria-label="Profile" hidden>
-    <div class="profile-identity">
-      <canvas id="profile-portrait" width="256" height="256" role="img" aria-label="Your current hairstyle and facial hair"></canvas>
-      <p id="profile-style"></p>
+    <nav class="phone-apps" aria-label="Phone apps">
+      <button type="button" id="phone-gps">Map</button>
+      <button type="button" id="phone-properties">Homes</button>
+      <button type="button" id="phone-profile">Bag</button>
+      <button type="button" id="phone-progress">Skills</button>
+    </nav>
+    <div class="phone-nav">
+      <button type="button" id="phone-back" aria-label="Back"></button>
+      <button type="button" id="phone-home" aria-label="Phone home screen"></button>
+      <button type="button" id="phone-close" aria-label="Close phone"></button>
     </div>
-    <h3>Seven-slot inventory</h3>
-    <div id="profile-bag"></div>
-    <h3>Owned vehicles</h3>
-    <div id="profile-garage"></div>
-    <h3>Traffic tickets</h3>
-    <div id="profile-tickets"></div>
-    <h3>Shops</h3>
-    <div id="profile-shops" class="shop-actions"></div>
-    <output id="profile-status" aria-live="polite"></output>
-  </section>
-  <section id="phone-progress-app" aria-label="Character progression" hidden>
-    <h3 id="progress-level">Level 1</h3>
-    <progress id="progress-xp" aria-label="Experience toward the next level" value="0" max="60"></progress>
-    <p id="progress-summary"></p>
-    <div id="progress-skills"></div>
-    <h3 id="progress-achievement-title">Achievements</h3>
-    <ul id="progress-achievements" aria-labelledby="progress-achievement-title"></ul>
-  </section>
-  <output id="phone-status" aria-live="polite"></output>
+  </div>
+  <div id="phone-lock" aria-hidden="true" hidden></div>
 </section>
 <section id="photo" role="dialog" aria-modal="true" aria-labelledby="photo-title" hidden>
   <header class="photo-row">
@@ -275,6 +436,69 @@
 <div id="sleep-fade" aria-hidden="true"></div>
 <div id="crosshair" hidden></div>
 <div id="interact-prompt" role="status" aria-live="polite" hidden>Press E to talk</div>
+<!-- region saves -->
+<section id="saves" role="dialog" aria-modal="true" aria-labelledby="saves-title" hidden>
+  <header><h2 id="saves-title">Your games</h2><button type="button" id="saves-close">Close</button></header>
+  <p id="saves-note" role="status" aria-live="polite"></p>
+  <div id="saves-view"></div>
+</section>
+<!-- endregion saves -->
+
+
+
+<!-- region graphics -->
+<!-- endregion graphics -->
+
+
+
+<!-- region police -->
+<div id="notice" data-phase="curious" role="status" aria-live="polite" hidden>
+  <svg viewBox="0 0 24 14" width="24" height="14" aria-hidden="true"><path d="M1 7Q12-3 23 7Q12 17 1 7Z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="7" r="3" fill="currentColor"/></svg>
+  <span id="notice-text"></span><i id="notice-bar" aria-hidden="true"></i>
+</div>
+<!-- endregion police -->
+
+
+
+<!-- region phone -->
+<button type="button" id="phone-banner" tabindex="-1" hidden></button>
+<p id="phone-news" aria-live="polite"></p>
+<!-- endregion phone -->
+
+
+
+<!-- region map -->
+<!-- endregion map -->
+
+
+
+<!-- region touch -->
+<!-- endregion touch -->
+
+
+
+<!-- region world -->
+<!-- endregion world -->
+
+
+
+<!-- region story -->
+<!-- endregion story -->
+
+
+
+<!-- region secrets -->
+<!-- endregion secrets -->
+
+
+
+<!-- region street -->
+<!-- endregion street -->
+
+
+
+<!-- region feel -->
+<!-- endregion feel -->
 <div id="dialogue" role="dialog" aria-labelledby="dialogue-speaker" aria-describedby="dialogue-guide" aria-modal="true" tabindex="-1" hidden>
   <div class="dialogue-head"><div id="dialogue-speaker"></div><button id="dialogue-close" class="close-button" type="button" aria-label="Close conversation (Escape)">Close <kbd class="keyboard-only">Esc</kbd></button></div>
   <p id="dialogue-guide" class="panel-guide keyboard-only">↑ ↓ navigate · number keys choose · Enter select · Tab to type · Esc close</p>
@@ -344,6 +568,8 @@
     <p id="venue-task"></p>
     <progress id="venue-bar" aria-label="Task progress" max="100" value="0" hidden></progress>
   </div>
+  <!-- region street -->
+  <!-- endregion street -->
   <output id="venue-status" aria-live="polite"></output>
 </section>
 <div id="walking" role="group" aria-label="Touch controls">
@@ -392,14 +618,69 @@
     </dl>
     <p class="keyboard-only">Prism Casino is marked C on the minimap. Press <kbd>E</kbd> at a table or <kbd>R</kbd> anywhere inside to play.</p>
     <p class="keyboard-only">Homes are marked H, L, G and S on the minimap. Press <kbd>E</kbd> or <kbd>R</kbd> near furniture, the kitchen, lamp, or terminal.</p>
-    <p class="keyboard-only"><kbd>P</kbd> opens your phone for GPS, property purchases, and furniture.</p>
+    <p class="keyboard-only"><kbd>P</kbd> opens your phone for the map, contacts, homes and furniture.</p>
     <p class="keyboard-only"><kbd>F2</kbd> opens photo mode. Use WASD to move the camera, Q and E to lower or raise it, and the arrows to look.</p>
     <p id="help-note" class="keyboard-only">When a menu opens, the mouse is released. Close it to resume mouse look. If the browser declines, choose Resume; arrow-key camera and WASD still work.</p>
-    <p class="touch-only">The left stick moves; push it fully to run. The right stick looks around, or drag on the right half of the view. The action buttons use, equip, fire and jump / brake. While driving, Radio turns the car radio on or off.</p>
+    <p class="touch-only">The move stick walks and drives; push it fully to run. The other stick looks and steers. You can also drag the view to look. The lit button does the next thing. While driving, Radio turns the car radio on or off.</p>
     <p class="touch-only">Indoors, use the buttons in the top panel: Exit, Talk, the task or service button, Photo, Phone and Pause. Use a casino table, home furniture, the kitchen, lamp or terminal the same way.</p>
-    <p class="touch-only">Phone opens GPS, property and progress. Photo opens photo mode. Pause stops the city and shows Save, graphics and sound settings.</p>
+    <p class="touch-only">Phone opens the map, contacts, homes and progress. Photo opens photo mode. Pause stops the city and shows Save, graphics and sound settings.</p>
   </section>
 </aside>
+<!-- region saves -->
+<!-- endregion saves -->
+
+
+
+<!-- region graphics -->
+<!-- endregion graphics -->
+
+
+
+<!-- region police -->
+<!-- endregion police -->
+
+
+
+<!-- region phone -->
+<!-- endregion phone -->
+
+
+
+<!-- region map -->
+<!-- endregion map -->
+
+
+
+<!-- region touch -->
+<!-- endregion touch -->
+
+
+
+<!-- region world -->
+<!-- endregion world -->
+
+
+
+<!-- region story -->
+<!-- endregion story -->
+
+
+
+<!-- region secrets -->
+<!-- endregion secrets -->
+
+
+
+<!-- region street -->
+<!-- endregion street -->
+
+
+
+<!-- region feel -->
+<!-- endregion feel -->
+
+
+
 <div id="easter-rainbow" aria-hidden="true"></div>
 <div id="ufo" hidden aria-hidden="true"></div>
 <div id="galaxy-ending" hidden role="dialog" aria-modal="true" aria-labelledby="galaxy-title">

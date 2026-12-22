@@ -19,6 +19,11 @@ export const PRIORITY = { dialogue: 4, brief: 3, narrative: 2, dispatch: 2, bark
 
 const clamp01 = v => Math.max(0, Math.min(1, Number(v)));
 
+// Where the browser blocks site data, even reading the property throws.
+function browserStorage() {
+  try { return globalThis.localStorage ?? null; } catch { return null; }
+}
+
 export function readVolumes(storage) {
   let saved;
   try { saved = JSON.parse(storage?.getItem(STORE_KEY) || '{}') || {}; } catch { saved = {}; }
@@ -97,7 +102,7 @@ const deadHandle = () => ({ done: Promise.resolve(false), stop() {}, setRate() {
 
 export function createAudio({
   manifestUrl = 'assets/ai/manifest.json',
-  storage = globalThis.localStorage,
+  storage = browserStorage(),
   Ctx = globalThis.AudioContext || globalThis.webkitAudioContext,
   fetchImpl = globalThis.fetch?.bind(globalThis),
   onLine = () => {}, onIdle = () => {},
@@ -202,7 +207,8 @@ export function createAudio({
     BUSES,
     unlock() {
       const c = graph();
-      if (c && c.state === 'suspended' && !isHidden()) c.resume().catch(() => {});
+      // Not only 'suspended': iOS says 'interrupted' after a call or an app switch.
+      if (c && c.state !== 'running' && !isHidden()) c.resume?.()?.catch?.(() => {});
       loadManifest();
       return !!c;
     },

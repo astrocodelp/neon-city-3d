@@ -25,7 +25,7 @@ public class MainActivity extends BridgeActivity {
 
     // Same rule as mobile-expo/shell-logic.js: close an open panel, else pause, else leave.
     private static final String BACK_JS = "(() => {"
-        + " const open = document.querySelector('#keyboard-help:not([hidden]), #heist-journal:not([hidden]),"
+        + " const open = document.querySelector('#saves:not([hidden]), #keyboard-help:not([hidden]), #heist-journal:not([hidden]),"
         + " #casino:not([hidden]), #shop:not([hidden]), #phone:not([hidden]), #photo:not([hidden]),"
         + " #dialogue:not([hidden]), #galaxy-ending:not([hidden]), .ai-cine-full');"
         + " const start = document.querySelector('#start'), loading = document.querySelector('#loading');"
