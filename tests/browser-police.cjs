@@ -12,7 +12,7 @@ const stage = () => {
   for (const c of traffic.sim.cars) Object.assign(c, { x: 95, z: 95 });
   traffic.update = () => {}; peds.update = () => {};
   wanted.reset('test'); police.clear(); incident.clear(); combat.equip(false);
-  const officer = peds.list.find(v => v.police);
+  const officer = window.__officer || peds.list.find(v => v.police); // a step below may have taken him off duty
   for (const [i, v] of peds.list.entries()) if (v !== officer) { v.police = false; v.holder.position.set(90 - i * 0.1, 0.4, -90); }
   Object.assign(officer, { police: true, incapacitated: false, provoked: false, intent: null, duty: false });
   // The pavement north of the start street (z 28, so kerb at 22): the player looks along -x at the officer.
@@ -81,6 +81,31 @@ const read = () => ({
     await p.waitForFunction(() => __nc.police.cruisers.some(c => c.look));
     assert.equal(await p.evaluate(() => document.querySelector('#notice').hidden), true);
     console.log('phoned in: one star after the call, a car comes to look');
+    // The real gun: a shot with nobody near is nothing, and a killing among civilians is one star at most.
+    await p.evaluate(stage);
+    await p.evaluate(() => { __officer.police = false; __officer.holder.position.set(90, 0.4, -90); });
+    await p.evaluate(() => __nc.camera.rotation.set(0, Math.PI, 0)); // across the empty street (story people stand both ways along it)
+    await p.keyboard.press('q');
+    await p.keyboard.press('f');
+    await p.waitForTimeout(2000);
+    assert.deepEqual(await p.evaluate(() => [__nc.wanted.stars, __nc.incident.calling, __nc.combat.shots > 0]), [0, false, true]);
+    await p.evaluate(() => {
+      __nc.camera.rotation.set(0, Math.PI / 2, 0);
+      Object.assign(__officer, { health: 100, intent: null }); __officer.holder.position.set(-2, 0.4, 21);
+    });
+    await p.waitForFunction(() => {
+      if (!__officer.incapacitated) {
+        __officer.holder.position.set(-2, 0.4, 21); __officer.intent = 'duty'; __officer.duty = true;
+        document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyF', key: 'f' }));
+      }
+      return __officer.incapacitated;
+    }, null, { polling: 500 });
+    const after = await p.evaluate(() => [__nc.wanted.stars, __nc.incident.calling]);
+    assert.equal(after[0], 0, 'no star on the frame of the killing');
+    await p.waitForFunction(() => !__nc.incident.calling, null, { timeout: 30000 });
+    const stars = await p.evaluate(() => __nc.wanted.stars);
+    assert.ok(stars <= 1, 'phoned in: ' + stars + ' stars');
+    console.log('killing with no officer:', after[1] ? 'phoned in, ' + stars + ' star' : 'nobody called');
     await p.close();
 
     // Phones: the notice covers no button, card or map and stays on the screen.
