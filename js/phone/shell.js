@@ -32,6 +32,10 @@ export function createShell(root, { now = () => performance.now(), reduced = () 
   find('where').querySelector('span').prepend(icon('gps'));
   find('where').onclick = () => openAt('gps');
 
+  // The strip of apps scrolls when they do not fit (the rail on a sideways phone never does sideways).
+  const more = () => nav.classList.toggle('more', page !== 'home' && nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 1);
+  nav.onscroll = more;
+
   const newest = () => notices.find(n => !n.seen && pages.has(n.app));
   const usable = element => element && !element.closest('[hidden]') && element.getClientRects().length && !element.disabled;
   // One control at a time carries the mark the controller starts from.
@@ -92,11 +96,7 @@ export function createShell(root, { now = () => performance.now(), reduced = () 
     const notice = newest();
     glance.hidden = !notice;
     if (notice) glance.replaceChildren(...card(notice));
-    if (!paintMap) return;
-    paintMap(mini);
-    // The picture is taller than its window: keep the player's part of the city in view.
-    const share = Math.max(0, Math.min(1, 0.5 + (at.z ?? 0) / 110 * 0.7));
-    mini.style.setProperty('object-position', `50% ${Math.round(share * 100)}%`);
+    paintMap?.(mini);
   }
 
   // Moves between home and apps. closing is true when the phone goes away with it.
@@ -122,6 +122,7 @@ export function createShell(root, { now = () => performance.now(), reduced = () 
     if (entry) entry.render?.();
     else paintHome();
     refresh();
+    more();
     return true;
   }
 

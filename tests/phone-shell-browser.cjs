@@ -93,6 +93,7 @@ const HUD = ['stick-move', 'stick-look', 'actions', 'minimap', 'touch-actions', 
         assert.notEqual(await page.evaluate(() => document.activeElement.tagName), 'INPUT');
         await shot(page, id + '-' + name);
         assert.deepEqual(await layout(page), { sideways: 0, small: [] }, `${name} ${id}`);
+        assert.equal(await page.evaluate(() => { const nav = document.querySelector('.phone-apps'); return nav.scrollWidth - nav.clientWidth; }), 0, name + ': the strip holds every app');
         await press('#phone-back');
         assert.equal(await page.evaluate(() => document.activeElement.id), 'phone-' + id, 'Back returns to the icon');
         assert.equal(await page.locator('#phone-home-app').isVisible(), true);

@@ -757,6 +757,16 @@ const phonePrefs = createPhonePrefs(() => saveGame());
 slots.register('phone', phonePrefs);
 const PHONE_FACES = { 'Mara Chen': 'mara', 'Dex Holloway': 'dex', 'Victor Sato': 'victor', 'Luna Reyes': 'luna', Patch: 'patch' };
 const PHONE_JOBS = { 'Mara Chen': 'Club owner', 'Dex Holloway': 'Information broker', 'Victor Sato': 'Executive', 'Luna Reyes': 'Street artist', Patch: 'Mechanic', Rook: 'Garage and debts' };
+// The picture on the home screen is the minimap's view, larger and always centred on the player:
+// the whole city at that size is a pile of door letters.
+function drawHomeMap(canvas) {
+  const width = canvas.clientWidth || canvas.width, height = canvas.clientHeight || canvas.height;
+  if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
+  const ctx = canvas.getContext('2d'), scale = Math.max(width, height) / 190;
+  ctx.fillStyle = '#10192a';
+  ctx.fillRect(0, 0, width, height);
+  mapLayers.draw(ctx, mapTransform(scale, width / 2 - player.x * scale, height / 2 - player.z * scale), { where: 'mini', full: false, w: width, h: height });
+}
 // endregion phone
 
 
@@ -2310,9 +2320,9 @@ async function boot() {
         updatePropertyRoute();
       },
       navigation: () => ({target: propertyTarget, directions: propertyDirections}),
-      drawMap: drawPhoneMap,
+      drawMap: drawPhoneMap, drawHomeMap,
       prefs: phonePrefs,
-      info: () => ({ day: state.day, minutes: state.minutes, cash: state.money, z: player.z,
+      info: () => ({ day: state.day, minutes: state.minutes, cash: state.money,
         weather: weatherAt(state.minutes, state.day).rain > 0.2 ? 'rain' : 'clear', district: districtAt(player.x, player.z)?.name }),
       dismiss: () => session.close(),
       openPhone: () => session.openPhone(),

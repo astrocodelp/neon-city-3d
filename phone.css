@@ -76,7 +76,7 @@
 
 /* App icons: a tube in the app's colour. */
 .phone-apps { grid-area: apps; display: flex; gap: 2px; overflow-x: auto; padding: 4px 10px; border-top: 1px solid #ffffff14; background: #0a0e1bcc; scrollbar-width: none; }
-#phone .phone-app { --c: var(--soft); position: relative; flex: 1 0 46px; display: grid; justify-items: center; align-content: center; height: 52px; padding: 0; border-radius: 16px; background: none; color: var(--c); }
+#phone .phone-app { --c: var(--soft); position: relative; flex: 1 0 44px; display: grid; justify-items: center; align-content: center; height: 52px; padding: 0; border-radius: 16px; background: none; color: var(--c); }
 #phone [data-app="gps"] { --c: var(--blue); }
 #phone [data-app="messages"] { --c: var(--pink); }
 #phone [data-app="feed"] { --c: var(--orange); }
@@ -227,6 +227,13 @@
 }
 
 :is(#phone-open, #venue-phone)[data-unread] { position: relative; }
+/* A strip that still has apps to the side fades there, so a cut icon reads as "more". */
+.phone-apps.more { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), #0000); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), #0000); }
+/* Seven apps fit the strip of the narrowest phone, and the home icons make room for their names. */
+@media (max-width: 350px) {
+  .phone-apps { gap: 0; padding-left: 4px; padding-right: 4px; }
+  #phone[data-page="home"] .phone-app i { width: 52px; height: 52px; border-radius: 17px; }
+}
 :is(#phone-open, #venue-phone)[data-unread]::after { content: ""; position: absolute; top: -2px; right: -2px; width: 10px; height: 10px; border-radius: 50%; background: #ffd65a; box-shadow: 0 0 0 2px #0a0e1b; }
 
 #venue-phone { display: none; }
@@ -248,6 +255,10 @@
 .inside #phone-navigation, body:has(#start:not([hidden])) #phone-navigation { display: none; }
 @media (max-width: 700px) {
   #phone-navigation { bottom: 124px; right: 8px; }
+}
+/* At a wheel on a computer the speed display takes that corner: stand beside it. */
+@media (min-width: 701px) and (pointer: fine) {
+  body:has(#fx-speedo:not([hidden])) #phone-navigation { right: 136px; }
 }
 @media (pointer: coarse) {
   #phone-navigation { top: 198px; bottom: auto; }
