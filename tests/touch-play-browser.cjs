@@ -104,6 +104,8 @@ const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8123').replace(/\/$/, ''
     await walk(marker, at => /Mara/.test(at.prompt));
     await page.locator('#interact').tap(); // the talk with Mara takes a few seconds
     await page.waitForFunction(() => window.__ncGameplay.heists.stage().kind !== 'prepare');
+    await page.locator('#dialogue-choices button:has-text("Skip the plan")').tap(); // her plan is a talk now
+    await page.waitForFunction(() => document.querySelector('#dialogue').hidden);
     assert.equal(await page.evaluate(() => window.keys), 0, 'no keyboard event was used');
     console.log('went over the plan with Mara');
 

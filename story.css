@@ -1,9 +1,12 @@
 /* The story: the question and plan talk in the dialogue panel, results, goal line, start screen. */
 #continue-step { margin: 8px auto 0; max-width: 420px; color: #ffe9a3; font-size: 14px; line-height: 1.4; text-align: center; }
 
+/* The first question and three answers are tall: on a short or narrow screen use the whole of it. */
+@media (max-height: 760px), (max-width: 480px) { #dialogue { bottom: max(8px, env(safe-area-inset-bottom, 0px)); max-height: calc(100dvh - 16px); } }
 #dialogue-question { margin: 0 0 8px; padding: 8px 10px; border-left: 3px solid var(--pink); background: rgba(255,45,123,0.09); line-height: 1.45; }
 /* The plan talk is short and keeps the fixer in view above it, or beside it on a sideways phone. */
-#dialogue.plan { bottom: max(12px, env(safe-area-inset-bottom, 0px)); max-height: min(62dvh, 440px); }
+#dialogue.plan { bottom: max(8px, env(safe-area-inset-bottom, 0px)); max-height: min(68dvh, 460px); }
+@media (max-width: 360px) { #dialogue.plan { padding: 12px; font-size: 14px; } #dialogue.plan .choice { padding: 6px 12px; } }
 @media (orientation: landscape) and (max-height: 520px) {
   #dialogue.plan { left: auto; right: max(8px, env(safe-area-inset-right, 0px)); bottom: 8px; transform: none; width: min(400px, 52vw); max-height: calc(100dvh - 16px); padding: 12px 14px; }
 }

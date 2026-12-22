@@ -103,7 +103,8 @@ export function createStory(ctx) {
  function choiceButton(text,index,run){const b=document.createElement('button');b.className='choice';b.textContent=text;b.dataset.choiceIndex=String(index);b.setAttribute('aria-keyshortcuts',String(index+1));b.onclick=run;return b}
  // A scripted talk with no free text and no model: {speaker, start, nodes: {id: {text, choices: [{text, next}]}}}.
  // Skipping it, like finishing it, runs onClose once.
- function setScene(on){root.classList?.toggle?.('plan',on);const form=$('dialogue-say'),chip=$('dialogue-ai-chip');if(form)form.hidden=on;if(chip)chip.hidden=on}
+ function setScene(on){root.classList?.toggle?.('plan',on);const form=$('dialogue-say'),chip=$('dialogue-ai-chip'),guide=$('dialogue-guide');
+   if(guide)guide.textContent='↑ ↓ navigate · number keys choose · Enter select'+(on?' · Esc skip':' · Tab to type · Esc close');if(form)form.hidden=on;if(chip)chip.hidden=on}
  function sceneNode(id){
    const node=scene.nodes[id];
    $('dialogue-text').textContent=node.text;showNote();showQuestion();setSource('Scripted briefing');

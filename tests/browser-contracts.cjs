@@ -117,6 +117,8 @@ const IDS=['after-hours-ledger','harbor-ghost','dead-drop-frequency','heights-ra
     if(s.kind==='handover')money=await p.evaluate(()=>__nc.state.money); // after any fine
     await use('#interact');
     if(s.kind==='handover')break;
+    // The plan is now a talk with the fixer; leave it to go on.
+    if(s.kind==='prepare'){await p.waitForFunction(()=>__nc.session.panel==='dialogue');await (touch?p.tap('#dialogue-close'):p.keyboard.press('Escape'));await playing();}
     await stageIs(s.index+1);
    }
    await p.waitForFunction(()=>__nc.session.panel==='heists'&&document.querySelector('.heist-results'));
