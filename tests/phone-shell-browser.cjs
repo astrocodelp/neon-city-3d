@@ -36,6 +36,11 @@ const HUD = ['stick-move', 'stick-look', 'actions', 'minimap', 'touch-actions', 
     await page.evaluate(() => document.querySelector('.ai-skip')?.click());
     return page;
   }
+  // Traffic passing the spawn puts up the interact prompt, which rightly holds the banner back.
+  const parkTraffic = page => page.evaluate(() => {
+    for (const car of __nc.traffic.sim.cars) Object.assign(car, { x: 95, z: 95 });
+    __nc.traffic.update = () => {};
+  });
   const phone = page => page.evaluate(() => __nc.session.panel === 'phone');
   const layout = page => page.evaluate(() => {
     const main = document.querySelector('#phone-main'), root = document.querySelector('#phone');
@@ -59,7 +64,16 @@ const HUD = ['stick-move', 'stick-look', 'actions', 'minimap', 'touch-actions', 
       }
       __nc.phoneUI.notify({ app: 'contacts', title, face: 'dex', text: 'Has a contract for you.' });
     }, title);
-    await page.locator('#phone-banner', { hasText: title }).waitFor();
+    try { await page.locator('#phone-banner', { hasText: title }).waitFor({ timeout: 25000 }); }
+    catch (e) {
+      // Say what held it back: the banner only waits.
+      console.log(await page.evaluate(() => ({ panel: __nc.session.panel, blocked: __nc.session.blocked, stars: __nc.wanted.stars,
+        prompt: document.querySelector('#interact-prompt').hidden ? '' : document.querySelector('#interact-prompt').textContent,
+        brief: document.querySelector('.ai-brief:not([hidden])')?.id ?? '', skip: document.querySelector('#skip-voicemail')?.hidden,
+        venue: Boolean(__nc.venues?.current), dialogue: document.querySelector('#dialogue')?.hidden,
+        shown: ['narrative', 'hint-line', 'story-call', 'notice', 'ai-subtitle', 'skip-voicemail'].filter(id => document.getElementById(id)?.hidden === false) })));
+      throw e;
+    }
   };
   const overlaps = (page, ids) => page.evaluate(ids => {
     const a = document.querySelector('#phone-banner').getBoundingClientRect();
@@ -121,12 +135,12 @@ const HUD = ['stick-move', 'stick-look', 'actions', 'minimap', 'touch-actions', 
 
       // A route sets a label on screen; the banner must clear it and every control.
       await page.evaluate(() => __nc.setWaypoint({ name: 'Somewhere', x: -80, z: -80 }));
+      await parkTraffic(page);
       await banner(page, 'Dex Holloway');
       await shot(page, 'banner-' + name);
       assert.deepEqual(await overlaps(page, HUD), [], name + ': banner on foot');
       assert.equal(await page.locator('#phone-news').textContent(), 'Dex Holloway: Has a contract for you.');
       await page.evaluate(() => {
-        for (const car of __nc.traffic.sim.cars) Object.assign(car, { x: 95, z: 95 });
         const car = __nc.playerVehicles.list[0];
         Object.assign(car, { x: 25, z: 0, heading: 0, speed: 0 });
         __nc.camera.position.set(car.x, 2.1, car.z - 2);
@@ -171,6 +185,7 @@ const HUD = ['stick-move', 'stick-look', 'actions', 'minimap', 'touch-actions', 
     passed('Camera and Graphics and sound leave the phone cleanly');
 
     // One notice is one banner: after its time it goes and does not come back.
+    await parkTraffic(calm);
     await banner(calm, 'Luna Reyes');
     await calm.locator('#phone-banner').waitFor({ state: 'hidden' });
     await calm.waitForTimeout(3000);
