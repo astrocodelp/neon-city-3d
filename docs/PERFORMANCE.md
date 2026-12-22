@@ -74,9 +74,47 @@ resolution on or off. The choice is saved in `localStorage`.
 | Pedestrians hidden beyond | 45 m | 60 m | 80 m |
 | Full-rate animation within | 18 m | 25 m | 35 m |
 | Contact shadows under people | off | on | on |
+| City materials | stock | neon light, wet roads, haze | same, plus stars, clouds and a far skyline |
+| Glow pass (bloom) | none | quarter size, 4 levels | half size, 6 levels |
+| Street mirrored in wet asphalt | off | off | half size, only when wet |
+| Sun and moon shadow | none | none | 2048, 92 m wide |
+| Rain streaks / glow sprites | 0 / 72 | 500 / 320 | 1300 / 640 |
+| Small parts hidden beyond | 45 m | 90 m | 160 m |
+| Billboards playing at once | 0 | 1 | 2 |
 
 Pixel ratio, draw distance, fog and pedestrian distances change at once. Car and crowd counts and
 antialiasing change after a reload (the panel says so).
+
+### What the city look costs
+
+`js/city-look.js` finds new things in the scene by itself, `js/city-shaders.js` extends the stock
+materials, `js/post.js` is the glow pass. Neon light on streets and walls comes from one 256 x 256
+map baked from `assets/city/city-lights.json`, so no light is added per sign. Glows, hanging signs
+and rain are one draw call each. If the browser cannot render to float targets, or the glow pass
+fails, the city draws straight to the screen.
+
+| Per frame at w x h drawing-buffer pixels | Low | Medium | High |
+| --- | --- | --- | --- |
+| Passes (with the scene itself) | 1 | 9 | 14 when wet, 13 when dry, and the shadow map |
+| Scene target | the screen | R11G11B10F, 4x MSAA | RGBA16F, 4x MSAA, depth texture |
+| Pixels shaded by the extra passes | 0 | about 1.2 screens | about 1.9 screens |
+
+Draw calls and triangles with people and traffic hidden, so the numbers repeat exactly. Every pass
+is counted. Before is the same view with the look removed (identical on all presets).
+
+| View | Before | Low | Medium | High |
+| --- | --- | --- | --- | --- |
+| Market Street | 280 / 306k | 264 / 222k | 281 / 274k | 352 / 321k |
+| Spawn | 222 / 233k | 222 / 202k | 234 / 215k | 295 / 248k |
+| Second Avenue | 309 / 330k | 306 / 268k | 319 / 310k | 383 / 342k |
+| Second Avenue, from a car | 255 / 298k | 251 / 252k | 264 / 279k | 327 / 311k |
+| West blocks | 184 / 157k | 179 / 137k | 188 / 143k | 250 / 172k |
+| South | 236 / 218k | 220 / 188k | 240 / 208k | 306 / 233k |
+
+Frame times of the look on real GPUs have not been measured yet. Run `/?bench` on Medium and High
+and add a row above. The first things to turn down in `look` are `bloom` and `mirror`.
+
+Run `node tools/gen_city_lights.mjs` after changing neon in the city models.
 
 **Auto** starts from the GPU name (software renderers and phone GPUs start Low, known discrete GPUs
 and Apple Pro/Max start High, everything else Medium), then times about two seconds of frames after

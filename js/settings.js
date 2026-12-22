@@ -5,6 +5,16 @@
 // Medium is the shipped default and matches what the game drew before presets
 // existed (20 cars, 40 pedestrians, DPR cap 1.5, 400 m far plane), so automated
 // browser checks that count cars and people keep passing.
+//
+// `look` is what js/city-look.js may spend on the picture:
+//   shaders      0 = stock materials, 1 = neon light, wet roads and haze in the city's materials,
+//                2 = the same plus the full sky
+//   bloom        the glow pass (js/post.js), or null to draw straight to the screen
+//   mirror       half-size reflections of the real street in wet asphalt (needs bloom)
+//   shadow       sun and moon shadow map size, 0 = none; shadowRange is half its width in metres
+//   rain, glows  how many streaks and glow sprites; carLights turns on headlight and lamp glows
+//   detail       small parts (window frames, sills, roof units, drains) further than this many metres are not drawn
+//   videos       city billboards that may play at once (the rest show their still picture)
 export const PRESETS = Object.freeze({
   low: Object.freeze({
     id: 'low', label: 'Low',
@@ -13,6 +23,10 @@ export const PRESETS = Object.freeze({
     far: 220, fogNear: 60, fogFar: 200,
     pedHide: 45, pedFullRate: 18,
     contactShadows: false,
+    look: Object.freeze({
+      shaders: 0, bloom: null, mirror: false, shadow: 0, shadowRange: 0,
+      rain: 0, glows: 72, carLights: false, detail: 45, videos: 0,
+    }),
   }),
   medium: Object.freeze({
     id: 'medium', label: 'Medium',
@@ -21,6 +35,10 @@ export const PRESETS = Object.freeze({
     far: 400, fogNear: 90, fogFar: 340,
     pedHide: 60, pedFullRate: 25,
     contactShadows: true,
+    look: Object.freeze({
+      shaders: 1, bloom: Object.freeze({ divide: 4, levels: 4, strength: 0.55, threshold: 0.9 }), mirror: false, shadow: 0, shadowRange: 0,
+      rain: 500, glows: 320, carLights: true, detail: 90, videos: 1,
+    }),
   }),
   high: Object.freeze({
     id: 'high', label: 'High',
@@ -29,6 +47,10 @@ export const PRESETS = Object.freeze({
     far: 400, fogNear: 110, fogFar: 380,
     pedHide: 80, pedFullRate: 35,
     contactShadows: true,
+    look: Object.freeze({
+      shaders: 2, bloom: Object.freeze({ divide: 2, levels: 6, strength: 0.5, threshold: 0.9 }), mirror: true, shadow: 2048, shadowRange: 46,
+      rain: 1300, glows: 640, carLights: true, detail: 160, videos: 2,
+    }),
   }),
 });
 export const PRESET_ORDER = ['low', 'medium', 'high'];

@@ -210,7 +210,7 @@ function setupScene() {
   peds = new Pedestrians(scene, gfx.pedOptions(BENCH ? BENCH_SEED.peds : null, camera));
   gfx.attachPeds(peds);
   // ?debug exposes the scene for automated screenshots and checks
-  if (/[?&]debug\b/.test(location.search)) window.__nc = { THREE, renderer, scene, camera, traffic, peds, state, npcs: npcList, freeze: false };
+  if (/[?&]debug\b/.test(location.search)) window.__nc = { THREE, renderer, scene, camera, traffic, peds, state, npcs: npcList, freeze: false, gfx, look: gfx.look };
 }
 
 // ---- story characters ----
@@ -545,7 +545,7 @@ function updateHUD() {
 function advanceTime(min) {
   state.minutes += min;
   if (state.minutes >= 24 * 60) { state.minutes -= 24 * 60; state.day++; }
-  lightCity?.(state.minutes);
+  lightCity?.(state.minutes, state.day);
 }
 
 // ---- heist system and persistence ----
@@ -1581,6 +1581,7 @@ function frame(now) {
   if (venues.loading) return;
   // One answer per frame for the clock, police, contracts, jobs and combat.
   const paused = simulationPaused({ blocked: session.blocked, panel: session.panel, dialogueOpen, startVisible: !$('start').hidden });
+  gfx.setPlaying(started && !paused); // city-look: video screens hold while paused
   syncPlayerInput(dt);
   updatePlayer(dt);
   easterEggs?.tick({
@@ -1631,7 +1632,7 @@ function frame(now) {
       if (heists.active() || result) onHeistChange();
     }
     updateVenueTask();
-    if (draw) perf.render(venues.current.room,camera);
+    if (draw) perf.render(venues.current.room, venues.current.model.userData.stage?.view ?? camera);
     return;
   }
   if (heistMarkers) heistMarkers.update(performance.now() / 1000, guide?.target);
@@ -1806,7 +1807,8 @@ async function boot() {
     setP(90, 'Almost there...');
     setupGameplaySystems();
     await police.init().catch(e => console.warn('police', e)); // wanted-police
-    const casinoScreen = casinoPanel($('casino'), casino, () => state.money);
+    const casinoScreen = casinoPanel($('casino'), casino, () => state.money, {
+      stage: () => venues?.current?.model.userData.stage, eyes: camera, audio: () => media?.audio});
     $('casino-close').onclick = () => session.close();
     const shopScreen = storefront($('shop'), {commerce, balance: () => state.money, purchase: shopPurchase});
     $('shop-close').onclick = session.close;
@@ -1854,7 +1856,7 @@ async function boot() {
     const tvVolume = $('tv-volume');
     tvVolume.oninput = () => { $('tv-volume-value').textContent = tvVolume.value + '%'; };
     tvVolume.onchange = () => tvRemote('volume', tvVolume.valueAsNumber);
-    venues = new Interiors({city:scene,camera,session,loader,canvas:renderer.domElement,
+    venues = new Interiors({quality: () => gfx.preset.id, city:scene,camera,session,loader,canvas:renderer.domElement,
       touch: say,
       // A door is not an escape: hiding starts only once no officer is watching.
       refused: () => {
@@ -1931,6 +1933,7 @@ async function boot() {
       world: () => venues.current?.room ?? scene,
       inside: () => Boolean(venues.current),
       getMinutes: () => state.minutes, setLight: lightCity,
+      render: (room, view) => gfx.render(room, view, { playing: false }), // city-look: same picture as the game
     });
     $('photo-open').onclick = $('venue-photo').onclick = session.openPhoto;
     $('photo-close').onclick = session.close;

@@ -1,56 +1,135 @@
+/* Prism Casino: the game plays on the 3D machine or table, these are only its controls. */
 #casino {
   position: fixed;
   z-index: 300;
-  inset: 50% auto auto 50%;
-  transform: translate(-50%, -50%);
-  width: min(34rem, calc(100% - 1.5rem));
-  max-height: calc(100dvh - 1.5rem);
-  overflow: auto;
-  box-sizing: border-box;
-  padding: clamp(.8rem, 4vw, 1.65rem);
-  border: 1px solid #bd8e5c;
-  background: #151325;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
   color: #fff0da;
-  box-shadow: 0 0 0 100vmax #070510bb, 0 12px 45px #0009;
+  font-size: .95rem;
+  line-height: 1.3;
 }
+/* Street prompts and the contract card would sit over the table; notices move up under the header. */
+body:has(#casino:not([hidden])) :is(#venue, #walking, #heist-hud, #hint-line) { visibility: hidden; }
+body:has(#casino:not([hidden])) #narrative { top: 72px; bottom: auto; pointer-events: none; }
 
-#casino header, #casino .casino-controls, #casino .casino-row {
+#casino header, #casino .casino-bar {
+  position: relative;
+  z-index: 1;
+  background: #120d18f5;
+  border: 0 solid #b98b52;
+}
+#casino header {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding: max(.4rem, env(safe-area-inset-top, 0px)) max(.75rem, env(safe-area-inset-right, 0px)) .4rem max(.75rem, env(safe-area-inset-left, 0px));
+  border-bottom-width: 1px;
+}
+#casino h2 { font-size: 1.05rem; font-weight: 700; color: #ffd49c; white-space: nowrap; }
+#casino-cash { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#casino-scene { flex: 1; min-height: 0; touch-action: none; }
+#casino-rules {
+  position: relative;
+  z-index: 1;
+  padding: .5rem .75rem;
+  background: #241a2ef2;
+  color: #f0dcc4;
+}
+#casino .casino-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: .5rem;
+  justify-content: space-between;
+  gap: .5rem 1.25rem;
+  padding: .55rem max(.75rem, env(safe-area-inset-right, 0px)) max(.55rem, env(safe-area-inset-bottom, 0px)) max(.75rem, env(safe-area-inset-left, 0px));
+  border-top-width: 1px;
 }
+#casino .casino-words { flex: 1 1 16rem; min-width: 0; }
+#casino-status { display: block; min-height: 1.3em; font-size: 1.05rem; font-weight: 700; color: #ffe2b5; }
+#casino-board { min-height: 1.3em; color: #dccab6; font-size: .88rem; }
+#casino-history { display: flex; gap: .2rem; min-height: 1.45rem; margin-top: .25rem; list-style: none; }
+#casino-history li { min-width: 1.75rem; padding: .05rem .2rem; border-radius: .2rem; text-align: center; font-size: .82rem; font-weight: 700; color: #fff; }
+#casino-history [data-tone="red"] { background: #b3202c; }
+#casino-history [data-tone="black"] { background: #000; box-shadow: inset 0 0 0 1px #6c5b6c; }
+#casino-history [data-tone="green"] { background: #0c7a45; }
 
-#casino header { justify-content: space-between; margin-bottom: .9rem; }
-#casino h2 { margin: 0; color: #ffd49c; }
-#casino p { margin: .35rem 0 0; }
-#casino label { display: grid; gap: .25rem; }
-#casino button, #casino select {
+#casino :is(.casino-controls, .casino-chips, .casino-betting, .casino-actions) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem;
+}
+#casino .casino-controls { justify-content: flex-end; }
+#casino :is(button, select) {
+  min-width: 44px;
   min-height: 44px;
-  border: 1px solid #a9855e;
-  border-radius: .3rem;
-  padding: .35rem .6rem;
+  padding: .3rem .7rem;
+  border: 1px solid #8d6d4d;
+  border-radius: .4rem;
+  background: #2b2136;
   color: inherit;
-  background: #282239;
   font: inherit;
+  touch-action: manipulation;
 }
+#casino :is(button, select):hover:not(:disabled) { background: #3b2d49; }
 #casino :focus-visible { outline: 2px solid #77ffe4; outline-offset: 2px; }
-#casino .casino-row { margin: .6rem 0; gap: .3rem; }
-#casino .casino-row strong { flex-basis: 100%; }
-#casino .casino-card {
-  display: inline-grid;
-  place-items: center;
-  min-width: 2.4rem;
-  min-height: 2rem;
-  padding: .15rem;
-  box-sizing: border-box;
-  border: 1px solid #927a59;
-  border-radius: .25rem;
-  background: #fff0d5;
-  color: #21182c;
+#casino-spot { width: 11rem; }
+/* The same colours as the chips on the felt. */
+#casino .casino-chip {
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 4px dashed #fff4e2;
+  border-radius: 50%;
+  background: var(--chip);
+  color: #fff;
+  font-size: .85rem;
+  font-weight: 800;
 }
-#casino button.casino-card { min-width: 44px; min-height: 44px; }
-#casino [aria-pressed="true"] { background: #77ffe4; border-color: #77ffe4; }
-#casino #casino-play, #casino #casino-draw { background: #efd098; color: #21182c; }
-#casino output { display: block; margin-top: .65rem; }
-#casino-rules { font-size: .88rem; color: #e3cfb9; }
+#casino .casino-chip:hover:not(:disabled) { background: var(--chip); filter: brightness(1.2); }
+#casino .casino-chip[data-tone="0"] { --chip: #b3202c; }
+#casino .casino-chip[data-tone="1"] { --chip: #2350a8; }
+#casino .casino-chip[data-tone="2"] { --chip: #14703f; }
+#casino .casino-chip[data-tone="3"] { --chip: #1d1a22; }
+#casino .casino-chip[aria-pressed="true"] { box-shadow: 0 0 0 3px #ffd070; }
+#casino .casino-actions button { min-width: 6.5rem; font-weight: 700; }
+#casino #casino-play { min-width: 7.5rem; border-color: #ffe0a4; background: #efc277; color: #21131c; }
+#casino #casino-play:hover { background: #ffd691; }
+
+@media (max-width: 640px) {
+  #casino { font-size: .9rem; }
+  #casino h2 { display: none; }
+  #casino header { gap: .3rem; padding-inline: .5rem; }
+  #casino header :is(button, select) { flex: none; padding-inline: .45rem; }
+  #casino-cash { min-width: 0; font-size: .82rem; white-space: normal; text-align: right; }
+  #casino .casino-bar { flex-flow: column nowrap; align-items: stretch; gap: .4rem; padding-inline: .5rem; }
+  #casino .casino-words { flex: none; }
+  #casino-board { font-size: .8rem; }
+  #casino .casino-controls { justify-content: space-between; gap: .35rem; }
+  #casino .casino-chips { flex-wrap: nowrap; gap: .15rem; }
+  #casino .casino-chip { width: 44px; height: 44px; }
+  #casino .casino-actions { flex: 1; flex-wrap: nowrap; }
+  #casino .casino-actions button, #casino #casino-play { flex: 1; min-width: 5.5rem; padding-inline: .3rem; }
+  /* Roulette takes two rows: chips, undo and clear, then the place, Place and Spin. */
+  #casino .casino-betting { display: contents; }
+  #casino .casino-betting button { padding-inline: .4rem; }
+  #casino-undo, #casino-clear { order: 1; }
+  #casino-spot { order: 2; flex: 1 1 6.5rem; width: auto; min-width: 0; padding-inline: .35rem; }
+  #casino-place { order: 3; }
+  #casino[data-game="roulette"] .casino-actions { order: 4; flex: 1 1 6rem; }
+}
+/* A phone on its side: height is what is short. */
+@media (max-height: 430px) {
+  #casino { font-size: .85rem; }
+  #casino h2 { display: none; }
+  #casino header { padding-block: max(.2rem, env(safe-area-inset-top, 0px)) .2rem; }
+  #casino .casino-bar { flex-wrap: nowrap; gap: .75rem; padding-block: .25rem max(.25rem, env(safe-area-inset-bottom, 0px)); }
+  #casino .casino-words { flex: 1 1 8rem; }
+  #casino-status { font-size: .9rem; }
+  #casino-board { font-size: .78rem; max-height: 2.6em; overflow-y: auto; }
+  #casino .casino-controls { flex-wrap: nowrap; }
+  #casino .casino-betting { flex-wrap: nowrap; }
+  #casino-spot { width: 8.5rem; }
+  #casino .casino-actions button, #casino #casino-play { min-width: 5rem; }
+}

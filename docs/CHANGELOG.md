@@ -20,6 +20,12 @@
 - One writer decides the on-screen prompt each frame. It names the action, says why it is blocked (no car, police, still moving) and uses touch wording on touch.
 - Toasts, hints, the contract card, the route and the venue panel say what to do next, including progress indoors on touch.
 
+**Prism Casino**
+
+- The room was rebuilt: slot cabinets, a half-round blackjack table, a roulette table with a numbered wheel, a bar, a cashier window, a chandelier and a wall screen.
+- European roulette replaces the poker table. Several bets fit in one spin, up to $100. A save with an open hand from the old table gets that wager back once.
+- Games now play on the 3D machine or table behind a slim control bar. Spins, deals and wheels can be skipped, and reduced motion shows the result at once. Slots and blackjack rules and payouts are unchanged.
+
 **Pause and input**
 
 - Esc pause, open panels and conversations now stop the clock, police, contracts, jobs and combat. Touch has a Pause button.
