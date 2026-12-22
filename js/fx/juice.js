@@ -16,7 +16,7 @@ export function createJuice({ events, camera, doc = document, reducedQuery = glo
   const reduced = () => Boolean(reducedQuery?.matches);
   const shake = createCameraShake({ reduced });
   const count = createCountUp();
-  const baseFov = camera.fov;
+  let baseFov = camera.fov; // follows the screen shape (setBaseFov)
   const el = {};
   for (const [id, tag] of OVERLAYS) {
     el[id] = doc.getElementById(id) || Object.assign(doc.createElement(tag), { id });
@@ -70,7 +70,8 @@ export function createJuice({ events, camera, doc = document, reducedQuery = glo
 
     const speed = driving ? driving.speed || 0 : 0;
     const motion = !reduced();
-    kick = approach(kick, motion && driving ? fovKick(speed) : 0, dt, 5);
+    // Upright the view is already wide: half the kick.
+    kick = approach(kick, motion && driving ? fovKick(speed) * (camera.aspect < 1 ? 0.5 : 1) : 0, dt, 5);
     lines = approach(lines, motion && driving ? speedLineAlpha(speed) : 0, dt, 6);
     el['fx-speed'].style.opacity = lines > 0.01 ? lines.toFixed(3) : '0';
     const speedo = el['fx-speedo'];
@@ -110,5 +111,10 @@ export function createJuice({ events, camera, doc = document, reducedQuery = glo
     if (applied) { camera.rotation.x = applied.x; camera.rotation.y = applied.y; camera.rotation.z = applied.z; applied = null; }
   }
 
-  return { update, money, beginRender, endRender, shake, hurt, dispose() { for (const off of offs) off(); } };
+  function setBaseFov(fov) {
+    baseFov = camera.fov = fov;
+    camera.updateProjectionMatrix?.();
+  }
+
+  return { update, money, setBaseFov, beginRender, endRender, shake, hurt, dispose() { for (const off of offs) off(); } };
 }
