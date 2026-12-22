@@ -80,7 +80,7 @@ test('asset budget: total AI asset weight stays under 40 MB, videos under 4 MB',
   assert.ok(total < 40 * 1024 * 1024, `total ${total}`);
   for (const v of assetsOfType(manifest, 'video')) assert.ok(v.bytes <= 4 * 1024 * 1024, v.id);
   const prov = JSON.parse(readFileSync(new URL('assets/ai/provenance.json', root), 'utf8'));
-  assert.ok(prov.filter(p => p.tool === 'fal.ai' && p.type === 'video').length <= 8);
+  assert.ok(prov.filter(p => p.tool === 'fal.ai' && p.type === 'video').length <= 12);
   assert.ok(prov.filter(p => p.tool === 'fal.ai' && p.type === 'image').length <= 30);
   for (const id of Object.keys(manifest.assets)) assert.ok(prov.some(p => p.id === id), `${id} has provenance`);
 });

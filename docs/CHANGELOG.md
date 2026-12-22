@@ -3,6 +3,7 @@
 - The sky follows the clock, from morning to dusk to a starry night. Neon signs glow and light the streets around them on Medium and High.
 - Rain wets roads and pavements. High adds reflections of the real street, and sun and moon shadows. Low draws no more than before.
 - Six billboards and the casino wall play the existing AI clips without sound, only near the player, and stop when the game is paused or hidden. Low shows still pictures. Clips are listed in `assets/city/video-screens.json`.
+- Six new AI clips: soda, noodle, car and headphone ads on the billboards, and casino chip and diamond ads on the casino wall and two billboards.
 - Cars have varied paint, darker glass and lit lamps.
 
 # Controller, boot, offline and desktop (1.1.2, unreleased)

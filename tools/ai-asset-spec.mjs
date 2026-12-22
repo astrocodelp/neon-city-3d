@@ -63,7 +63,7 @@ export const STYLE = 'original neo-noir cyberpunk city, rain-soaked streets, mag
 
 export const IMAGE_MODEL = 'fal-ai/flux/dev';
 export const VIDEO_MODEL = 'fal-ai/kling-video/v2.5-turbo/pro/image-to-video';
-export const BUDGET = { images: 30, videos: 8 };
+export const BUDGET = { images: 30, videos: 12 };
 
 // Note: a second pass that described signs as "abstract glowing shapes with no characters" made
 // flux/dev paint MORE pseudo-lettering, so these are the first-pass prompts (seeded, reproducible).
@@ -75,6 +75,14 @@ export const ART = [
   { id: 'card-dead-drop-frequency', prompt: 'Rooftop pirate radio transmitter mast at night, cables and blinking lights, rain, a glowing transmitter core inside an open hatch, city skyline behind, ' },
   { id: 'card-heights-ransom', prompt: 'Hilltop modern mansion at night behind security gates, glass walls, a private power substation glowing purple, rain and fog, city lights below, ' },
   { id: 'card-eastside-dawn', prompt: 'Working class night market street at the edge of dawn, food stalls with lanterns, a half-painted community mural on a brick wall, paint cans, puddles reflecting neon, ' },
+  // Ads for the city billboards and the casino wall. raw: the prompt is complete (no STYLE); seed is fixed.
+  // The shipped ad-car picture also had a small scribbled badge painted out by hand (ffmpeg delogo).
+  { id: 'ad-soda', seed: 41101, raw: true, prompt: 'Glossy commercial product shot of a plain unlabelled chrome and magenta soda can bursting out of cyan liquid splash, ice cubes flying, glowing neon rim light, dark background, high-end advertising photography, vivid saturated colour, single centred subject, no text, no letters, no logos, no watermark' },
+  { id: 'ad-noodles', seed: 41102, raw: true, prompt: 'Glossy food commercial close-up of a steaming bowl of ramen noodles lifted by chopsticks, golden broth, soft egg, green onion, warm orange light with magenta neon bokeh behind, steam curling, high-end advertising photography, vivid saturated colour, plain bowl, no text, no letters, no logos, no watermark' },
+  { id: 'ad-car', seed: 41103, raw: true, prompt: 'Glossy car commercial, an original futuristic low electric sports coupe with no badge in pearl violet, thin cyan light bar across the front, parked on wet black glass floor with perfect reflections, magenta light tunnel behind, three quarter front view, high-end advertising photography, no licence plate, no text, no letters, no logos, no watermark' },
+  { id: 'ad-headphones', seed: 41104, raw: true, prompt: 'Glossy commercial product shot of sleek plain black over-ear headphones floating in the air, glowing cyan and magenta sound waves rippling out as rings of light, dark background, high-end advertising photography, vivid saturated colour, single centred subject, no text, no letters, no logos, no watermark' },
+  { id: 'casino-chips', seed: 41105, raw: true, prompt: 'Luxury casino commercial, plain gold and ruby casino chips tumbling through the air above dark polished table, gold dust sparkling, warm chandelier bokeh, deep red and gold with violet rim light, macro advertising photography, shallow depth of field, chips have simple striped edges and blank faces, no text, no numbers, no letters, no logos, no watermark' },
+  { id: 'casino-diamond', seed: 41106, raw: true, prompt: 'Luxury casino commercial, a huge cut diamond prism spinning above a dark velvet stage, splitting a white beam into magenta, cyan and gold light rays, gold coins with blank faces falling around it, glittering particles, opulent art deco casino hall in soft focus behind, advertising photography, no text, no letters, no logos, no watermark' },
 ];
 
 export const VIDEO = [
@@ -83,4 +91,10 @@ export const VIDEO = [
     id: 'brief-' + h, from: 'card-' + h,
     prompt: 'Slow cinematic dolly forward, rain and fog drifting, neon lights flicker gently, subtle camera parallax, moody heist briefing shot, no people moving fast, no text',
   })),
+  { id: 'ad-soda', from: 'ad-soda', prompt: 'Slow motion commercial, the cyan liquid splash rises and swirls around the soda can, ice cubes tumble through the air, droplets sparkle, the can slowly rotates, camera slowly orbits, no text' },
+  { id: 'ad-noodles', from: 'ad-noodles', prompt: 'Slow motion food commercial, chopsticks lift the noodles higher, broth drips, thick steam curls upward, gentle camera push-in, warm glow, no text' },
+  { id: 'ad-car', from: 'ad-car', prompt: 'Luxury car commercial, slow camera glide around the parked car, light sweeps along the bodywork, the cyan light bar pulses, magenta glow shimmers in the wet floor reflections, no text, no badge' },
+  { id: 'ad-headphones', from: 'ad-headphones', prompt: 'Product commercial, the headphones float and slowly rotate, magenta and cyan rings of light pulse outward like sound waves in rhythm, light glints across the surface, smooth camera, no text' },
+  { id: 'casino-chips', from: 'casino-chips', prompt: 'Slow motion luxury casino commercial, casino chips tumble and spin down through the air and bounce on the table, gold dust drifts and sparkles, chandelier bokeh shimmers, slow camera slide, no text' },
+  { id: 'casino-diamond', from: 'casino-diamond', prompt: 'Luxury casino commercial, the huge diamond slowly spins, beams of light sweep and split into magenta, cyan and gold rays, glittering particles float, gold coins gleam, slow camera push-in, no text' },
 ];
