@@ -13,9 +13,9 @@ body.inside #notice, body.photo-clean #notice { display: none; }
 /* Phones: below the contract card upright, under the top edge sideways; the message moves down. */
 @media (pointer: coarse) and (orientation: portrait) {
   #notice { top: calc(env(safe-area-inset-top, 0px) + 216px); }
-  body:has(#notice:not([hidden])):not(.inside) #narrative { top: calc(env(safe-area-inset-top, 0px) + 256px); }
+  body:has(#notice:not([hidden])):not(.inside) #narrative { top: calc(env(safe-area-inset-top, 0px) + 272px); }
 }
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 560px) {
   #notice { top: calc(env(safe-area-inset-top, 0px) + 72px); max-width: min(300px, 36vw); font-size: 12px; line-height: 15px; }
-  body:has(#notice:not([hidden])):not(.inside) #narrative { top: calc(env(safe-area-inset-top, 0px) + 116px); }
+  body:has(#notice:not([hidden])):not(.inside) #narrative { top: calc(env(safe-area-inset-top, 0px) + 126px); }
 }
