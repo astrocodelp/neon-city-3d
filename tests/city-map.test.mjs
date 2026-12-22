@@ -43,7 +43,7 @@ test('district names wait until they fit, landmarks and sea belong to phase 2', 
   setPhase(2);
   assert.equal(drawAreas(ctx, T), 7);
   assert.equal(drawLandmarks(ctx, T), 2);
-  assert.equal(drawSea(ctx, T), 2);
+  assert.equal(drawSea(ctx, T), 3, 'the beach, the quay and the harbour east of the port');
   assert.equal(drawSea(ctx, view(ctx, 0, -100, 2)), 0, 'no sea in view up north');
 });
 
@@ -57,4 +57,14 @@ test('the sea reaches the canvas edges and never covers the land', () => {
   assert.equal(west[1], T(0, 220.5)[1]);
   assert.equal(east[1], T(0, 258.5)[1]);
   assert.equal(west[0] + west[2], east[0]);
+});
+
+test('the harbour east of the port is water from where the port ends', () => {
+  setPhase(2);
+  const ctx = canvas(400, 400), T = view(ctx, 258, 190, 2);
+  drawSea(ctx, T);
+  const [east, strip] = named(ctx, 'fillRect');
+  assert.deepEqual([strip[0], strip[1]], T(258.5, 134));
+  assert.equal(strip[0] + strip[2], 400, 'out to the canvas edge');
+  assert.equal(strip[1] + strip[3], east[1], 'down to the sea south of the quay');
 });
