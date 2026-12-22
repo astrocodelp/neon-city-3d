@@ -1,1 +1,61 @@
 /* Styles for the full-screen map. */
+/* The small map stays in the phone's Map page; .map-full turns that page into the whole screen. */
+#minimap { pointer-events: auto; cursor: pointer; }
+#phone-map-app { grid-template-columns: minmax(0, 1fr); }
+#phone-map { cursor: pointer; }
+#phone #phone-map-full { background: var(--raise); }
+.map-tools, .map-cross, #map-legend { display: none; }
+
+#phone.map-full {
+  inset: 0; width: auto; height: auto; transform: none; border: 0; border-radius: 0; outline: 0; box-shadow: none; animation: none;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
+}
+#phone.map-full::after, #phone.map-full :is(.phone-wall, .phone-status, .phone-apps, .phone-nav) { display: none; }
+#phone.map-full .phone-screen { grid-template: minmax(0, 1fr) / minmax(0, 1fr); grid-template-areas: "main"; }
+#phone.map-full #phone-map-app { background: #0d1424; }
+#phone.map-full #phone-map-app > header { grid-row: 1; }
+#phone.map-full #phone-map-full { display: none; }
+/* The canvas, its buttons and the cross share one cell. */
+#phone.map-full #phone-map { grid-row: 2; grid-column: 1; touch-action: none; cursor: grab; }
+#phone.map-full #phone-map:active { cursor: grabbing; }
+#phone.map-full #phone-map:focus-visible { outline-offset: -3px; }
+#phone.map-full .map-tools { display: grid; grid-row: 2; grid-column: 1; align-self: end; justify-self: end; justify-items: end; gap: 8px; z-index: 2; margin: 0 10px 10px 0; }
+#phone .map-tools button { min-width: 48px; min-height: 48px; padding: 0 14px; border-radius: 16px; background: #1b2338ee; box-shadow: 0 2px 10px #0008, inset 0 0 0 1px #56658a; }
+#phone :is(#map-in, #map-out) { padding: 0; font-size: 24px; font-weight: 500; }
+/* Where A and Enter pick. Shown only to those who cannot point. */
+#phone.map-full .map-cross { grid-row: 2; grid-column: 1; place-self: center; z-index: 1; width: 26px; height: 26px; pointer-events: none;
+  background: linear-gradient(#fff, #fff) 50% / 2px 100% no-repeat, linear-gradient(#fff, #fff) 50% / 100% 2px no-repeat; filter: drop-shadow(0 0 2px #000); }
+body.pad #phone.map-full .map-cross, #phone.map-full #phone-map:focus-visible ~ .map-cross { display: block; }
+#phone.map-full .phone-sheet { grid-row: 3; margin-top: 0; padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); border-radius: 0; box-shadow: none; max-height: 45dvh; overflow: auto; }
+/* Words and Clear share a row of one height, so a pick never resizes the map under the finger. */
+#phone.map-full .phone-sheet { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px; row-gap: 4px; }
+#phone.map-full #phone-directions { grid-column: 1; display: flex; align-items: center; min-height: 44px; }
+#phone.map-full .phone-map-controls { grid-column: 2; }
+#phone.map-full #map-legend { grid-column: 1 / -1; }
+#phone.map-full .phone-map-controls :is(select, #phone-route) { display: none; }
+#phone.map-full .phone-map-controls:not(:has(#phone-clear:not([hidden]))) { display: none; }
+#phone.map-full #map-legend { display: block; }
+#map-legend summary { min-height: 44px; display: flex; align-items: center; gap: 6px; font-weight: 700; color: var(--soft); cursor: pointer; }
+#map-legend summary::after { content: "▸"; }
+#map-legend[open] summary::after { content: "▾"; }
+#map-legend ul { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+#map-legend li { display: flex; align-items: center; gap: 6px; }
+#map-legend i { width: 11px; height: 11px; border-radius: 3px; }
+
+/* Sideways: the map on the left, its words on the right. */
+@media (max-height: 559px) and (orientation: landscape) {
+  #phone-map-app { grid-template-columns: minmax(0, 1fr) 250px; }
+  #phone.map-full #phone-map { grid-area: 1 / 1 / 3 / 2; }
+  #phone.map-full .map-tools { grid-area: 1 / 1 / 3 / 2; grid-auto-flow: column; align-items: end; }
+  #phone.map-full .map-cross { grid-area: 1 / 1 / 3 / 2; }
+  #phone.map-full #phone-map-app > header { grid-area: 1 / 2; }
+  #phone.map-full .phone-sheet { grid-area: 2 / 2; max-height: none; }
+}
+/* A wide window: the sheet is a column beside the map, not a band under it. */
+@media (min-width: 900px) and (min-height: 560px) {
+  #phone.map-full #phone-map-app { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 300px; }
+  #phone.map-full #phone-map { grid-area: 1 / 1 / 3 / 2; }
+  #phone.map-full .map-tools, #phone.map-full .map-cross { grid-area: 1 / 1 / 3 / 2; }
+  #phone.map-full #phone-map-app > header { grid-area: 1 / 2; }
+  #phone.map-full .phone-sheet { grid-area: 2 / 2; align-content: start; max-height: none; }
+}

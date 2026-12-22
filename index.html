@@ -248,8 +248,15 @@
         <button type="button" id="phone-where" aria-label="Open the map"><canvas id="phone-mini" width="340" height="360" aria-hidden="true"></canvas><span>Where to?</span></button>
       </section>
       <section id="phone-map-app" aria-label="Map" hidden>
-        <header class="phone-bar"><h3>Map</h3></header>
+        <header class="phone-bar"><h3>Map</h3><button type="button" id="phone-map-full">Full map</button></header>
         <canvas id="phone-map" width="512" height="384" role="img" aria-label="City map with player, homes and selected route"></canvas>
+        <div class="map-tools">
+          <button type="button" id="map-in" aria-label="Zoom in">+</button>
+          <button type="button" id="map-out" aria-label="Zoom out">−</button>
+          <button type="button" id="map-you">You</button>
+          <button type="button" id="map-close">Close map</button>
+        </div>
+        <div class="map-cross" aria-hidden="true"></div>
         <div class="phone-sheet">
           <p id="phone-directions"></p>
           <div class="phone-map-controls">
@@ -257,6 +264,7 @@
             <button type="button" id="phone-route" data-first aria-label="Set route">Go</button>
             <button type="button" id="phone-clear" hidden>Clear</button>
           </div>
+          <details id="map-legend"><summary>Legend</summary><ul id="map-legend-rows"></ul></details>
         </div>
       </section>
       <section id="phone-properties-app" aria-label="Homes" hidden>
@@ -611,6 +619,7 @@
       <div><dt>Drive</dt><dd><kbd>W</kbd><kbd>S</kbd> accelerate / reverse · <kbd>A</kbd><kbd>D</kbd> steer · <kbd>Space</kbd> brake</dd></div>
       <div><dt>Pulse sidearm</dt><dd><kbd>Q</kbd> equip / holster · <kbd>F</kbd> or click fire</dd></div>
       <div><dt>Heists</dt><dd><kbd>H</kbd> open / close</dd></div>
+      <div><dt>Full map</dt><dd><kbd>L</kbd> open / close · arrows move, <kbd>+</kbd><kbd>−</kbd> zoom, <kbd>Enter</kbd> set route</dd></div>
       <div><dt>Save progress</dt><dd><kbd>M</kbd></dd></div>
       <div><dt>Menus</dt><dd><kbd>↑</kbd><kbd>↓</kbd> navigate · <kbd>1</kbd>–<kbd>9</kbd> option · <kbd>Enter</kbd> select</dd></div>
       <div><dt>Pause / close / release mouse</dt><dd><kbd>Esc</kbd></dd></div>

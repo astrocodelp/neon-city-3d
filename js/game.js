@@ -109,6 +109,11 @@ import { HEISTS } from './heists.js';
 
 
 // region map
+import { MAP_BOUNDS, clampToRoad } from './city-layout.js';
+import { drawAreas, drawDoor, drawNames, drawPerson, drawPin, drawSea } from './city-map.js';
+import { createMapView, spread } from './map-view.js';
+import { createMapScreen } from './map-screen.js';
+import { BLOCK } from './gps.js';
 // endregion map
 
 
@@ -452,14 +457,6 @@ function updatePropertyRoute() {
 const mapLayers = createMapLayers();
 const mapTransform = (scale, ox, oy) => Object.assign((x, z) => [ox + x * scale, oy + z * scale], { scale });
 function dot(g, x, y, r) { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }
-mapLayers.add({ id: 'buildings', order: 15, draw(g, T) {
-  if (!mapLayer) return 0;
-  const [x, y] = T(mapLayer.x0, mapLayer.z0), ratio = T.scale / mapLayer.scale;
-  g.drawImage(mapLayer.canvas, x, y, mapLayer.canvas.width * ratio, mapLayer.canvas.height * ratio);
-  return 1;
-} });
-mapLayers.add({ id: 'streets', order: 20, draw: (g, T, { where }) =>
-  drawStreets(g, T, { color: where === 'mini' ? 'rgba(0,212,255,0.25)' : '#49637b' }) });
 // On the city map the route runs under the doors; on the minimap it is drawn over them, below.
 function propertyRoute(g, T) {
   if (!propertyTarget) return 0;
@@ -485,19 +482,13 @@ mapLayers.add({ id: 'fixers', order: 50, where: 'mini', draw(g, T) {
   }
   return NPCS.length;
 } });
-mapLayers.add({ id: 'doors', order: 50, legend: { label: 'Homes and shops', color: '#eac18c' }, draw(g, T, { where, w, h }) {
-  g.textAlign = 'center';
+mapLayers.add({ id: 'doors', order: 50, legend: { label: 'Homes and shops', color: '#eac18c' }, draw(g, T, { where, w, h, marks: placed }) {
   if (where === 'city') {
-    g.font = 'bold 15px system-ui';
-    for (const door of routeDoors) {
-      const [x, y] = T(door.x, door.z);
-      g.fillStyle = door === propertyTarget ? '#8cddff' : '#eac18c';
-      g.fillRect(x - 12, y - 12, 24, 24);
-      g.fillStyle = '#0e1927';
-      g.fillText(markerFor(door.file), x, y + 5);
-    }
-    return routeDoors.length;
+    const seen = placed.filter(m => m.kind === 'door');
+    for (const m of seen) drawDoor(g, m.px, m.py, m.r * 2, markerFor(m.door.file), m.door === propertyTarget);
+    return seen.length;
   }
+  g.textAlign = 'center';
   let marks = 0;
   g.font = 'bold 10px system-ui';
   g.lineWidth = 1;
@@ -529,22 +520,18 @@ mapLayers.add({ id: 'route-mini', order: 50, where: 'mini', draw: propertyRoute,
 mapLayers.add({ id: 'player', order: 90, legend: { label: 'You', color: '#fff' }, draw(g, T, { where }) {
   const [x, y] = T(player.x, player.z);
   g.fillStyle = '#fff';
-  if (where === 'city') { dot(g, x, y, 5); return 1; }
-  // The minimap arrow points where the camera looks.
+  // The arrow points where the camera looks, on both maps.
   camera.getWorldDirection(mapDir);
   g.translate(x, y); g.rotate(Math.PI - Math.atan2(mapDir.x, mapDir.z));
+  if (where === 'city') { g.scale(1.3, 1.3); g.strokeStyle = '#0b1120'; g.lineWidth = 1.5; }
   g.beginPath(); g.moveTo(0, -8); g.lineTo(5, 6); g.lineTo(-5, 6); g.closePath(); g.fill();
+  if (where === 'city') g.stroke();
   return 1;
 } });
 
-function drawPhoneMap(canvas) {
-  const ctx = canvas.getContext('2d');
-  const {width, height} = canvas;
-  const scale = Math.min(1.36, (height / 2 - 25) / Math.max(Math.abs(player.x), Math.abs(player.z), 110));
-  ctx.fillStyle = '#10192a';
-  ctx.fillRect(0, 0, width, height);
-  mapLayers.draw(ctx, mapTransform(scale, width / 2, height / 2), { where: 'city', full: false, w: width, h: height });
-}
+// The Map page of the phone and the full-screen map (js/map-screen.js, made in boot).
+let mapScreen = null;
+const drawPhoneMap = () => mapScreen?.render();
 
 function drawMinimap() {
   const c = $('minimap');
@@ -799,14 +786,86 @@ function setWaypoint(spot) {
   propertyTarget = spot ? { name: spot.name, x: spot.x, z: spot.z, waypoint: true } : null;
   updatePropertyRoute();
 }
-// A door has its letter on the map; any other spot gets a ring.
-mapLayers.add({ id: 'waypoint', order: 65, draw(g, T) {
+// What stands on the city map, in the order it may claim room: [{ kind, name, x, z, px, py, r, door }].
+// Marks that would pile up are pushed apart, and a tap picks them where they are drawn.
+function mapMarks(T, w, h) {
+  const size = clamp(T.scale * 10, 15, 22);
+  const goal = (heists.active() || jobs?.active) && guide?.target;
+  const list = [
+    ...(propertyTarget?.waypoint ? [{ kind: 'waypoint', name: propertyTarget.name, x: propertyTarget.x, z: propertyTarget.z, r: 9 }] : []),
+    ...(goal ? [{ kind: 'goal', name: 'Your job', x: goal.x, z: goal.z, r: 9 }] : []),
+    ...routeDoors.map(door => ({ kind: 'door', name: door.name, x: door.x, z: door.z, r: size / 2, door })),
+    ...NPCS.map(n => ({ kind: 'person', name: n.name, x: n.x, z: n.z, r: 7.5, color: '#' + n.color.toString(16).padStart(6, '0') })),
+  ];
+  const placed = spread(list.map(m => { const [px, py] = T(m.x, m.z); return { ...m, px, py }; }));
+  return placed.filter(m => m.px >= -m.r && m.px <= w + m.r && m.py >= -m.r && m.py <= h + m.r);
+}
+function drawCityMap(ctx, T, { w, h, full }) {
+  ctx.fillStyle = '#0f1728';
+  ctx.fillRect(0, 0, w, h);
+  const marks = mapMarks(T, w, h);
+  mapLayers.draw(ctx, T, { where: 'city', full, w, h, marks });
+  return marks;
+}
+mapLayers.add({ id: 'sea', order: 10, legend: { label: 'Water', color: '#12456a' }, draw: (g, T) => drawSea(g, T, { color: '#12456a' }) });
+// Buildings: the small map keeps its bitmap; the city map draws them again at any zoom, so they stay sharp.
+mapLayers.add({ id: 'buildings', order: 15, draw(g, T, { where, w, h }) {
+  if (where !== 'city') {
+    if (!mapLayer) return 0;
+    const [x, y] = T(mapLayer.x0, mapLayer.z0), ratio = T.scale / mapLayer.scale;
+    g.drawImage(mapLayer.canvas, x, y, mapLayer.canvas.width * ratio, mapLayer.canvas.height * ratio);
+    return 1;
+  }
+  g.beginPath();
+  for (const c of colliders) {
+    const [x, y] = T(c.x - c.hx, c.z - c.hz), width = 2 * c.hx * T.scale, height = 2 * c.hz * T.scale;
+    if (x < w && y < h && x + width > 0 && y + height > 0) g.rect(x, y, width, height);
+  }
+  // edge first, fill second: only the outline of walls that touch stays visible
+  g.strokeStyle = BLOCK.edge; g.lineWidth = 2; g.stroke();
+  g.fillStyle = '#1b2a47'; g.fill();
+  return 1;
+} });
+mapLayers.add({ id: 'streets', order: 20, draw: (g, T, { where }) => drawStreets(g, T,
+  where === 'mini' ? { color: 'rgba(0,212,255,0.25)' } : { color: '#2f3f5e', width: Math.max(3, 12 * T.scale) }) });
+mapLayers.add({ id: 'areas', order: 35, where: 'city', draw: (g, T) =>
+  (T.scale < 1 ? 0 : drawAreas(g, T, { color: '#93a8c8', font: '600 12px system-ui' })) });
+mapLayers.add({ id: 'people', order: 50, where: 'city', legend: { label: 'People', color: '#ff2d7b' }, draw(g, T, { marks }) {
+  const seen = marks.filter(m => m.kind === 'person');
+  for (const m of seen) drawPerson(g, m.px, m.py, m.color);
+  return seen.length;
+} });
+mapLayers.add({ id: 'goal', order: 55, where: 'city', legend: { label: 'Your job', color: '#ffe156' }, draw(g, T, { marks }) {
+  const goal = marks.find(m => m.kind === 'goal');
+  if (!goal && !((heists.active() || jobs?.active) && guide?.target)) return 0;
+  drawRoute(g, T, gps?.ahead(player) || []);
+  if (!goal) return 0;
+  g.strokeStyle = '#ffe156'; g.lineWidth = 3; g.fillStyle = '#0b1120';
+  g.beginPath(); g.arc(goal.px, goal.py, 10, 0, Math.PI * 2); g.fill(); g.stroke(); // over the route's end
+  g.fillStyle = '#ffe156'; dot(g, goal.px, goal.py, 4);
+  return 1;
+} });
+// A door has its letter on the map; any other spot gets a pin, a ring on the small map.
+mapLayers.add({ id: 'waypoint', order: 65, legend: { label: 'Waypoint', color: '#ff4f9a' }, draw(g, T, { where, marks }) {
   if (!propertyTarget?.waypoint) return 0;
+  if (where === 'city') {
+    const pin = marks.find(m => m.kind === 'waypoint');
+    if (pin) drawPin(g, pin.px, pin.py, '#ff4f9a');
+    return pin ? 1 : 0;
+  }
   g.fillStyle = '#ff4f9a';
   dot(g, ...T(propertyTarget.x, propertyTarget.z), 7);
   g.fillStyle = '#fff';
   dot(g, ...T(propertyTarget.x, propertyTarget.z), 3);
   return 1;
+} });
+// Names come last, over the streets and routes. The picked place is named at any size.
+mapLayers.add({ id: 'names', order: 85, where: 'city', draw(g, T, { full, marks }) {
+  const chosen = m => m.kind === 'waypoint' || Boolean(m.door && m.door === propertyTarget);
+  const all = full && T.scale >= 1.6, [px, py] = T(player.x, player.z);
+  // Every mark is kept clear of, so is your arrow; only the named ones get words.
+  return drawNames(g, [{ px, py, r: 9 }, ...marks.map(m => ({ ...m, chosen: chosen(m),
+    name: chosen(m) || (all && m.kind !== 'goal') ? m.name : '' }))]);
 } });
 // endregion map
 
@@ -1894,8 +1953,22 @@ function padInteract() {
   }
   interact();
 }
+// L or a tap on the minimap opens the phone on its full map; leaving then closes the phone too.
+function openFullMap() {
+  if (session.panel === 'phone') { phoneUI.openAt('gps'); mapScreen.full(true); return; }
+  session.openPhone();
+  if (session.panel !== 'phone') return; // not started, paused or another panel in front
+  phoneUI.openAt('gps');
+  mapScreen.full(true, { play: true });
+}
+function toggleFullMap() {
+  if (!mapScreen?.isFull) openFullMap();
+  else if (!mapScreen.leave()) session.close();
+}
+
 function padContext() {
   const where = padUI.scope();
+  if (where?.id === 'phone' && mapScreen?.isFull) return { mode: 'map' };
   if (where) return where.id === 'photo' ? { mode: 'photo' } : { mode: 'ui', id: where.id };
   if (!started || session.blocked) return { mode: 'ui' };
   if (pixelArena?.view?.run?.shields) return { mode: 'arcade' };
@@ -1915,6 +1988,8 @@ function startGamepad() {
     actions: {
       interact: padInteract, back: padUI.back, confirm: padUI.confirm, start: padUI.start,
       navigate: padUI.navigate, scroll: padUI.scroll, walk: padUI.dropVenueFocus,
+      map: { pan: (x, y) => mapScreen.move(x, y), zoom: factor => mapScreen.zoom(factor), pick: () => mapScreen.choose(),
+        centre: () => mapScreen.centreOnYou(), clear: () => $('phone-clear').click() },
       view: () => { if (session.panel === 'phone') session.openPhone(); },
       reload: () => (venues?.current ? venues.activate() : reload()),
       equip: toggleWeapon, fire: fireWeapon, jump,
@@ -2127,10 +2202,9 @@ function frame(now) {
 
 
       // region map
-      if (propertyTarget?.waypoint && Math.hypot(propertyTarget.x - player.x, propertyTarget.z - player.z) < (vehicleSystem.driving ? 6 : 2.4)) {
-        const there = propertyTarget.name;
+      if (propertyTarget?.waypoint && Math.hypot(propertyTarget.x - player.x, propertyTarget.z - player.z) < (vehicleSystem.driving ? 9 : 4)) {
         setWaypoint(null);
-        story.showNarrative('You are at ' + there + '.');
+        story.showNarrative('You are here.');
       }
       // endregion map
 
@@ -2308,7 +2382,8 @@ async function boot() {
       onPhoto: () => photo?.open(), onPhotoClose: () => photo?.close(), photoKey: (...args) => photo?.key(...args),
       onPhone: () => { updatePropertyRoute(); phoneUI?.open(); },
       onPhoneClose: () => phoneUI?.close(),
-      onPhoneBack: () => phoneUI?.back() ?? false,
+      onPhoneBack: () => (mapScreen?.isFull ? mapScreen.leave() : phoneUI?.back() ?? false),
+      onMap: toggleFullMap,
       saves: $('saves'), savesBack: () => saveUI?.back() ?? false,
       stats: () => perf.toggle(),
       interact, talk, tvRemote, arcadeKey: (...args) => pixelArena?.key(...args), indoor: () => venues?.current || venues?.loading, service: () => venues.activate(), jump, save: () => saveGame(true), toggleWeapon, fireWeapon, reload,
@@ -2408,7 +2483,8 @@ async function boot() {
         return result;
       },
       navigate(file) {
-        propertyTarget = routeDoors.find(door => door.file === file) ?? null;
+        // 'waypoint' is the picked spot, listed in the destinations so the list shows where the route goes.
+        propertyTarget = file === 'waypoint' ? propertyTarget : routeDoors.find(door => door.file === file) ?? null;
         updatePropertyRoute();
       },
       navigation: () => ({target: propertyTarget, directions: propertyDirections}),
@@ -2628,6 +2704,42 @@ async function boot() {
 
 
     // region map
+    // A spot picked on the map: a door or a person keeps its name, anything else becomes a waypoint
+    // on the nearest place that can be reached. Picking the chosen one again clears it.
+    function pickSpot(spot) {
+      const same = propertyTarget && (spot.kind === 'waypoint' || (spot.door && spot.door === propertyTarget)
+        || (propertyTarget.waypoint && spot.name === propertyTarget.name && spot.x === propertyTarget.x));
+      if (same) setWaypoint(null);
+      else if (spot.door) { propertyTarget = spot.door; updatePropertyRoute(); }
+      else if (spot.kind) setWaypoint(spot);
+      else {
+        const path = vehicleSystem.driving ? [] : walk({ x: player.x, z: player.z }, spot);
+        setWaypoint({ name: 'Waypoint', ...(path.length > 1 ? path.at(-1) : clampToRoad(spot)) });
+      }
+    }
+    let listed = null;
+    mapScreen = createMapScreen({
+      root: $('phone'),
+      view: createMapView({ bounds: MAP_BOUNDS }),
+      draw: drawCityMap,
+      onPick: pickSpot,
+      here: () => player,
+      legend: () => mapLayers.legend(),
+      hasTarget: () => !!propertyTarget,
+      status: full => (propertyTarget ? propertyDirections : !full ? 'Select a home to get directions.'
+        : words('Click a place to set a route.', 'Tap a place to set a route.', 'Move the map, then press A.')),
+      // The list of destinations names where the route goes, a picked spot included.
+      changed() {
+        if (propertyTarget === listed) return;
+        listed = propertyTarget;
+        const select = $('phone-destination');
+        select.querySelector('[value="waypoint"]')?.remove();
+        if (listed?.waypoint) select.add(new Option(listed.name, 'waypoint'));
+        if (listed) select.value = listed.waypoint ? 'waypoint' : listed.file;
+      },
+      close: () => session.close(),
+    });
+    $('minimap').addEventListener('click', openFullMap);
     // endregion map
 
 
@@ -2830,6 +2942,7 @@ async function boot() {
 
 
     // region map
+    if (window.__nc) Object.assign(window.__nc, { mapScreen });
     // endregion map
 
 

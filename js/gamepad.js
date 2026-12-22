@@ -143,6 +143,19 @@ export function createGamepad({ getPads, held, axes, context, actions, onActive 
     else navigate(pressed, down, dt);
   }
 
+  // The full-screen map: the left stick or D-pad moves the city under a cross, the triggers zoom.
+  function map(state, down, pressed, dt) {
+    const x = state.move.x * 400 * dt + (pressed.has('right') ? 40 : 0) - (pressed.has('left') ? 40 : 0);
+    const y = state.move.y * 400 * dt + (pressed.has('down') ? 40 : 0) - (pressed.has('up') ? 40 : 0);
+    if (x || y) actions.map.pan(-x, -y);
+    const zoom = Number(down.has('rt')) - Number(down.has('lt'));
+    if (zoom) actions.map.zoom(2.5 ** (zoom * dt));
+    if (pressed.has('a')) actions.map.pick();
+    else if (pressed.has('y')) actions.map.centre();
+    else if (pressed.has('x')) actions.map.clear();
+    else if (pressed.has('b') || pressed.has('view') || pressed.has('start')) actions.back();
+  }
+
   function arcade(state, down, pressed, dt) {
     const codes = new Set();
     if (down.has('left') || state.move.x < -0.4) codes.add('KeyA');
@@ -183,6 +196,7 @@ export function createGamepad({ getPads, held, axes, context, actions, onActive 
       if (!active) { release(); return; }
       if (where.mode === 'play') play(state, down, pressed, where, dt);
       else if (where.mode === 'photo') photo(state, down, pressed, dt);
+      else if (where.mode === 'map') map(state, down, pressed, dt);
       else if (where.mode === 'arcade') arcade(state, down, pressed, dt);
       else menu(state, down, pressed, dt);
     },
