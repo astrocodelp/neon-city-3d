@@ -11,6 +11,7 @@ import { noiseTexture, lightMapTexture, createGlows, chooseSigns, signLights, cr
 import { createPost } from './post.js';
 import { createCityScreens, createRoomScreen, ROOM_SCREEN } from './video-screens.js';
 import { createStreetTrees } from './street-trees.js';
+import { createCarBodies } from './car-body.js';
 
 const DETAIL = /window frame|window sill|dark equipment|drain|cast iron|utility|^nc17 (wood|black rubber|brushed steel)/i;   // small parts, most of the triangles
 const SOLID = /tower|facade panel|residential|commercial blue|industrial steel|concrete(?! window)|roof/i;
@@ -74,6 +75,9 @@ export function createCityLook(scene, renderer, makeRoomEnvironment) {
   const fill = new THREE.HemisphereLight(0xffffff, 0xffffff, 1);
   const key = new THREE.DirectionalLight(0xffffff, 1);
   scene.add(fill, key, key.target);
+  // The scene itself never moves either. Left on, three.js works out every matrix in it again each frame.
+  scene.updateMatrix();
+  scene.matrixAutoUpdate = false;
 
   let options = null, minutes = 480, day = 1, forced = null;
   const staleEnvs = new WeakSet();
@@ -81,7 +85,7 @@ export function createCityLook(scene, renderer, makeRoomEnvironment) {
   let glows = null, rain = null, signs = null, screens = null, signSpots = [], lamps = [];
   let room = null, roomScreen = null, lost = false, start = 0, last = 0, slow = 0, firstFrames = 0;
   let noise = null, lightMap = null, disposed = false, active = true;
-  const materials = new Set(), seen = new WeakSet(), vehicles = [], people = [], details = [], paints = new Map();
+  const materials = new Set(), seen = new WeakSet(), vehicles = [], people = [], details = [], carBodies = createCarBodies(surfaceKind);
   const box = new THREE.Box3(), size = new THREE.Vector3(), point = new THREE.Vector3();
 
   function buildEnvironments() {
@@ -106,12 +110,7 @@ export function createCityLook(scene, renderer, makeRoomEnvironment) {
     own.ncKind = kind;
     own.ncEmissive = m.emissiveIntensity;
     own.ncGlowing = glowing ? (/window/i.test(m.name) ? 'window' : /storefront|display/i.test(m.name) ? 'shop' : 'neon') : '';
-    if (car) {
-      if (kind === 'paint') { m.roughness = 0.24; m.metalness = 0.35; }
-      if (kind === 'glass') { m.roughness = 0.06; m.metalness = 0.6; m.color.setHex(0x0c1016); }
-      if (/^headlights/i.test(m.name)) { m.emissive.setHex(0xfff0d2); own.ncGlowing = 'head'; }
-      if (/^taillights/i.test(m.name)) { m.emissive.setHex(0xff1222); own.ncGlowing = 'tail'; }
-    } else if (kind === 'shopglass') { m.roughness = 0.12; m.metalness = 0.5; }
+    if (kind === 'shopglass') { m.roughness = 0.12; m.metalness = 0.5; }
     // People get some even light and less of the coloured kind, so faces stay readable.
     patchMaterial(m, kind, tierState, tile ? {} : car ? { poolGain: 0.8 } : { poolGain: 0.6, fill: 0.09 });
     materials.add(m);
@@ -124,37 +123,31 @@ export function createCityLook(scene, renderer, makeRoomEnvironment) {
     if (ncBeam) { m.color.copy(ncBeam).multiplyScalar(hdr ? 0.3 : 1); return; }
     m.envMapIntensity = hdr ? 0.35 + 0.65 * (1 - sky.night) : 0.55 + 0.45 * (1 - sky.night);
     if (!ncGlowing) return;
-    if (ncGlowing === 'head') m.emissiveIntensity = hdr ? 0.4 + 5 * sky.night : 0.3 + 1.2 * sky.night;
-    else if (ncGlowing === 'tail') m.emissiveIntensity = hdr ? 0.5 + 2.6 * sky.night : 0.4 + 1.1 * sky.night;
-    else if (ncGlowing === 'window') m.emissiveIntensity = ncEmissive * (hdr ? 1.1 : 0.8) * (0.25 + 0.75 * sky.night);
+    if (ncGlowing === 'window') m.emissiveIntensity = ncEmissive * (hdr ? 1.1 : 0.8) * (0.25 + 0.75 * sky.night);
     else if (ncGlowing === 'shop') m.emissiveIntensity = ncEmissive * (hdr ? 1.2 : 0.95) * (0.5 + 0.5 * sky.night);
     else m.emissiveIntensity = ncEmissive * sky.neon * (hdr ? 1.55 : 1);
-  }
-  function paintFor(material) {
-    // Traffic is mostly white in the models; hand out a palette. Each colour is one shared material.
-    const hex = CAR_COLORS[vehicles.length % CAR_COLORS.length];
-    if (!paints.has(hex)) {
-      const m = material.clone();
-      m.color.setHex(hex);
-      paints.set(hex, m);
-    }
-    return paints.get(hex);
   }
   function look(object) {
     seen.add(object);
     if (object === dome || object.isLight) return;
     const tile = object.userData.cityTile === true;
-    if (tile) object.updateMatrixWorld(true);                       // not drawn yet, so nobody has done it
+    if (tile) {
+      object.updateMatrixWorld(true);                               // not drawn yet, so nobody has done it
+      object.matrixWorldAutoUpdate = false;                         // tiles never move; what does is a child of the scene
+    }
     let car = false, police = false;
     object.traverse(o => {
-      if (o.isMesh && /^headlights/i.test(o.material?.name || '')) car = true;
+      if (o.name === 'car_body' || (o.isMesh && /^headlights/i.test(o.material?.name || ''))) car = true;
       if (o.isMesh && /police/i.test(o.material?.name || '')) police = true;
     });
-    const recolor = object.name === 'traffic_car' && !police;
+    if (car) {
+      // Traffic is mostly white in the models; hand out a palette. Police and parked cars keep theirs.
+      const repaint = object.name === 'traffic_car' && !police;
+      carBodies.join(object, repaint ? CAR_COLORS[vehicles.length % CAR_COLORS.length] : null);
+    }
     object.traverse(o => {
       if (!o.isMesh) return;
       if (o.name === 'contact_shadow') { o.visible = false; people.push(object); return; }
-      if (recolor && !Array.isArray(o.material) && /^(white|blue|lightblue|orange|darkorange)\.\d+$/i.test(o.material.name)) o.material = paintFor(o.material);
       for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (m) tuneMaterial(m, o, tile, car);
       // Objective beams are blended in linear light with the glow pass, which would bury the person inside.
       if (!tile && o.material?.isMeshBasicMaterial && o.material.transparent && o.geometry.type === 'CylinderGeometry' && !o.material.userData.ncBeam) {
@@ -174,7 +167,7 @@ export function createCityLook(scene, renderer, makeRoomEnvironment) {
         o.castShadow = SOLID.test(o.material.name || '');
       } else if (o.material?.isMeshStandardMaterial) {
         o.receiveShadow = true;
-        o.castShadow = car ? !/light|window|black/i.test(o.material.name) : o.isSkinnedMesh || o.userData.castShadow === true;
+        o.castShadow = car || o.isSkinnedMesh || o.userData.castShadow === true;
       }
     });
     if (!car) return;
@@ -184,7 +177,7 @@ export function createCityLook(scene, renderer, makeRoomEnvironment) {
     object.updateMatrixWorld(true);
     box.setFromObject(object).getSize(size);
     object.rotation.set(x, y, z);
-    vehicles.push({ holder: object, halfLength: Math.min(3.2, size.x / 2), halfWidth: Math.min(1.4, size.z / 2) });
+    vehicles.push({ holder: object, far: false, halfLength: Math.min(3.2, size.x / 2), halfWidth: Math.min(1.4, size.z / 2) });
   }
 
   // ---- the city's own dressing ----------------------------------------------------------------
@@ -218,7 +211,8 @@ export function createCityLook(scene, renderer, makeRoomEnvironment) {
       scene.add(signs);
       if (options) buildLights();
       setLight(minutes, day);
-    });
+    })
+    .then(() => { api.onArrive?.(); });
 
   // ---- time and weather -------------------------------------------------------------------------
   function setLight(m, d = day) {
@@ -250,6 +244,7 @@ export function createCityLook(scene, renderer, makeRoomEnvironment) {
     // Without the light map (Low) the streets need a little more even light after dark.
     fill.intensity = sky.fill * (options?.shaders ? 1.7 : 2.1 + 1.9 * sky.night);
     for (const m2 of materials) levelMaterial(m2);
+    carBodies.setLamps(...(options?.bloom ? [0.4 + 5 * sky.night, 0.5 + 2.6 * sky.night] : [0.3 + 1.2 * sky.night, 0.4 + 1.1 * sky.night]));
     if (signs) signs.material.color.setScalar(options?.bloom ? 0.5 + 1.5 * sky.neon : 0.6 + 0.4 * sky.neon);
     screens?.setLevel(options?.bloom ? 0.95 + 0.5 * sky.neon : 0.95);
     if (rain) rain.visible = falling > 0.01 && !reduced;
@@ -261,7 +256,7 @@ export function createCityLook(scene, renderer, makeRoomEnvironment) {
     const night = Math.max(0, (sky.night - 0.12) / 0.88), wet = uniforms.ncWeather.value.x, lit = options.carLights && night > 0;
     for (let i = vehicles.length - 1; i >= 0; i--) {
       const v = vehicles[i], h = v.holder;
-      if (h.parent !== scene) { vehicles.splice(i, 1); seen.delete(h); continue; }
+      if (h.parent !== scene) { vehicles.splice(i, 1); seen.delete(h); if (v.far) h.visible = true; continue; }
       if (!h.visible) continue;
       const dx = h.position.x - eye.x, dz = h.position.z - eye.z, far2 = dx * dx + dz * dz;
       if (far2 > 130 * 130) continue;
@@ -314,6 +309,13 @@ export function createCityLook(scene, renderer, makeRoomEnvironment) {
         const d = details[i];
         if (!materials.has(d.mesh.material)) { details.splice(i, 1); continue; }
         d.mesh.visible = Math.hypot(d.x - eye.x, d.y - eye.y, d.z - eye.z) - d.r < reach;
+      }
+      // Far cars are mostly fog. The police pool turns its own cars on and off.
+      for (const v of vehicles) {
+        const { holder } = v, far = Math.hypot(holder.position.x - eye.x, holder.position.z - eye.z) > options.carHide;
+        if (far === v.far || holder.name === 'police_cruiser') continue;
+        v.far = far;
+        holder.visible = !far;
       }
       trees.cull(eye);
       trees.setWet(uniforms.ncWeather.value.x);
@@ -449,10 +451,12 @@ export function createCityLook(scene, renderer, makeRoomEnvironment) {
   buildEnvironments();
   setLight(minutes, day);
 
-  return {
+  const api = {
     ready, setLight, applyPreset, render, uniforms, trees,
     /** The street trees are not needed to start, so game.js asks for them once the streets are in. */
-    loadTrees() { return trees.load(); },
+    loadTrees() { return trees.load().then(() => { slow = 0; api.onArrive?.(); }); },
+    /** Called when signs or trees arrive after the first frames: graphics.js draws them once behind the menu. */
+    onArrive: null,
     get post() { return post; },
     get fallback() { return postFailed; },
     get screens() { return screens; },
@@ -471,10 +475,10 @@ export function createCityLook(scene, renderer, makeRoomEnvironment) {
       dropPost();
       screens?.dispose();
       trees.dispose();
+      carBodies.dispose();
       glows?.dispose();
       rain?.dispose();
       if (signs) { signs.geometry.dispose(); signs.material.map.dispose(); signs.material.dispose(); }
-      for (const m of paints.values()) m.dispose();
       for (const t of [noise, lightMap, blank, cityEnv, roomEnv]) t?.dispose();
       key.shadow.map?.dispose();
       dome.geometry.dispose();
@@ -482,4 +486,5 @@ export function createCityLook(scene, renderer, makeRoomEnvironment) {
       scene.remove(dome, fill, key, key.target);
     },
   };
+  return api;
 }
