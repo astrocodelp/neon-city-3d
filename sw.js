@@ -2,7 +2,7 @@
 // Bump CACHE_VERSION when changing the shell or caching strategy, AND when replacing any binary
 // asset (models, textures, city tiles, films): those are served from the cache without refetching,
 // and most have no ?v= query, so ASSET_VERSION alone does not reach them.
-const CACHE_VERSION = 'v7';
+const CACHE_VERSION = 'v8';
 const CACHE = `neon-city-${CACHE_VERSION}`;
 const SHELL = [
   './',

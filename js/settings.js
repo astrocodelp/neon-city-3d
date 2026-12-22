@@ -15,6 +15,7 @@
 //   rain, glows  how many streaks and glow sprites; carLights turns on headlight and lamp glows
 //   detail       small parts (window frames, sills, roof units, drains) further than this many metres are not drawn
 //   videos       city billboards that may play at once (the rest show their still picture)
+//   trees        how far street trees are drawn (reach, metres); half draws every other leaf card
 export const PRESETS = Object.freeze({
   low: Object.freeze({
     id: 'low', label: 'Low',
@@ -25,7 +26,7 @@ export const PRESETS = Object.freeze({
     contactShadows: false,
     look: Object.freeze({
       shaders: 0, bloom: null, mirror: false, shadow: 0, shadowRange: 0,
-      rain: 0, glows: 72, carLights: false, detail: 45, videos: 0,
+      rain: 0, glows: 72, carLights: false, detail: 45, videos: 0, trees: Object.freeze({ reach: 70, half: true }),
     }),
   }),
   medium: Object.freeze({
@@ -37,7 +38,7 @@ export const PRESETS = Object.freeze({
     contactShadows: true,
     look: Object.freeze({
       shaders: 1, bloom: Object.freeze({ divide: 4, levels: 4, strength: 0.55, threshold: 0.9 }), mirror: false, shadow: 0, shadowRange: 0,
-      rain: 500, glows: 320, carLights: true, detail: 90, videos: 1,
+      rain: 500, glows: 320, carLights: true, detail: 90, videos: 1, trees: Object.freeze({ reach: 150, half: false }),
     }),
   }),
   high: Object.freeze({
@@ -49,7 +50,7 @@ export const PRESETS = Object.freeze({
     contactShadows: true,
     look: Object.freeze({
       shaders: 2, bloom: Object.freeze({ divide: 2, levels: 6, strength: 0.5, threshold: 0.9 }), mirror: true, shadow: 2048, shadowRange: 46,
-      rain: 1300, glows: 640, carLights: true, detail: 160, videos: 2,
+      rain: 1300, glows: 640, carLights: true, detail: 160, videos: 2, trees: Object.freeze({ reach: 220, half: false }),
     }),
   }),
 });

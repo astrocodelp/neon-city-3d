@@ -176,11 +176,13 @@ export class Pedestrians {
       const mixer = new THREE.AnimationMixer(obj);
       const walkClip = g.animations.find(a => /^walk$/i.test(a.name)) || g.animations.find(a => /walk/i.test(a.name));
       const idleClip = g.animations.find(a => /idle/i.test(a.name));
+      const runClip = g.animations.find(a => /^run$/i.test(a.name));
       const walk = walkClip ? mixer.clipAction(walkClip) : null;
       const idle = idleClip ? mixer.clipAction(idleClip) : null;
       if (walk) { walk.time = Math.random() * walkClip.duration; walk.play(); }
       if (idle) { idle.play(); idle.setEffectiveWeight(0); }
-      this.list.push({ holder, mixer, walk, idle, blend: 0, yaw: Math.atan2(p.hx, p.hz) });
+      const run = runClip ? mixer.clipAction(runClip).play().setEffectiveWeight(0) : null;   // street-life.js fades it in
+      this.list.push({ holder, mixer, walk, idle, run, blend: 0, yaw: Math.atan2(p.hx, p.hz) });
     });
     this.ready = true;
     this.draw(0);
@@ -206,6 +208,7 @@ export class Pedestrians {
       v.holder.rotation.y = v.yaw;
       v.blend += (Math.min(1, p.v / 0.55) - v.blend) * (1 - Math.exp(-12 * dt));
       const moving = v.blend;
+      v.run?.setEffectiveWeight(0); v.gait = 0;       // back on the route after running
       const dist = Math.hypot(p.x-(this.playerX||0),p.z-(this.playerZ||0));
       const near = dist < hide;
       v.holder.visible = near;

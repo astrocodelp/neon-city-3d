@@ -211,11 +211,13 @@ export function spliceShader(shader, kind, { lit = true, poolGain = 1, fill = 0 
 export function patchMaterial(material, kind, look, { poolGain = 1, fill = 0 } = {}) {
   const lit = Boolean(material.isMeshStandardMaterial);
   material.onBeforeCompile = shader => {
+    material.userData.ncExtend?.(shader);          // a model's own lines (street-trees.js), on every tier
     if (!look.tier) return;
     Object.assign(shader.uniforms, look.uniforms);
     Object.assign(shader, spliceShader(shader, kind, { lit, poolGain, fill }));
     // Where the screen-space mirror runs (High) the map only fills in what the screen cannot show.
     shader.fragmentShader = shader.fragmentShader.replaceAll('NC_WET_GAIN', look.mirror ? '0.60' : '1.30');
   };
-  material.customProgramCacheKey = () => look.tier ? `nc-${kind}-${lit}-${poolGain}-${fill}-${look.mirror ? 1 : 0}` : 'nc-off';
+  material.customProgramCacheKey = () => (material.userData.ncExtendKey ?? '')
+    + (look.tier ? `nc-${kind}-${lit}-${poolGain}-${fill}-${look.mirror ? 1 : 0}` : 'nc-off');
 }

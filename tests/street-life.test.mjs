@@ -239,3 +239,32 @@ test('baked signal nodes are matched and hidden by name', async () => {
     assert.ok(!isBakedSignal(n), `should keep ${n}`);
   }
 });
+
+// ---------- walking and running ----------
+test('a slow mover walks, a fast one runs, and the feet keep up with the ground', async () => {
+  const { setGait } = await import('../js/street-life.js');
+  const { WALK_CLIP_SPEED, RUN_CLIP_SPEED } = await import('../js/traffic-sim.js');
+  const action = duration => ({
+    time: 0, weight: 0, scale: 1, getClip: () => ({ duration }),
+    setEffectiveWeight(w) { this.weight = w; return this; }, setEffectiveTimeScale(s) { this.scale = s; return this; },
+  });
+  const actor = { walk: action(0.833), run: action(0.7), idle: action(2) };
+  setGait(actor, 2, true);
+  assert.deepEqual([actor.walk.weight, actor.run.weight, actor.idle.weight], [1, 0, 0]);
+  assert.ok(Math.abs(actor.walk.scale - 2 / WALK_CLIP_SPEED) < 1e-9);
+  actor.gait = 0;
+  setGait(actor, 4.6, true);
+  assert.deepEqual([actor.walk.weight, actor.run.weight], [0, 1]);
+  assert.ok(Math.abs(actor.run.scale - 4.6 / RUN_CLIP_SPEED) < 1e-9);
+  // in between they blend on one cycle rate, and a new pace is eased into
+  setGait(actor, 2.6, true, 0.05);
+  assert.ok(actor.gait > 2.6 && actor.gait < 4.6);
+  assert.ok(Math.abs(actor.walk.weight + actor.run.weight - 1) < 1e-9 && actor.walk.weight > 0);
+  assert.ok(Math.abs(actor.walk.scale / 0.833 - actor.run.scale / 0.7) < 1e-9);
+  setGait(actor, 0, false);
+  assert.deepEqual([actor.walk.weight, actor.run.weight, actor.idle.weight], [0, 0, 1]);
+  // a model without a run clip still walks
+  const walker = { walk: action(0.833), idle: action(2) };
+  setGait(walker, 4.6, true);
+  assert.ok(walker.walk.weight === 1 && Math.abs(walker.walk.scale - 4.6 / WALK_CLIP_SPEED) < 1e-9);
+});

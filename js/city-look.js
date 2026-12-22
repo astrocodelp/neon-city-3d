@@ -10,6 +10,7 @@ import { surfaceKind, patchMaterial } from './city-shaders.js';
 import { noiseTexture, lightMapTexture, createGlows, chooseSigns, signLights, createSigns, createRain } from './city-glow.js';
 import { createPost } from './post.js';
 import { createCityScreens, createRoomScreen, ROOM_SCREEN } from './video-screens.js';
+import { createStreetTrees } from './street-trees.js';
 
 const DETAIL = /window frame|window sill|dark equipment|drain|cast iron|utility|^nc17 (wood|black rubber|brushed steel)/i;   // small parts, most of the triangles
 const SOLID = /tower|facade panel|residential|commercial blue|industrial steel|concrete(?! window)|roof/i;
@@ -66,6 +67,7 @@ export function createCityLook(scene, renderer, makeRoomEnvironment) {
   const sky = createSkyState();
   const dome = createSkyDome(uniforms);
   scene.add(dome);
+  const trees = createStreetTrees(scene, { reduced });
   scene.background = new THREE.Color(0x101a2b);                     // covered by the dome
   scene.fog = new THREE.Fog(0x101a2b, 90, 340);
 
@@ -172,7 +174,7 @@ export function createCityLook(scene, renderer, makeRoomEnvironment) {
         o.castShadow = SOLID.test(o.material.name || '');
       } else if (o.material?.isMeshStandardMaterial) {
         o.receiveShadow = true;
-        o.castShadow = car ? !/light|window|black/i.test(o.material.name) : o.isSkinnedMesh;
+        o.castShadow = car ? !/light|window|black/i.test(o.material.name) : o.isSkinnedMesh || o.userData.castShadow === true;
       }
     });
     if (!car) return;
@@ -304,6 +306,7 @@ export function createCityLook(scene, renderer, makeRoomEnvironment) {
     const time = ((now - start) / 1000) % 1200;
     uniforms.ncWeather.value.z = reduced ? 0 : time;
     uniforms.ncSky.value.z = reduced ? 0 : time * 0.0009;
+    trees.wind(time);
     if ((slow -= dt) <= 0) {
       slow = 0.25;
       const reach = options.detail;
@@ -312,6 +315,8 @@ export function createCityLook(scene, renderer, makeRoomEnvironment) {
         if (!materials.has(d.mesh.material)) { details.splice(i, 1); continue; }
         d.mesh.visible = Math.hypot(d.x - eye.x, d.y - eye.y, d.z - eye.z) - d.r < reach;
       }
+      trees.cull(eye);
+      trees.setWet(uniforms.ncWeather.value.x);
     }
     if (glows) drawGlows(eye);
     if (rain) rain.eye.copy(eye);
@@ -376,6 +381,7 @@ export function createCityLook(scene, renderer, makeRoomEnvironment) {
     }
     buildLights();
     screens?.setLimit(next.videos);
+    trees.setDetail(next.trees);
     slow = 0;
     firstFrames = 2;
     buildPost();
@@ -444,7 +450,9 @@ export function createCityLook(scene, renderer, makeRoomEnvironment) {
   setLight(minutes, day);
 
   return {
-    ready, setLight, applyPreset, render, uniforms,
+    ready, setLight, applyPreset, render, uniforms, trees,
+    /** The street trees are not needed to start, so game.js asks for them once the streets are in. */
+    loadTrees() { return trees.load(); },
     get post() { return post; },
     get fallback() { return postFailed; },
     get screens() { return screens; },
@@ -462,6 +470,7 @@ export function createCityLook(scene, renderer, makeRoomEnvironment) {
       enterRoom(null);
       dropPost();
       screens?.dispose();
+      trees.dispose();
       glows?.dispose();
       rain?.dispose();
       if (signs) { signs.geometry.dispose(); signs.material.map.dispose(); signs.material.dispose(); }

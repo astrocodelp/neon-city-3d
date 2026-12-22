@@ -281,6 +281,7 @@ generation evidence, in [AI_PIPELINE.md](AI_PIPELINE.md).
 | `assets/ai/**`, `manifest.json`, `provenance.json` | `tools/gen-ai-assets.mjs` (ElevenLabs, fal.ai; see [AI_PIPELINE.md](AI_PIPELINE.md)) | `audio.js`, `ai-media.js` |
 | `js/ped-paths.js` | `tools/gen_ped_paths.py` | `agents.js` |
 | `assets/models/**` | Characters, vehicles, interiors and environment GLBs. See [CREDITS.md](../CREDITS.md) | `agents.js`, `player-vehicles.js`, `interiors.js`, `game.js` |
+| `assets/models/Environment/Street_Trees.glb` | `tools/extract-trees.mjs` from the full city model (not in this repo) | `street-trees.js` (via `city-look.js`) |
 
 ## Testing
 

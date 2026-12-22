@@ -4,6 +4,8 @@
 - Rain wets roads and pavements. High adds reflections of the real street, and sun and moon shadows. Low draws no more than before.
 - Six billboards and the casino wall play the existing AI clips without sound, only near the player, and stop when the game is paused or hidden. Low shows still pictures. Clips are listed in `assets/city/video-screens.json`.
 - Cars have varied paint, darker glass and lit lamps.
+- The 36 street trees are back in their planters, swaying a little unless reduced motion is on.
+- People who flee or give chase now run instead of walking very fast (cache v8).
 
 # Controller, boot, offline and desktop (1.1.2, unreleased)
 

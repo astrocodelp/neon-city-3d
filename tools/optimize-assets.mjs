@@ -48,7 +48,7 @@ export const PIPELINE_VERSION = 1;
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const MAX_TEXTURE = 1024;
 const FLAGS = { noBake: false, colorBits: 16 };
-const KEEP_CLIPS = /^(idle|walk)$/i;
+const KEEP_CLIPS = /^(idle|walk|run)$/i;
 const log = (...a) => console.log(...a);
 
 // ---------------------------------------------------------------------------------------------
@@ -300,8 +300,8 @@ async function optimizeCharacter(doc, report) {
   // texture) because js/material-fix.js fixInvisibleMaterial() and tests/street-life.test.mjs
   // rely on it; the game turns it solid at load time.
   const root = doc.getRoot();
-  // The game plays Idle and Walk only (js/agents.js, js/game.js); the other five clips of every
-  // export (Run, Jump, RunningJump, Sit, Standing) are 70% of the file and nothing reads them.
+  // The game plays Idle, Walk and Run only (js/agents.js, js/street-life.js, js/game.js); the other
+  // four clips of every export (Jump, RunningJump, Sit, Standing) are most of the file and unused.
   for (const clip of root.listAnimations()) {
     if (KEEP_CLIPS.test(clip.getName())) continue;
     for (const ch of clip.listChannels()) ch.dispose();

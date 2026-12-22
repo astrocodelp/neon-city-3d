@@ -247,6 +247,8 @@ export class TrafficSim {
 
 // ---------- pedestrians ----------
 export const WALK_CLIP_SPEED = 2.05; // m/s the walk clip covers at timeScale 1 (measured from the foot)
+export const RUN_CLIP_SPEED = 5.4;   // the same for the run clip
+export const RUN_PHASE = 0.27;       // the run clip is this far of a cycle ahead of the walk, so the same foot leads
 
 export class PedSim {
   constructor(loops, { seed = 2, count = 24 } = {}) {

@@ -184,9 +184,16 @@ merge equivalent materials, bake flat base colours into `COLOR_0` so one shared 
 joined, flatten + join by material (BLEND meshes are left alone), weld, meshopt (16-bit
 positions, about 1 mm), textures to WebP with content-hash names (`assets/city/tex/<hash>.webp`, 91 references
 collapse to 16 files). Materials whose triangles lie within 7.5 mm of another material's surface are
-never merged: those coplanar decals depend on three's draw order. Characters keep only the Idle and Walk
-clips (the game plays nothing else), constant animation tracks are baked into the nodes and
-all skinned parts are merged into body + hair cards.
+never merged: those coplanar decals depend on three's draw order. Characters keep only the Idle, Walk
+and Run clips (the game plays nothing else; Run adds about 8.5 KB a model), constant animation tracks
+are baked into the nodes and all skinned parts are merged into body + hair cards.
+
+**Street trees.** `node tools/extract-trees.mjs <city.glb>` cuts the 36 trees the tile export lost out
+of the full city model into `assets/models/Environment/Street_Trees.glb` (365 KB: six shapes, four
+512 px WebP textures, placements in the scene extras; leaves are alpha tested, never blended).
+`js/street-trees.js` loads it after the spawn streets and draws at most 11 instanced meshes, only for
+trees within 70 / 150 / 220 m (Low / Medium / High) whose tile is loaded; Low draws every other leaf
+card. At the Medium spawn view this is +11 draw calls and about +62,000 triangles (Low +11 and +26,000).
 
 The game reads meshopt through the MeshoptDecoder registered in `js/GLTFLoader.js`.
 This needs `'wasm-unsafe-eval'` in the CSP `script-src` (`vercel.json`); it allows WebAssembly

@@ -125,6 +125,7 @@ export class World {
         }
       });
       group.userData.cityTile = true;
+      group.userData.tile = key;                                    // street-trees.js
       this.scene.add(group);
       this.tiles.set(key,{group,owner});
       this.failed.delete(key);

@@ -236,7 +236,9 @@ async function loadNpcs() {
     if (idle) { mixer.clipAction(idle).play(); mixer.setTime(Math.abs(n.x * 0.37) % idle.duration); }
     const walkClip=gltf.animations.find(a=>/walk/i.test(a.name));
     const walk=walkClip ? mixer.clipAction(walkClip).play().setEffectiveWeight(0) : null;
-    npcList.push({ def: n, obj, mixer, ring: r, walk, idle:idle ? mixer.clipAction(idle) : null });
+    const runClip=gltf.animations.find(a=>/^run$/i.test(a.name));
+    const run=runClip ? mixer.clipAction(runClip).play().setEffectiveWeight(0) : null;
+    npcList.push({ def: n, obj, mixer, ring: r, walk, run, idle:idle ? mixer.clipAction(idle) : null });
   }));
 }
 
@@ -2004,6 +2006,7 @@ async function boot() {
     gfx.bindUI($('gfx-box'));
     startGamepad();
     setP(100, 'Ready');
+    gfx.look?.loadTrees(); // not awaited: the trees appear a moment later
   } catch (err) {
     console.error(err);
     const reason = !/WebGL/.test(err.message) ? 'Could not load the city: ' + err.message
