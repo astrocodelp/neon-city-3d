@@ -147,7 +147,7 @@ const seen = (f, what) => {
     const asked = [];
     const page = await open('high', p => p.route(/\.mp4(\?|$)/, route => {
       asked.push(new URL(route.request().url()).pathname);
-      return /harbor-ghost/.test(route.request().url()) ? route.fulfill({ status: 404 }) : route.fulfill({ status: 200, contentType: 'video/webm', body: clip });
+      return /casino-chips/.test(route.request().url()) ? route.fulfill({ status: 404 }) : route.fulfill({ status: 200, contentType: 'video/webm', body: clip });
     }));
     // Stand `away` metres in front of a billboard (or with the back to it) and run the screens for a while.
     const stand = (index, away, { active = true, turned = false, seconds = 0.4 } = {}) => page.evaluate(async ([index, away, active, turned, seconds]) => {
@@ -200,7 +200,7 @@ const seen = (f, what) => {
     assert.ok(s.every(x => x.state === 'off' && !x.video), 'leaving releases everything');
     // Its first clip is missing on the server; the next one plays.
     await until(4, 20, 'playing');
-    assert.ok(asked.some(url => /harbor-ghost/.test(url)));
+    assert.ok(asked.some(url => /casino-chips/.test(url)));
     await stand(4, 300);
 
     // Autoplay refused: the still stays, nothing decodes, no error reaches the page.

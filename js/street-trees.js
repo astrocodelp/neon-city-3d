@@ -8,6 +8,7 @@ import { versioned } from './asset-version.js';
 
 export const TREES_URL = 'assets/models/Environment/Street_Trees.glb';
 const SWAY = 0.035;          // metres the crown moves in the wind
+const LEAF_TINT = 0.72;
 
 /** Which trees to draw: near enough, and standing in a tile that is in the scene. */
 export function treesInReach(trees, eye, reach, tiles) {
@@ -123,8 +124,9 @@ export function createStreetTrees(scene, { reduced = false, url = versioned(TREE
     setWet(value) {
       if (!parts.length || Math.abs(value - wet) < 0.02) return;
       wet = value;
-      for (const { mesh: { material } } of parts) {
-        material.color.setScalar(1 - 0.22 * value);
+      for (const { mesh: { name, material } } of parts) {
+        // The yellow leaf texture is bright enough to set off the glow pass in daylight.
+        material.color.setScalar((name.endsWith('_leaves') ? LEAF_TINT : 1) * (1 - 0.22 * value));
         material.roughness = material.userData.roughness - 0.4 * value;
       }
     },

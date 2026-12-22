@@ -1,6 +1,38 @@
 {
  "version": 1,
  "assets": {
+  "art.ad-car": {
+   "type": "image",
+   "file": "assets/ai/art/ad-car.webp",
+   "bytes": 31092,
+   "hash": "06f06b39111ba6a6",
+   "w": 1280,
+   "h": 720
+  },
+  "art.ad-headphones": {
+   "type": "image",
+   "file": "assets/ai/art/ad-headphones.webp",
+   "bytes": 21398,
+   "hash": "21829c1eb38f0fda",
+   "w": 1280,
+   "h": 720
+  },
+  "art.ad-noodles": {
+   "type": "image",
+   "file": "assets/ai/art/ad-noodles.webp",
+   "bytes": 39960,
+   "hash": "381718edab28c314",
+   "w": 1280,
+   "h": 720
+  },
+  "art.ad-soda": {
+   "type": "image",
+   "file": "assets/ai/art/ad-soda.webp",
+   "bytes": 86344,
+   "hash": "d82fa2f369b392c6",
+   "w": 1280,
+   "h": 720
+  },
   "art.card-after-hours-ledger": {
    "type": "image",
    "file": "assets/ai/art/card-after-hours-ledger.webp",
@@ -38,6 +70,22 @@
    "file": "assets/ai/art/card-heights-ransom.webp",
    "bytes": 109814,
    "hash": "fe02ea13ea08b4e9",
+   "w": 1280,
+   "h": 720
+  },
+  "art.casino-chips": {
+   "type": "image",
+   "file": "assets/ai/art/casino-chips.webp",
+   "bytes": 44632,
+   "hash": "7a6f7a27706df31a",
+   "w": 1280,
+   "h": 720
+  },
+  "art.casino-diamond": {
+   "type": "image",
+   "file": "assets/ai/art/casino-diamond.webp",
+   "bytes": 60986,
+   "hash": "93e01871d0d71721",
    "w": 1280,
    "h": 720
   },
@@ -2149,6 +2197,42 @@
    "hash": "e39769b577adea3f",
    "loop": false
   },
+  "video.ad-car": {
+   "type": "video",
+   "file": "assets/ai/video/ad-car.mp4",
+   "bytes": 814205,
+   "hash": "7fb302b05d14d895",
+   "poster": "assets/ai/video/ad-car.webp",
+   "from": "art.ad-car",
+   "dur": 5.04
+  },
+  "video.ad-headphones": {
+   "type": "video",
+   "file": "assets/ai/video/ad-headphones.mp4",
+   "bytes": 680043,
+   "hash": "c5a813bc2ba535a3",
+   "poster": "assets/ai/video/ad-headphones.webp",
+   "from": "art.ad-headphones",
+   "dur": 5.04
+  },
+  "video.ad-noodles": {
+   "type": "video",
+   "file": "assets/ai/video/ad-noodles.mp4",
+   "bytes": 635337,
+   "hash": "2bb28cfb341bfe49",
+   "poster": "assets/ai/video/ad-noodles.webp",
+   "from": "art.ad-noodles",
+   "dur": 5.04
+  },
+  "video.ad-soda": {
+   "type": "video",
+   "file": "assets/ai/video/ad-soda.mp4",
+   "bytes": 1171334,
+   "hash": "97ccca86ed71aa1c",
+   "poster": "assets/ai/video/ad-soda.webp",
+   "from": "art.ad-soda",
+   "dur": 5.04
+  },
   "video.brief-after-hours-ledger": {
    "type": "video",
    "file": "assets/ai/video/brief-after-hours-ledger.mp4",
@@ -2193,6 +2277,24 @@
    "hash": "56021a3e4362f473",
    "poster": "assets/ai/video/brief-heights-ransom.webp",
    "from": "art.card-heights-ransom"
+  },
+  "video.casino-chips": {
+   "type": "video",
+   "file": "assets/ai/video/casino-chips.mp4",
+   "bytes": 1182015,
+   "hash": "2a9a1a6629e09120",
+   "poster": "assets/ai/video/casino-chips.webp",
+   "from": "art.casino-chips",
+   "dur": 5.04
+  },
+  "video.casino-diamond": {
+   "type": "video",
+   "file": "assets/ai/video/casino-diamond.mp4",
+   "bytes": 1279061,
+   "hash": "fd471e6d01936f45",
+   "poster": "assets/ai/video/casino-diamond.webp",
+   "from": "art.casino-diamond",
+   "dur": 5.04
   },
   "video.intro": {
    "type": "video",
@@ -2254,11 +2356,11 @@
    "text": "Victor Sato. An archive of purchased debts sits behind an executive key and a private grid. Clone the key, blind the grid, copy the archive. Copy, not delete. I prefer leverage to wreckage."
   }
  },
- "generatedAt": "2026-12-16T04:12:58.815Z",
+ "generatedAt": "2026-12-22T09:01:16.991Z",
  "totals": {
   "image": {
-   "count": 7,
-   "bytes": 606280
+   "count": 13,
+   "bytes": 890692
   },
   "voice": {
    "count": 195,
@@ -2273,8 +2375,8 @@
    "bytes": 648497
   },
   "video": {
-   "count": 6,
-   "bytes": 4553980
+   "count": 12,
+   "bytes": 10315975
   }
  }
 }
