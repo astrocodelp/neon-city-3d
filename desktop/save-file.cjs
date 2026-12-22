@@ -1,5 +1,5 @@
-// The one save file Steam Cloud can sync. The page sends the same JSON it keeps in localStorage;
-// it is written to a temporary file and renamed, so a kill or power loss leaves a whole file.
+// The save files Steam Cloud can sync: the live game, the slots and the older autosaves. The page
+// sends the JSON; it is written to a temporary file and renamed, so a kill or power loss leaves a whole file.
 // The previous good save stays next to it as .bak.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -8,6 +8,14 @@ const SAVE_LIMIT = 1024 * 1024;
 const SAVE_NAME = 'neon-city-save-v1.json';
 
 const savePath = userData => path.join(userData, 'saves', SAVE_NAME);
+
+// The page names a save, never a path.
+const SAVE_IDS = ['live', 'slot1', 'slot2', 'slot3', 'auto1', 'auto2'];
+function pathFor(userData, id) {
+  if (!SAVE_IDS.includes(id)) return null;
+  if (id === 'live') return savePath(userData);
+  return path.join(userData, 'saves', `neon-city-${id.slice(0, -1)}-${id.slice(-1)}.json`);
+}
 
 function validSave(text) {
   if (typeof text !== 'string' || !text || Buffer.byteLength(text) > SAVE_LIMIT) return false;
@@ -50,4 +58,12 @@ function writeSave(file, text) {
   } catch { return false; }
 }
 
-module.exports = { SAVE_LIMIT, SAVE_NAME, savePath, validSave, readSave, writeSave };
+// The backup and temporary file go too: readSave falls back to .bak and would bring the save back.
+function removeSave(file) {
+  for (const each of [file, file + '.bak', file + '.tmp']) {
+    try { fs.rmSync(each, { force: true }); } catch { /* reported below */ }
+  }
+  return ![file, file + '.bak'].some(each => fs.existsSync(each));
+}
+
+module.exports = { SAVE_LIMIT, SAVE_NAME, SAVE_IDS, savePath, pathFor, validSave, readSave, writeSave, removeSave };
