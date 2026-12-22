@@ -47,7 +47,7 @@ export function createGraphics({ search = location.search, storage = safeStorage
   // Tests and the benchmark count frames, so they get every one.
   const pacer = webdriver || fixed || nogl ? null : createPacer();
   const gate = createCoverGate();
-  const governor = createGovernor({ dyn, mobile, dynamic, onChange: governed });
+  const governor = createGovernor({ dyn, dynamic, onChange: governed });
   let covered = false, picked = null;      // picked: a preset waiting for the menu
   let probe = null, probes = 0, probeScale = null, probeFrom = null, menuOpen = false, warming = 0;
   let started = false, inRoom = false, lost = false, capped = false, frames = 0;

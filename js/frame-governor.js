@@ -67,7 +67,7 @@ const HOLD_OFF_MS = 60000, MAX_HOLD_OFF_MS = 300000, RETRY_60_MS = 300000;
  * 16.7 and 33.3 ms and every timer would start again.
  * @param dynamic () => whether the player allows a lower resolution
  */
-export function createGovernor({ dyn, mobile = false, dynamic = () => true, onChange = () => {} }) {
+export function createGovernor({ dyn, dynamic = () => true, onChange = () => {} }) {
   const late = new Uint8Array(WINDOW), cpu = new Float32Array(CPU_WINDOW), sorted = new Float32Array(CPU_WINDOW);
   let count = 0, lateCount = 0, cpuCount = 0, cpuBound = false;
   let auto = false, lowEnd = false, mayHalve = false, base = 60, target = 60, high = 18;

@@ -62,7 +62,7 @@ test('60 is a limit only for screens it divides', () => {
 function play({ hz = 60, mobile = false, seconds, work, options = {}, dynamic = () => true, lowEnd = false }) {
   const dyn = createDynamicResolution(mobile ? { min: 0.8, floor: 0.6 } : {});
   const log = [];
-  const governor = createGovernor({ dyn, mobile, dynamic, onChange: kind => log.push([Math.round(now / 1000), kind, governor.trims.join('+'), governor.target]) });
+  const governor = createGovernor({ dyn, dynamic, onChange: kind => log.push([Math.round(now / 1000), kind, governor.trims.join('+'), governor.target]) });
   const pacer = createPacer(), refresh = 1000 / hz;
   let now = 0, last = 0;
   governor.begin({ auto: true, lowEnd, mayHalve: mobile, fps: 60, ...options });
@@ -145,7 +145,7 @@ test('a trim is taken back when there is room, and stays when that was too early
 });
 
 test('after a pause a phone at 30 tries 60 again, at most every five minutes', () => {
-  const dyn = createDynamicResolution(), governor = createGovernor({ dyn, mobile: true });
+  const dyn = createDynamicResolution(), governor = createGovernor({ dyn });
   governor.begin({ auto: true, lowEnd: true, mayHalve: true, fps: 60 });
   let now = 0;
   const slow = seconds => { for (const end = now + seconds * 1000; now < end;) { now += 50; if (governor.frame(50, 5, now)) dyn.update(50, now); } };
