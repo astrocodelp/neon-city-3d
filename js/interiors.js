@@ -97,7 +97,9 @@ export class Interiors {
   }
   refresh(player, speaker) {
     if (this.current || this.loading) return;
-    const next = this.allowed() && doors.find(d => this.permitted(d) && Math.hypot(d.x-player.x,d.z-player.z)<2.4);
+    // Two doors can share a stretch of pavement: the one the contract asks for wins anywhere in its ring.
+    const near = (d, reach) => this.permitted(d) && Math.hypot(d.x-player.x,d.z-player.z)<reach;
+    const next = this.allowed() && (doors.find(d => this.task?.(d) && near(d, 4)) || doors.find(d => near(d, 2.4)));
     for (const {door,tag} of this.markers) {
       tag.visible = door !== next && Math.hypot(door.x-player.x,door.z-player.z) < 24;
     }

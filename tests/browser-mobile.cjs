@@ -166,6 +166,8 @@ const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8123').replace(/\/$/, ''
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     assert.equal(await page.evaluate(() => __nc.combat.ammo), ammo - 1, 'Fire works while a thumb holds the stick');
     assert.equal(await page.locator('#fireWeapon').textContent(), 'Fire ' + (ammo - 1), 'the button shows the ammo left');
+    // The shot may have been seen: while hunted the Heists button is hidden on purpose (touch.css).
+    await page.evaluate(() => { __nc.incident.clear(); __nc.wanted.reset('test'); __nc.police.clear(); });
     await tap('#heist-open');
     await page.waitForFunction(() => __nc.session.panel === 'heists');
     // A tap leaves the button in its hover style, which must still be readable.

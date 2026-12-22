@@ -243,6 +243,7 @@ function setupScene() {
   camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.1, 400);
   camera.position.set(PLAYER_SPAWN.x, GROUND + EYE, PLAYER_SPAWN.z);
   camera.rotation.order = 'YXZ';
+  camera.rotation.y = START_YAW;
   gfx = createGraphics({ fixed: BENCH });
   renderer = new THREE.WebGLRenderer({ antialias: gfx.antialias, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -316,6 +317,7 @@ async function loadNpcs() {
 // Start on the street just south of the central junction. The old spawn
 // at (0, 30) was inside solid building colliders and could trap the player.
 const PLAYER_SPAWN = { x: 0, z: 26 };
+const START_YAW = Math.atan2(0.6, -0.8); // toward the first stretch of the gold route, to Mara
 // Axis-aligned building footprints, generated from the tile geometry by
 // tools/gen_colliders.py (colliders.json v2: {version, generator, sourceTiles,
 // cells:[{x,z,hx,hz,top}]}; v1 files were a bare {cells}). The manifest only carries a bounding-sphere radius,
@@ -713,7 +715,7 @@ function applySave(text) {
 function placeForResume() {
   if (BENCH) return; // the benchmark starts from the same place every time
   const known = resume?.known.place && edgePenalty(resume.x, resume.z) === 0;
-  const at = known ? resume : { ...PLAYER_SPAWN, yaw: 0 };
+  const at = known ? resume : { ...PLAYER_SPAWN, yaw: START_YAW };
   const [x, z] = collide(at.x, at.z);
   camera.position.set(x, GROUND + EYE, z);
   camera.rotation.set(0, at.yaw, 0, 'YXZ');
@@ -1097,7 +1099,10 @@ function showHeistBrief(h) {
     // A slow answer must not brief a contract that was dropped or has moved on.
     const now = heists.get(h.id);
     if (heists.activeId !== h.id || now.attempt !== attempt || now.stage !== stage) return;
-    contractNote(heistBriefText(h, r), 'dialogue');
+    // The scripted briefing is already on the voicemail card (touch has no card), and Mara is not its narrator.
+    const scripted = (r?.body || r?.line) === h.brief;
+    if (scripted && say() !== true) return;
+    contractNote(scripted ? h.title + ': ' + h.brief : heistBriefText(h, r), 'dialogue');
   }).catch(() => {});
 }
 // Every accept path (PLAY, journal, conversation) ends here; a resumed checkpoint brings the chase back.
@@ -1246,6 +1251,7 @@ function handleHeistResult(result) {
     }
   } else if (result.type === 'stage-complete') {
     contractNote(stageToast(result, say()));
+    if (result.stage.plan) contractNote(result.stage.plan, 'dialogue');
     if (director) director.remember('objective', result.stage.title + ' · ' + result.heist.title);
     if (result.next.kind === 'getaway') raiseAlarm();
   } else if (result.type === 'failed') {
@@ -1787,7 +1793,7 @@ function updateCombat(dt, paused) {
     const pos=(view.holder || view.obj).position;
     pos.y=onStreet(pos) ? 0 : GROUND;
     if (view.ring) view.ring.visible=!view.intent;
-    if (attacking && policeCooldown<=0) {
+    if (attacking && policeCooldown<=0 && !(view.police && wantedGame?.yields)) {
       const cost=view.police ? 8 : 5;
       policeCooldown=2.4; if (!easterEggs?.godMode()) state.health=clamp(state.health-cost,0,100);
       story.showNarrative((view.police?'Patrol stun pulse':'Counterattack')+' · −'+cost+' HP'); sfx.hurt();
@@ -1864,7 +1870,7 @@ function updatePrompt() {
   if (text) setText(prompt, text);
   if (prompt.hidden !== !text) prompt.hidden = !text;
   // Touch: Use lights up when it would do something (a door counts).
-  document.body.classList.toggle('can-use', !!text?.startsWith('Tap') || (!!venues.near && !vehicleSystem.driving));
+  document.body.classList.toggle('can-use', (!!text?.startsWith('Tap') && !(vehicleSystem.driving && wanted.stars)) || (!!venues.near && !vehicleSystem.driving));
 }
 
 // ---- controller and desktop ----
@@ -2643,7 +2649,7 @@ async function boot() {
       prompt.dataset.tap = 'up';
       prompt.addEventListener('click', () => { if (started && !session.blocked && !session.panel && !venues.current) interact(); });
       const tip = document.querySelector('#start .tip-line.touch-only');
-      if (tip) tip.textContent = 'Touch: one thumb moves, the other looks. The lit button does the next thing.';
+      if (tip) tip.textContent = 'Touch: one thumb moves, the other looks. Use lights up when it can do something.';
     }
     // endregion touch
 

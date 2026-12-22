@@ -8,13 +8,14 @@
 //   seen      police-senses.js: a cruiser or, at 1 star and up, a patrol on foot that has watched long enough
 //   look      `look` {x, z}: at 0-1 stars one car drives there, waits, leaves and sets look.done
 //   PIT       a moving player within PIT_DIST (2.5 m) of a cruiser loses speed and HP (1.2 s cooldown)
-//   busted    >= 2 stars and stopped within 6 m of a cruiser for 2 s, or >= 3 stars and on foot within 4 m at low HP
+//   busted    >= 2 stars and stopped within 6 m of a cruiser (or 12 m of one that has parked and sees you)
+//             for `bustTime` s (never while `hold`), or >= 3 stars and on foot within 4 m at low HP
 //   leave     at 0 stars (or surplus) cruisers drive away and despawn
 import { LINES, ROAD_HALF } from './traffic-sim.js';
 import { roadRoute as defaultRoadRoute } from './heist-route.js';
 import { SEARCH_AFTER } from './wanted-system.js';
 import { createSenses } from './police-senses.js';
-import { rulesFor, CAR_SIGHT, NIGHT_LOSS } from './police-rules.js';
+import { rulesFor, CAR_SIGHT, NIGHT_LOSS, REACH_DIST, REACH_AFTER } from './police-rules.js';
 
 export const MAX_CRUISERS = 4;
 export const SEE_DIST = 45;
@@ -194,10 +195,10 @@ export function createPolice({
   }
 
   function update(dt, { stars = 0, player, visible = () => false, losBlocked = null, obstacles = [],
-    night = 0, crowd = 0, armed = false, patrols = [], look = null } = {}) {
+    night = 0, crowd = 0, armed = false, patrols = [], look = null, hold = false, bustTime = BUST_STOP_TIME } = {}) {
     dt = Math.max(0, Math.min(Number(dt) || 0, 0.1));
     time += dt;
-    const result = { seen: false, busted: false, pit: [], count: cruisers.length, state: 'clear' };
+    const result = { seen: false, busted: false, arrest: 0, pit: [], count: cruisers.length, state: 'clear' };
     if (!player) return result;
     if (look && stars >= 2) look.done = true; // the real chase has taken over
     const looking = look && !look.done ? look : null;
@@ -279,10 +280,16 @@ export function createPolice({
 
     // Busted.
     if (stars >= 2) { // 2 stars on foot would otherwise never end: a parked cruiser keeps the player seen forever
-      const nearest = Math.min(Infinity, ...cruisers.filter(c => c.mode === 'chase').map(c => dist(c, player)));
-      if (playerSpeed < BUST_STOP_SPEED && nearest <= BUST_STOP_DIST) stoppedFor += dt; else stoppedFor = 0;
+      const chasing = cruisers.filter(c => c.mode === 'chase');
+      for (const c of chasing) c.parked = c.speed < 1 ? (c.parked || 0) + dt : 0;
+      const nearest = Math.min(Infinity, ...chasing.map(c => dist(c, player)));
+      // A road car cannot always get close. Its crew gets out and walks the last metres.
+      const reached = nearest <= BUST_STOP_DIST || chasing.some(c => c.parked >= REACH_AFTER
+        && dist(c, player) <= REACH_DIST && senses.vis('car-' + c.id) > 0);
+      if (!hold && playerSpeed < BUST_STOP_SPEED && reached) stoppedFor += dt; else stoppedFor = 0;
       const onFootLowHp = stars >= 3 && !player.driving && nearest <= BUST_FOOT_DIST && (player.health ?? 100) <= BUST_LOW_HP;
-      if (stoppedFor >= BUST_STOP_TIME || onFootLowHp) result.busted = true;
+      if (stoppedFor >= bustTime || onFootLowHp) result.busted = true;
+      result.arrest = Math.min(1, stoppedFor / bustTime);
     } else stoppedFor = 0;
 
     // Contact resolution is a last line of defence: the chaser yields, never the player or

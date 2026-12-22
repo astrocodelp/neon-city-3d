@@ -159,7 +159,7 @@ export function createSaveUI({ root, slots, actions, words, damaged = false, doc
     if (check?.suggest) return question(keepQuestion(check.suggest, () => pickSlot(false)));
     const full = slots.list().every(r => r.kind !== 'slot' || r.state !== 'empty');
     if (!check && !full && actions.started()) {
-      return question({ text: 'Start a new game? The city restarts.',
+      return question({ text: 'Start a new game? The city restarts. Saved slots are kept.',
         buttons: [button('Cancel', cancel, { safe: true }), button('New game', () => pickSlot(false))] });
     }
     pickSlot(!!check);

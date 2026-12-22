@@ -3,13 +3,17 @@
 // Events emitted (via `events`): police:warn { officerId }, police:call { x, z }, police:pit { slow, damage }, police:busted.
 // Everything that moves or arrests stays inside police.update, which tests may replace.
 import { createIncident } from './police-incident.js';
-import { CALL_FAR } from './police-rules.js';
+import {
+  ARREST_SECONDS, CALL_FAR, ENTER_GRACE, SCENE_RADIUS, SCENE_SECONDS, STAR_GRACE, SURRENDER_RANGE,
+} from './police-rules.js';
+import { isWantedReset } from './wanted-system.js';
 import { setGait } from './street-life.js';
 
 export function createWantedGame({ wanted, police, events, story, state, sfx = {}, clamp, onBusted,
   incident = createIncident(), words = keyboard => keyboard, ui = null }) {
   const eyes = new Map(), observers = [];
   let look = null, facing = null, crowd = 0, crowdWait = 0;
+  let grace = 0, wasDriving = false, sceneWait = SCENE_SECONDS, surrender = 0, yields = false;
 
   const say = (text, kind = 'objective') => story.showNarrative(text, kind);
 
@@ -47,11 +51,12 @@ export function createWantedGame({ wanted, police, events, story, state, sfx = {
     }
   }
 
-  function draw(player) {
+  function draw(player, arrest = 0) {
     if (!ui) return;
     const call = incident.call;
     ui.update({
       stars: wanted.stars, phase: incident.phase, notice: incident.notice, patience: incident.patience,
+      arrest, driving: !!player.driving, heard: incident.heard,
       calling: call ? call.progress : null,
       far: !!call && Math.hypot(player.x - call.x, player.z - call.z) > CALL_FAR,
     });
@@ -59,9 +64,13 @@ export function createWantedGame({ wanted, police, events, story, state, sfx = {
 
   events.on?.('wanted:change', c => {
     if (c?.state === 'search' && c.prevState === 'pursuit') say('They lost you. Stay out of sight.');
+    if (c?.prev > 0 && c.stars === 0 && !isWantedReset(c.reason)) say('You lost them. The police have given up.');
+    if (c?.stars > c?.prev) grace = STAR_GRACE;
+    // A silent alarm brings crews to the place, not to somebody they can see: they comb it first.
+    if (c?.reason === 'heist-alarm') sceneWait = 0;
   });
   // An arrest or a clinic wipes the whole run-in, and buys a moment without suspicion.
-  for (const name of ['police:detained', 'police:flatlined']) events.on?.(name, () => { incident.excuse(10); release(); look = null; draw({ x: 0, z: 0 }); });
+  for (const name of ['police:detained', 'police:flatlined']) events.on?.(name, () => { incident.excuse(10); release(); look = null; grace = surrender = 0; sceneWait = SCENE_SECONDS; yields = false; draw({ x: 0, z: 0 }); });
 
   return {
     /** A crime with its witness report -> 'seen' | 'reported' | 'none'. The stars may come later. */
@@ -72,6 +81,8 @@ export function createWantedGame({ wanted, police, events, story, state, sfx = {
     },
     shot: () => incident.shot(),
     get calling() { return incident.calling; },
+    /** On foot, standing still with nothing in hand: officers detain, they do not stun. */
+    get yields() { return yields; },
     hush: () => incident.hush(),
     /** Behind a door: a call that was running still ends. Nobody can see in. */
     indoor(dt, player) {
@@ -91,6 +102,9 @@ export function createWantedGame({ wanted, police, events, story, state, sfx = {
           if (p && !v.police && !v.incapacitated && Math.hypot(p.x - at.x, p.z - at.z) < 8) crowd++;
         }
       }
+      if (at.driving && !wasDriving) grace = Math.max(grace, ENTER_GRACE);
+      wasDriving = at.driving;
+      grace = Math.max(0, grace - dt);
       observers.length = 0;
       for (const v of patrols) {
         const p = v.holder?.position;
@@ -104,9 +118,19 @@ export function createWantedGame({ wanted, police, events, story, state, sfx = {
       const r = police.update(dt, {
         stars: wanted.stars, visible: inView, player: at, obstacles, losBlocked,
         night, crowd, armed: armed || incident.alert, patrols: observers, look, strict,
+        hold: grace > 0, bustTime: ARREST_SECONDS,
       });
       if (look?.done) look = null;
-      wanted.update(dt, { seenByPolice: r.seen });
+      // Standing at an alarm while they close in is not an escape: the unseen clock waits a while.
+      const scene = police.lastKnown;
+      if (!r.seen && wanted.stars >= 2 && scene && sceneWait < SCENE_SECONDS
+        && Math.hypot(at.x - scene.x, at.z - scene.z) < SCENE_RADIUS) sceneWait += dt;
+      else wanted.update(dt, { seenByPolice: r.seen });
+      // An officer on foot can make the arrest too.
+      yields = wanted.stars > 0 && !at.driving && !armed && at.speed < 0.5;
+      const taken = yields && grace <= 0 && observers.some(o => (police.vis?.(o.id) || 0) > 0
+        && Math.hypot(o.x - at.x, o.z - at.z) <= SURRENDER_RANGE);
+      surrender = taken ? surrender + dt : 0;
       for (const hit of r.pit) {
         if (driving) driving.speed *= hit.slow;
         // A PIT can hurt but never kills on its own: low HP is how the player gets detained instead.
@@ -115,8 +139,9 @@ export function createWantedGame({ wanted, police, events, story, state, sfx = {
         try { sfx.hurt?.(); } catch (e) { /* sound is optional */ }
         events.emit('police:pit', { slow: hit.slow, damage: hit.damage });
       }
-      draw(at);
-      if (r.busted) { events.emit('police:busted', { stars: wanted.stars }); onBusted(); }
+      const busted = r.busted || surrender >= ARREST_SECONDS;
+      draw(at, Math.max(r.arrest || 0, Math.min(1, surrender / ARREST_SECONDS)));
+      if (busted) { surrender = 0; events.emit('police:busted', { stars: wanted.stars }); onBusted(); }
       return r;
     },
   };

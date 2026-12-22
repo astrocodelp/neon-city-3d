@@ -22,6 +22,16 @@ export const INCIDENT_SECONDS = 30;             // quiet time after which earlie
 export const CALL_FAR = 60;                     // m from the scene at which a call is worth half
 export const WARNING_HEAT = 12;                 // one star
 
+// An arrest is never silent: the notice counts it down and moving away stops it.
+export const ARREST_SECONDS = 3.5;
+export const STAR_GRACE = 6;                    // s after a new star before an arrest may start: time to read it
+export const ENTER_GRACE = 4;                   // s after getting into a car
+export const SURRENDER_RANGE = 8;               // m: an officer on foot takes someone who stands still, gun away
+export const REACH_DIST = 12;                   // m a crew walks up from a cruiser that has parked short of you
+export const REACH_AFTER = 3;                   // s it has to stand there first
+export const SCENE_RADIUS = 20;                 // m around an alarm that they still comb
+export const SCENE_SECONDS = 20;                // s the unseen clock waits, in all, while you stay inside it
+
 /** Share of a crime's heat that counts. `hits` = earlier hits on this person in this incident. */
 export function crimeScale({ type, officer = type === 'assault-officer', hits = 0 }) {
   if (type === 'death') return hits ? 0.5 : 1;

@@ -15,7 +15,7 @@ export function createIncident({ random = Math.random } = {}) {
   const temper = new Map(), hits = new Map(), queue = [];
   let notice = 0, phase = 'calm', officerId = null, call = null;
   let shots = 0, shotAge = 99, quiet = 0, excused = 0, stars = 0, heatWait = 0;
-  let patience = 0, patienceOf = 1, sinceWarn = 0, holstered = 0, unseen = 0, watch = 0;
+  let patience = 0, patienceOf = 1, sinceWarn = 0, holstered = 0, unseen = 0, watch = 0, heardFor = 0;
 
   const calm = () => { phase = 'calm'; officerId = null; notice = 0; };
   function temperOf(id) {
@@ -66,6 +66,7 @@ export function createIncident({ random = Math.random } = {}) {
     excused = Math.max(0, excused - dt);
     if (quiet > INCIDENT_SECONDS) hits.clear();
     const fired = shots; shots = 0;
+    heardFor = Math.max(0, heardFor - dt);
 
     for (let i = 0; i < queue.length; i++) {
       const q = queue[i];
@@ -124,7 +125,7 @@ export function createIncident({ random = Math.random } = {}) {
 
     if (armed && seen) notice += 22 * dt * total;
     if (fired && seen) notice += 30 * total * fired;
-    else if (fired && heardId !== null) notice += 14 * fired;
+    else if (fired && heardId !== null) { notice += 14 * fired; heardFor = 2; }
     if (!(armed && seen) && !fired) notice -= 12 * dt;
     notice = Math.max(0, Math.min(CAP, notice));
 
@@ -137,7 +138,7 @@ export function createIncident({ random = Math.random } = {}) {
     return events;
   }
 
-  function clear() { queue.length = 0; hits.clear(); call = null; shots = 0; shotAge = 99; excused = 0; stars = 0; calm(); }
+  function clear() { queue.length = 0; hits.clear(); call = null; heardFor = 0; shots = 0; shotAge = 99; excused = 0; stars = 0; calm(); }
   /** After a fine or a release: nothing pending, and no suspicion for a while. */
   function excuse(seconds) { clear(); excused = seconds; }
   /** Stops a running phone call. False when nobody is calling. */
@@ -146,6 +147,8 @@ export function createIncident({ random = Math.random } = {}) {
   return {
     shot, crime, update, clear, excuse, hush,
     get notice() { return notice; },
+    /** A shot somebody heard but did not see, for two seconds. */
+    get heard() { return heardFor > 0; },
     get phase() { return phase; },
     get officerId() { return officerId; },
     get patience() { return phase === 'warned' ? Math.max(0, patience / patienceOf) : 0; },
