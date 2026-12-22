@@ -96,7 +96,7 @@ const assert = require('node:assert/strict');
       assert.equal(current.state.health,62);
       assert.equal(current.commerce.selected,'nova');
       assert.deepEqual(current.commerce.garage,['city']);
-      await action('#phone-close','Escape');
+      await action('#phone-close','p'); // Escape steps back inside the phone first
       await boot();
       assert(await page.evaluate(() => __nc.combat.active === 'nova' && __nc.playerVehicles.list.some(vehicle => vehicle.id==='owned-city')));
 

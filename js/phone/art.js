@@ -1,0 +1,72 @@
+// The phone's pictures, drawn by code: line icons and portrait busts. Built with
+// createElementNS so nothing needs inline style or innerHTML (CSP).
+const NS = 'http://www.w3.org/2000/svg';
+
+export const ICONS = {
+  gps: 'M12 21s6.5-5.7 6.5-11A6.5 6.5 0 0 0 5.5 10c0 5.3 6.5 11 6.5 11zM12 12.3a2.3 2.3 0 1 0 0-4.6 2.3 2.3 0 0 0 0 4.6z',
+  messages: 'M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H11l-5 4v-4.2a2.5 2.5 0 0 1-2-2.4zM8.5 10h.01M12 10h.01M15.5 10h.01',
+  feed: 'M7 21V8.5a4.5 4.5 0 0 1 9 0V9M12.5 9h7l-1.5 2.5h-4zM14.5 15l-1 3M17.5 15l1 3M4 21h7',
+  journal: 'M5 5.5A2.5 2.5 0 0 1 7.5 3H19v15H7.5A2.5 2.5 0 0 0 5 20.5zM5 20.5A2.5 2.5 0 0 0 7.5 21H19M9 7.5h6M9 11h4',
+  secrets: 'M8.5 15.5a4.5 4.5 0 1 1 4.2-6.2H21v3.4h-2.5V16H15v-3.3h-2.3a4.5 4.5 0 0 1-4.2 2.8zM8 11h.01',
+  contacts: 'M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20c.4-3.6 2.8-5.5 6-5.5s5.6 1.9 6 5.5M16 5a3.3 3.3 0 0 1 0 6.3M18 15c1.8.8 2.8 2.5 3 5',
+  properties: 'M4 20V9.5L12 4l8 5.5V20M9 20v-6h6v6M2.5 20h19',
+  profile: 'M5 8.5h14l1 11.5H4zM8.5 11V7a3.5 3.5 0 0 1 7 0v4',
+  progress: 'M12 3.5l2.5 5.3 5.8.7-4.3 4 1.2 5.8L12 16.4l-5.2 2.9L8 13.5l-4.3-4 5.8-.7z',
+  camera: 'M4 8.5A1.5 1.5 0 0 1 5.5 7H8l1.5-2.5h5L16 7h2.5A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5zM12 16a3.3 3.3 0 1 0 0-6.6 3.3 3.3 0 0 0 0 6.6z',
+  settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9.3a2.3 2.3 0 1 0 0-4.6 2.3 2.3 0 0 0 0 4.6zM9 19.3a2.3 2.3 0 1 0 0-4.6 2.3 2.3 0 0 0 0 4.6z',
+  back: 'M14.5 5l-7 7 7 7',
+  home: 'M12 18.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13z',
+  close: 'M5 9l7 7 7-7',
+  lock: 'M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z',
+};
+
+// Busts: hair behind, hair in front, skin; each person has one rim light colour.
+export const FACES = {
+  mara: ['#5a1238', '#ff4f9a', '#e9b79a', 'M14 30c-3-17 6-22 18-22s21 5 18 22c-1 8 2 12 4 18H10c2-6 5-10 4-18z', 'M18 27c1-11 7-14 14-14s14 4 14 13c-6-1-11-4-14-8-3 4-8 8-14 9z'],
+  patch: ['#4a2412', '#ff9a62', '#9c6a4a', '', 'M17 24c0-10 6-15 15-15s15 5 15 15l3 1c-10-4-26-4-36 0z'],
+  dex: ['#0f3a4a', '#4fd8ff', '#c99a7c', '', 'M16 26c-2-6 2-16 9-16 3-3 10-2 13 1 6 0 9 8 9 15l-4-5c-8 1-16-2-20 0z'],
+  victor: ['#12324f', '#8fb8ff', '#d9b092', '', 'M18 24c-1-9 5-14 14-14s15 5 14 14l-3-7c-6 1-15 1-22 0z'],
+  luna: ['#3a1d5c', '#c79bff', '#b9805e', 'M12 34c-4-16 5-26 20-26s24 10 20 26c4 6 0 14-4 14H16c-4 0-8-8-4-14z', 'M17 28c0-11 7-15 15-15s15 4 15 15c-4-5-7-8-9-9-6 5-14 5-21 9z'],
+  rook: ['#1d3a2b', '#5fe3a1', '#dcae8d', '', 'M17 27c-3-11 5-18 15-18s18 6 15 18c-1-5-3-8-5-9-6 2-14 2-20 0-2 1-4 4-5 9z'],
+  you: ['#38224f', '#ffd65a', '#cfa183', 'M13 32c-2-16 6-23 19-23s21 7 19 23l3 18H10z', 'M18 26c0-9 6-13 14-13s14 4 14 13c-9-4-19-4-28 0z'],
+};
+
+const make = (tag, attrs = {}) => {
+  const node = document.createElementNS(NS, tag);
+  for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+  return node;
+};
+
+// A key of ICONS, or a path string of the caller's own.
+export function icon(id) {
+  const svg = make('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false', class: 'phone-icon' });
+  svg.append(make('path', { d: ICONS[id] ?? id }));
+  return svg;
+}
+
+// Every copy gets its own gradient id: two faces sharing one lose it when the first is hidden.
+let uid = 0;
+export function face(id) {
+  const wrap = document.createElement('span');
+  wrap.className = 'phone-face';
+  wrap.setAttribute('aria-hidden', 'true');
+  const [back, rim, skin, hair, front] = FACES[id] ?? FACES.you;
+  const gradient = 'phone-face-' + (uid++);
+  const svg = make('svg', { viewBox: '0 0 64 64', focusable: 'false' });
+  const defs = make('defs');
+  const light = make('radialGradient', { id: gradient, cx: '.3', cy: '.2', r: '1' });
+  light.append(make('stop', { offset: '0', 'stop-color': rim, 'stop-opacity': '.75' }),
+    make('stop', { offset: '.6', 'stop-color': back }), make('stop', { offset: '1', 'stop-color': '#0a0d18' }));
+  defs.append(light);
+  svg.append(defs, make('rect', { width: '64', height: '64', fill: `url(#${gradient})` }));
+  if (hair) svg.append(make('path', { d: hair, fill: '#0b0d18' }));
+  svg.append(
+    make('path', { d: 'M27 38h10v9H27z', fill: skin }),
+    make('path', { d: 'M27 38h10v9H27z', fill: '#000', 'fill-opacity': '.3' }),
+    make('ellipse', { cx: '32', cy: '29', rx: '11.5', ry: '14', fill: skin }),
+    make('path', { d: 'M32 15c6.5 0 11.5 6 11.5 14S38.5 43 32 43c5-3 7-8 7-14s-2-11-7-14z', fill: '#000', 'fill-opacity': '.45' }),
+    make('path', { d: 'M8 66c1-13 9-20 19-21 3 3 7 3 10 0 10 1 18 8 19 21z', fill: '#0b0f1d', stroke: rim, 'stroke-width': '1.6' }),
+    make('path', { d: front, fill: '#0b0d18', stroke: rim, 'stroke-width': '1', 'stroke-opacity': '.8' }));
+  wrap.append(svg);
+  return wrap;
+}

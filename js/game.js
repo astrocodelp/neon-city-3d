@@ -96,6 +96,10 @@ import { starsForHeat } from './wanted-system.js';
 
 
 // region phone
+import { contactsPhone } from './phone/contacts-page.js';
+import { createPhonePrefs, settingsPhone } from './phone/settings-page.js';
+import { weatherAt } from './sky.js';
+import { HEISTS } from './heists.js';
 // endregion phone
 
 
@@ -427,6 +431,7 @@ function updatePropertyRoute() {
   propertyGps.update(player, indoor || arrived ? null : {target: propertyTarget}, driving, performance.now() / 1000);
   const turn = propertyGps.nextTurn(player);
   const next = indoor ? 'Step outside to follow the route'
+    : arrived && propertyTarget.waypoint ? 'You are here'
     : arrived ? driving ? 'Arrived · Park and walk to the door' : words('Arrived · E to enter', 'Arrived · E to enter', 'Arrived · A to enter')
     : turn ? `${Math.ceil(propertyGps.remaining(player))} m · ${bearing(camera, turn)}`
     : 'Return to a street or sidewalk';
@@ -748,11 +753,42 @@ function resumeSeat(plan) {
 
 
 // region phone
+// Wallpaper and banners, part 'phone' of the save: they belong to the run, not the device.
+const phonePrefs = createPhonePrefs(() => saveGame());
+slots.register('phone', phonePrefs);
+const PHONE_FACES = { 'Mara Chen': 'mara', 'Dex Holloway': 'dex', 'Victor Sato': 'victor', 'Luna Reyes': 'luna', Patch: 'patch' };
+const PHONE_JOBS = { 'Mara Chen': 'Club owner', 'Dex Holloway': 'Information broker', 'Victor Sato': 'Executive', 'Luna Reyes': 'Street artist', Patch: 'Mechanic', Rook: 'Garage and debts' };
+// The picture on the home screen is the minimap's view, larger and always centred on the player:
+// the whole city at that size is a pile of door letters.
+function drawHomeMap(canvas) {
+  const width = canvas.clientWidth || canvas.width, height = canvas.clientHeight || canvas.height;
+  const sharp = Math.min(2, devicePixelRatio || 1);
+  Object.assign(canvas, { width: Math.round(width * sharp), height: Math.round(height * sharp) });
+  const ctx = canvas.getContext('2d'), scale = Math.max(width, height) / 190;
+  ctx.scale(sharp, sharp);
+  ctx.fillStyle = '#10192a';
+  ctx.fillRect(0, 0, width, height);
+  mapLayers.draw(ctx, mapTransform(scale, width / 2 - player.x * scale, height / 2 - player.z * scale), { where: 'mini', full: false, w: width, h: height });
+}
 // endregion phone
 
 
 
 // region map
+// A route to any spot, not only a door. It clears itself on arrival.
+function setWaypoint(spot) {
+  propertyTarget = spot ? { name: spot.name, x: spot.x, z: spot.z, waypoint: true } : null;
+  updatePropertyRoute();
+}
+// A door has its letter on the map; any other spot gets a ring.
+mapLayers.add({ id: 'waypoint', order: 65, draw(g, T) {
+  if (!propertyTarget?.waypoint) return 0;
+  g.fillStyle = '#ff4f9a';
+  dot(g, ...T(propertyTarget.x, propertyTarget.z), 7);
+  g.fillStyle = '#fff';
+  dot(g, ...T(propertyTarget.x, propertyTarget.z), 3);
+  return 1;
+} });
 // endregion map
 
 
@@ -2012,6 +2048,11 @@ function frame(now) {
 
 
       // region map
+      if (propertyTarget?.waypoint && Math.hypot(propertyTarget.x - player.x, propertyTarget.z - player.z) < (vehicleSystem.driving ? 6 : 2.4)) {
+        const there = propertyTarget.name;
+        setWaypoint(null);
+        story.showNarrative('You are at ' + there + '.');
+      }
       // endregion map
 
 
@@ -2110,6 +2151,7 @@ function frame(now) {
 
 
   // region phone
+  phoneUI?.tickBanner(dt);
   // endregion phone
 
 
@@ -2187,6 +2229,7 @@ async function boot() {
       onPhoto: () => photo?.open(), onPhotoClose: () => photo?.close(), photoKey: (...args) => photo?.key(...args),
       onPhone: () => { updatePropertyRoute(); phoneUI?.open(); },
       onPhoneClose: () => phoneUI?.close(),
+      onPhoneBack: () => phoneUI?.back() ?? false,
       saves: $('saves'), savesBack: () => saveUI?.back() ?? false,
       stats: () => perf.toggle(),
       interact, talk, tvRemote, arcadeKey: (...args) => pixelArena?.key(...args), indoor: () => venues?.current || venues?.loading, service: () => venues.activate(), jump, save: () => saveGame(true), toggleWeapon, fireWeapon, reload,
@@ -2290,7 +2333,14 @@ async function boot() {
         updatePropertyRoute();
       },
       navigation: () => ({target: propertyTarget, directions: propertyDirections}),
-      drawMap: drawPhoneMap,
+      drawMap: drawPhoneMap, drawHomeMap,
+      prefs: phonePrefs,
+      info: () => ({ day: state.day, minutes: state.minutes, cash: state.money,
+        weather: weatherAt(state.minutes, state.day).rain > 0.2 ? 'rain' : 'clear', district: districtAt(player.x, player.z)?.name }),
+      dismiss: () => session.close(),
+      openPhone: () => session.openPhone(),
+      openKey: () => (say() === 'pad' ? 'View' : 'P'),
+      sound: () => (media?.audio?.unlocked ? media.audio.play('sfx.phone', { gain: 0.25 }) : sfx.click()),
     });
     $('phone-open').onclick = $('venue-phone').onclick = session.openPhone;
     $('phone-close').onclick = session.close;
@@ -2456,6 +2506,35 @@ async function boot() {
 
 
     // region phone
+    // Nothing pops up over talk, a panel, a room or a chase.
+    phoneUI.setFree(() => started && !session.blocked && !session.panel && !wanted.stars && !dialogueOpen && !venues.current
+      // At a wheel the exit prompt never goes away, so it only holds the banner back on foot.
+      && (vehicleSystem.driving || $('interact-prompt').hidden));
+    const rook = doors.find(door => door.file === 'Neon_Motors_Garage');
+    const contacts = contactsPhone($('phone-contacts-app'), {
+      people: [...NPCS.map(n => ({ name: n.name, face: PHONE_FACES[n.name], job: PHONE_JOBS[n.name], place: n.district, x: n.x, z: n.z })),
+        ...(rook ? [{ name: 'Rook', face: 'rook', job: PHONE_JOBS.Rook, place: 'Torque Works', x: rook.x, z: rook.z }] : [])],
+      status(name) {
+        const theirs = HEISTS.filter(h => h.fixer === name);
+        if (!theirs.length) return '';
+        if (heists.active()?.fixer === name) return 'Contract running';
+        return theirs.every(h => heists.get(h.id).status === 'complete') ? 'Paid in full' : 'Has a contract for you';
+      },
+      route(person) { setWaypoint(person); phoneUI.openAt('gps'); },
+    });
+    phoneUI.addPage({ id: 'contacts', label: 'Contacts', order: 6, render: contacts.render });
+    const phoneSettings = settingsPhone($('phone-settings-app'), {
+      prefs: phonePrefs,
+      onChange: () => phoneUI.setWall(),
+      pauseMenu: () => session.swap(session.pause),
+    });
+    phoneUI.addPage({ id: 'camera', label: 'Camera', order: 11, run: () => session.swap(session.openPhoto) });
+    phoneUI.addPage({ id: 'settings', label: 'Settings', order: 12, render: phoneSettings.render });
+    gameEvents.on('heist:heist-complete', () => {
+      const next = HEISTS.find(h => heists.get(h.id).status === 'available');
+      if (next) phoneUI.notify({ app: 'contacts', title: next.fixer, face: PHONE_FACES[next.fixer], text: 'Has a contract for you.' });
+    });
+    phoneUI.refresh();
     // endregion phone
 
 
@@ -2637,6 +2716,7 @@ async function boot() {
 
 
     // region phone
+    if (window.__nc) Object.assign(window.__nc, { phoneUI, phonePrefs, setWaypoint, waypoint: () => propertyTarget });
     // endregion phone
 
 
