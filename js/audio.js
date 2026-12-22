@@ -202,7 +202,8 @@ export function createAudio({
     BUSES,
     unlock() {
       const c = graph();
-      if (c && c.state === 'suspended' && !isHidden()) c.resume().catch(() => {});
+      // Not only 'suspended': iOS says 'interrupted' after a call or an app switch.
+      if (c && c.state !== 'running' && !isHidden()) c.resume?.()?.catch?.(() => {});
       loadManifest();
       return !!c;
     },

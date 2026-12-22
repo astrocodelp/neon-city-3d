@@ -42,7 +42,8 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
   // ---------- first gesture: unlock audio, title music on the start screen ----------
   let titleMusic = null, unlocked = false;
   function unlock() {
-    if (unlocked) return;
+    // The first touch after a phone call is the gesture that may wake the sound again.
+    if (unlocked) { if (audio.context?.state !== 'running') audio.resume(); return; }
     unlocked = audio.unlock();
     if (!unlocked) return;
     ready.then(() => {
@@ -272,7 +273,9 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
     else if (Math.random() < 0.15) bark('weapon', 500);
   });
   events?.on('weapon:reload', () => audio.play('sfx.reload', { gain: 0.6 }));
-  events?.on('vehicle:collision', () => {
+  events?.on('vehicle:collision', info => {
+    // Sliding along a wall is a scrape, not a crash: quieter, and nobody shouts.
+    if (info?.type === 'vehicle-scrape') return audio.play('sfx.crash', { gain: 0.35 });
     audio.play('sfx.crash', { gain: 0.8 });
     if (Math.random() < 0.5) bark('car', 400);
   });

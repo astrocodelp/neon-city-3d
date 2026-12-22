@@ -118,6 +118,20 @@
     <p class="gfx-links keyboard-only"><kbd>F3</kbd> performance stats · <a href="?bench">Run the 60 s benchmark</a></p>
   </section>
   <!-- region touch -->
+  <section class="gfx-box touch-only" id="touch-box" aria-labelledby="touch-title">
+    <h2 id="touch-title">Touch controls</h2>
+    <div class="gfx-row"><label for="touch-hand">Hand</label>
+      <select id="touch-hand"><option value="right">Right</option><option value="left">Left</option></select></div>
+    <div class="gfx-row"><label for="touch-walk">Walking</label>
+      <select id="touch-walk"><option value="two">Two sticks</option><option value="one">One thumb</option></select></div>
+    <div class="gfx-row"><label for="touch-drive">Driving</label>
+      <select id="touch-drive"><option value="sticks">Sticks</option><option value="pedals">Gas and brake</option></select></div>
+    <div class="gfx-row"><label for="touch-look">Look speed</label>
+      <input type="range" id="touch-look" min="0.5" max="2" step="0.1"></div>
+    <label class="gfx-check"><input type="checkbox" id="touch-steer"> Steering help</label>
+    <label class="gfx-check"><input type="checkbox" id="touch-large"> Larger text</label>
+    <p id="touch-note" role="status" aria-live="polite"></p>
+  </section>
   <!-- endregion touch -->
 
 

@@ -27,7 +27,7 @@ import * as THREE from './three.module.js';
 import { GLTFLoader } from './GLTFLoader.js';
 import { PointerLockControls } from './PointerLockControls.js';
 import { applyAxisLook, applyKeyboardLook } from './input.js';
-import { attachDragLook, attachTaps, keepAwake } from './touch.js';
+import { attachDragLook, attachFloatStick, attachTaps, keepAwake } from './touch.js';
 import { createGameSession } from './game-session.js';
 import { World, addSkyAndFog, loadManifest } from './world.js';
 import { Traffic, Pedestrians } from './agents.js';
@@ -110,6 +110,10 @@ import { HEISTS } from './heists.js';
 
 
 // region touch
+import { createChaseCamera, fovFor } from './chase-camera.js';
+import { wallSlide } from './wall-slide.js';
+import { createDriveAssist } from './drive-assist.js';
+import { createTouchOptions, mountPedals, stickRoute, touchWords } from './touch-options.js';
 // endregion touch
 
 
@@ -143,7 +147,7 @@ const COARSE = matchMedia('(pointer: coarse)');
 let pad = null, padUI = null;
 // Whose words a prompt uses: the pad while it was the last device used, else touch or keyboard.
 const say = () => (pad?.active ? 'pad' : COARSE.matches);
-const words = (keyboard, touch, button) => (say() === 'pad' ? button : say() ? touch : keyboard);
+const words = (keyboard, touch, button) => (say() === 'pad' ? button : say() ? fingerWords(touch) : keyboard);
 let gfx, perf, mapT = 0;
 // HUD text is written only when it changes: every write is a DOM mutation and a style pass,
 // and a repeated write to a live region can be announced again.
@@ -262,11 +266,8 @@ function setupScene() {
     contextLost = false;
     setText('start-hint', 'Graphics are back. Tap Resume.');
   });
-  addEventListener('resize', () => {
-    camera.aspect = innerWidth / innerHeight;
-    camera.updateProjectionMatrix();
-    gfx.resize();
-  });
+  addEventListener('resize', onResize);
+  addEventListener('orientationchange', () => setTimeout(onResize, 250)); // iOS reports the size late
   world = new World(scene);
   juice = createJuice({ events: gameEvents, camera }); // core-feel
   traffic = new Traffic(scene, gfx.trafficOptions(BENCH ? BENCH_SEED.traffic : null));
@@ -363,13 +364,15 @@ function updatePlayer(dt) {
   const analogue = !!stick && (stick.x !== 0 || stick.y !== 0);
   const f = analogue ? -stick.y : (keys.f ? 1 : 0) - (keys.b ? 1 : 0);
   const s = analogue ? stick.x : (keys.r ? 1 : 0) - (keys.l ? 1 : 0);
+  // A light push walks slowly; near the rim it is the full walking pace.
+  const pace = analogue && !keys.sprint ? speed * (0.45 + 0.55 * Math.min(1, Math.hypot(stick.x, stick.y) / 0.8)) : speed;
   const dir = moveDir;
   camera.getWorldDirection(dir);
   dir.y = 0;
   dir.normalize();
   const right = moveRight.crossVectors(dir, WORLD_UP);
   const move = moveDelta.set(0,0,0).addScaledVector(dir, f).addScaledVector(right, s);
-  if (move.lengthSq() > 0) move.normalize().multiplyScalar(speed);
+  if (move.lengthSq() > 0) move.normalize().multiplyScalar(pace);
   if (venues.current) return venues.move(move.x*dt,move.z*dt);
   vel.x = move.x; vel.z = move.z;
   const p = camera.position;
@@ -553,7 +556,10 @@ const sfx = (() => {
   const ac = () => (ctx ||= new (window.AudioContext || window.webkitAudioContext)());
   function blip(freq, dur, type, gain) {
     try {
-      const c = ac(), o = c.createOscillator(), g = c.createGain();
+      const c = ac();
+      // iOS says 'interrupted' after a call or an app switch, so ask for anything but running.
+      if (c.state !== 'running') { c.resume?.()?.catch?.(() => {}); if (document.hidden) return; }
+      const o = c.createOscillator(), g = c.createGain();
       o.type = type; o.frequency.value = freq;
       g.gain.setValueAtTime(gain, c.currentTime);
       g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + dur);
@@ -590,6 +596,7 @@ document.addEventListener('visibilitychange', () => {
 // Touch has no key list on screen, so the buttons themselves say what the weapon is doing.
 function updateTouchHud() {
   document.body.classList.toggle('driving', !!vehicleSystem?.driving);
+  document.body.classList.toggle('hunted', wanted.stars > 0); // a chase clears the extra buttons
   if (!combat) return;
   document.body.classList.toggle('armed', !!combat.equipped);
   if (!COARSE.matches) return;
@@ -794,6 +801,51 @@ mapLayers.add({ id: 'waypoint', order: 65, draw(g, T) {
 
 
 // region touch
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)');
+const chase = createChaseCamera({ reduced: () => REDUCED.matches });
+const assist = createDriveAssist();
+let touchOptions = null, sticks = [], upright = innerHeight > innerWidth;
+const releaseSticks = () => { for (const stick of sticks) stick(); };
+const fingerWords = text => (touchOptions && fingerPlay() ? touchWords(text, touchOptions.value) : text);
+const fingerPlay = () => COARSE.matches && !pad?.active;
+function onResize() {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  gfx.resize();
+  if (juice) {
+    const fov = fovFor(camera.aspect), held = camera.fov;
+    juice.setBaseFov(fov);
+    // A seated arcade game owns the view: keep its fit and hand the new one back afterwards.
+    if (arcadeFov !== undefined) { arcadeFov = fov; camera.fov = held; camera.updateProjectionMatrix(); }
+  }
+  // Turning the phone moves the sticks from under the thumbs: nothing may stay held.
+  if (upright !== innerHeight > innerWidth) { upright = !upright; releaseSticks(); session?.held.clear(); }
+}
+function chaseView(v, dt) {
+  const clear = (x, z) => !(colliderGrid?.near(x, z) ?? colliders).some(c => Math.abs(x - c.x) < c.hx + 0.5 && Math.abs(z - c.z) < c.hz + 0.5);
+  const view = chase.update(v, dt, { aspect: camera.aspect, clear });
+  camera.position.set(view.x, view.y, view.z);
+  camera.lookAt(view.lx, view.ly, view.lz);
+}
+// Touch only: follow the drawn route while the wheel is left alone. A chase is steered by hand.
+function steerHelp(v, input, dt) {
+  const on = fingerPlay() && touchOptions?.value.steerHelp && !wanted.stars;
+  const help = on ? assist.update({ car: v, path: (propertyTarget ? propertyGps : gps)?.ahead(player),
+    steer: input.steer || (input.left ? 1 : 0) - (input.right ? 1 : 0), throttle: input.forward, brake: input.brake || input.back, dt }) : null;
+  $('fx-speedo')?.classList.toggle('assist', !!help?.slow); // says why the car is slowing
+  if (!help) return input;
+  return help.slow ? { ...input, steer: help.steer, forward: false, back: false, brake: true } : { ...input, steer: help.steer };
+}
+// The first drive explains the steering help.
+function touchDriveNote() {
+  if (!fingerPlay() || !touchOptions) return;
+  const { drive, steerHelp: help, steerTold } = touchOptions.value;
+  if (help && !steerTold) setTimeout(() => {
+    if (!vehicleSystem.driving || session.blocked || !gps?.ahead(player).length) return;
+    story.showNarrative((drive === 'pedals' ? 'Hold Gas.' : 'Hold the stick up.') + ' The car follows the gold route.', 'dialogue', { topic: 'drive' });
+    touchOptions.set('steerTold', true);
+  }, 4500);
+}
 // endregion touch
 
 
@@ -1068,13 +1120,13 @@ function updateHint(dt) {
   updateHint.t = 0;
   const v = vehicleSystem?.driving;
   if (!moved && (v || Math.hypot(player.x - PLAYER_SPAWN.x, player.z - PLAYER_SPAWN.z) > 2)) moved = true;
-  renderHint($('hint-line'), hintFor({
+  renderHint($('hint-line'), fingerWords(hintFor({
     started, panelOpen: !!(session?.blocked || session?.panel || dialogueOpen || heistUI?.isOpen()), indoor: !!venues?.current,
     driving: !!v, speed: v ? v.vehicle.speed : 0, moved, hasContract: !!heists.active(), nearObjective: streetTask(),
     elapsed: playStart ? (performance.now() - playStart) / 1000 : Infinity, touch: COARSE.matches, pad: !!pad?.active,
     busy: heists.isBusy(), stageKind: heists.stage()?.kind, atDoor: atTaskDoor(), barred: policeAtDoor(), block: ringBlock(), wantedState: wanted.state,
     firstContract: heists.HEISTS.every(h => heists.get(h.id).status !== 'complete'),
-  }));
+  })));
 }
 function awardRep(rep) {
   for (const [k, v] of Object.entries(rep || {})) if (Number.isFinite(state.rep[k])) state.rep[k] = clamp(state.rep[k] + v, 0, 99);
@@ -1282,7 +1334,7 @@ function syncPlayerInput(dt) {
   if (vehicleSystem?.driving || !controls) return;
   const rotation = controls.camera.rotation;
   const stick = !session?.blocked && !session?.panel && !dialogueOpen && session?.axes.look;
-  if ((stick && applyAxisLook(rotation, stick, dt)) || applyKeyboardLook(rotation, held, dt)) {
+  if ((stick && applyAxisLook(rotation, stick, fingerPlay() ? dt * (touchOptions?.value.look ?? 1) : dt)) || applyKeyboardLook(rotation, held, dt)) {
     controls.camera.quaternion.setFromEuler(rotation);
   }
 }
@@ -1550,8 +1602,8 @@ function updateVehicle(dt) {
   if (!vehicleSystem?.driving || session.blocked || session.panel) return;
   const v = vehicleSystem.driving.vehicle;
   const before = {x:v.x,z:v.z};
-  const input={forward:keys.f,back:keys.b,left:keys.l||session.held.has('ArrowLeft'),right:keys.r||session.held.has('ArrowRight'),brake:session.held.has('Space'),
-    steer:-(session.axes.move.x+session.axes.look.x)}; // + is left
+  const input=steerHelp(v, {forward:keys.f,back:keys.b,left:keys.l||session.held.has('ArrowLeft'),right:keys.r||session.held.has('ArrowRight'),brake:session.held.has('Space'),
+    steer:-(session.axes.move.x+session.axes.look.x)}, dt); // + is left
   for(let time=dt; time>1e-6; time-=1/60){
     const heading=v.heading;
     const parked=playerVehicles.list, trafficCars=traffic.sim?.cars||[];
@@ -1564,20 +1616,23 @@ function updateVehicle(dt) {
       // every direction "blocked" and the car could not be driven at all.
       if (nowPenalty >= wasPenalty - 1e-6) {
         v.x-=move.dx; v.z-=move.dz; v.heading=heading;
+        // Move the car itself to test: a copy would collide with the original, which is in `parked`.
+        const free=(x,z,turned)=>{
+          const ox=v.x, oz=v.z, oh=v.heading;
+          v.x=x; v.z=z; v.heading=turned;
+          const hit=blockedPose(v,colliders,parked,trafficCars);
+          v.x=ox; v.z=oz; v.heading=oh;
+          return !hit;
+        };
+        const slide=wallSlide(v,move,free);
+        if(slide){ v.x+=slide.dx; v.z+=slide.dz; vehicleSystem.scrape(slide,Math.min(time,1/60),free); continue; }
         vehicleSystem.collision(Math.abs(v.speed)); break;
       }
     }
   }
   if (Math.abs(v.speed) > 2 && crossedRedSignal(before, v, traffic.sim)) roadViolation = 'signal';
   player.x = v.x; player.z = v.z; playerVehicles.sync();
-  // Shorten the camera boom before a facade occludes the car.
-  let boom=7;
-  for(let d=2;d<=7;d+=.5){
-    const x=v.x-Math.sin(v.heading)*d,z=v.z-Math.cos(v.heading)*d;
-    if((colliderGrid?.near(x,z)??colliders).some(c=>Math.abs(x-c.x)<c.hx+.5&&Math.abs(z-c.z)<c.hz+.5)){boom=d-.5;break;}
-  }
-  camera.position.set(v.x-Math.sin(v.heading)*boom,4.2,v.z-Math.cos(v.heading)*boom);
-  camera.lookAt(v.x, 1.1, v.z);
+  chaseView(v, dt);
 }
 function toggleWeapon() {
   if (venues?.current || venues?.loading) return;
@@ -1781,6 +1836,7 @@ function promptText() {
   const use = words('Press E', 'Tap Use / Car', 'Press A');
   if (driving) {
     const v = vehicleSystem.driving.vehicle;
+    if (say() === true && Math.abs(v.speed) > 4) return null; // on a phone the line would sit there all drive
     return Math.abs(v.speed)>1 ? 'Brake before exiting' : exitPoint(v) ? use+' to exit' : 'Move to a clear spot to exit';
   }
   if (venues.near) return null; // the venue panel speaks at a door
@@ -1794,6 +1850,8 @@ function updatePrompt() {
   const prompt = $('interact-prompt'), text = promptText();
   if (text) setText(prompt, text);
   if (prompt.hidden !== !text) prompt.hidden = !text;
+  // Touch: Use lights up when it would do something (a door counts).
+  document.body.classList.toggle('can-use', !!text?.startsWith('Tap') || (!!venues.near && !vehicleSystem.driving));
 }
 
 // ---- controller and desktop ----
@@ -1973,7 +2031,7 @@ function frame(now) {
 
 
       // region touch
-      // endregion touch
+    // endregion touch
 
 
 
@@ -2058,7 +2116,7 @@ function frame(now) {
 
 
       // region touch
-      // endregion touch
+    // endregion touch
 
 
 
@@ -2458,11 +2516,20 @@ async function boot() {
         saveGame();
       },
     });
-    attachJoystick($('stick-move'), 'move', session.held, session.axes.move);
-    attachJoystick($('stick-look'), 'look', session.held, session.axes.look);
-    attachTaps(['walking', 'actions', 'hud', 'venue', 'heist-hud'].map($));
-    attachDragLook(renderer.domElement, camera,
-      () => started && !session.blocked && !session.panel && !dialogueOpen && !vehicleSystem?.driving);
+    let storage = null;
+    try { storage = localStorage; } catch (e) { /* storage is optional */ }
+    touchOptions = createTouchOptions({ root: $('touch-box'), storage, body: document.body, touch: COARSE.matches,
+      onChange: key => { if (key !== 'steerTold') releaseSticks(); } });
+    const mirrored = () => document.body.classList.contains('hand-left');
+    const route = vector => stickRoute(vector, touchOptions.value, !!vehicleSystem?.driving);
+    sticks = [attachJoystick($('stick-move'), 'move', session.held, session.axes.move, { route, lookAxis: session.axes.look }),
+      attachJoystick($('stick-look'), 'look', session.held, session.axes.look)];
+    mountPedals(document.querySelector('#walking .street-buttons')); // before the held-button wiring below
+    attachTaps(['walking', 'actions', 'hud', 'venue', 'heist-hud', 'interact-prompt'].map($));
+    const free = () => started && !session.blocked && !session.panel && !dialogueOpen;
+    attachDragLook(renderer.domElement, camera, () => free() && !vehicleSystem?.driving, undefined,
+      { mirrored, gain: () => touchOptions.value.look });
+    attachFloatStick(renderer.domElement, sticks[0], free, { mirrored });
     for (const button of document.querySelectorAll('[data-walk]')) {
       const code = button.dataset.walk;
       const press = () => {
@@ -2545,6 +2612,25 @@ async function boot() {
 
 
     // region touch
+    onResize(); // the first field of view, now the effects layer exists
+    gameEvents.on('vehicle:enter', ({ vehicle }) => {
+      chase.reset(); chaseView(vehicle, 0);
+      for (const stick of sticks) stick.refresh(); // a held thumb changes meaning at once
+      touchDriveNote();
+    });
+    gameEvents.on('vehicle:exit', () => {
+      chase.reset();
+      toasts.drop('drive'); // driving advice still queued is stale on foot
+      for (const stick of sticks) stick.refresh();
+    });
+    if (COARSE.matches) {
+      const prompt = $('interact-prompt'); // on touch the line is a button too
+      prompt.setAttribute('role', 'button');
+      prompt.dataset.tap = 'up';
+      prompt.addEventListener('click', () => { if (started && !session.blocked && !session.panel && !venues.current) interact(); });
+      const tip = document.querySelector('#start .tip-line.touch-only');
+      if (tip) tip.textContent = 'Touch: one thumb moves, the other looks. The lit button does the next thing.';
+    }
     // endregion touch
 
 
@@ -2727,6 +2813,11 @@ async function boot() {
 
 
     // region touch
+    if (DEBUG) {
+      window.__nc.route = () => (propertyTarget ? propertyGps : gps)?.ahead(player);
+      window.__nc.touch = () => touchOptions;
+      window.__nc.held = () => [...session.held];
+    }
     // endregion touch
 
 
