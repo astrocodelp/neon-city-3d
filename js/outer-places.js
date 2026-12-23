@@ -65,7 +65,7 @@ export function createPlaces() {
         if (!car) return refuse('Park your car by the stand, then ask again.');
         if ((car.health ?? 100) >= 100) return refuse('Your car is fine. Save your money.');
         if (poor) return refuse(`The repair costs $${price}.`);
-        car.health = 100;
+        car.health = 100; delete car.dent;
         message = `Car repaired · −$${price}${today ? ' · half price once a day' : ''}`;
       } else if (id === 'scanner') {
         if (!wanted.stars && today) {

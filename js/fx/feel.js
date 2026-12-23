@@ -41,8 +41,8 @@ export function createFeel({ events, scene, getCar, getCars = () => [], getCruis
     if (!car || reduced() || info.impact < 4) return;
     const sin = Math.sin(car.heading), cos = Math.cos(car.heading);
     if (info.side) ground().spark(car.x + cos * info.side * 1.05 + sin * 1.3, 0.7, car.z - sin * info.side * 1.05 + cos * 1.3, -cos * info.side, sin * info.side, info.impact);
-    else { // the car already bounces back, so it was going the other way
-      const way = car.speed > 0 ? -1 : 1;
+    else { // a wall sends the car back; one that ran into a lighter car still rolls on
+      const way = info.zone === 'rear' ? -1 : 1;
       ground().spark(car.x + sin * way * 2.1, 0.7, car.z + cos * way * 2.1, -sin * way, -cos * way, info.impact);
     }
   });
