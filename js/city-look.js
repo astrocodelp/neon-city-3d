@@ -406,6 +406,7 @@ export function createCityLook(scene, renderer, makeRoomEnvironment) {
   async function prewarm(cam) {
     if (lost || !options) return;
     cam.updateMatrixWorld();
+    active = false;                                                 // no video starts behind the menu
     update(cam, performance.now());                                 // new things get their materials first
     const target = renderer.getRenderTarget(), environment = scene.environment, wasRain = rain?.visible;
     // compile() reads the target, the environment and the lights as they are now.
