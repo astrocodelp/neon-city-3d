@@ -32,7 +32,7 @@ const rooms = { 'after-hours-ledger': ['After_Dark_Nightclub'], 'dead-drop-frequ
 const extras = {
   'after-hours-ledger': { plan:'Mara: “Go into Violet Hour. Photograph the guest list, loop the cameras, crack the ledger. The alarm will go off. Lose the police, then bring it to me.”', alarmHeat:40, par:300, closing:'Three buyers, four signatures. You just became the most interesting person on the Strip.', handover:'hand the ledger to Mara Chen', tasks:[
     ['photograph the guest list','Photographing the guest list','Guest list captured. Four names, and one is yours.'],
-    ['plant the camera loop','Looping the street cameras','Cameras are looping. You have a blind spot.'],
+    ['plant the camera loop','Looping the cameras','Cameras are looping. You have a blind spot.'],
     ['crack the private ledger','Cracking the ledger','Ledger secured. Somebody heard the lock.']] },
   'harbor-ghost': { plan:'Patch: “Copy the manifest, open the ghost container, take the drives. The yard alarm will go. Lose them, then bring the drives to me.”', alarmHeat:45, par:330, closing:'These go back to the people on them. You did right by the harbor.', handover:'return the drives to Patch', tasks:[
     ['copy the manifest','Copying the manifest','Two manifests, one stamp. You have both.'],

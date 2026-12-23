@@ -790,7 +790,7 @@ function resumeSeat(plan) {
   lastCarId = plan.cars.find(c => !c.id.startsWith('owned-'))?.id ?? null;
   for (const saved of plan.cars) {
     const car = saved.id !== plan.seat?.id && matchCar(playerVehicles.list, saved);
-    if (car) park(car, saved);
+    if (car && park(car, saved)) car.occupied = false; // only cars you used are saved: taking one back is no theft
   }
   const saved = plan.seat && plan.cars.find(c => c.id === plan.seat.id);
   const car = saved && edgePenalty(saved.x, saved.z) === 0 && matchCar(playerVehicles.list, plan.seat, { seat: true });
@@ -1529,7 +1529,7 @@ function onHeistChange() {
   const busy = heists.isBusy() ? heists.busy : null;
   setText('heist-hud-title', h.title);
   // The percentage stays in the progress bar: this line is a live region.
-  setText('heist-stage', `${heists.get(h.id).stage+1}/${h.stages.length} · ${busy ? s.doing : `${guide.action} [${guide.key}]`}`);
+  setText('heist-stage', `${heists.get(h.id).stage+1}/${h.stages.length} · ${busy ? s.doing : (guide.action.startsWith(guide.key + ' ') ? guide.action : `${guide.action} [${guide.key}]`)}`);
   // Distance and compass follow the route; with no route, never point through buildings.
   const here = streetTask() || ringBlock() || venues?.near === guide.target, turn = gps?.nextTurn(player);
   const left = gps?.remaining(player);
