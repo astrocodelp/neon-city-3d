@@ -143,6 +143,8 @@ export function photoMode(root, {renderer, playerCamera, world, setLight, getMin
     render(scene, camera);
     if (capturePending) {
       capturePending = false;
+      // What was in the picture may matter to the game; photos of a room do not.
+      const note = (!indoor && api.onCapture?.({camera})) || '';
       const {calls, triangles} = renderer.info.render;
       const started = performance.now();
       const active = generation;
@@ -154,7 +156,7 @@ export function photoMode(root, {renderer, playerCamera, world, setLight, getMin
         status.textContent = 'Saving…';
         deliverPhoto(blob, 'neon-city-' + Date.now() + '.png').then(message => {
           if (!open || active !== generation) return;
-          status.textContent = message;
+          status.textContent = note ? message + ' ' + note : message;
           if (message !== SCREENSHOT_NOTE) return;
           // Clear the frame for the screenshot; the next touch brings the controls back.
           root.classList.add('shot');
@@ -193,7 +195,9 @@ export function photoMode(root, {renderer, playerCamera, world, setLight, getMin
   window.addEventListener('blur', clear);
   document.addEventListener('visibilitychange', clear);
 
-  return {
+  const api = {
+    /** ({ camera }) => a line to add to the status, set by the game. */
+    onCapture: null,
     get camera() { return camera; },
     get lastCapture() { return lastCapture; },
     open() { openMode(); fov.oninput(); },
@@ -206,4 +210,5 @@ export function photoMode(root, {renderer, playerCamera, world, setLight, getMin
       return true;
     },
   };
+  return api;
 }
