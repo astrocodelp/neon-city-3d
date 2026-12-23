@@ -251,7 +251,7 @@
   <div class="phone-screen">
     <div class="phone-status" aria-hidden="true"><span id="phone-clock-small"></span><span class="phone-radio"></span></div>
     <h2 id="phone-title">Phone</h2>
-    <div id="phone-main" class="phone-main" data-scroll>
+    <div id="phone-main" class="phone-main" data-scroll data-scrolls>
       <section id="phone-home-app" aria-label="Home">
         <div class="phone-clock"><strong id="phone-clock"></strong><p><span id="phone-day"></span><small id="phone-sum"></small></p></div>
         <button type="button" id="phone-glance" class="phone-card" hidden></button>
@@ -368,6 +368,62 @@
 
 
       <!-- region phone -->
+      <section id="phone-messages-app" aria-label="Messages" hidden>
+        <div id="msg-list-view">
+          <header class="phone-bar"><h3>Messages</h3><button type="button" id="msg-new" class="msg-round" aria-label="New message"></button></header>
+          <ul id="msg-list" class="phone-list"></ul>
+          <p id="msg-empty" hidden>No messages yet. People write when they hear about you.</p>
+        </div>
+        <div id="msg-thread" hidden>
+          <header class="msg-head"><div id="msg-head"></div><button type="button" id="msg-route" class="msg-round" aria-label="Route"></button></header>
+          <div class="msg-scroll">
+            <div id="msg-log" role="log" aria-live="polite" tabindex="-1" data-scrolls></div>
+            <button type="button" id="msg-more" hidden>New message</button>
+          </div>
+          <div class="msg-foot" id="msg-foot">
+            <div id="msg-quick" class="msg-quick"></div>
+            <form id="msg-form" class="msg-form"><input id="msg-text" maxlength="160" autocomplete="off" enterkeyhint="send" aria-label="Message"><button type="submit" id="msg-send" class="msg-round" aria-label="Send"></button></form>
+          </div>
+        </div>
+      </section>
+      <section id="phone-feed-app" aria-label="Kerbglow" hidden>
+        <div id="feed-main">
+          <div id="feed-scroll" data-scrolls>
+            <header class="phone-bar"><h3 class="feed-logo">kerb<em>glow</em></h3><button type="button" id="feed-mine" aria-label="Your posts"></button></header>
+            <div id="feed-goal"><b></b> <span>followers</span><small></small><div><i></i></div></div>
+            <div id="feed-chips" role="group" aria-label="Show"></div>
+            <div id="feed-who" hidden></div>
+            <ul id="feed-list"></ul>
+            <p id="feed-empty" class="feed-hint" hidden></p>
+          </div>
+          <button type="button" id="feed-say" data-first><span>What do you see?</span><i></i></button>
+        </div>
+        <div id="feed-post" hidden>
+          <header class="phone-bar"><button type="button" id="feed-cancel-post" class="msg-round" aria-label="Back to the feed"></button><h3>Post</h3></header>
+          <div id="feed-one" data-scrolls></div>
+          <div class="msg-foot" id="feed-foot">
+            <div id="feed-quick" class="msg-quick"></div>
+            <p id="feed-reply-error" class="feed-error" role="status"></p>
+            <form id="feed-reply" class="msg-form"><input id="feed-answer" maxlength="140" autocomplete="off" enterkeyhint="send" placeholder="Write a reply" aria-label="Write a reply"><button type="submit" id="feed-send-reply" class="msg-round" aria-label="Send reply"></button></form>
+          </div>
+        </div>
+        <form id="feed-compose" hidden>
+          <header class="phone-bar"><button type="button" id="feed-cancel" class="msg-round" aria-label="Back to the feed"></button><h3>New post</h3><button type="submit" id="feed-send">Post</button></header>
+          <div class="feed-comp" data-scrolls>
+            <div class="feed-draft">
+              <div id="feed-writer"><textarea id="feed-text" maxlength="140" rows="3" enterkeyhint="send" placeholder="What do you see?" aria-label="Your post"></textarea></div>
+              <p class="feed-meta"><span id="feed-where"></span><span id="feed-count">0 / 140</span></p>
+              <p id="feed-error" class="feed-error" role="status"></p>
+              <p id="feed-warn" role="status" hidden><span><b></b><span></span></span></p>
+              <div class="feed-says"><h4>Or say</h4><div id="feed-ready"></div></div>
+            </div>
+            <div class="feed-extras">
+              <div class="feed-says"><h4>Photo</h4><div id="feed-pics"></div></div>
+              <button type="button" id="feed-district" class="phone-switch" role="switch" aria-checked="true"><span>Show the district</span><i></i></button>
+            </div>
+          </div>
+        </form>
+      </section>
       <!-- endregion phone -->
 
 

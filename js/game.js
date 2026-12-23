@@ -106,6 +106,11 @@ import { randomFor } from './run-options.js';
 // region phone
 import { contactsPhone } from './phone/contacts-page.js';
 import { createPhonePrefs, settingsPhone } from './phone/settings-page.js';
+import { createComms } from './phone/comms.js';
+import { messagesPage } from './phone/messages-page.js';
+import { feedPage } from './phone/feed-page.js';
+import { FEED_NAME } from './phone/people.js';
+import { DEBT_GOAL } from './garage.js';
 import { weatherAt } from './sky.js';
 import { HEISTS } from './heists.js';
 // endregion phone
@@ -145,7 +150,6 @@ import { characterBounds } from './agents.js';
 // region story
 import { createStoryState } from './story-state.js';
 import { CASE, planScene } from './story-content.js';
-import { DEBT_GOAL } from './garage.js';
 // endregion story
 
 
@@ -792,7 +796,50 @@ const policeStrict = () => ['getaway', 'handover'].includes(heists.stage()?.kind
 // region phone
 // Wallpaper and banners, part 'phone' of the save: they belong to the run, not the device.
 const phonePrefs = createPhonePrefs(() => saveGame());
-slots.register('phone', phonePrefs);
+// Messages: the words come from js/phone, the facts from the game. Nothing comes back but words.
+const phoneRandom = randomFor('phone');
+let phonePlaces = () => null; // set once the doors exist
+const comms = createComms({
+  prefs: phonePrefs, facts: commsFacts, watch: commsWatch, getNano: () => nano, random: phoneRandom, feedRandom: randomFor('feed'),
+  events: { emit: (name, detail) => gameEvents.emit(name, detail) },
+  notify(message, person) {
+    if (phoneMessages?.thread === person.id && !$('phone').hidden) { phoneMessages.update(); return; }
+    phoneUI?.notify({ app: 'messages', title: person.name, text: message.x, face: person.id, detail: person.id });
+  },
+});
+let phoneMessages = null;
+// While the phone is open: what arrived since the last look. The pages give it its work.
+let phoneStep = () => {};
+slots.register('phone', comms);
+const ownedHomes = () => apartmentDoors.filter(door => apartmentOwned(door.file, homes)).length;
+const doneContracts = () => HEISTS.filter(h => heists.get(h.id).status === 'complete').map(h => h.id);
+const nextContract = () => HEISTS.find(h => heists.get(h.id).status === 'available') ?? null;
+function commsWatch() {
+  return {
+    day: state.day, debt: jobs?.economy.debt ?? DEBT_GOAL, homes: ownedHomes(),
+    bought: Object.values(commerce.bag).reduce((sum, n) => sum + n, 0),
+    stars: wanted.stars, free: !venues?.current && !dialogueOpen,
+    active: heists.active(), available: nextContract(), done: doneContracts().length,
+    knowsLuna: comms.messages.thread('luna').length > 0,
+    // For Kerbglow: where you are, how long you have played, and the police sheet.
+    district: districtAt(player.x, player.z)?.name ?? '', minutes: state.minutes, playtime: slots.playtime,
+    wanted, strict: policeStrict(), toast: line => story.showNarrative(line),
+  };
+}
+// What a person may be told, asked only when a text or an answer is needed.
+function commsFacts(id) {
+  const active = heists.active(), next = nextContract(), spot = id && phonePlaces(id);
+  const done = doneContracts(), memory = {};
+  for (const h of HEISTS) memory[h.fixer] = story?.conversation.memory(h.fixer).memory;
+  const metres = spot ? Math.round(Math.hypot(spot.x - player.x, spot.z - player.z)) : 0;
+  return {
+    day: state.day, minutes: state.minutes, district: districtAt(player.x, player.z)?.name ?? '',
+    place: spot?.label ?? '', metres, debt: jobs?.economy.debt ?? 0, stars: wanted.stars,
+    active: active ? { id: active.id, title: active.title, fixer: active.fixer, text: heists.stage()?.text ?? '' } : null,
+    next: next && !active ? { id: next.id, title: next.title, fixer: next.fixer } : null,
+    done, memory, choice: memory['Mara Chen'] === 'clean-job' ? 'They told Mara nobody gets hurt.' : '',
+  };
+}
 const PHONE_FACES = { 'Mara Chen': 'mara', 'Dex Holloway': 'dex', 'Victor Sato': 'victor', 'Luna Reyes': 'luna', Patch: 'patch' };
 const PHONE_JOBS = { 'Mara Chen': 'Club owner', 'Dex Holloway': 'Information broker', 'Victor Sato': 'Executive', 'Luna Reyes': 'Street artist', Patch: 'Mechanic', Rook: 'Garage and debts' };
 // The picture on the home screen is the minimap's view, larger and always centred on the player:
@@ -2430,6 +2477,7 @@ function frame(now) {
 
 
   // region phone
+  if (started && !paused) comms.tick(dt);
   phoneUI?.tickBanner(dt);
   // endregion phone
 
@@ -2509,8 +2557,8 @@ async function boot() {
       controls, canvas: renderer.domElement, story, heists: heistUI,
       start: $('start'), casino: $('casino'), shop: $('shop'), phone: $('phone'), photo: $('photo'), help: $('keyboard-help'),
       onPhoto: () => photo?.open(), onPhotoClose: () => photo?.close(), photoKey: (...args) => photo?.key(...args),
-      onPhone: () => { updatePropertyRoute(); phoneUI?.open(); },
-      onPhoneClose: () => phoneUI?.close(),
+      onPhone: () => { updatePropertyRoute(); phoneUI?.open(); comms.open(() => phoneStep()); },
+      onPhoneClose: () => { comms.close(); phoneUI?.close(); },
       onPhoneBack: () => (mapScreen?.isFull ? mapScreen.leave() : phoneUI?.back() ?? false),
       onMap: toggleFullMap,
       saves: $('saves'), savesBack: () => saveUI?.back() ?? false,
@@ -2625,7 +2673,8 @@ async function boot() {
       drawMap: drawPhoneMap, drawHomeMap,
       prefs: phonePrefs,
       info: () => ({ day: state.day, minutes: state.minutes, cash: state.money,
-        weather: weatherAt(state.minutes, state.day).rain > 0.2 ? 'rain' : 'clear', district: districtAt(player.x, player.z)?.name }),
+        weather: weatherAt(state.minutes, state.day).rain > 0.2 ? 'rain' : 'clear', district: districtAt(player.x, player.z)?.name,
+        followers: comms.feed.followers }),
       dismiss: () => session.close(),
       openPhone: () => session.openPhone(),
       openKey: () => (say() === 'pad' ? 'View' : 'P'),
@@ -2822,10 +2871,40 @@ async function boot() {
         return theirs.every(h => heists.get(h.id).status === 'complete') ? 'Paid in full' : 'Has a contract for you';
       },
       route(person) { setWaypoint(person); phoneUI.openAt('gps'); },
+      message: person => phoneUI.openAt('messages', person.name),
     });
+    const market = shopDoors.find(door => /market/i.test(door.file));
+    phonePlaces = id => {
+      if (id === 'rook') return rook ? { x: rook.x, z: rook.z, name: 'Rook', label: 'Torque Works' } : null;
+      if (id === 'rin') return market ? { x: market.x, z: market.z, name: 'Rin', label: 'the market counter' } : null;
+      const npc = NPCS.find(n => PHONE_FACES[n.name] === id);
+      return npc ? { x: npc.x, z: npc.z, name: npc.name, label: districtAt(npc.x, npc.z)?.name ?? 'the city' } : null;
+    };
+    const phoneRoute = id => { const spot = phonePlaces(id); if (spot) { setWaypoint(spot); phoneUI.openAt('gps'); } };
+    phoneMessages = messagesPage($('phone-messages-app'), {
+      messages: comms.messages, today: () => state.day, label: () => nano.status().label,
+      place: id => phonePlaces(id)?.label ?? '', metres: id => commsFacts(id).metres, wanted: () => wanted.stars > 0,
+      routed: id => { const spot = phonePlaces(id); return Boolean(spot && propertyTarget && Math.hypot(propertyTarget.x - spot.x, propertyTarget.z - spot.z) < 1); },
+      status: id => { const label = phonePlaces(id)?.label; return label ? 'At ' + label.replace(/^The /, 'the ') : 'Somewhere in the city'; },
+      onRoute: phoneRoute,
+      onOffer: () => session.swap(openHeists),
+      onContacts: () => phoneUI.openAt('contacts'),
+    });
+    phoneUI.addPage({ id: 'messages', label: 'Messages', order: 2, render: phoneMessages.render, open: phoneMessages.open,
+      back: phoneMessages.back, leave: phoneMessages.leave, unread: () => comms.messages.unread() });
+    const phoneFeed = feedPage($('phone-feed-app'), {
+      feed: comms.feed, post: draft => { const result = comms.post(draft); if (result.ok) saveGame(); return result; },
+      careless: show => comms.careless(show), wary: () => comms.wary,
+      district: () => districtAt(player.x, player.z)?.name ?? '', label: () => nano.status().label,
+    });
+    phoneUI.addPage({ id: 'feed', label: FEED_NAME, order: 3, render: phoneFeed.render, open: phoneFeed.open,
+      back: phoneFeed.back, leave: phoneFeed.leave, unread: () => comms.feed.unread() });
+    phoneStep = () => { phoneMessages.update(); phoneFeed.update(); phoneUI.refresh(); };
+    gameEvents.on('*', (detail, name) => comms.event(name, detail));
     phoneUI.addPage({ id: 'contacts', label: 'Contacts', order: 6, render: contacts.render });
     const phoneSettings = settingsPhone($('phone-settings-app'), {
       prefs: phonePrefs,
+      followers: () => comms.feed.best,
       onChange: () => phoneUI.setWall(),
       pauseMenu: () => session.swap(session.pause),
     });
@@ -3079,7 +3158,7 @@ async function boot() {
 
 
     // region phone
-    if (window.__nc) Object.assign(window.__nc, { phoneUI, phonePrefs, setWaypoint, waypoint: () => propertyTarget });
+    if (window.__nc) Object.assign(window.__nc, { phoneUI, phonePrefs, comms, messages: comms.messages, feed: comms.feed, setWaypoint, waypoint: () => propertyTarget });
     // endregion phone
 
 

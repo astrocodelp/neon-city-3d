@@ -99,7 +99,7 @@ const HUD = ['stick-move', 'stick-look', 'actions', 'minimap', 'touch-actions', 
       assert.deepEqual(await layout(page), { sideways: 0, small: [] }, name + ' home');
 
       const apps = await page.evaluate(() => [...document.querySelectorAll('.phone-app')].map(b => b.dataset.app));
-      assert.deepEqual(apps.filter(id => id !== 'camera'), ['gps', 'contacts', 'properties', 'profile', 'progress', 'settings']);
+      assert.deepEqual(apps.filter(id => id !== 'camera'), ['gps', 'messages', 'feed', 'contacts', 'properties', 'profile', 'progress', 'settings']);
       for (const id of apps.filter(id => id !== 'camera')) {
         await press('#phone-' + id);
         assert.equal(await page.locator(`#phone-${id === 'gps' ? 'map' : id}-app`).isVisible(), true, `${name}: ${id} opens`);
@@ -200,9 +200,10 @@ const HUD = ['stick-move', 'stick-look', 'actions', 'minimap', 'touch-actions', 
     passed('a notice shows once');
 
     // The wallpaper and the banner switch belong to the run, so a reload keeps them.
-    await calm.evaluate(() => { __nc.session.openPhone(); __nc.phoneUI.openAt('settings'); });
+    // Kerbglow's followers unlock the wallpapers now, so earn enough for the second one first.
+    await calm.evaluate(() => { __nc.feed.earn(20); __nc.session.openPhone(); __nc.phoneUI.openAt('settings'); });
     await calm.locator('.phone-thumb[data-wall="ad-noodles"]').click();
-    await calm.locator('.phone-switch').click();
+    await calm.locator('#phone-settings-app .phone-switch').click();
     await calm.reload();
     await calm.waitForFunction(() => window.__nc?.phonePrefs && !document.querySelector('#startBtn').disabled);
     assert.deepEqual(await calm.evaluate(() => [__nc.phonePrefs.wall, __nc.phonePrefs.banners]), ['ad-noodles', false]);
@@ -221,10 +222,12 @@ const HUD = ['stick-move', 'stick-look', 'actions', 'minimap', 'touch-actions', 
     for (let i = 0; i < 40; i++) { reached.add(await pad.evaluate(() => document.activeElement.dataset.app || '')); await tap('right'); }
     const all = await pad.evaluate(() => [...document.querySelectorAll('.phone-app')].map(b => b.dataset.app));
     assert.deepEqual(all.filter(id => !reached.has(id)), [], 'the D-pad reaches every icon');
-    // Up and down go by rows: Skills is right under Map, and Back is under the last row.
+    // Up and down go by rows: with Messages and Kerbglow added, Homes is right under Map, then Settings, then Back.
     for (let i = 0; i < 40 && await pad.evaluate(() => document.activeElement.id) !== 'phone-gps'; i++) await tap('right');
     await tap('down');
-    assert.equal(await pad.evaluate(() => document.activeElement.id), 'phone-progress');
+    assert.equal(await pad.evaluate(() => document.activeElement.id), 'phone-properties');
+    await tap('down');
+    assert.equal(await pad.evaluate(() => document.activeElement.id), 'phone-settings');
     await tap('down');
     assert.equal(await pad.evaluate(() => document.activeElement.id), 'phone-back');
     await pad.evaluate(() => document.querySelector('#phone-progress').focus());

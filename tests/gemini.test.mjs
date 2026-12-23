@@ -195,3 +195,84 @@ test('a local model that has stopped is reported instead of staying ready', asyn
   assert.equal(nano.mode, 'unavailable');
   assert.match(nano.status().message, /restart the game/);
 });
+
+// ---- the queue: priorities and dropping a request ----
+
+// A model whose answers are given by hand, one for each prompt that reached it.
+function handModel({ local = true } = {}) {
+  const nano = new GeminiNano();
+  const open = [];
+  nano.session = { prompt: (prompt, options) => new Promise((resolve, reject) => open.push({ prompt, options, resolve, reject })) };
+  nano.mode = 'ready';
+  Object.defineProperty(nano, 'local', { get: () => local });
+  return { nano, open };
+}
+const turn = () => new Promise(resolve => setTimeout(resolve, 0));
+async function quietly(run) {
+  const warn = console.warn;
+  const warned = [];
+  console.warn = (...args) => warned.push(args);
+  try { await run(); } finally { console.warn = warn; }
+  return warned;
+}
+
+test('a higher priority stops a lower one and frees the queue without a warning', async () => {
+  const { nano, open } = handModel();
+  const warned = await quietly(async () => {
+    const low = nano.generateText('feed', { priority: 2 });
+    const waiting = nano.generateText('secret', { priority: 1 });
+    await turn();
+    assert.equal(nano.pending, 2);
+    const talk = nano.generateText('talk', { priority: 5 });
+    assert.equal((await low).ok, false);
+    assert.equal((await waiting).ok, false);
+    assert.equal(open[0].options.signal.aborted, true);
+    await turn();
+    assert.equal(open[1].prompt, 'talk');
+    open[1].resolve('spoken');
+    assert.deepEqual(await talk, { ok: true, text: 'spoken' });
+    assert.equal(nano.pending, 0);
+    assert.equal(open.length, 2, 'the dropped one never started');
+  });
+  assert.deepEqual(warned, []);
+});
+
+test('an equal or lower priority waits its turn, and a signal drops a request', async () => {
+  const { nano, open } = handModel();
+  const first = nano.generateText('one', { priority: 4 });
+  const abort = new AbortController();
+  const second = nano.generateText('two', { priority: 4, signal: abort.signal });
+  const third = nano.generateText('three', { priority: 2 });
+  await turn();
+  assert.equal(open.length, 1);
+  abort.abort();
+  assert.equal((await second).ok, false);
+  open[0].resolve('1');
+  await first;
+  await turn();
+  assert.equal(open[1].prompt, 'three');
+  open[1].resolve('3');
+  assert.equal((await third).text, '3');
+  assert.equal(nano.pending, 0);
+  assert.equal((await nano.generateText('four', { signal: abort.signal })).ok, false);
+  assert.equal(nano.pending, 0);
+});
+
+test('a schema reaches the browser model too, and is dropped if refused', async () => {
+  const { nano, open } = handModel({ local: false });
+  const schema = { type: 'object' };
+  const answer = nano.generateText('shaped', { schema });
+  await turn();
+  assert.equal(open[0].options.responseConstraint, schema);
+  open[0].reject(Object.assign(new Error('no'), { name: 'NotSupportedError' }));
+  await turn();
+  assert.equal(open[1].options.responseConstraint, undefined);
+  open[1].resolve('{}');
+  assert.equal((await answer).ok, true);
+  // Old callers: the desktop-only constraint still stays off the browser model.
+  const old = nano.generateText('plain', { responseConstraint: schema });
+  await turn();
+  assert.equal(open[2].options.responseConstraint, undefined);
+  open[2].resolve('text');
+  assert.equal((await old).text, 'text');
+});
