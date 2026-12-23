@@ -138,6 +138,9 @@ import { characterBounds } from './agents.js';
 
 
 // region story
+import { createStoryState } from './story-state.js';
+import { CASE, planScene } from './story-content.js';
+import { DEBT_GOAL } from './garage.js';
 // endregion story
 
 
@@ -180,11 +183,11 @@ const GROUND = 0.4; // sidewalk height in the city model
 // DISTRICTS moved to js/districts.js (shared with the job generator).
 // The story characters and where they stand (in front of their shop).
 const NPCS = [
-  { name: 'Mara Chen', model: 'NC7_BusinessOwner_19_001.glb', district: 'Neon Strip', x: -10, z: 35, color: 0xff2d7b, personality: 'ambitious nightclub owner, power broker, strategic and ruthless' },
-  { name: 'Dex Holloway', model: 'NC7_BusinessOwner_20_001.glb', district: 'Eastside', x: 18, z: 21.6, color: 0xffe156, personality: 'smooth-talking fixer and information broker, cunning and opportunistic' },
-  { name: 'Victor Sato', model: 'NC7_BusinessOwner_21_001.glb', district: 'Downtown Core', x: -4, z: 21.6, color: 0x00d4ff, personality: 'corporate executive, cold and calculating but principled, mentor figure' },
+  { name: 'Mara Chen', model: 'NC7_BusinessOwner_23_001.glb', district: 'Neon Strip', x: -10, z: 35, color: 0xff2d7b, personality: 'ambitious nightclub owner, power broker, strategic and ruthless' },
+  { name: 'Dex Holloway', model: 'NC7_BusinessOwner_21_001.glb', district: 'Eastside', x: 18, z: 21.6, color: 0xffe156, personality: 'smooth-talking fixer and information broker, cunning and opportunistic' },
+  { name: 'Victor Sato', model: 'NC7_BusinessOwner_20_001.glb', district: 'Downtown Core', x: -4, z: 21.6, color: 0x00d4ff, personality: 'corporate executive, cold and calculating but principled, mentor figure' },
   { name: 'Luna Reyes', model: 'NC7_BusinessOwner_22_001.glb', district: 'Old Town', x: -35, z: 62, color: 0xb829dd, personality: 'street artist and community leader, creative and rebellious, warm spirit' },
-  { name: 'Patch', model: 'NC7_BusinessOwner_23_001.glb', district: 'The Harbor', x: 75.4, z: -62.5, color: 0xff6b35, personality: 'gruff mechanic with a heart of gold, indebted to the wrong people, honest' },
+  { name: 'Patch', model: 'NC7_BusinessOwner_19_001.glb', district: 'The Harbor', x: 75.4, z: -62.5, color: 0xff6b35, personality: 'gruff mechanic with a heart of gold, indebted to the wrong people, honest' },
 ];
 const DIALOGUE = {
   'Mara Chen': { text: "Welcome to my club, darling. You look like someone with... potential. What do you want?", choices: [
@@ -919,6 +922,46 @@ function clearView() {
 
 
 // region story
+const caseState = createStoryState({ heists, debt: () => ({ left: jobs?.economy.debt ?? DEBT_GOAL, cleared: !!jobs?.economy.cleared }) });
+slots.register('story', { serialize: caseState.serialize, restore: caseState.restore });
+let metInPerson = false, goalShort = null; // goalShort: the goal as last announced
+// The step of the running contract, for Continue and the start screen.
+function contractLine() {
+  const h = heists.active(), s = heists.stage();
+  return h && s ? `${h.title}, step ${heists.get(h.id).stage + 1} of ${h.stages.length}: ${s.action}.` : null;
+}
+// Heists is lit only when opening it is the next step, and the goal line says where the case stands.
+function updateCase() {
+  const { long, short } = caseState.goal();
+  const open = !heists.active() && !jobs?.active && !(jobs?.economy.cleared && heists.HEISTS.every(h => heists.get(h.id).status === 'complete'));
+  $('heist-open').toggleAttribute('data-next', open);
+  setText('goal-line', long);
+  $('goal-line').hidden = !!venues?.current;
+  // A phone has no room for a standing line: it says it when the case moves, not on each payment.
+  const key = short.replace(/\$[\d,]+/, '');
+  if (goalShort !== null && goalShort !== key && COARSE.matches) contractNote(long);
+  goalShort = key; // the first reading after PLAY or a load is not news
+}
+// The plan is a talk with the fixer, face to face: who is asking, what you take, why you care.
+function planTalk(result) {
+  const h = result.heist, npc = npcList.find(n => n.def.name === h.fixer);
+  const next = () => contractNote(stageToast(result, say()));
+  const scene = planScene(h.id);
+  toasts.drop('contract');
+  $('skip-voicemail')?.click(); // the fixer is here: no voicemail over their own words
+  if (!scene || !npc || npc.incapacitated) return next();
+  facePerson(npc);
+  story.openScene({ ...scene, speaker: h.fixer + ' — ' + story.conversation.scripts[h.fixer].role, onClose: next });
+}
+function facePerson(npc) {
+  if (vehicleSystem.driving) return;
+  const x = camera.position.x - npc.obj.position.x, z = camera.position.z - npc.obj.position.z;
+  if (Math.hypot(x, z) < 0.3) return; // standing inside them: any turn would be a guess
+  npc.obj.rotation.y = Math.atan2(x, z);
+  // The talk panel takes the bottom of an upright screen and the right of a sideways one.
+  const sideways = innerWidth > innerHeight && innerHeight <= 520;
+  camera.rotation.set(sideways ? -0.08 : -0.3, Math.atan2(x, z) - (sideways ? 0.35 : 0), 0, 'YXZ');
+}
 // endregion story
 
 
@@ -1162,6 +1205,9 @@ function contractAccepted(h, text = 'Contract accepted: ' + h.title + '. Follow 
   director?.remember('contract', 'Accepted ' + h.title);
   toasts.drop('contract');
   contractNote(text);
+  // The briefing card is up by now (js/ai-media.js listens to heist:accept).
+  const card = document.querySelector('.ai-brief:not(.leaving) > div');
+  if (card) card.querySelector('.ai-skip').before(Object.assign(document.createElement('p'), { className: 'heist-stake', textContent: 'Why it matters: ' + CASE[h.id].stake }));
   showHeistBrief(h);
   raiseAlarm();
   onHeistChange(); saveGame();
@@ -1193,6 +1239,7 @@ function updateHint(dt) {
     busy: heists.isBusy(), stageKind: heists.stage()?.kind, atDoor: atTaskDoor(), barred: policeAtDoor(), block: ringBlock(), wantedState: wanted.state,
     firstContract: heists.HEISTS.every(h => heists.get(h.id).status !== 'complete'),
   })));
+  updateCase();
 }
 function awardRep(rep) {
   for (const [k, v] of Object.entries(rep || {})) if (Number.isFinite(state.rep[k])) state.rep[k] = clamp(state.rep[k] + v, 0, 99);
@@ -1290,19 +1337,21 @@ function handleHeistResult(result) {
   if (result.type === 'heist-complete') {
     milestone = true;
     progression.award('contract', result.heist.id, state.day);
-    state.money += result.reward + result.bonus;
+    const after = caseState.settle(result); // null if this contract already had its say
+    state.money += result.reward + result.bonus + (after?.cash || 0);
     awardRep(result.heist.rep);
+    awardRep(after?.rep);
     toasts.drop('contract');
     story.showNarrative('HEIST COMPLETE: ' + result.heist.title + ' +' + money(result.reward) + ' · ' + brief(heists), 'money');
     sfx.money();
-    heistUI.showResult(result, { rep: result.heist.rep, moneyTotal: state.money }); // the frame loop opens it
+    heistUI.showResult(result, { rep: result.heist.rep, moneyTotal: state.money, found: after }); // the frame loop opens it
     if (director) {
       director.remember('heist', 'Completed ' + result.heist.title + '.');
-      director.pushNews('Completed heist: ' + result.heist.title);
+      if (after) director.publish(after.news);
     }
   } else if (result.type === 'stage-complete') {
-    contractNote(stageToast(result, say()));
-    if (result.stage.plan) contractNote(result.stage.plan, 'dialogue');
+    if (result.stage.kind === 'prepare') planTalk(result);
+    else contractNote(stageToast(result, say()));
     if (director) director.remember('objective', result.stage.title + ' · ' + result.heist.title);
     if (result.next.kind === 'getaway') raiseAlarm();
   } else if (result.type === 'failed') {
@@ -1605,7 +1654,14 @@ function setupGameplaySystems() {
 
 
   // region story
-  // endregion story
+    // The start screen names the contract and step that Continue goes back to.
+    const stepLine = () => {
+      const line = $('continue-line').hidden ? null : contractLine();
+      setText('continue-step', line || '');
+      $('continue-step').hidden = !line;
+    };
+    new MutationObserver(stepLine).observe($('continue-line'), { attributes: true, childList: true, characterData: true, subtree: true });
+    // endregion story
 
 
 
@@ -1874,18 +1930,34 @@ const story = createStory({
     if (heists.get(id)?.status === 'complete') { story.showNarrative('Already paid. Another fixer has work.'); return; }
     if (!heists.accept(id)) { contractNote('Finish or abandon your active contract first.', 'dialogue'); return; }
     const h = heistById(id);
-    if (h) contractAccepted(h);
+    if (!h) return;
+    metInPerson = true;
+    contractAccepted(h);
+    $('skip-voicemail')?.click(); // you just heard it from them
   },
   onBeforeOpen: () => session?.beforeDialogue(),
-  onAfterClose: () => { if (started && !heistUI.isOpen()) session?.resume(); },
-  onChoice(npc, text) {
+  onAfterClose: () => {
+    // Taking a job from the fixer in person goes straight on to the plan.
+    const meet = metInPerson && heists.stage()?.kind === 'prepare' && streetTask();
+    metInPerson = false;
+    if (meet) handleHeistResult(heists.begin(player.x, player.z, heistContext()));
+    if (started && !dialogueOpen && !heistUI.isOpen()) session?.resume(); // no plan talk opened: back to the city
+  },
+  onQuestion(name) {
+    // After the fixer's hello has been queued (js/ai-media.js reads the panel a moment later).
+    setTimeout(() => { if (dialogueOpen) media?.audio?.say(['conv.' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.trust'], { priority: 'dialogue' }); }, 0);
+  },
+  onChoice(npc, text, memory) {
+    media?.audio?.stopVoice('dialogue'); // an answer cuts off the question still being read
+    const job = HEISTS.find(h => h.fixer === npc);
+    if (job && memory && caseState.choose(job.id, memory)) gameEvents.emit('story:choice', { heist: job.id, memory });
     director?.remember('dialogue', npc + ': ' + text);
     if (progression.award('contact', npc, state.day)) {
       if (progression.has('goodwill')) { awardRep({community: 2}); story.updateRep(); }
       saveGame();
     }
   },
-  onSay: text => easterEggs?.phrase(text),
+  onSay: (text, name) => easterEggs?.phrase(text, name),
 });
 let easterStorage = null;
 try { easterStorage = localStorage; } catch { /* storage is optional */ }
@@ -2230,7 +2302,7 @@ function frame(now) {
   if (nearby && nearby !== previousSpeaker && started && !session.blocked && !session.panel && !vehicleSystem.driving && !venues.near) {
     const contact = heists.HEISTS.find(h => h.fixer === nearby.def.name);
     if (contact && heists.get(contact.id).status === 'available' && !heists.active()) {
-      story.showNarrative(nearby.def.name + ': “I have a lead on your signature. Check Heists for ' + contact.title + '.”');
+      story.showNarrative(nearby.def.name + ': “I have a lead on your signature. Check Heists for ' + contact.title + '.”', 'dialogue', { topic: 'contract' });
     }
   }
   for (const n of npcList) {
@@ -2854,6 +2926,8 @@ async function boot() {
       const auto = journal ? null : autoAcceptTarget({ get: heists.get, activeId: heists.active()?.id });
       const chased = wanted.stars > 0 && plan?.heat >= 10;
       if (auto && heists.accept(auto.id)) contractAccepted(auto, 'Contract accepted: ' + auto.title + '. Follow the gold route to the marker.');
+      // In a contract, the first thing said after Continue is that contract and its step.
+      else if (!journal && contractLine()) contractNote(contractLine());
       else if (!journal && !chased && !plan?.droppedJob) story.showNarrative(brief(heists) + words(' · H / Heists', ' · Open Heists', ' · D-pad up / Heists'));
       if (chased) story.showNarrative('The police are still after you. Break line of sight.', 'objective');
       if (plan?.droppedJob) story.showNarrative('Your street job was dropped. Open Heists to start it again.', 'objective');

@@ -80,7 +80,9 @@ export function createConversationSystem({ onReputation=()=>{}, onHeist=()=>{} }
      if(!m.heistResults.includes('The contract is complete. Good work.'))m.heistResults.push('The contract is complete. Good work.');
    }else if(m.visits>1){const last=m.choices[m.choices.length-1];text=`${name.split(' ')[0]} remembers you${last?`—especially “${last.text}”`:''}. ${m.heistResults.length?m.heistResults[m.heistResults.length-1]+' ':''}${script.nodes[m.node]?.text||script.nodes.trust.text}`;}
    current={name,script,node,history:[{speaker:name,text,source:'scripted'}]};m.node=node;
-   return {name,role:script.role,text,source:'scripted',choices:script.nodes[node].choices.map((c,i)=>({...c,index:i})),history:current.history,visits:m.visits};
+   // A first visit reads the question the choices answer. Kept apart from `text`, which has its own clip.
+   const question=node==='trust'&&m.visits===1?script.nodes.trust.text:null;
+   return {name,role:script.role,text,question,source:'scripted',choices:script.nodes[node].choices.map((c,i)=>({...c,index:i})),history:current.history,visits:m.visits};
  }
  function choose(index){
    if(!current)return null;const node=current.script.nodes[current.node];const c=node?.choices[index];if(!c)return null;

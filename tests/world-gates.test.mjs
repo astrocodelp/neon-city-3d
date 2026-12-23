@@ -79,6 +79,10 @@ test('no news reason talks about the player', async () => {
   const { readFileSync } = await import('node:fs');
   const source = readFileSync(new URL('../js/game.js', import.meta.url), 'utf8');
   const reasons = [...source.matchAll(/pushNews\(\s*(['`])(.*?)\1/g)].map(m => m[2]);
-  assert.ok(reasons.length >= 4);
+  assert.ok(reasons.length >= 3);
   for (const reason of reasons) assert.doesNotMatch(reason, /\bplayer\b/i);
+  // The completed-contract headline is written by the game, no longer asked for with a reason.
+  const { NEWS, NEWS_PROTECTED } = await import('../js/story-content.js');
+  assert.equal(Object.keys(NEWS).length, 5);
+  for (const text of [...Object.values(NEWS).flat(), NEWS_PROTECTED]) assert.doesNotMatch(text, /\bplayer\b/i);
 });

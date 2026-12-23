@@ -178,6 +178,16 @@ export class StoryDirector {
     return result;
   }
 
+  // A headline the game already wrote: what the story says happened is not the model's to decide.
+  publish({ headline, body, tag, reason = 'story', source = 'scripted' }) {
+    const entry = { headline, body, tag, reason, source, day: this.getState().day };
+    this.newsFeed.unshift(entry);
+    this.newsFeed = this.newsFeed.slice(0, 6);
+    this.lastNewsAt = Date.now();
+    this.onNews(entry);
+    return entry;
+  }
+
   // pushNews(): fire-and-forget headline; news(): the async generator it wraps.
   pushNews(reason, opts = {}) { this.news(reason, opts).catch(() => {}); return null; }
   async news(reason = 'city update', { force = false } = {}) {

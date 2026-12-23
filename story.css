@@ -1,1 +1,34 @@
-/* Styles for the prologue, calls and the Journal. */
+/* The story: the question and plan talk in the dialogue panel, results, goal line, start screen. */
+#continue-step { margin: 8px auto 0; max-width: 420px; color: #ffe9a3; font-size: 14px; line-height: 1.4; text-align: center; }
+
+/* The first question and three answers are tall: on a short or narrow screen use the whole of it. */
+@media (max-height: 760px), (max-width: 480px) { #dialogue { bottom: max(8px, env(safe-area-inset-bottom, 0px)); max-height: calc(100dvh - 16px); } }
+#dialogue-question { margin: 0 0 8px; padding: 8px 10px; border-left: 3px solid var(--pink); background: rgba(255,45,123,0.09); line-height: 1.45; }
+/* The plan talk is short and keeps the fixer in view above it, or beside it on a sideways phone. */
+#dialogue.plan { bottom: max(8px, env(safe-area-inset-bottom, 0px)); max-height: min(68dvh, 460px); }
+@media (max-width: 360px) { #dialogue.plan { padding: 12px; font-size: 14px; } #dialogue.plan .choice { padding: 6px 12px; } }
+@media (orientation: landscape) and (max-height: 520px) {
+  #dialogue.plan { left: auto; right: max(8px, env(safe-area-inset-right, 0px)); bottom: 8px; transform: none; width: min(400px, 52vw); max-height: calc(100dvh - 16px); padding: 12px 14px; }
+}
+@media (pointer: coarse) { #dialogue .choice { min-height: 44px; } }
+
+.heist-stake { margin: 6px 0; color: #ffe9a3; font-size: 13px; line-height: 1.4; }
+.heist-found { margin: 10px 0; padding: 8px 12px; border-left: 3px solid var(--yellow); background: rgba(255,225,86,0.08); line-height: 1.45; }
+.heist-found h4 { margin: 0 0 4px; color: var(--yellow); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; }
+.heist-found p { margin: 0 0 4px; }
+.heist-found .heist-found-choice { color: var(--muted); font-size: 13px; }
+
+/* Heists is lit only while it is the next thing to open (data-next, js/game.js). */
+body #actions #heist-open:not([data-next]) { background: var(--card); color: inherit; border-color: var(--blue); font-weight: 600; }
+body #actions #heist-open:not([data-next]):hover { background: rgba(0,212,255,0.25); }
+
+#goal-line { position: fixed; left: 22px; top: 98px; z-index: 5; margin: 0; max-width: min(560px, 50vw); font-size: 12px; color: var(--yellow); padding: 2px 8px; border-radius: 6px; background: rgba(5,5,16,0.72); pointer-events: none; }
+body.inside #goal-line, body.photo-clean #goal-line { display: none; }
+@media (pointer: coarse) { #goal-line { display: none; } }
+
+/* A narrow top bar names the second sum as debt; the total gives up its room for the word. */
+@media (pointer: coarse) and (max-width: 480px) {
+  body #hud .hud-stat.debt::before { display: inline; content: "DEBT "; font-size: 10px; }
+  body #hud .hud-stat.debt.paid::before { content: ""; }
+  #hud .debt-total { display: none; }
+}

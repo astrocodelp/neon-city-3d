@@ -1,5 +1,6 @@
 import { brief as message, nextLead, film } from './case-file.js';
 import { HEISTS } from './heists.js';
+import { CASE } from './story-content.js';
 import { formatTime, ratingLabel } from './heist-prompts.js';
 import { cycleFocus, focusFirst } from './input.js';
 
@@ -77,7 +78,7 @@ export function createHeistUI({ root, system, onAccept, onOpen, onClose, extra, 
     if (system.accept(h.id)) { onAccept(h); hide(); }
   }
   function resultsSection() {
-    const { result, rep, moneyTotal, finale } = pending, h = result.heist;
+    const { result, rep, moneyTotal, finale, found } = pending, h = result.heist;
     const s = element('section', 'job-section heist-results');
     s.setAttribute('aria-label', 'Contract results');
     s.appendChild(element('p', 'heist-kicker', finale ? 'ALL FIVE CONTRACTS COMPLETE' : 'CONTRACT COMPLETE'));
@@ -88,10 +89,19 @@ export function createHeistUI({ root, system, onAccept, onOpen, onClose, extra, 
     const money = n => '$' + Math.round(n).toLocaleString('en-US');
     row('Payout', money(result.reward) + (result.bonus ? ' + ' + money(result.bonus) + ' bonus' : ''));
     row('Time', formatTime(result.elapsed) + ' · par ' + formatTime(h.par));
+    if (found?.cash) row('Story bonus', money(found.cash));
     const gained = Object.entries(rep || h.rep || {}).map(([k, v]) => `+${v} ${k}`).join(', ');
     if (gained) row('Reputation', gained);
     if (Number.isFinite(moneyTotal)) row('Cash', money(moneyTotal));
     s.appendChild(dl);
+    if (found) {
+      // What the job proved about your debt, then what your answer to the fixer was worth.
+      const told = element('div', 'heist-found');
+      told.appendChild(element('h4', '', 'What you found'));
+      told.appendChild(element('p', '', found.answer));
+      if (found.line) told.appendChild(element('p', 'heist-found-choice', found.line));
+      s.appendChild(told);
+    }
     s.appendChild(element('p', 'job-sub', `${h.fixer}: “${h.closing}”`));
     const next = !finale && !system.active() && HEISTS.find(x => system.get(x.id).status !== 'complete');
     const actions = element('div', 'job-actions');
@@ -138,6 +148,7 @@ export function createHeistUI({ root, system, onAccept, onOpen, onClose, extra, 
       meta.textContent = `${h.fixer} · ${h.district} · ${p.status === 'complete' ? 'Completed' : p.status === 'active' ? 'In progress' : 'Available'}`;
       card.appendChild(meta);
       const brief = document.createElement('p'); brief.className = 'heist-brief'; brief.textContent = h.brief; card.appendChild(brief);
+      if (p.status !== 'complete') card.appendChild(element('p', 'heist-stake', 'Why it matters: ' + CASE[h.id].stake));
       const steps = document.createElement('ol'); steps.className = 'heist-steps';
       h.stages.forEach((s, i) => {
         const li = document.createElement('li'); li.textContent = s.title;
@@ -218,8 +229,8 @@ export function createHeistUI({ root, system, onAccept, onOpen, onClose, extra, 
     return true;
   }
   // The game calls this on payout, then opens the panel while wantsPanel() is true.
-  function showResult(result, { rep, moneyTotal, finale = HEISTS.every(h => system.get(h.id).status === 'complete') } = {}) {
-    pending = { result, rep, moneyTotal, finale };
+  function showResult(result, { rep, moneyTotal, found, finale = HEISTS.every(h => system.get(h.id).status === 'complete') } = {}) {
+    pending = { result, rep, moneyTotal, finale, found };
     shown = false;
     render();
   }

@@ -34,7 +34,7 @@ test('hints are contextual, quiet in panels and venues, and expire', () => {
   assert.match(hintFor({ ...base, moved: true, nearObjective: true }), /Press \[E\]/);
   assert.match(hintFor({ ...base, driving: true, speed: 0 }), /accelerate/);
   assert.match(hintFor({ ...base, driving: true, speed: 15 }), /chevrons/);
-  assert.match(hintFor({ ...base, elapsed: 90, moved: true }), /\[H\] contracts/);
+  assert.match(hintFor({ ...base, elapsed: 90, moved: true }), /\[H\] Heists/);
   assert.equal(hintFor({ ...base, elapsed: HINT_WINDOW_S + 1, moved: true }), null);
 });
 
