@@ -51,11 +51,12 @@ export function drawAreas(ctx, T, { color = '#7f94ad', font = '11px system-ui' }
 /**
  * District names. Those of the core are spaced capitals, so they never read as a place. A name moves
  * a little to miss marks and other names, and waits until the map is large enough to hold it.
- * districts: [{ name, x, z, r or box, color }], marks: [{ px, py, r }].
+ * districts: [{ name, x, z, r or box, color }], marks: [{ px, py, r }],
+ * plates: boxes [x0, y0, x1, y1] that are written on already.
  */
-export function drawDistricts(ctx, T, districts, marks = []) {
+export function drawDistricts(ctx, T, districts, marks = [], plates = []) {
   let drawn = 0;
-  const taken = marks.map(m => [m.px - m.r - 2, m.py - m.r - 2, m.px + m.r + 2, m.py + m.r + 2]);
+  const taken = marks.map(m => [m.px - m.r - 2, m.py - m.r - 2, m.px + m.r + 2, m.py + m.r + 2]).concat(plates);
   const free = ([a, b, c, d]) => !taken.some(([e, f, g, h]) => a < g && c > e && b < h && d > f);
   ctx.save();
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
@@ -167,9 +168,9 @@ export function drawPin(ctx, x, y, color) {
 /**
  * Names under the marks, on a dark plate. A name that would cover another name or a mark is left
  * out; the chosen one is first in line. marks: [{ px, py, r, name, chosen }]; one with no name is
- * only kept clear of.
+ * only kept clear of. The plates it drew are added to `plates`, for whoever draws after it.
  */
-export function drawNames(ctx, marks) {
+export function drawNames(ctx, marks, plates = []) {
   ctx.font = '600 12px system-ui';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const taken = marks.map(m => [m.px - m.r, m.py - m.r, m.px + m.r, m.py + m.r]);
@@ -180,7 +181,7 @@ export function drawNames(ctx, marks) {
     // under the mark, else over it
     const box = [mark.r + 9, -mark.r - 9].map(dy => [mark.px - half, mark.py + dy - 8, mark.px + half, mark.py + dy + 8]).find(free);
     if (!box) continue;
-    taken.push(box);
+    taken.push(box); plates.push(box);
     ctx.fillStyle = 'rgba(9,13,26,0.85)';
     ctx.fillRect(box[0], box[1], half * 2, 16);
     ctx.fillStyle = mark.chosen ? '#8cddff' : '#e8eefc';

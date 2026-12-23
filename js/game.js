@@ -119,7 +119,7 @@ import { HEISTS } from './heists.js';
 
 // region map
 import { MAP_BOUNDS, clampToRoad } from './city-layout.js';
-import { drawAreas, drawDoor, drawNames, drawPerson, drawPin, drawSea } from './city-map.js';
+import { drawDoor, drawNames, drawPerson, drawPin, drawSea } from './city-map.js';
 import { createMapView, spread } from './map-view.js';
 import { createMapScreen } from './map-screen.js';
 import { BLOCK } from './gps.js';
@@ -933,8 +933,6 @@ mapLayers.add({ id: 'buildings', order: 15, draw(g, T, { where, w, h }) {
 } });
 mapLayers.add({ id: 'streets', order: 20, draw: (g, T, { where }) => drawStreets(g, T,
   where === 'mini' ? { color: 'rgba(0,212,255,0.25)' } : { color: '#2f3f5e', width: Math.max(3, 12 * T.scale) }) });
-mapLayers.add({ id: 'areas', order: 35, where: 'city', draw: (g, T) =>
-  (T.scale < 1 ? 0 : drawAreas(g, T, { color: '#93a8c8', font: '600 12px system-ui' })) });
 mapLayers.add({ id: 'places', order: 50, where: 'city', legend: { label: 'Outer places', color: PLACE_COLOR }, draw(g, T, { marks }) {
   const seen = marks.filter(m => m.kind === 'place');
   for (const m of seen) drawDoor(g, m.px, m.py, m.r * 2, m.letter, false, PLACE_COLOR);
@@ -970,12 +968,15 @@ mapLayers.add({ id: 'waypoint', order: 65, legend: { label: 'Waypoint', color: '
   return 1;
 } });
 // Names come last, over the streets and routes. The picked place is named at any size.
+let namePlates = [];
+const sights = T => LANDMARKS.map(l => { const [px, py] = T(l.x, l.z); return { px, py, r: 9, name: l.name }; });
 mapLayers.add({ id: 'names', order: 85, where: 'city', draw(g, T, { full, marks }) {
   const chosen = m => m.kind === 'waypoint' || Boolean(m.door && m.door === propertyTarget);
   const all = full && T.scale >= 1.6, [px, py] = T(player.x, player.z);
   // Every mark is kept clear of, so is your arrow; only the named ones get words.
+  namePlates = [];
   return drawNames(g, [{ px, py, r: 9 }, ...marks.map(m => ({ ...m, chosen: chosen(m),
-    name: chosen(m) || (all && m.kind !== 'goal') ? m.name : '' }))]);
+    name: chosen(m) || (all && m.kind !== 'goal') ? m.name : '' })), ...sights(T).map(s => (all ? s : { ...s, name: '' }))], namePlates);
 } });
 // endregion map
 
@@ -1054,7 +1055,7 @@ const lapOpen = () => lap.running || (!jobs?.active && outdoors());
 function sayLap(text, kind = 'objective') { toasts.drop('lap'); toasts.push(kind, text, { topic: 'lap' }); }
 function updateLap(dt) {
   if (!lapOpen()) return;
-  const event = lap.tick(dt, { x: player.x, z: player.z, driving: !!vehicleSystem?.driving, stars: wanted.stars });
+  const event = lap.tick(dt, { x: player.x, z: player.z, driving: !!vehicleSystem?.driving, stars: wanted.stars || Number(!!tickets.pending) });
   if (event) {
     sayLap(lapText(event), event.pay ? 'money' : 'objective');
     if (event.type !== 'cancel') sfx.click?.();
@@ -1080,17 +1081,13 @@ mapLayers.add({ id: 'laps', order: 48, legend: { label: 'Ring Run gate', color: 
   return lap.next.length;
 } });
 // The names on the map are the names in the HUD: both come from js/districts.js.
-// Drawn after the marks, because the names make room for them.
-mapLayers.add({ id: 'areas', order: 60, where: 'city', draw(g, T, { marks }) {
+// Drawn after the marks and their names, because these names make room for them.
+mapLayers.add({ id: 'areas', order: 90, where: 'city', draw(g, T, { marks }) {
   if (T.scale < 1) return 0;
-  const [px, py] = T(player.x, player.z), sights = LANDMARKS.map(l => { const at = T(l.x, l.z); return { px: at[0], py: at[1], r: 9 }; });
-  return drawDistricts(g, T, [...DISTRICTS, ...OUTER_DISTRICTS], [{ px, py, r: 10 }, ...sights, ...marks]);
+  const [px, py] = T(player.x, player.z);
+  return drawDistricts(g, T, [...DISTRICTS, ...OUTER_DISTRICTS], [{ px, py, r: 10 }, ...sights(T), ...marks], namePlates);
 } });
-mapLayers.add({ id: 'landmarks', order: 86, where: 'city', legend: { label: 'Sights', color: '#ffbc64' }, draw(g, T, { full, marks }) {
-  const drawn = drawLandmarks(g, T);
-  if (full && T.scale >= 1.6) drawNames(g, [...marks.map(m => ({ px: m.px, py: m.py, r: m.r })), ...LANDMARKS.map(l => { const [px, py] = T(l.x, l.z); return { px, py, r: 9, name: l.name }; })]);
-  return drawn;
-} });
+mapLayers.add({ id: 'landmarks', order: 80, where: 'city', legend: { label: 'Sights', color: '#ffbc64' }, draw: (g, T) => drawLandmarks(g, T) });
 function enterDistrict(name) {
   const outer = OUTER_DISTRICTS.find(d => d.name === name);
   if (outer) toasts.push('objective', `${name}. ${outer.line}`);
@@ -2073,7 +2070,7 @@ function updatePolice(dt) {
   });
 }
 function updateCitations(dt) {
-  if (lap.running) tickets.clear(); // nobody writes tickets on a timed lap
+  // Nobody writes tickets on a timed lap; one already asked for keeps the lap from starting.
   const vehicle = lap.running ? null : vehicleSystem.driving?.vehicle;
   let officer, distance = 26;
   if (vehicle && !tickets.pending && (roadViolation || Math.abs(vehicle.speed) > SPEED_LIMIT)) {
@@ -2227,7 +2224,7 @@ function promptText() {
   }
   if (venues.near) return null; // the venue panel speaks at a door
   const place = !block && outerPlace();
-  if (place) return `${use} to ${place.action}${place.price ? ` · $${place.price}` : ''}`;
+  if (place) { const { action, price } = places.offer(place.id, state.day, wanted); return `${use} to ${action}${price ? ` · $${price}` : ''}`; }
   const { target, reason } = carAccess();
   if (target) return use+(target.occupied?' to steal occupied vehicle':' to enter parked vehicle');
   if (block) return ringPrompt(block);

@@ -11,7 +11,7 @@ const plans = [
   ['harbor-ghost', 'Harbor Ghost', 'Patch', 'The Harbor', 3000, { notoriety: 5, trust: 2 },
     'A ghost container is carrying seized community drives. Patch needs the original hardware returned before the harbor manifest is wiped.',
     ['Copy the manifest', 'Open the ghost container', 'Secure the community drives'],
-    [[64.5,-35.6],[75,-56.4],[72.4,-76]],[75.4,-62.5]],
+    [[153.6,-94.3],[157.2,-97],[160.7,-74]],[75.4,-62.5]],
   ['dead-drop-frequency', 'Dead Drop Frequency', 'Dex Holloway', 'Downtown Core', 3500, { notoriety: 4, influence: 3 },
     'Dex found a pirate transmitter broadcasting names and debts. Take its core before the next scheduled transmission.',
     ['Tune the relay', 'Clone the access codes', 'Pull the transmitter core'],

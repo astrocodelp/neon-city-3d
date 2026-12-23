@@ -29,9 +29,16 @@ const refuse = message => ({ ok: false, message });
 export function createPlaces() {
   let seen = new Set(), looks = 0, daily = {};            // daily: the last day each place gave its special
   const special = (id, day) => day > 0 && daily[id] !== day;
+  const priceOf = ({ id, price }, day) => (!special(id, day) ? price : { noodles: 0, repair: price / 2 }[id] ?? price);
   return {
     get seen() { return [...seen]; },
     special,
+    /** What the prompt says now: { action, price }. */
+    offer(id, day, { stars }) {
+      const place = PLACES.find(p => p.id === id);
+      if (id === 'scanner' && !stars) return { action: special(id, day) ? 'sell street news' : 'ask about the police', price: 0 };
+      return { action: place.action, price: priceOf(place, day) };
+    },
     serialize: () => ({ v: 1, seen: [...seen], looks, daily: { ...daily } }),
     // Unknown names are dropped: a saved file is only read, never trusted.
     restore(saved) {
@@ -44,7 +51,7 @@ export function createPlaces() {
     use(id, { player, wanted, cars = [], at = { x: 0, z: 0 } }) {
       const place = PLACES.find(p => p.id === id);
       if (!place) return refuse('Nothing here.');
-      const today = special(id, player.day), price = !today ? place.price : { noodles: 0, repair: place.price / 2 }[id] ?? place.price;
+      const today = special(id, player.day), price = priceOf(place, player.day);
       const poor = player.money < price;
       let message, gave = today, pay = -price;
       if (id === 'noodles') {

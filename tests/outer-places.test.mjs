@@ -102,3 +102,17 @@ test('once a day each place has something extra, and a reload does not bring it 
   again.restore({ seen: ['noodles'], daily: { noodles: 'x', nobody: 4, repair: -1 } });
   assert.deepEqual(again.serialize().daily, {});
 });
+
+test('the prompt names the price and the deal of the day', () => {
+  const places = createPlaces(), calm = { stars: 0, heat: 0 }, player = { money: 500, health: 40, day: 3 };
+  const offer = (id, stars = 0) => { const { action, price } = places.offer(id, 3, { stars }); return [action, price]; };
+  const plain = id => PLACES.find(p => p.id === id);
+  assert.deepEqual(offer('noodles'), [plain('noodles').action, 0]);
+  places.use('noodles', { player, wanted: calm });
+  assert.deepEqual(offer('noodles'), [plain('noodles').action, plain('noodles').price]);
+  assert.deepEqual(offer('repair'), [plain('repair').action, plain('repair').price / 2]);
+  assert.deepEqual(offer('scanner'), ['sell street news', 0]);
+  places.use('scanner', { player, wanted: calm });
+  assert.deepEqual(offer('scanner'), ['ask about the police', 0]);
+  assert.deepEqual(offer('scanner', 2), ['lose a star', 150]);
+});

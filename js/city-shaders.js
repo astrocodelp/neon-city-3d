@@ -262,7 +262,7 @@ export function spliceShader(shader, kind, { lit = true, poolGain = 1, fill = 0 
   }
   if (kind === 'sign') fragmentShader = fragmentShader.replace('#include <opaque_fragment>', NEAR.replace('LIGHT', 'outgoingLight') + '#include <opaque_fragment>');
   // past its edge the light map only repeats its last row
-  const haze = kind === 'water' || kind === 'quay' ? HAZE.replace(/  haze \+= .*\n/, '\n') : HAZE;
+  const haze = kind === 'water' || kind === 'quay' ? HAZE.replace(/ {2}haze \+= .*\n/, '\n') : HAZE;
   fragmentShader = fragmentShader.replace('#include <opaque_fragment>', haze).replace('#include <fog_fragment>', '');
   return { vertexShader, fragmentShader };
 }
