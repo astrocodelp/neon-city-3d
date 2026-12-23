@@ -761,12 +761,13 @@ function bus(m, model, far) {
     m.tube([mid - .07, 1.0, half + .03], [mid - .07, 1.7, half + .03], .014, 'lime', { sides: 4 });
     m.tube([mid + .07, 1.0, half + .03], [mid + .07, 1.7, half + .03], .014, 'lime', { sides: 4 });
   };
-  door(3.0, 3.95); door(-.6, .6);
   const row = list => list.forEach(([a, b]) => { m.panel('side', box4(a, 1.17, b, 2.46), 'glass', { lift: .006, edge: false }); m.strip('side', [[a + .06, 2.37], [b - .06, 2.37]], .035, 'sign', .018); });
-  row([[-4.08, -3.1], [-3.02, -1.9], [-1.82, -.68], [.68, 1.78], [1.86, 2.92]]);
+  // The left side first, while there are no doors to lie on.
   const from = m.tris.length;
   row([[-4.08, -3.1], [-3.02, -1.9], [-1.82, -.7], [-.62, .5], [.58, 1.7], [1.78, 2.9], [2.98, 3.98]]);
   for (const t of m.tris.splice(from)) m.tris.push([...[t[0], t[2], t[1]].map(p => [p[0], p[1], -p[2]]), t[3]]);
+  door(3.0, 3.95); door(-.6, .6);
+  row([[-4.08, -3.1], [-3.02, -1.9], [-1.82, -.68], [.68, 1.78], [1.86, 2.92]]);
   m.both(() => {
     m.strip('side', [[-4.1, 1.06], [-2.9, 1.06], [2.9, 1.06]], .045, 'cyan', .008);
     for (const x of [-3.3, .9]) m.strip('side', [[x, .55], [x, 1.0]], .012, 'line');

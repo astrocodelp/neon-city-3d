@@ -74,7 +74,7 @@ function page() {
       ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(sun, ground);
       models.forEach((model, r) => {
         const car = vehicle(model, r, far), { L, H } = specOf({ model }); scene.add(car);
-        const reach = Math.max(L, 3) * (far ? 8 : 1.65);
+        const reach = Math.max(L, 3) * (far ? 8 : 1.85);
         [[.72, .3, -.62], [0, .12, 1], [-.72, .34, .62], [.98, .16, .1]].forEach((from, c) => {
           const v = new THREE.Vector3(...from).normalize().multiplyScalar(c === 3 ? reach * .8 : reach);
           camera.position.set(v.x, v.y + H * .45, v.z); camera.lookAt(0, H * .47, 0);
