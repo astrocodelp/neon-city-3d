@@ -116,3 +116,140 @@ export function createCarBodies(kindOf) {
     dispose() { for (const list of [geometries, paints]) { for (const item of list.values()) item.dispose(); list.clear(); } },
   };
 }
+
+// ---- the generated bodies (vehicle-kit.js), many in one draw (vehicle-fleet.js) ---------------------
+// Per vehicle: instanceColor the paint; iLamps headlights, brake, left, right; iDamage front, rear, left,
+// right; iMore beacon (0 off, 1 red, 2 blue), tail lamps (2 adds the reversing lamp), half its length
+// (negative: nobody rides it), soot. Everything a lamp or a dent needs is worked out per vertex.
+const FLEET_VERTEX = /* glsl */`
+attribute vec4 carSurface, carPart, iLamps, iDamage, iMore;
+varying vec4 vCarSurface, vHurt;
+varying vec3 vPaint, vGlow;
+uniform vec3 carHead, carTail, carBrake, carBlink, carWhite, carSign;
+`;
+const FLEET_COLOR = /* glsl */`
+  vColor = color;
+  vPaint = vec3(1.0);
+#ifdef USE_INSTANCING_COLOR
+  vPaint = instanceColor;
+#endif
+  vCarSurface = vec4(carSurface.xy, carPart.z, carSurface.w);
+  int fLamp = int(carPart.x * 255.0 + 0.5);
+  float fHalf = max(abs(iMore.z), 0.01), fLong = position.x / fHalf;
+  vec4 fZone = iDamage * vec4(smoothstep(0.3, 0.9, fLong), smoothstep(0.3, 0.9, -fLong), smoothstep(0.2, 0.5, -position.z), smoothstep(0.2, 0.5, position.z));
+  vHurt = vec4(position, max(max(fZone.x, fZone.y), max(fZone.z, fZone.w)));
+  // One lamp of a pair goes first, the other needs a harder hit.
+  float fWorks = 1.0 - step(position.z < 0.0 ? 0.4 : 0.7, position.x > 0.0 ? iDamage.x : iDamage.y);
+  vGlow = vec3(0.0);
+  if (fLamp == 1) vGlow = carHead * iLamps.x * fWorks;
+  else if (fLamp == 2) {
+    vGlow = (carTail * min(iMore.y, 1.0) + carBrake * iLamps.y) * fWorks;
+    if (carPart.w > 0.25 && carPart.w < 0.75 && iMore.y > 1.5) vGlow = carWhite * fWorks;
+  } else if (fLamp == 3) vGlow = carBrake * iLamps.y;
+  else if (fLamp == 4) vGlow = carBlink * iLamps.z * fWorks;
+  else if (fLamp == 5) vGlow = carBlink * iLamps.w * fWorks;
+  else if (fLamp == 6 && iMore.x > 0.5 && iMore.x < 1.5) vGlow = vec3(3.2, 0.10, 0.16);
+  else if (fLamp == 7 && iMore.x > 1.5) vGlow = vec3(0.12, 0.42, 3.4);
+  else if (fLamp == 8 && iMore.y > 0.0) vGlow = color * carSign;
+`;
+const FLEET_NORMAL = /* glsl */`
+#include <beginnormal_vertex>
+  vec4 fHit = fZone * carPart.y * step(0.6, fHalf);
+  float fSum = min(fHit.x + fHit.y + fHit.z + fHit.w, 1.0);
+  objectNormal = normalize(objectNormal + 0.7 * fSum * sin(position.yzx * vec3(9.1, 7.7, 8.3) + position.zxy * 5.3));
+`;
+const FLEET_PLACE = /* glsl */`
+#include <begin_vertex>
+  float fNoise = 0.35 + 0.65 * (0.5 + 0.5 * sin(dot(position, vec3(7.1, 5.3, 6.7))));
+  transformed += 0.3 * fNoise * vec3(fHit.y - fHit.x, -0.3 * (fHit.x + fHit.y), fHit.z - fHit.w);
+`;
+// The rider of a parked motorcycle, and a mirror on a side that was hit, are folded away.
+const FLEET_HIDE = /* glsl */`
+  if ((int(carPart.x * 255.0 + 0.5) == 9 && iMore.z <= 0.0) || (carPart.w > 0.9 && (position.z < 0.0 ? iDamage.z : iDamage.w) > 0.5)) transformed = vec3(0.0, 0.4, 0.0);
+`;
+const FLEET_FRAGMENT = /* glsl */`
+varying vec4 vCarSurface, vHurt;
+varying vec3 vPaint, vGlow;
+float fleetNoise(vec3 p) {
+  vec3 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  const vec3 k = vec3(1.0, 57.0, 113.0);
+  vec4 n = vec4(0.0, k.x, k.y, k.x + k.y) + dot(i, k);
+  vec4 a = fract(sin(n) * 43758.5453), b = fract(sin(n + k.z) * 43758.5453);
+  a = mix(a, b, f.z);
+  a.xy = mix(a.xz, a.yw, f.x);
+  return mix(a.x, a.y, f.y);
+}
+`;
+const FLEET_PAINT = /* glsl */`
+  diffuseColor.rgb = vColor * mix(vec3(1.0), vPaint, vCarSurface.w);
+  float fScratch = 0.0;
+  if (vHurt.w > 0.05) {
+    float fDeep = vHurt.w * vCarSurface.w;
+    // long thin scores, and patches where the paint is gone down to the primer
+    fScratch = smoothstep(1.02 - 0.62 * fDeep, 1.10 - 0.62 * fDeep, fleetNoise(vHurt.xyz * vec3(2.2, 26.0, 2.2)) * 0.62 + fleetNoise(vHurt.xyz * 6.0) * 0.55);
+    diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.20, 0.19, 0.18), vec3(0.045, 0.04, 0.038), step(0.75, fDeep) * fleetNoise(vHurt.xyz * 11.0)), fScratch * 0.9);
+    // broken glass goes milky
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.33, 0.35), vCarSurface.z * smoothstep(0.45, 0.6, vHurt.w) * (0.35 + 0.65 * fleetNoise(vHurt.xyz * 19.0)));
+  }
+`;
+
+/** One material for every body and wheel of the fleet. depth: for the shadow of a parked motorcycle. */
+export function createFleetMaterial() {
+  const lamps = Object.fromEntries(['carHead', 'carTail', 'carBrake', 'carBlink', 'carWhite', 'carSign'].map(name => [name, { value: new THREE.Color() }]));
+  const extend = shader => {
+    Object.assign(shader.uniforms, lamps);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\n' + FLEET_VERTEX)
+      .replace('#include <color_vertex>', FLEET_COLOR)
+      .replace('#include <beginnormal_vertex>', FLEET_NORMAL)
+      .replace('#include <begin_vertex>', FLEET_PLACE + FLEET_HIDE);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\n' + FLEET_FRAGMENT)
+      .replace('#include <color_fragment>', FLEET_PAINT)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = min(1.0, vCarSurface.x + 0.45 * fScratch);')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n  metalnessFactor = vCarSurface.y;')
+      .replace('#include <emissivemap_fragment>', '  totalEmissiveRadiance += vGlow;\n#include <emissivemap_fragment>');
+  };
+  const material = new THREE.MeshStandardMaterial({ name: 'Car body', vertexColors: true });
+  material.userData.ncExtend = extend;                // city-shaders.js calls it before its own lines
+  material.userData.ncExtendKey = 'fleet-';
+  material.onBeforeCompile = extend;
+  material.customProgramCacheKey = () => 'fleet-';
+  const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  depth.onBeforeCompile = shader => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec4 carPart, iDamage, iMore;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + FLEET_HIDE);
+  };
+  depth.customProgramCacheKey = () => 'fleet-depth';
+  return {
+    material, depth,
+    /** night 0 to 1; hdr: with the glow pass a lamp may be brighter than white. */
+    setLamps(night, hdr) {
+      lamps.carHead.value.copy(HEAD_LAMP).multiplyScalar(hdr ? 0.5 + 5 * night : 0.4 + 1.1 * night);
+      lamps.carTail.value.copy(TAIL_LAMP).multiplyScalar(hdr ? 0.12 + 1.5 * night : 0.12 + 0.55 * night);
+      lamps.carBrake.value.copy(TAIL_LAMP).multiplyScalar(hdr ? 1.8 + 2 * night : 0.95);
+      lamps.carBlink.value.setHex(0xff8a10).multiplyScalar(hdr ? 2.2 + 1.4 * night : 1);
+      lamps.carWhite.value.setHex(0xfff6e6).multiplyScalar(hdr ? 0.9 + 1.4 * night : 0.8);
+      lamps.carSign.value.setScalar(hdr ? 0.35 + 1.5 * night : 0.3 + 0.7 * night);
+    },
+    dispose() { material.dispose(); depth.dispose(); },
+  };
+}
+
+/** A body for a show room: the paint goes into the vertices and nothing is instanced. */
+export function createShowMaterial() {
+  const m = new THREE.MeshStandardMaterial({ name: 'Car body', vertexColors: true });
+  m.onBeforeCompile = shader => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec4 carSurface;\nvarying vec4 vCarSurface;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vCarSurface = carSurface;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec4 vCarSurface;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = vCarSurface.x;')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n  metalnessFactor = vCarSurface.y;');
+  };
+  m.customProgramCacheKey = () => 'fleet-show';
+  return m;
+}

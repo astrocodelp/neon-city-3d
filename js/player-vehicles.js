@@ -1,20 +1,29 @@
-// Small, bounded pool of usable cars. Models are cloned once, never per frame.
+// Small, bounded pool of usable cars. Where a car is lives here; js/vehicle-fleet.js draws it.
 import * as THREE from './three.module.js';
 import { DEALERSHIP } from './commerce.js';
 import { prepareCharacter } from './material-fix.js';
 import { VehicleFactory } from './agents.js';
-import { CAR_FILES, CAR_SPAWNS } from './car-spawns.js'; // jobs-economy: spawn data is shared with jobs.js
+import { CAR_FILES, CAR_SPAWNS, carModel } from './car-spawns.js'; // jobs-economy: spawn data is shared with jobs.js
 import { versioned } from './asset-version.js';
 export class PlayerVehicles {
- constructor(scene,loader){this.scene=scene;this.loader=loader;this.list=[];this.ready=false;
+ // fleet: js/vehicle-fleet.js draws the cars and nothing is loaded. Without one the old model files are cloned.
+ constructor(scene,loader,fleet=null){this.scene=scene;this.loader=loader;this.fleet=fleet;this.list=[];this.ready=false;
   this.spawns=CAR_SPAWNS.map(s=>({...s}));this.models=new Map();}
- async init(){const names=CAR_FILES;const loaded=await Promise.all(names.map(n=>this.loader.loadAsync(versioned('assets/models/Vehicles/'+n))));
-  loaded.forEach((model,index)=>this.models.set(names[index].slice(0,-4),model.scene));
-  this.spawns.forEach((s,i)=>{const g=loaded[i%loaded.length];let obj;
-   if(g){obj=g.scene.clone(true);prepareCharacter?.(obj);}else{obj=new THREE.Group();const m=new THREE.Mesh(new THREE.BoxGeometry(2,1,4),new THREE.MeshStandardMaterial({color:0x00aacc}));m.position.y=1;obj.add(m);}
-   VehicleFactory.bodyToRoot(obj);const holder=new THREE.Group();holder.add(obj);holder.position.set(s.x,0,s.z);holder.rotation.y=s.heading-Math.PI/2;this.scene.add(holder);
-   this.list.push({id:'car-'+i,...s,model:names[i%names.length].slice(0,-4),obj,speed:0,health:100,interactionRadius:4,playerDriving:false,objRoot:obj,holder});
-  });this.ready=true;return this.list;
+ async init(){
+  if(!this.fleet){const loaded=await Promise.all(CAR_FILES.map(n=>this.loader.loadAsync(versioned('assets/models/Vehicles/'+n))));
+   loaded.forEach((model,index)=>this.models.set(CAR_FILES[index].slice(0,-4),model.scene));}
+  this.spawns.forEach((s,i)=>this.place({id:'car-'+i,...s,model:s.model??carModel(i),speed:0,health:100,interactionRadius:4,playerDriving:false}));
+  this.ready=true;return this.list;
+ }
+ // Puts a vehicle in the street: an empty holder the fleet reads, or a clone of its model file.
+ place(vehicle){
+  const holder=new THREE.Group();
+  holder.position.set(vehicle.x,0,vehicle.z);holder.rotation.y=vehicle.heading-Math.PI/2;
+  vehicle.holder=holder;
+  if(!this.fleet){const obj=this.models.get(vehicle.model).clone(true);prepareCharacter(obj);VehicleFactory.bodyToRoot(obj);holder.add(obj);}
+  this.scene.add(holder);
+  this.fleet?.add(holder,vehicle.model,{source:vehicle});
+  this.list.push(vehicle);
  }
  restoreGarage(ids) {
   for (const vehicle of this.list.filter(car => car.playerOwned && !ids.includes(car.dealerId) && !car.playerDriving)) {
@@ -24,18 +33,10 @@ export class PlayerVehicles {
   for (const id of ids) {
    if (this.list.some(vehicle=>vehicle.dealerId===id)) continue;
    const {model,x,z,heading,speed,name}=DEALERSHIP[id];
-   const obj=this.models.get(model).clone(true);
-   prepareCharacter(obj);
-   VehicleFactory.bodyToRoot(obj);
-   const holder=new THREE.Group();
-   holder.add(obj);
-   holder.position.set(x,0,z);
-   holder.rotation.y=heading-Math.PI/2;
-   this.scene.add(holder);
-   this.list.push({id:'owned-'+id,dealerId:id,ownedName:name,playerOwned:true,occupied:false,model,x,z,heading,
-    obj,objRoot:obj,holder,baseMaxSpeed:speed,maxSpeed:speed,speed:0,health:100,interactionRadius:4,playerDriving:false});
+   this.place({id:'owned-'+id,dealerId:id,ownedName:name,playerOwned:true,occupied:false,model,x,z,heading,
+    baseMaxSpeed:speed,maxSpeed:speed,speed:0,health:100,interactionRadius:4,playerDriving:false});
   }
  }
  nearest(x,z,max=4){let best=null,d=max;for(const v of this.list){const n=Math.hypot(v.x-x,v.z-z);if(n<d){d=n;best=v}}return best}
- sync(){for(const v of this.list){v.holder.position.set(v.x,0,v.z);v.holder.rotation.y=v.heading-Math.PI/2;}}
+ sync(){for(const v of this.list){v.holder.position.set(v.x,0,v.z);v.holder.rotation.y=v.heading-Math.PI/2;this.fleet?.own(v.holder,v,'parked');}}
 }

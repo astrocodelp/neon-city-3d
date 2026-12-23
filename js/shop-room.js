@@ -94,8 +94,16 @@ export async function createShopRoom(file, loader) {
     }
     box(wood, 0, .51, -3.82, 2.14, 1.02, .76);
     box(accent, 0, 1.08, -3.82, 2.2, .12, .83);
+    const {OLD_CARS, bakeVehicle} = await import('./vehicle-fleet.js');
+    if (!OLD_CARS) for (const [model, x, paint] of [['NormalCar1', -2.85, 0x173f86], ['SportsCar', 2.85, 0xa3141c]]) {
+      const car = bakeVehicle(model, paint);
+      car.scale.setScalar(.78);
+      car.position.set(x, .21, -1.61);
+      car.rotation.y = Math.PI / 2;
+      room.add(car);
+    }
     const {VehicleFactory} = await import('./agents.js');
-    const displays = await Promise.allSettled(['NormalCar1', 'SportsCar'].map(model =>
+    const displays = await Promise.allSettled((OLD_CARS ? ['NormalCar1', 'SportsCar'] : []).map(model =>
       loader.loadAsync(versioned('assets/models/Vehicles/' + model + '.glb'))));
     displays.forEach((result, index) => {
       if (result.status !== 'fulfilled') return;

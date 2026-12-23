@@ -80,10 +80,11 @@ export function createCityLook(scene, renderer, makeRoomEnvironment) {
   scene.matrixAutoUpdate = false;
 
   let trim = {}, shadowTick = 0;      // what graphics.js takes away while frames come late
-  let options = null, minutes = 480, day = 1, forced = null;
+  let options = null, present = null, minutes = 480, day = 1, forced = null;
   const staleEnvs = new WeakSet();
   let cityEnv = null, roomEnv = null, post = null, postFailed = false, checkPost = false;
   let glows = null, rain = null, signs = null, screens = null, signSpots = [], lamps = [];
+  let fleet = null;                   // js/vehicle-fleet.js draws the vehicles
   let room = null, roomScreen = null, lost = false, start = 0, last = 0, slow = 0, firstFrames = 0;
   let noise = null, lightMap = null, disposed = false, active = true;
   const materials = new Set(), seen = new WeakSet(), vehicles = [], people = [], details = [], carBodies = createCarBodies(surfaceKind);
@@ -136,12 +137,12 @@ export function createCityLook(scene, renderer, makeRoomEnvironment) {
       object.updateMatrixWorld(true);                               // not drawn yet, so nobody has done it
       object.matrixWorldAutoUpdate = false;                         // tiles never move; what does is a child of the scene
     }
-    let car = false, police = false;
+    let car = object.userData.fleet === true, police = false;
     object.traverse(o => {
       if (o.name === 'car_body' || (o.isMesh && /^headlights/i.test(o.material?.name || ''))) car = true;
       if (o.isMesh && /police/i.test(o.material?.name || '')) police = true;
     });
-    if (car) {
+    if (car && !object.isInstancedMesh) {
       // Traffic is mostly white in the models; hand out a palette. Police and parked cars keep theirs.
       const repaint = object.name === 'traffic_car' && !police;
       carBodies.join(object, repaint ? CAR_COLORS[vehicles.length % CAR_COLORS.length] : null);
@@ -171,7 +172,7 @@ export function createCityLook(scene, renderer, makeRoomEnvironment) {
         o.castShadow = car || o.isSkinnedMesh || o.userData.castShadow === true;
       }
     });
-    if (!car) return;
+    if (!car || object.isInstancedMesh) return;
     // Its size on the ground, measured in its own frame.
     const { x, y, z } = object.rotation;
     object.rotation.set(0, 0, 0);
@@ -179,6 +180,22 @@ export function createCityLook(scene, renderer, makeRoomEnvironment) {
     box.setFromObject(object).getSize(size);
     object.rotation.set(x, y, z);
     vehicles.push({ holder: object, far: false, halfLength: Math.min(3.2, size.x / 2), halfWidth: Math.min(1.4, size.z / 2) });
+  }
+
+  /**
+   * A vehicle the fleet draws: its holder is empty, so nothing here can recognise it. head, tail: where
+   * its lamps are, z 0 for a single one. Returns the entry; the fleet keeps lit, brake, front, rear, lift.
+   */
+  function addVehicle(holder, { length, width, head = null, tail = null }) {
+    seen.add(holder);
+    const entry = { holder, far: false, halfLength: Math.min(4.5, length / 2), halfWidth: Math.min(1.5, width / 2), head, tail, lit: true, brake: 0, front: 1, rear: 1, lift: 0 };
+    vehicles.push(entry);
+    return entry;
+  }
+  function dropVehicle(holder) {
+    const i = vehicles.findIndex(v => v.holder === holder);
+    if (i >= 0) vehicles.splice(i, 1);
+    seen.delete(holder);
   }
 
   // ---- the city's own dressing ----------------------------------------------------------------
@@ -246,6 +263,7 @@ export function createCityLook(scene, renderer, makeRoomEnvironment) {
     fill.intensity = sky.fill * (options?.shaders ? 1.7 : 2.1 + 1.9 * sky.night);
     for (const m2 of materials) levelMaterial(m2);
     carBodies.setLamps(...(options?.bloom ? [0.4 + 5 * sky.night, 0.5 + 2.6 * sky.night] : [0.3 + 1.2 * sky.night, 0.4 + 1.1 * sky.night]));
+    fleet?.setLamps(sky.night, Boolean(options?.bloom));
     if (signs) signs.material.color.setScalar(options?.bloom ? 0.5 + 1.5 * sky.neon : 0.6 + 0.4 * sky.neon);
     screens?.setLevel(options?.bloom ? 0.95 + 0.5 * sky.neon : 0.95);
     if (rain) rain.visible = falling > 0.01 && !reduced;
@@ -261,20 +279,22 @@ export function createCityLook(scene, renderer, makeRoomEnvironment) {
       if (!h.visible) continue;
       const dx = h.position.x - eye.x, dz = h.position.z - eye.z, far2 = dx * dx + dz * dz;
       if (far2 > 130 * 130) continue;
-      const yaw = h.rotation.y, c = Math.cos(yaw), s = Math.sin(yaw), x = h.position.x, z = h.position.z, L = v.halfLength, W = v.halfWidth;
-      glows.add(x, 0.035, z, 0, 0, 0, 0.62, L * 1.22, W * 1.45, yaw, 1);
-      if (!lit) continue;
-      const reach = 5.5, ahead = L + reach;
-      glows.add(x + c * ahead, 0.045, z - s * ahead, 0.46 * night, 0.41 * night, 0.32 * night, 0, reach, 2.3, yaw, 2);
-      glows.add(x - c * (L + 0.9), 0.04, z + s * (L + 0.9), 0.20 * night, 0.008 * night, 0.02 * night, 0, 2.4, 1.9, yaw, 1);
+      const yaw = h.rotation.y, c = Math.cos(yaw), s = Math.sin(yaw), x = h.position.x, z = h.position.z, L = v.halfLength, W = v.halfWidth, up = v.lift ?? 0;
+      glows.add(x, 0.035 + up, z, 0, 0, 0, 0.62, L * 1.22, W * 1.45, yaw, 1);
+      if (!lit || v.lit === false) continue;
+      const reach = 5.5, ahead = L + reach, beam = v.front ?? 1, red = (v.rear ?? 1) * (1 + 1.3 * (v.brake ?? 0));
+      if (beam) glows.add(x + c * ahead, 0.045 + up, z - s * ahead, 0.46 * night, 0.41 * night, 0.32 * night, 0, reach, v.head && !v.head.z ? 1.5 : 2.3, yaw, 2);
+      if (red) glows.add(x - c * (L + 0.9), 0.04 + up, z + s * (L + 0.9), 0.20 * night * red, 0.008 * night, 0.02 * night, 0, 2.4, 1.9, yaw, 1);
       if (far2 > 95 * 95) continue;
       // Lamps glow towards whoever they face.
       const facing = -(dx * c - dz * s) / (Math.sqrt(far2) + 1e-3);
-      const front = facing > 0.05, tone = Math.min(1, Math.abs(facing) * 1.3) * night;
-      const end = front ? L * 0.97 : -L * 0.98, r = front ? 0.95 : 0.8, g = front ? 0.82 : 0.05, b = front ? 0.62 : 0.08, big = front ? 0.75 : 0.5;
-      for (let side = -1; side <= 1; side += 2) {
-        const o = side * W * 0.68;
-        glows.add(x + c * end + s * o, 0.72, z - s * end + c * o, r * tone, g * tone, b * tone, 0, big, big, 0, 0);
+      const front = facing > 0.05, tone = Math.min(1, Math.abs(facing) * 1.3) * night * (front ? beam : Math.min(1.7, red));
+      if (!tone) continue;
+      const at = front ? v.head : v.tail, y = (at ? at.y : 0.72) + up, wide = at ? at.z : W * 0.68;
+      const end = at ? at.x + (front ? 0.06 : -0.06) : front ? L * 0.97 : -L * 0.98, r = front ? 0.95 : 0.8, g = front ? 0.82 : 0.05, b = front ? 0.62 : 0.08, big = front ? 0.75 : 0.5;
+      for (let side = wide ? -1 : 1; side <= 1; side += 2) {
+        const o = side * wide;
+        glows.add(x + c * end + s * o, y, z - s * end + c * o, r * tone, g * tone, b * tone, 0, big, big, 0, 0);
         // the same lamp drawn out on a wet road
         if (wet > 0.3) glows.add(x + c * end + s * o, -0.55, z - s * end + c * o, r * tone * wet * 0.35, g * tone * wet * 0.35, b * tone * wet * 0.35, 0, 0.35, 1.25, 0, 0);
       }
@@ -303,6 +323,7 @@ export function createCityLook(scene, renderer, makeRoomEnvironment) {
     uniforms.ncWeather.value.z = reduced ? 0 : time;
     uniforms.ncSky.value.z = reduced ? 0 : time * 0.0009;
     trees.wind(time);
+    fleet?.draw(cam);
     if ((slow -= dt) <= 0) {
       slow = 0.25;
       const reach = options.detail * (trim.reach ? 0.6 : 1), carHide = options.carHide * (trim.reach ? 0.7 : 1);
@@ -346,6 +367,8 @@ export function createCityLook(scene, renderer, makeRoomEnvironment) {
 
   function applyPreset(preset) {
     const next = preset.look;
+    present = preset;
+    fleet?.setPreset(preset);
     if (next === options) return;
     const before = options;
     options = next;
@@ -395,6 +418,7 @@ export function createCityLook(scene, renderer, makeRoomEnvironment) {
   function setTrim(next) {
     trim = next;
     slow = 0;
+    if (fleet) fleet.short = trim.reach ? 0.7 : 1;
     screens?.setLimit(trim.videos ? 0 : options?.videos ?? 0);
     if (rain) rain.geometry.instanceCount = Math.round(options.rain * (trim.rain ? 0.5 : 1));
   }
@@ -490,7 +514,14 @@ export function createCityLook(scene, renderer, makeRoomEnvironment) {
   setLight(minutes, day);
 
   const api = {
-    ready, setLight, applyPreset, setTrim, prewarm, render, uniforms, trees,
+    ready, setLight, applyPreset, setTrim, prewarm, render, uniforms, trees, addVehicle, dropVehicle,
+    setFleet(next) {
+      fleet = next;
+      if (!fleet) return;
+      if (present) fleet.setPreset(present);
+      fleet.short = trim.reach ? 0.7 : 1;
+      fleet.setLamps(sky.night, Boolean(options?.bloom));
+    },
     /** The street trees are not needed to start, so game.js asks for them once the streets are in. */
     loadTrees() { return trees.load().then(() => { slow = 0; api.onArrive?.(); }); },
     /** Called when signs or trees arrive after the first frames: graphics.js draws them once behind the menu. */

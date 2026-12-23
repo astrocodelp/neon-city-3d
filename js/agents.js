@@ -28,22 +28,23 @@ export const VehicleFactory = {
 };
 
 export class Traffic {
-  constructor(scene, { count = 20, seed = (Math.random() * 1e9) | 0 } = {}) {
+  // fleet: js/vehicle-fleet.js draws the cars. Without one they are clones of the old model files.
+  constructor(scene, { count = 20, seed = (Math.random() * 1e9) | 0, fleet = null } = {}) {
     this.near = null; // set before init(): where the first cars go
-    this.scene = scene; this.cars = []; this.ready = false; this.count = count; this.seed = seed; this.lamps = [];
+    this.scene = scene; this.fleet = fleet; this.cars = []; this.ready = false; this.count = count; this.seed = seed; this.lamps = [];
   }
   async init() {
     const names = ['Taxi.glb', 'NormalCar1.glb', 'NormalCar2.glb', 'SUV.glb', 'SportsCar.glb', 'SportsCar2.glb', 'Cop.glb'];
-    const scenes = await Promise.all(names.map(n => loader.loadAsync(versioned('assets/models/Vehicles/' + n)).then(g => { prepareCharacter(g.scene); return g.scene; })));
+    const scenes = this.fleet ? [] : await Promise.all(names.map(n => loader.loadAsync(versioned('assets/models/Vehicles/' + n)).then(g => { prepareCharacter(g.scene); return g.scene; })));
     this.sim = new TrafficSim({ seed: this.seed, count: this.count, near: this.near });
     this.sim.cars.forEach((c, i) => {
-      c.model = names[i % names.length].slice(0, -4);
+      c.model ??= names[i % names.length].slice(0, -4);     // a deck in the sim has dealt the models already
       c.occupied = true;
-      const body = scenes[i % scenes.length].clone(true);   // model nose points along +x
       const holder = new THREE.Group();
       holder.name = 'traffic_car';                          // city-look.js paints these
-      holder.add(body);
+      if (!this.fleet) holder.add(scenes[i % scenes.length].clone(true));   // model nose points along +x
       this.scene.add(holder);
+      this.fleet?.add(holder, c.model, { source: c, kind: 'traffic' });
       this.cars.push({ holder, yaw: Math.atan2(-c.hz, c.hx) });
     });
     this.addSignalLamps();
@@ -142,6 +143,8 @@ export class Traffic {
       view.yaw += dy * Math.min(1, dt * 12 || 1);
       view.holder.position.set(c.x, ROAD_Y, c.z);
       view.holder.rotation.y = view.yaw;
+      const drawn = this.fleet?.own(view.holder, c, 'traffic');
+      if (drawn && this.sim.signalsOf) drawn.signals = this.sim.signalsOf(c);
     });
     updateSignalLamps(this.lamps, this.sim.lights, this.sim.t);
     if (this.lensDirty) { this.lensMesh.instanceColor.needsUpdate = true; this.lensDirty = false; }
