@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { addTrauma, decayTrauma, shakeMagnitude, sampleShake, createCameraShake, SHAKE } from '../js/fx/camera-shake.js';
 import { speedFactor, fovKick, speedLineAlpha, toKmh, approach, SPEED_THRESHOLD, MAX_FOV_KICK } from '../js/fx/driving-feel.js';
 import { createCountUp } from '../js/fx/count-up.js';
+import { createJuice, KICK } from '../js/fx/juice.js';
+import { createGameEvents } from '../js/game-events.js';
 
 test('trauma is clamped, decays linearly to zero and never goes negative', () => {
   assert.equal(addTrauma(0.8, 0.5), 1);
@@ -79,4 +81,24 @@ test('count-up animates gains, snaps losses and accumulates a floating +$X', () 
   r = c.update(560, 3000);
   assert.equal(r.display, 560, 'spending snaps');
   assert.equal(r.gain, 0);
+});
+
+test('a shot tips the view up, by weapon, and the camera is put back after the draw', () => {
+  const node = () => ({ setAttribute() {}, classList: { toggle() {} }, isConnected: true, style: {} });
+  const kick = (weapon, matches = false) => {
+    const camera = { fov: 72, aspect: 1, rotation: { x: 0.1, y: 0, z: 0 }, updateProjectionMatrix() {} }, events = createGameEvents();
+    const juice = createJuice({ events, camera, doc: { getElementById: node }, reducedQuery: { matches }, now: () => 0, weapon: () => weapon });
+    events.emit('weapon:fire', { ok: true, hit: false });
+    juice.shake.reset(); // the kick alone
+    const seen = [];
+    for (let i = 0; i < 40; i++) { juice.beginRender(1 / 60); seen.push(camera.rotation.x - 0.1); juice.endRender(); }
+    assert.equal(camera.rotation.x, 0.1);
+    return seen;
+  };
+  const pulse = kick('pulse'), dusk = kick('dusk'), first = Math.exp(-14 / 60);
+  assert.ok(Math.abs(pulse[0] - KICK.other * first) < 1e-9);
+  assert.ok(Math.abs(dusk[0] - KICK.dusk * first) < 1e-9);
+  assert.ok(pulse.every((v, i) => !i || v <= pulse[i - 1]));
+  assert.ok(Math.abs(pulse.at(-1)) < 1e-9);
+  assert.ok(kick('dusk', true).every(v => Math.abs(v) < 1e-9), 'off under reduced motion');
 });

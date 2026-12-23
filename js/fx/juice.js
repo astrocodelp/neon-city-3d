@@ -7,12 +7,16 @@ import { createCameraShake } from './camera-shake.js';
 import { fovKick, speedLineAlpha, toKmh, approach, SPEED_THRESHOLD } from './driving-feel.js';
 import { createCountUp } from './count-up.js';
 
+// The view tips up a little with each shot and settles again (radians).
+export const KICK = { dusk: 0.024, ion: 0.02, other: 0.014 };
+
 const OVERLAYS = [
   ['fx-vignette', 'div'], ['fx-speed', 'div'], ['fx-hitmarker', 'div'],
   ['fx-speedo', 'div'], ['money-pop', 'span'],
 ];
 
-export function createJuice({ events, camera, doc = document, reducedQuery = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)'), now = () => performance.now() } = {}) {
+export function createJuice({ events, camera, doc = document, reducedQuery = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)'), now = () => performance.now(),
+  weapon = () => null } = {}) {
   const reduced = () => Boolean(reducedQuery?.matches);
   const shake = createCameraShake({ reduced });
   const count = createCountUp();
@@ -29,7 +33,7 @@ export function createJuice({ events, camera, doc = document, reducedQuery = glo
   el['fx-speedo'].hidden = true;
   el['money-pop'].hidden = true;
 
-  let vignette = 0, hitUntil = 0, kick = 0, lines = 0, health = null, applied = null, lastSpeedText = '';
+  let vignette = 0, hitUntil = 0, kick = 0, lines = 0, kickPitch = 0, health = null, applied = null, lastSpeedText = '';
   const flash = (node, on) => { node.classList.toggle('on', on); };
 
   function hitmarker(strong) {
@@ -44,6 +48,7 @@ export function createJuice({ events, camera, doc = document, reducedQuery = glo
       if (!result?.ok) return;
       shake.add(result.hit ? 0.22 : 0.13);
       if (result.hit) hitmarker(result.incapacitated);
+      if (!reduced()) kickPitch = KICK[weapon()] || KICK.other;
     }));
     offs.push(events.on('vehicle:collision', info => {
       const impact = Number(info?.impact);
@@ -102,6 +107,8 @@ export function createJuice({ events, camera, doc = document, reducedQuery = glo
   // chase-camera lookAt never accumulate the shake.
   function beginRender(dt) {
     const o = shake.update(dt);
+    kickPitch = kickPitch > 0.0002 && !reduced() ? kickPitch * Math.exp(-14 * dt) : 0;
+    o.pitch += kickPitch;
     const wantFov = baseFov + kick;
     if (Math.abs(camera.fov - wantFov) > 0.01) { camera.fov = wantFov; camera.updateProjectionMatrix(); }
     applied = (o.yaw || o.pitch || o.roll) ? { x: camera.rotation.x, y: camera.rotation.y, z: camera.rotation.z } : null;

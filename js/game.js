@@ -170,6 +170,9 @@ import { CASE, planScene } from './story-content.js';
 
 
 // region feel
+import { helpShot } from './aim-assist.js';
+import { createFeel } from './fx/feel.js';
+import { createHaptics, canBuzz } from './fx/haptics.js';
 // endregion feel
 const BENCH = benchSeconds(location.search) != null;
 const NOGL = /[?&]nogl\b/.test(location.search);
@@ -315,7 +318,7 @@ function setupScene() {
   addEventListener('resize', onResize);
   addEventListener('orientationchange', () => setTimeout(onResize, 250)); // iOS reports the size late
   world = new World(scene);
-  juice = createJuice({ events: gameEvents, camera }); // core-feel
+  juice = createJuice({ events: gameEvents, camera, weapon: () => combat?.active }); // core-feel
   traffic = new Traffic(scene, gfx.trafficOptions(BENCH ? BENCH_SEED.traffic : null));
   peds = new Pedestrians(scene, gfx.pedOptions(BENCH ? BENCH_SEED.peds : null, camera));
   gfx.attachPeds(peds);
@@ -660,7 +663,7 @@ function updateHUD() {
   const jumpBrake = $('jump-brake');
   if (jumpBrake) {
     const driving = Boolean(vehicleSystem?.driving);
-    const label = driving ? 'Brake' : 'Jump';
+    const label = !driving ? 'Jump' : touchOptions?.value.drive === 'pedals' ? 'Slide' : 'Brake'; // feel: pedals have their own Brake
     if (jumpBrake.textContent !== label) jumpBrake.textContent = label;
     if (jumpBrake.getAttribute('aria-label') !== label) jumpBrake.setAttribute('aria-label', label);
   }
@@ -1135,6 +1138,25 @@ function facePerson(npc) {
 
 
 // region feel
+let feel = null, haptics = null, lockAt = 0;
+const aimTargets = () => [...npcList, ...peds.list, ...crew.list.filter(v => v.used)].filter(n => !n.incapacitated).map(n => {
+  const pos=(n.holder || n.obj).position; n.x=pos.x; n.z=pos.z;
+  return n;
+});
+// Officers count as a threat only while they are after you: help never turns a shot onto a calm one.
+const isThreat = n => n.intent === 'fight' || n.hostile > 0 || (!!n.police && wanted.stars > 0);
+const helpsAim = () => !!say() && touchOptions?.value.aimHelp !== false; // a mouse aims by itself
+function helpAim(targets) {
+  return helpShot({ x: player.x, z: player.z, yaw: camera.rotation.y, targets, range: combat.weapons[combat.active].range,
+    threat: isThreat, losBlocked: target => !lineOfSight(player, target, 0.4) });
+}
+// The ring turns pink while help holds someone, so the pull is seen before the shot.
+function showLock(dt) {
+  if ((lockAt -= dt) > 0) return;
+  lockAt = 0.1;
+  const on = combat.equipped && !vehicleSystem.driving && helpsAim() && !!helpAim(aimTargets()).locked;
+  $('crosshair').classList.toggle('locked', on);
+}
 // endregion feel
 
 
@@ -1860,6 +1882,18 @@ function setupGameplaySystems() {
 
 
   // region feel
+  feel = createFeel({ events: gameEvents, scene, getCar: () => vehicleSystem.driving?.vehicle || null,
+    getCars: () => traffic.sim?.cars || [], getCruisers: () => police?.cruisers || [],
+    low: () => isLowEnd(gfx.preset.id), reduced: () => REDUCED.matches,
+    teach: {
+      due: () => touchOptions && !touchOptions.value.slideTold && !wanted.stars,
+      show: () => story.showNarrative(words('Hold Space while you steer to slide. Let go for a boost.',
+        `Hold ${touchOptions.value.drive === 'pedals' ? 'Slide' : 'Brake'} while you steer to slide. Let go for a boost.`,
+        'Hold LB while you steer to slide. Let go for a boost.'), 'dialogue', { topic: 'drive' }),
+      done: () => touchOptions.set('slideTold', true),
+    } });
+  gameEvents.on('flow:bank', ({ pay }) => { state.money += pay; });
+  haptics = createHaptics({ events: gameEvents, enabled: () => touchOptions?.value.buzz !== false });
   // endregion feel
 
 
@@ -1913,8 +1947,10 @@ function updateVehicle(dt) {
   if (!vehicleSystem?.driving || session.blocked || session.panel) return;
   const v = vehicleSystem.driving.vehicle;
   const before = {x:v.x,z:v.z}, walls = solidWalls();
-  const input=steerHelp(v, {forward:keys.f,back:keys.b,left:keys.l||session.held.has('ArrowLeft'),right:keys.r||session.held.has('ArrowRight'),brake:session.held.has('Space'),
-    steer:-(session.axes.move.x+session.axes.look.x)}, dt); // + is left
+  const own={forward:keys.f,back:keys.b,left:keys.l||session.held.has('ArrowLeft'),right:keys.r||session.held.has('ArrowRight'),brake:session.held.has('Space'),
+    steer:-(session.axes.move.x+session.axes.look.x)}; // + is left
+  const input=steerHelp(v, own, dt);
+  if(input.brake && !own.brake) input.assisted=true; // the help brakes for a corner: that is no slide
   for(let time=dt; time>1e-6; time-=1/60){
     const heading=v.heading;
     const parked=playerVehicles.list, trafficCars=traffic.sim?.cars||[];
@@ -1961,11 +1997,9 @@ function fireWeapon() {
   if (!started || session?.blocked || dialogueOpen || heistUI.isOpen()) return;
   if (!combat.equipped) { story.showNarrative(words('Press Q to equip the pulse sidearm first.', 'Tap Equip first.', 'Press Y to equip the pulse sidearm first.')); return; }
   if (vehicleSystem.driving) { story.showNarrative('Holster while driving. Exit the vehicle to aim.'); return; }
-  const targets = [...npcList, ...peds.list, ...crew.list.filter(v => v.used)].filter(n => !n.incapacitated).map(n => {
-    const pos=(n.holder || n.obj).position; n.x=pos.x; n.z=pos.z;
-    return n;
-  });
-  const result = combat.fire({ x: player.x, z: player.z, yaw: camera.rotation.y, targets, blocked: session.blocked,
+  const everyone = aimTargets();
+  const { yaw, targets } = helpsAim() ? helpAim(everyone) : { yaw: camera.rotation.y, targets: everyone };
+  const result = combat.fire({ x: player.x, z: player.z, yaw, targets, blocked: session.blocked,
     losBlocked: target => !lineOfSight(player, target, 0.4) });
   gameEvents.emit('weapon:fire', result);
   if (result.ok) wantedGame.shot(); // after the crime it may have caused; a miss is heard too
@@ -2494,6 +2528,8 @@ function frame(now) {
 
 
       // region feel
+      feel.update(dt, session.held.has('Space'));
+      showLock(dt);
       // endregion feel
     }
   }
@@ -2888,7 +2924,7 @@ async function boot() {
     let storage = null;
     try { storage = localStorage; } catch (e) { /* storage is optional */ }
     touchOptions = createTouchOptions({ root: $('touch-box'), storage, body: document.body, touch: COARSE.matches,
-      onChange: key => { if (key !== 'steerTold') releaseSticks(); } });
+      onChange: key => { if (!key.endsWith('Told')) releaseSticks(); } });
     const mirrored = () => document.body.classList.contains('hand-left');
     const route = vector => stickRoute(vector, touchOptions.value, !!vehicleSystem?.driving);
     sticks = [attachJoystick($('stick-move'), 'move', session.held, session.axes.move, { route, lookAxis: session.axes.look }),
@@ -3096,6 +3132,16 @@ async function boot() {
 
 
     // region feel
+    $('touch-buzz-row').hidden = !canBuzz();
+    $('touch-buzz').addEventListener('change', () => haptics?.buzz('tap')); // turned on: this is how it feels
+    $('pad-aim').checked = touchOptions.value.aimHelp;
+    $('pad-aim').addEventListener('change', () => touchOptions.set('aimHelp', $('pad-aim').checked));
+    // Settings sit under the story on the pause screen: one button goes there.
+    gameEvents.on('game:start', () => { $('settings-jump').hidden = false; });
+    $('settings-jump').addEventListener('click', () => {
+      $('gfx-box').scrollIntoView({ block: 'start', behavior: REDUCED.matches ? 'auto' : 'smooth' });
+      $('gfx-quality').focus({ preventScroll: true });
+    });
     // endregion feel
     setP(100, 'Ready');
     gfx.look?.loadTrees(); // not awaited: the trees appear a moment later
@@ -3290,6 +3336,7 @@ async function boot() {
 
 
     // region feel
+    Object.assign(window.__nc, { feel, haptics, flow: feel?.flow });
     // endregion feel
   }
   frame();
