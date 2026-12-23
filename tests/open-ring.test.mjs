@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { streets, NODES, BLOCKS } from '../js/city-layout.js';
+import { streets, NODES, BLOCKS, outsideCity } from '../js/city-layout.js';
 import { gameColliders } from './lib/footprints.mjs';
 import { router, roadRoute, onRoad } from '../js/heist-route.js';
 import { collisionPenalty } from '../js/vehicle-system.js';
@@ -61,6 +61,15 @@ test('the GPS reaches the ring on foot and by car, and prefers the pavement', ()
   }
   const pts = roadRoute({ x: -140, z: -100 }, { x: 140, z: 100 });
   for (const p of pts.slice(1, -1)) assert.ok(onRoad(p.x, p.z), `${p.x}, ${p.z}`);
+});
+
+test('on foot the north gap still leads out between the towers, where a secret waits', () => {
+  const path = router(walls)({ x: 28, z: -140 }, { x: 31, z: -186 });
+  assert.ok(!path.partial && outsideCity(path.at(-1).x, path.at(-1).z));
+});
+
+test('tile addresses carry the version, or an old cache keeps the towers on the road', () => {
+  assert.match(readFileSync(new URL('../js/world.js', import.meta.url), 'utf8'), /versioned\('assets\/city\/tile_'/);
 });
 
 test('parked cars stand free on all four sides of the ring', () => {

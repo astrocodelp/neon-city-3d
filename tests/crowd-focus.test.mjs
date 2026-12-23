@@ -49,6 +49,11 @@ test('nothing appears or vanishes in view, and only a few move at a time', () =>
   }
 });
 
+test('a street that is busy enough gets no more people', () => {
+  const ctx = city({ x: 112, z: 112 }), focus = createCrowdFocus();
+  run(ctx, focus, 60, ({ peds }) => { if (peds) assert.ok(within(ctx.peds.sim.peds, ctx.player, HIDE) <= 22); });
+});
+
 test('whoever the game still needs stays, and a full view moves nobody', () => {
   const ctx = city({ x: 130, z: 130 }), places = () => [...ctx.traffic.sim.cars, ...ctx.peds.sim.peds].map(o => [o.x, o.z].join());
   const before = places(), focus = createCrowdFocus();

@@ -128,6 +128,7 @@ import { createCrowdFocus } from './crowd-focus.js';
 import { createRingEdge } from './ring-edge.js';
 import { edgeColliders } from './ring-edge-plan.js';
 import { runOptions } from './run-options.js';
+import { characterBounds } from './agents.js';
 // endregion world
 
 
@@ -883,10 +884,16 @@ function focusCrowd(dt) {
   });
 }
 // A door sign hangs lower than the camera behind the car: beside the kerb it would cover the road.
+// The ring on the ground before a far door is a line of one pixel, and costs a draw call like any other.
 function clearView() {
-  if (!vehicleSystem?.driving) return;
   const { x, z } = camera.position;
-  for (const { door, tag } of venues?.markers ?? []) if (Math.hypot(door.x - x, door.z - z) < 11) tag.visible = false;
+  for (const { door, tag, ring } of venues?.markers ?? []) {
+    const far = Math.hypot(door.x - x, door.z - z);
+    ring.visible = far < 70;
+    if (vehicleSystem?.driving && far < 11) tag.visible = false;
+  }
+  // Fixers stay in sight far longer than the crowd, whose people go at 45 to 80 m.
+  for (const { obj } of npcList) obj.visible = Math.hypot(obj.position.x - x, obj.position.z - z) < 110;
 }
 // endregion world
 
@@ -2272,7 +2279,7 @@ function frame(now) {
 
 
   // region world
-  ringEdge?.update(camera.position);
+  ringEdge?.update(camera);
   clearView();
   // endregion world
 
@@ -2402,6 +2409,7 @@ async function boot() {
     carRecycler = createCarRecycler({ vehicles: playerVehicles.list, traffic });
     if (!BENCH) crowdFocus = createCrowdFocus();
     ringEdge = createRingEdge(scene);
+    for (const n of npcList) characterBounds(n.obj); // so the fixers cost nothing behind the player
     setP(90, 'Almost there...');
     setupGameplaySystems();
     await police.init().catch(e => console.warn('police', e)); // wanted-police

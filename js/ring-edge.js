@@ -1,6 +1,6 @@
 // Draws the outer edge of the ring (js/ring-edge-plan.js): a paved strip, lamps and a neon line
 // along the wall, and the far skyline behind it. One mesh per side and material, and a side is
-// drawn only when the player is on that half of the map.
+// drawn only when the player is on that half of the map and looks that way.
 import * as THREE from './three.module.js';
 import { SIDES, STAND_INS, LAMP_COLOR, LAMP_Y, place, edgeLamps, edgeNeon, edgeBollards, edgeTowers } from './ring-edge-plan.js';
 
@@ -78,10 +78,11 @@ export function createRingEdge(scene) {
     }
     const mats = { towers: tower, windows, roofs: roof, posts: post, heads: lamp, paving, neon: material('NC4 Edge Neon', side.neon, side.neon, 2.2) };
     for (const [name, part] of Object.entries(parts)) { const mesh = part.mesh('edge_' + side.id + '_' + name, mats[name]); if (mesh) group.add(mesh); }
+    const box = new THREE.Box3().setFromObject(group);     // a side is so long that its spheres reach round the player
     group.name = 'ring_edge_' + side.id;
     group.userData.cityTile = true;                        // city-look.js: static, painted like the city
     scene.add(group);
-    return { group, out: place(side, 0, 1) };
+    return { group, box, out: place(side, 0, 1) };
   });
   const north = SIDES[0], far = boxes();                    // north counts along and out as -x and -z
   for (const [x0, x1, z0, z1, top] of STAND_INS) {
@@ -91,7 +92,13 @@ export function createRingEdge(scene) {
   stands.add(far.mesh('stand_ins', tower));
   stands.userData.cityTile = true;
   scene.add(stands);
+  const seen = new THREE.Frustum(), view = new THREE.Matrix4();
   return {
-    update({ x, z }) { for (const { group, out } of groups) group.visible = x * out[0] + z * out[1] > REACH; },
+    update(camera) {
+      const { x, z } = camera.position;
+      camera.updateMatrixWorld();
+      seen.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      for (const { group, box, out } of groups) group.visible = x * out[0] + z * out[1] > REACH && seen.intersectsBox(box);
+    },
   };
 }

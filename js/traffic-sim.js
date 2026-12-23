@@ -1,12 +1,13 @@
 // Street-life simulation for Neon City: no three.js in here, so it runs (and is tested) in node.
 //
-// Cars drive on the right on the streets of js/city-layout.js (roads 12 m wide, lanes 3 m from
-// the centre line). Every junction with 3 or 4 roads has a traffic light (north-south and east-west take turns, with yellow and all-red). Cars follow the
-// car ahead with the Intelligent Driver Model, slow down for turns, stop at red lights and for
-// the player, and never enter a junction whose exit is full. Only right turns and straight on are
-// allowed where there is cross traffic (so paths through a junction never cross); left turns are
-// made only at corners with no other way out, where nothing crosses. A car that has waited a while
-// behind a standing vehicle drives round it, so one badly parked car cannot stop a street for ever.
+// Cars drive on the right on the streets of js/city-layout.js (roads 12 m wide, lanes 3 m from the
+// centre line). Every junction with 3 or 4 roads has a traffic light (north-south and east-west
+// take turns, with yellow and all-red). Cars follow the car ahead with the Intelligent Driver
+// Model, slow down for turns, stop at red lights and for the player, and never enter a junction
+// whose exit is full. Only right turns and straight on are allowed where there is cross traffic
+// (so paths through a junction never cross); left turns are made only at corners with no other way
+// out, where nothing crosses. A car that has waited a while behind a standing vehicle drives round
+// it, so one badly parked car cannot stop a street for ever.
 //
 // Pedestrians walk baked loops around each block's sidewalk (js/ped-paths.js), keep a gap to the
 // person ahead and stop for the player.

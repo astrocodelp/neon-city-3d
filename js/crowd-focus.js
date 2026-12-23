@@ -4,6 +4,7 @@
 
 const TRIES = 12;                // places looked at per move: each may cost a line-of-sight walk
 const CARS = 2, PEOPLE = 3;      // most moves per tick
+const BUSY = 0.55;               // this share of the people near the player is enough: each one costs draw calls
 const STUCK = 20;                // seconds of standing behind a parked vehicle before a car may go
 
 // Distances in metres. People further than `hide` are not drawn, so pedMax may touch it.
@@ -34,8 +35,10 @@ export function createCrowdFocus({ interval = 0.5, carFar = 130, carMin = 60, ca
       const free = (x, z) => vehicles.every(v => Math.hypot(v.x - x, v.z - z) >= 10);
       if (traffic.sim.relocate(car, place(player, carMin, carMax, hidden, free))) { car.stuck = 0; done.cars++; moved('car', i); }
     }
-    for (const [i, ped] of (peds?.sim?.peds ?? []).entries()) {
-      if (done.peds >= PEOPLE) break;
+    const people = peds?.sim?.peds ?? [];
+    const room = people.length * BUSY - people.filter(p => away(p, player) < hide).length;
+    for (const [i, ped] of people.entries()) {
+      if (done.peds >= Math.min(PEOPLE, room)) break;
       if (away(ped, player) < hide + 20 || keepPed(i) || !hidden(ped.x, ped.z)) continue;
       if (peds.sim.relocate(ped, place(player, hide * 0.6, hide, hidden, () => true))) { done.peds++; moved('ped', i); }
     }
