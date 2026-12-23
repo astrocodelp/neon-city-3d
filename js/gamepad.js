@@ -112,6 +112,8 @@ export function createGamepad({ getPads, held, axes, context, actions, onActive 
     else if (pressed.has('up') && !indoor) actions.heists();
     else if (driving && (pressed.has('left') || pressed.has('right'))) actions.radio();
     else if (pressed.has('down') && actions.skip()) return;
+    // D-pad right is the street action while there is one; otherwise it moves the focus as ever.
+    else if (!driving && !indoor && pressed.has('right') && actions.street?.()) return;
     // Outdoors a door panel can be open beside the player; indoors the venue panel is the menu.
     else if (!driving) navigate(pressed, down, dt);
   }

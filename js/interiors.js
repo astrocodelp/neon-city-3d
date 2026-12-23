@@ -4,6 +4,7 @@ import { buildProp } from './job-props.js';
 import { atRoomTask, ROOM_TASKS, TASK_REACH } from './job-props-plan.js';
 import { buildingName } from './building-names.js';
 import { isShop, SHOPS, shopStation } from './commerce.js';
+import { createArmPose } from './street/pose.js';
 import { createShopRoom } from './shop-room.js';
 import { createApartmentBroadcast } from './apartment-broadcast.js';
 import { furnitureFootprint } from './furniture-layout.js';
@@ -253,7 +254,12 @@ export class Interiors {
   }
   updateEntrance(dt, progress = null) {
     const worker = this.current.worker;
+    // Hands go up over whatever the body was doing, and come down the same way.
+    worker.arms ??= createArmPose(worker.model, 'hands');
+    worker.arms.restore();
     worker.mixer?.update(dt);
+    worker.raised = Math.max(0, Math.min(1, (worker.raised ?? 0) + (worker.handsUp ? dt : -dt) / 0.35));
+    worker.arms.apply(worker.raised);
     for (const guest of this.current.guests) guest.mixer.update(dt);
     this.updateTask(progress);
     this.current.model.userData.stage?.update(dt, this.camera);
@@ -492,7 +498,7 @@ export class Interiors {
     this.status.textContent = station ? '' : 'Walk up to a table or open Casino games.';
   }
   activate() {
-    if (this.current && (!this.service.hidden || this.station) && !this.busy() && !this.session.blocked && !this.session.panel) this.status.textContent = this.use(this.current);
+    if (this.current && (!this.service.hidden || this.station) && !this.busy() && !this.session.blocked && !this.session.panel) this.status.textContent = this.blockedUse?.(this.current.door) ?? this.use(this.current);
   }
   exit() {
     this.seated = null;

@@ -165,6 +165,7 @@ import { CASE, planScene } from './story-content.js';
 
 
 // region street
+import { createStreetGame } from './street/street-game.js';
 // endregion street
 
 
@@ -1130,6 +1131,7 @@ function facePerson(npc) {
 
 
 // region street
+let street;
 // endregion street
 
 
@@ -1855,6 +1857,24 @@ function setupGameplaySystems() {
 
 
   // region street
+  street = createStreetGame({
+    state, wanted, wantedGame: () => wantedGame, events: gameEvents, toasts, words, venues: () => venues,
+    say: text => story.showNarrative(text, 'objective'), sfx: name => media?.audio?.play('sfx.' + name),
+    save: () => saveGame(), awardRep: rep => { awardRep(rep); story.updateRep(); },
+    remember: text => director?.remember('crime', text), hud: () => updateHUD(),
+    view: {
+      scene, pos: () => camera.position, peds: () => peds?.list ?? [], lineOfSight, onStreet,
+      onFoot: () => !vehicleSystem?.driving, armed: () => !!combat?.equipped,
+      stageRoom: () => heists.stage()?.room, playtime: () => slots.playtime,
+      // Nothing is offered over a panel, a conversation, the arrest meter or the wheel.
+      hidden: () => !started || session.blocked || !!session.panel || story.active()
+        || !!vehicleSystem?.driving || $('arrest')?.hidden === false,
+      quiet: () => started && !session.blocked && !session.panel && !story.active()
+        && !heists.active() && $('hint-line')?.hidden !== false,
+    },
+  });
+  slots.register('street', street);
+  gameEvents.on('clip:posted', detail => comms.event('clip', detail)); // the phone hears it as 'clip'
   // endregion street
 
 
@@ -2241,7 +2261,9 @@ function startGamepad() {
         centre: () => mapScreen.centreOnYou(), clear: () => $('phone-clear').click() },
       view: () => { if (session.panel === 'phone') session.openPhone(); },
       reload: () => (venues?.current ? venues.activate() : reload()),
-      equip: toggleWeapon, fire: fireWeapon, jump,
+      // indoors Y is the street action first: the till
+      equip: () => { if (!(venues?.current && street?.act())) toggleWeapon(); },
+      street: () => !!street?.act(), fire: fireWeapon, jump,
       pause: () => session.pause(), phone: () => session.openPhone(), photo: () => session.openPhoto(),
       heists: openHeists, radio: () => media?.toggleRadio(),
       skip() {
@@ -2400,6 +2422,9 @@ function frame(now) {
 
 
       // region street
+      const held = street?.tickIndoors(paused ? 0 : dt);
+      if (held?.hold) wanted.update(0, { seenByPolice: true }); // they are outside: no hiding in here
+      if (held?.storm) { venues.exit(); detain(); perf.endFrame(); return; }
       // endregion street
 
 
@@ -2489,6 +2514,7 @@ function frame(now) {
 
 
       // region street
+      street?.tick(dt);
       // endregion street
 
 
@@ -2596,6 +2622,7 @@ function frame(now) {
 
 
   // region street
+  street?.frame();
   // endregion street
 
 
@@ -2655,6 +2682,7 @@ async function boot() {
       // A code typed on the loading screen would be spent on a game that is not there yet.
       onKey: event => { if (loaded) easterEggs?.key(event.code, event.key); },
       onHardEscape: () => hideGalaxyEnding(true),
+      street: () => street?.act(),
     });
     director = new StoryDirector({
       nano, getState: () => state, getHeists: () => heists,
@@ -3091,6 +3119,17 @@ async function boot() {
 
 
     // region street
+    if (venues) venues.blockedUse = door => street.useBlocked(door.file);
+    for (const id of ['hold-up', 'street-act']) if ($(id)) $(id).onclick = () => street.act();
+    if ($('street-act')) attachTaps([$('street-act')]);
+    // The caller blinks on the minimap: find them before the call is through.
+    mapLayers.add({ id: 'caller', order: 60, where: 'mini', legend: { label: 'Witness calling', color: '#ffe156' }, draw(g, T) {
+      const at = street?.callerPoint();
+      if (!at) return 0;
+      const [x, y] = T(at.x, at.z);
+      if (Math.floor(performance.now() / 350) % 2) { g.fillStyle = '#ffe156'; g.fillRect(x - 5, y - 5, 10, 10); }
+      return 1;
+    } });
     // endregion street
 
 
@@ -3285,6 +3324,7 @@ async function boot() {
 
 
     // region street
+    if (window.__nc) window.__nc.street = street;
     // endregion street
 
 
