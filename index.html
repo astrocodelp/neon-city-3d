@@ -48,6 +48,7 @@
   <!-- endregion saves -->
   <button type="button" id="pause-save" class="touch-only" hidden>Save</button>
   <!-- region story -->
+  <p id="continue-step" hidden></p>
   <!-- endregion story -->
   <div class="desktop-actions">
     <button type="button" id="desktop-fullscreen" class="desktop-btn" hidden>Fullscreen</button>
@@ -104,18 +105,26 @@
   </section>
   <section class="gfx-box" id="gfx-box" aria-labelledby="gfx-title">
     <h2 id="gfx-title">Graphics</h2>
-    <div class="gfx-row">
-      <label for="gfx-quality">Quality</label>
-      <select id="gfx-quality" aria-describedby="gfx-note">
-        <option value="auto">Auto (measured)</option>
-        <option value="low">Low</option>
-        <option value="medium">Medium</option>
-        <option value="high">High</option>
-      </select>
-      <label class="gfx-check"><input type="checkbox" id="gfx-dynres"> Dynamic resolution</label>
-    </div>
     <p id="gfx-note" role="status" aria-live="polite"></p>
-    <p class="gfx-links keyboard-only"><kbd>F3</kbd> performance stats · <a href="?bench">Run the 60 s benchmark</a></p>
+    <div class="gfx-row">
+      <label>Quality <select id="gfx-quality" aria-describedby="gfx-note"></select></label>
+      <label>Frame rate <select id="gfx-fps">
+        <option value="auto">Auto</option>
+        <option value="30">30, saves battery</option>
+        <option value="60">60</option>
+      </select></label>
+    </div>
+    <div class="gfx-row">
+      <button type="button" id="gfx-test">Test my device again</button>
+      <button type="button" id="gfx-reload" hidden>Reload to apply</button>
+    </div>
+    <details id="gfx-more">
+      <summary>Advanced</summary>
+      <div id="gfx-grid"></div>
+      <label class="gfx-check"><input type="checkbox" id="gfx-dynres"> Lower the resolution when it gets busy</label>
+      <button type="button" id="gfx-reset">Undo my changes</button>
+      <p class="gfx-links"><span class="keyboard-only"><kbd>F3</kbd> performance stats · </span><a href="?bench">Run the 60 s benchmark</a></p>
+    </details>
   </section>
   <!-- region touch -->
   <section class="gfx-box touch-only" id="touch-box" aria-labelledby="touch-title">
@@ -177,6 +186,7 @@
 
 
   <p class="hint" id="start-hint">The city loads the streets around you as you walk. Progress saves in this browser.</p>
+  <button type="button" id="graphics-reload" hidden>Reload the game</button>
   <p class="start-links"><a id="privacy-link" href="https://neon-city-3d-khaki.vercel.app/privacy" target="_blank" rel="noopener">Privacy policy</a></p>
 </div>
 <div id="wanted-screen" hidden role="alert" data-kind="flatlined"><div><h2 id="wanted-screen-title"></h2><p id="wanted-screen-sub"></p></div></div>
@@ -241,15 +251,22 @@
   <div class="phone-screen">
     <div class="phone-status" aria-hidden="true"><span id="phone-clock-small"></span><span class="phone-radio"></span></div>
     <h2 id="phone-title">Phone</h2>
-    <div id="phone-main" class="phone-main" data-scroll>
+    <div id="phone-main" class="phone-main" data-scroll data-scrolls>
       <section id="phone-home-app" aria-label="Home">
         <div class="phone-clock"><strong id="phone-clock"></strong><p><span id="phone-day"></span><small id="phone-sum"></small></p></div>
         <button type="button" id="phone-glance" class="phone-card" hidden></button>
         <button type="button" id="phone-where" aria-label="Open the map"><canvas id="phone-mini" width="340" height="360" aria-hidden="true"></canvas><span>Where to?</span></button>
       </section>
       <section id="phone-map-app" aria-label="Map" hidden>
-        <header class="phone-bar"><h3>Map</h3></header>
+        <header class="phone-bar"><h3>Map</h3><button type="button" id="phone-map-full">Full map</button></header>
         <canvas id="phone-map" width="512" height="384" role="img" aria-label="City map with player, homes and selected route"></canvas>
+        <div class="map-tools">
+          <button type="button" id="map-in" aria-label="Zoom in">+</button>
+          <button type="button" id="map-out" aria-label="Zoom out">−</button>
+          <button type="button" id="map-you">You</button>
+          <button type="button" id="map-close">Close map</button>
+        </div>
+        <div class="map-cross" aria-hidden="true"></div>
         <div class="phone-sheet">
           <p id="phone-directions"></p>
           <div class="phone-map-controls">
@@ -257,6 +274,7 @@
             <button type="button" id="phone-route" data-first aria-label="Set route">Go</button>
             <button type="button" id="phone-clear" hidden>Clear</button>
           </div>
+          <details id="map-legend"><summary>Legend</summary><ul id="map-legend-rows"></ul></details>
         </div>
       </section>
       <section id="phone-properties-app" aria-label="Homes" hidden>
@@ -350,6 +368,62 @@
 
 
       <!-- region phone -->
+      <section id="phone-messages-app" aria-label="Messages" hidden>
+        <div id="msg-list-view">
+          <header class="phone-bar"><h3>Messages</h3><button type="button" id="msg-new" class="msg-round" aria-label="New message"></button></header>
+          <ul id="msg-list" class="phone-list"></ul>
+          <p id="msg-empty" hidden>No messages yet. People write when they hear about you.</p>
+        </div>
+        <div id="msg-thread" hidden>
+          <header class="msg-head"><div id="msg-head"></div><button type="button" id="msg-route" class="msg-round" aria-label="Route"></button></header>
+          <div class="msg-scroll">
+            <div id="msg-log" role="log" aria-live="polite" tabindex="-1" data-scrolls></div>
+            <button type="button" id="msg-more" hidden>New message</button>
+          </div>
+          <div class="msg-foot" id="msg-foot">
+            <div id="msg-quick" class="msg-quick"></div>
+            <form id="msg-form" class="msg-form"><input id="msg-text" maxlength="160" autocomplete="off" enterkeyhint="send" aria-label="Message"><button type="submit" id="msg-send" class="msg-round" aria-label="Send"></button></form>
+          </div>
+        </div>
+      </section>
+      <section id="phone-feed-app" aria-label="Kerbglow" hidden>
+        <div id="feed-main">
+          <div id="feed-scroll" data-scrolls>
+            <header class="phone-bar"><h3 class="feed-logo">kerb<em>glow</em></h3><button type="button" id="feed-mine" aria-label="Your posts"></button></header>
+            <div id="feed-goal"><b></b> <span>followers</span><small></small><div><i></i></div></div>
+            <div id="feed-chips" role="group" aria-label="Show"></div>
+            <div id="feed-who" hidden></div>
+            <ul id="feed-list"></ul>
+            <p id="feed-empty" class="feed-hint" hidden></p>
+          </div>
+          <button type="button" id="feed-say" data-first><span>What do you see?</span><i></i></button>
+        </div>
+        <div id="feed-post" hidden>
+          <header class="phone-bar"><button type="button" id="feed-cancel-post" class="msg-round" aria-label="Back to the feed"></button><h3>Post</h3></header>
+          <div id="feed-one" data-scrolls></div>
+          <div class="msg-foot" id="feed-foot">
+            <div id="feed-quick" class="msg-quick"></div>
+            <p id="feed-reply-error" class="feed-error" role="status"></p>
+            <form id="feed-reply" class="msg-form"><input id="feed-answer" maxlength="140" autocomplete="off" enterkeyhint="send" placeholder="Write a reply" aria-label="Write a reply"><button type="submit" id="feed-send-reply" class="msg-round" aria-label="Send reply"></button></form>
+          </div>
+        </div>
+        <form id="feed-compose" hidden>
+          <header class="phone-bar"><button type="button" id="feed-cancel" class="msg-round" aria-label="Back to the feed"></button><h3>New post</h3><button type="submit" id="feed-send">Post</button></header>
+          <div class="feed-comp" data-scrolls>
+            <div class="feed-draft">
+              <div id="feed-writer"><textarea id="feed-text" maxlength="140" rows="3" enterkeyhint="send" placeholder="What do you see?" aria-label="Your post"></textarea></div>
+              <p class="feed-meta"><span id="feed-where"></span><span id="feed-count">0 / 140</span></p>
+              <p id="feed-error" class="feed-error" role="status"></p>
+              <p id="feed-warn" role="status" hidden><span><b></b><span></span></span></p>
+              <div class="feed-says"><h4>Or say</h4><div id="feed-ready"></div></div>
+            </div>
+            <div class="feed-extras">
+              <div class="feed-says"><h4>Photo</h4><div id="feed-pics"></div></div>
+              <button type="button" id="feed-district" class="phone-switch" role="switch" aria-checked="true"><span>Show the district</span><i></i></button>
+            </div>
+          </div>
+        </form>
+      </section>
       <!-- endregion phone -->
 
 
@@ -456,6 +530,11 @@
   <svg viewBox="0 0 24 14" width="24" height="14" aria-hidden="true"><path d="M1 7Q12-3 23 7Q12 17 1 7Z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="7" r="3" fill="currentColor"/></svg>
   <span id="notice-text"></span><i id="notice-bar" aria-hidden="true"></i>
 </div>
+<div id="arrest" hidden>
+  <strong id="arrest-text" role="status"></strong>
+  <progress id="arrest-bar" max="100" value="0" aria-label="Arrest progress"></progress>
+  <span id="arrest-help"></span>
+</div>
 <!-- endregion police -->
 
 
@@ -483,6 +562,7 @@
 
 
 <!-- region story -->
+<p id="goal-line" hidden></p>
 <!-- endregion story -->
 
 
@@ -571,6 +651,7 @@
   <!-- region street -->
   <!-- endregion street -->
   <output id="venue-status" aria-live="polite"></output>
+  <p id="venue-stats"></p>
 </section>
 <div id="walking" role="group" aria-label="Touch controls">
   <div class="street-buttons">
@@ -611,6 +692,7 @@
       <div><dt>Drive</dt><dd><kbd>W</kbd><kbd>S</kbd> accelerate / reverse · <kbd>A</kbd><kbd>D</kbd> steer · <kbd>Space</kbd> brake</dd></div>
       <div><dt>Pulse sidearm</dt><dd><kbd>Q</kbd> equip / holster · <kbd>F</kbd> or click fire</dd></div>
       <div><dt>Heists</dt><dd><kbd>H</kbd> open / close</dd></div>
+      <div><dt>Full map</dt><dd><kbd>L</kbd> open / close · arrows move, <kbd>+</kbd><kbd>−</kbd> zoom, <kbd>Enter</kbd> set route</dd></div>
       <div><dt>Save progress</dt><dd><kbd>M</kbd></dd></div>
       <div><dt>Menus</dt><dd><kbd>↑</kbd><kbd>↓</kbd> navigate · <kbd>1</kbd>–<kbd>9</kbd> option · <kbd>Enter</kbd> select</dd></div>
       <div><dt>Pause / close / release mouse</dt><dd><kbd>Esc</kbd></dd></div>

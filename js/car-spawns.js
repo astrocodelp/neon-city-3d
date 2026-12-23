@@ -14,6 +14,11 @@ export const CAR_SPAWNS = [
   { x: -89.6, z: 65, heading: 0, occupied: false },
   // A free getaway car for the west-side contracts. Append only: ids and models follow the index.
   { x: -89.6, z: -50, heading: 0, occupied: false },
+  // One on each side of the ring.
+  { x: 145.6, z: -56, heading: 0, occupied: false },
+  { x: -145.6, z: 56, heading: 0, occupied: false },
+  { x: 56, z: 145.6, heading: Math.PI / 2, occupied: false },
+  { x: -56, z: -134.4, heading: Math.PI / 2, occupied: false },
 ];
 export const carModel = index => CAR_FILES[index % CAR_FILES.length].slice(0, -4);
 export const CAR_MODELS = CAR_FILES.map(f => f.slice(0, -4));

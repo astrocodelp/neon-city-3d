@@ -1,87 +1,43 @@
 // Police pursuit. The core below is pure (plain {x, z} objects, no three.js, no DOM) so it is
 // unit-tested in node (tests/police.test.mjs); rendering is an injected "spawn" adapter.
 //
-//   stars     cruisers   (stars-1, max 4; 1 star is patrol officers on foot, handled by combat/street-life)
+//   stars     cruisers   (stars-1, max 4; 1 star is a patrol officer on foot)
 //   spawn     60-90 m from the player on a road line of the traffic lattice, out of view when `visible` says so
 //   chase     each cruiser re-plans every 0.5 s with roadRoute(cruiser, target) and seeks / arrives along it
 //   target    the player while seen in the last SEARCH_AFTER s, otherwise the last known position (search)
 //   seen      police-senses.js: a cruiser or, at 1 star and up, a patrol on foot that has watched long enough
 //   look      `look` {x, z}: at 0-1 stars one car drives there, waits, leaves and sets look.done
 //   PIT       a moving player within PIT_DIST (2.5 m) of a cruiser loses speed and HP (1.2 s cooldown)
-//   busted    >= 2 stars and stopped within 6 m of a cruiser (or 12 m of one that has parked and sees you)
-//             for `bustTime` s (never while `hold`), or >= 3 stars and on foot within 4 m at low HP
-//   leave     at 0 stars (or surplus) cruisers drive away and despawn
-import { LINES, ROAD_HALF } from './traffic-sim.js';
+//   arrest    police-officers.js: the crew gets out, orders a stop and holds on until the bar is full;
+//             `outcome` is 'fined' at 1 star, else 'detained' (= `busted`). Never while `hold`.
+//   leave     at 0 stars (or surplus) cruisers drive away and despawn, once their crew is back in
+import { clampToRoad, roadSpots } from './city-layout.js';
 import { roadRoute as defaultRoadRoute } from './heist-route.js';
 import { SEARCH_AFTER } from './wanted-system.js';
 import { createSenses } from './police-senses.js';
-import { rulesFor, CAR_SIGHT, NIGHT_LOSS, REACH_DIST, REACH_AFTER } from './police-rules.js';
+import { createOfficers } from './police-officers.js';
+import { rulesFor, CAR_SIGHT, NIGHT_LOSS } from './police-rules.js';
 
 export const MAX_CRUISERS = 4;
 export const SEE_DIST = 45;
 export const PIT_DIST = 2.5;
 export const PIT_COOLDOWN = 1.2;
-export const BUST_STOP_SPEED = 1;
-export const BUST_STOP_DIST = 6;
-export const BUST_STOP_TIME = 2;
-export const BUST_FOOT_DIST = 4;
-export const BUST_LOW_HP = 30;
 export const SPAWN_MIN = 60, SPAWN_MAX = 90;
 export const REPLAN_EVERY = 0.5;
 export const CRUISER_GAP = 3.6;
-const WORLD_LIMIT = 96;
-const ROAD_END = 90;
-const CRUISER_INSET = 0.9;
-
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const EMPTY_SECONDS = 15; // s a cruiser without a crew is left standing
 
 // A pursuit target is a point on the road surface, never a point through a building. When the
 // player is on the road or at the kerb this returns their own position; deeper inside a block
 // it returns the nearest kerbside point, so the cruiser pulls up instead of driving through walls.
-export function roadPoint(p, inset = CRUISER_INSET) {
-  const limit = Math.max(0.5, ROAD_HALF - inset), along = v => clamp(v, -ROAD_END, ROAD_END);
-  let best = null;
-  for (const L of LINES) {
-    const candidates = [
-      { x: L + clamp(p.x - L, -limit, limit), z: along(p.z) },
-      { x: along(p.x), z: L + clamp(p.z - L, -limit, limit) },
-    ];
-    for (const q of candidates) {
-      const d = Math.hypot(q.x - p.x, q.z - p.z);
-      if (!best || d < best.d) best = { ...q, d };
-    }
-  }
-  return best || { x: p.x, z: p.z };
-}
+export const roadPoint = p => clampToRoad(p);
 
 export const cruisersForStars = stars => (stars >= 2 ? Math.min(MAX_CRUISERS, stars - 1) : 0);
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
-// Points on the road lattice 60-90 m from `player`, each with the heading that drives toward it.
-export function spawnCandidates(player, { min = SPAWN_MIN, max = SPAWN_MAX, lines = LINES } = {}) {
-  const out = [];
-  const steps = [0, 0.25, 0.5, 0.75, 1].map(f => min + (max - min) * f);
-  for (const L of lines) {
-    for (const axis of ['x', 'z']) {
-      const across = axis === 'x' ? L - player.x : L - player.z; // offset from the road centre line
-      const along = axis === 'x' ? player.z : player.x;
-      for (const d of steps) {
-        if (d <= Math.abs(across)) continue;
-        const run = Math.sqrt(d * d - across * across);
-        for (const sign of [-1, 1]) {
-          const t = along + sign * run;
-          if (Math.abs(t) > WORLD_LIMIT) continue;
-          const p = axis === 'x' ? { x: L, z: t } : { x: t, z: L };
-          const toward = -sign; // drive back toward the player along the road
-          const heading = axis === 'x' ? (toward > 0 ? 0 : Math.PI) : (toward > 0 ? Math.PI / 2 : -Math.PI / 2);
-          out.push({ ...p, heading, distance: dist(p, player) });
-        }
-      }
-    }
-  }
-  return out;
-}
+// Places on the road 60-90 m from `player`, each with the heading that drives toward it.
+export const spawnCandidates = (player, { min = SPAWN_MIN, max = SPAWN_MAX } = {}) => roadSpots(player, min, max);
 
 export function pickSpawn(player, { random = Math.random, visible = () => false, avoid = [] } = {}) {
   const all = spawnCandidates(player).filter(c => !avoid.some(a => dist(a, c) < 12));
@@ -94,12 +50,12 @@ export function createPolice({
   roadRoute = defaultRoadRoute, random = Math.random,
   // spawn(cruiser) -> view | null. A view has sync(cruiser, t) and dispose(); omit for headless use.
   spawn = null, scene = null, THREE = null, loadModel = null, prepare = undefined,
-  senses = createSenses(),
+  senses = createSenses(), officers = createOfficers({ random }),
 } = {}) {
   let views = null;
   if (!spawn && scene && THREE && loadModel) { views = createCruiserViews({ scene, THREE, loadModel, prepare }); spawn = views.spawn; }
   const cruisers = [];
-  let nextId = 1, spawnTimer = 0, unseen = 99, lastKnown = null, stoppedFor = 0, time = 0, lastSeen = false;
+  let nextId = 1, spawnTimer = 0, unseen = 99, lastKnown = null, time = 0, lastSeen = false;
   const observers = [], eyes = [];
   // Cruisers and nearby patrols as observers. The cruiser entries are reused between frames.
   function watchers(player, patrols) {
@@ -110,6 +66,7 @@ export function createPolice({
       o.x = c.x; o.z = c.z; o.yaw = c.heading; observers.push(o);
     }
     for (const p of patrols) if (dist(p, player) < 50) observers.push(p);
+    for (const o of officers.list) if (o.kind === 'crew' && o.state !== 'down') observers.push(o);
     return observers;
   }
   // Calm and unarmed there is nothing to look for, and no wall test runs at all.
@@ -159,6 +116,7 @@ export function createPolice({
       if (onFoot && remaining < 14 && !c.look) arrive = Math.min(arrive, 4);
       vt = Math.min(vt, arrive);
     }
+    if (officers.crewOf(c)) vt = 0; // its people are out: it waits for them
     // Traffic and parked cars are solid. Look ahead along the chassis and brake to a following
     // gap instead of driving through them; same-direction traffic may keep rolling.
     const sin = Math.sin(c.heading), cos = Math.cos(c.heading);
@@ -195,10 +153,10 @@ export function createPolice({
   }
 
   function update(dt, { stars = 0, player, visible = () => false, losBlocked = null, obstacles = [],
-    night = 0, crowd = 0, armed = false, patrols = [], look = null, hold = false, bustTime = BUST_STOP_TIME } = {}) {
+    night = 0, crowd = 0, armed = false, patrols = [], look = null, suspect = null, strict = false, hold = false } = {}) {
     dt = Math.max(0, Math.min(Number(dt) || 0, 0.1));
     time += dt;
-    const result = { seen: false, busted: false, arrest: 0, pit: [], count: cruisers.length, state: 'clear' };
+    const result = { seen: false, busted: false, outcome: null, arrest: 0, pit: [], stun: [], say: [], count: cruisers.length, state: 'clear' };
     if (!player) return result;
     if (look && stars >= 2) look.done = true; // the real chase has taken over
     const looking = look && !look.done ? look : null;
@@ -208,7 +166,7 @@ export function createPolice({
     // Count and spawn.
     for (const c of cruisers) c.look = c.mode === 'chase' ? looking : null;
     const chasers = cruisers.filter(c => c.mode === 'chase');
-    if (chasers.length < want && spawnTimer <= 0) {
+    if (chasers.length < want && spawnTimer <= 0 && cruisers.length < MAX_CRUISERS) {
       const s = pickSpawn(player, { random, visible, avoid: cruisers });
       if (s) {
         const c = { id: nextId++, x: s.x, z: s.z, heading: s.heading, speed: 6, mode: 'chase', route: null, routeIdx: 0,
@@ -221,6 +179,7 @@ export function createPolice({
       chasers.sort((a, b) => dist(b, player) - dist(a, player));
       for (const c of chasers.slice(0, chasers.length - want)) c.mode = 'leave';
     }
+    for (const c of cruisers) if (c.crew <= 0) c.mode = 'leave'; // nobody left to drive it
 
     result.seen = sight(dt, { stars, player, losBlocked, night, crowd, armed, patrols, look: looking });
     // A hunt starts from where the player was, even before anybody has had a proper look.
@@ -236,8 +195,16 @@ export function createPolice({
     const ctx = { stars, playerSpeed, playerMoving: playerSpeed > 2, onFoot: !player.driving, obstacles };
     for (const c of [...cruisers]) {
       c.age += dt; c.pitCooldown = Math.max(0, c.pitCooldown - dt);
+      c.parked = c.speed < 1 ? (c.parked || 0) + dt : 0;
       if (c.mode === 'leave') {
+        if (officers.crewOf(c)) { c.speed = 0; continue; } // they get in first
         c.leaveFor += dt;
+        if (c.crew <= 0) { // stands empty for a while, then somebody fetches it and makes room for the next crew
+          c.speed = 0;
+          if (c.leaveFor > EMPTY_SECONDS) { c.crew = 1; c.leaveFor = 0; }
+          else if (dist(c, player) > 100 || (c.leaveFor > 8 && !visible(c.x, c.z) && dist(c, player) > 30)) despawn(c);
+          continue;
+        }
         // Drive away from the player along the road we are on, then vanish once far or hidden.
         if (!c.away) c.away = { x: c.x + (c.x - player.x) * 4, z: c.z + (c.z - player.z) * 4 };
         steer(c, c.away, dt, ctx);
@@ -246,7 +213,7 @@ export function createPolice({
       }
       c.replan -= dt;
       const goal = c.look || target;
-      if (c.replan <= 0 || !c.route) { c.replan = REPLAN_EVERY; plan(c, goal); }
+      if ((c.replan <= 0 && !officers.crewOf(c)) || !c.route) { c.replan = REPLAN_EVERY; plan(c, goal); }
       steer(c, goal, dt, ctx);
       // The look car stays a while at the scene (or gives up on the way) and then leaves.
       if (c.look) {
@@ -278,20 +245,11 @@ export function createPolice({
       }
     }
 
-    // Busted.
-    if (stars >= 2) { // 2 stars on foot would otherwise never end: a parked cruiser keeps the player seen forever
-      const chasing = cruisers.filter(c => c.mode === 'chase');
-      for (const c of chasing) c.parked = c.speed < 1 ? (c.parked || 0) + dt : 0;
-      const nearest = Math.min(Infinity, ...chasing.map(c => dist(c, player)));
-      // A road car cannot always get close. Its crew gets out and walks the last metres.
-      // Once they are at it, a cruiser that rolls a little closer does not start the count again.
-      const reached = nearest <= BUST_STOP_DIST || chasing.some(c => (stoppedFor > 0 || c.parked >= REACH_AFTER)
-        && dist(c, player) <= REACH_DIST && senses.vis('car-' + c.id) > 0);
-      if (!hold && playerSpeed < BUST_STOP_SPEED && reached) stoppedFor += dt; else stoppedFor = 0;
-      const onFootLowHp = stars >= 3 && !player.driving && nearest <= BUST_FOOT_DIST && (player.health ?? 100) <= BUST_LOW_HP;
-      if (stoppedFor >= bustTime || onFootLowHp) result.busted = true;
-      result.arrest = Math.min(1, stoppedFor / bustTime);
-    } else stoppedFor = 0;
+    // The people: they get out, walk, arrest and get back in.
+    const crew = officers.update(dt, { stars, rules: rulesFor(stars), player, seen: result.seen, lastKnown, patrols, suspect,
+      vis: senses.vis, losBlocked, cruisers, cars: obstacles, visible, strict, hold });
+    result.arrest = crew.arrest; result.outcome = crew.outcome; result.busted = crew.outcome === 'detained';
+    result.stun = crew.stun; result.say = crew.say;
 
     // Contact resolution is a last line of defence: the chaser yields, never the player or
     // traffic. This prevents cruisers visibly overlapping cars they are following.
@@ -307,15 +265,16 @@ export function createPolice({
     return result;
   }
 
-  function clear() { for (const c of [...cruisers]) despawn(c); spawnTimer = 0; unseen = 99; lastKnown = null; lastSeen = false; stoppedFor = 0; senses.clear(); }
+  function clear() { for (const c of [...cruisers]) despawn(c); spawnTimer = 0; unseen = 99; lastKnown = null; lastSeen = false; officers.clear(); senses.clear(); }
   return {
     update, clear, views,
     init: () => (views ? views.init() : Promise.resolve()),
     get cruisers() { return cruisers; },
     get count() { return cruisers.length; },
     get unseenFor() { return unseen; },
-    get stoppedFor() { return stoppedFor; },
-    get arresting() { return stoppedFor > 0; },
+    /** Somebody has hold of the player. The saves read this. */
+    get arresting() { return officers.arrest > 0; },
+    officers,
     vis: id => senses.vis(id),
     get seen() { return lastSeen; },
     get lastKnown() { return lastKnown; },

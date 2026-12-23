@@ -1,14 +1,17 @@
 import { signalLayout } from './traffic-sim.js';
 
 export const SPEED_LIMIT = 16;
-const SIGNALS = signalLayout();
+export const STOP_SECONDS = 6;
+let signals = null;       // built on first use: the city phase is set after the imports
 const RULES = {speeding: {label: 'Speeding', fine: 45}, signal: {label: 'Running a red light', fine: 65},
   collision: {label: 'Reckless collision', fine: 75}};
 
 export function crossedRedSignal(before, after, sim) {
   if (!before || !sim?.lights) return false;
-  for (const signal of SIGNALS) {
+  signals ??= signalLayout();
+  for (const signal of signals) {
     const {line} = signal;
+    if (Math.abs(after.x - line.x) > 12 || Math.abs(after.z - line.z) > 12) continue;
     const [ax, az] = line.along;
     const nx = az, nz = -ax;
     const oldOffset = (before.x - line.x) * nx + (before.z - line.z) * nz;
@@ -48,8 +51,12 @@ export function createTickets() {
       if (pending) {
         const pos = pending.officer.holder.position;
         if (pending.officer.incapacitated) { clear(); return null; }
-        pending.left -= dt;
-        if (Math.abs(speed) < 1 && Math.hypot(pos.x - player.x, pos.z - player.z) < 6) {
+        // Standing still is doing as told: only driving on runs the clock out, and after a few seconds
+        // the ticket is written even if the officer could not get to the car.
+        const stopped = Math.abs(speed) < 1;
+        pending.stopped = stopped ? pending.stopped + dt : 0;
+        if (!stopped) pending.left -= dt;
+        if (stopped && (pending.stopped >= STOP_SECONDS || Math.hypot(pos.x - player.x, pos.z - player.z) < 6)) {
           const rule = pending.rule;
           clear();
           cooldown = 8;
@@ -66,7 +73,7 @@ export function createTickets() {
       over = Math.abs(speed) > SPEED_LIMIT ? over + dt : 0;
       const rule = violation ?? (over >= 1.1 ? 'speeding' : null);
       if (!rule || !officer) return null;
-      pending = {officer, rule, left: 18};
+      pending = {officer, rule, left: 18, stopped: 0};
       officer.ticketing = true;
       return {type: 'pull-over', rule, ...RULES[rule]};
     },

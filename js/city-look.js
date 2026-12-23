@@ -79,6 +79,7 @@ export function createCityLook(scene, renderer, makeRoomEnvironment) {
   scene.updateMatrix();
   scene.matrixAutoUpdate = false;
 
+  let trim = {}, shadowTick = 0;      // what graphics.js takes away while frames come late
   let options = null, minutes = 480, day = 1, forced = null;
   const staleEnvs = new WeakSet();
   let cityEnv = null, roomEnv = null, post = null, postFailed = false, checkPost = false;
@@ -198,7 +199,7 @@ export function createCityLook(scene, renderer, makeRoomEnvironment) {
       if (billboards) {
         screens = createCityScreens(billboards, { uniforms, reduced });
         scene.add(screens.group);
-        screens.setLimit(options?.videos ?? 0);
+        screens.setLimit(trim.videos ? 0 : options?.videos ?? 0);
       }
       if (!lights) return;
       const places = billboards?.screens ?? [];
@@ -304,7 +305,7 @@ export function createCityLook(scene, renderer, makeRoomEnvironment) {
     trees.wind(time);
     if ((slow -= dt) <= 0) {
       slow = 0.25;
-      const reach = options.detail;
+      const reach = options.detail * (trim.reach ? 0.6 : 1), carHide = options.carHide * (trim.reach ? 0.7 : 1);
       for (let i = details.length - 1; i >= 0; i--) {
         const d = details[i];
         if (!materials.has(d.mesh.material)) { details.splice(i, 1); continue; }
@@ -312,7 +313,7 @@ export function createCityLook(scene, renderer, makeRoomEnvironment) {
       }
       // Far cars are mostly fog. The police pool turns its own cars on and off.
       for (const v of vehicles) {
-        const { holder } = v, far = Math.hypot(holder.position.x - eye.x, holder.position.z - eye.z) > options.carHide;
+        const { holder } = v, far = Math.hypot(holder.position.x - eye.x, holder.position.z - eye.z) > carHide;
         if (far === v.far || holder.name === 'police_cruiser') continue;
         v.far = far;
         holder.visible = !far;
@@ -382,12 +383,45 @@ export function createCityLook(scene, renderer, makeRoomEnvironment) {
       if (next.rain) { rain = createRain(uniforms, next.rain); seen.add(rain); scene.add(rain); }
     }
     buildLights();
-    screens?.setLimit(next.videos);
+    setTrim(trim);
     trees.setDetail(next.trees);
     slow = 0;
     firstFrames = 2;
     buildPost();
     setLight(minutes, day);
+  }
+
+  /** A lighter picture without compiling anything: { mirror, shadow, rain, videos, reach }, each true or false. */
+  function setTrim(next) {
+    trim = next;
+    slow = 0;
+    screens?.setLimit(trim.videos ? 0 : options?.videos ?? 0);
+    if (rain) rain.geometry.instanceCount = Math.round(options.rain * (trim.rain ? 0.5 : 1));
+  }
+
+  /**
+   * Compile what the city needs with the present preset, also what is behind the camera. The
+   * browser does most of it beside the game; the promise ends when it is done, or after 2.5 s.
+   */
+  async function prewarm(cam) {
+    if (lost || !options) return;
+    cam.updateMatrixWorld();
+    active = false;                                                 // no video starts behind the menu
+    update(cam, performance.now());                                 // new things get their materials first
+    const target = renderer.getRenderTarget(), environment = scene.environment, wasRain = rain?.visible;
+    // compile() reads the target, the environment and the lights as they are now.
+    renderer.setRenderTarget(post?.sceneTarget ?? null);
+    scene.environment = cityEnv.texture ?? cityEnv;
+    if (rain) rain.visible = true;
+    try { renderer.compile(scene, cam); }
+    finally {
+      renderer.setRenderTarget(target);
+      scene.environment = environment;
+      if (rain) rain.visible = wasRain;
+    }
+    // Not compileAsync: it throws when a material goes away while it waits.
+    const until = performance.now() + 2500;
+    while (!lost && performance.now() < until && !renderer.info.programs.every(p => p.isReady())) await new Promise(done => setTimeout(done, 30));
   }
 
   // The interiors are drawn through the same glow pass. A room with a mesh called
@@ -416,8 +450,12 @@ export function createCityLook(scene, renderer, makeRoomEnvironment) {
     // Rain and mirror shaders compile with the first pictures, not in the middle of the first shower.
     const warm = city && firstFrames > 0;
     if (warm) { firstFrames--; if (rain) rain.visible = true; }
+    // A trimmed shadow map is drawn every third time. The rooms have their own.
+    const rare = city && trim.shadow && options.shadow > 0;
+    renderer.shadowMap.autoUpdate = !rare;
+    if (rare && (shadowTick++ % 3 === 0 || !key.shadow.map)) renderer.shadowMap.needsUpdate = true;
     if (post) {
-      post.wet = city ? Math.max(uniforms.ncWeather.value.x, warm ? 0.02 : 0) : 0;
+      post.wet = city && !trim.mirror ? Math.max(uniforms.ncWeather.value.x, warm ? 0.02 : 0) : 0;
       post.time = uniforms.ncWeather.value.z;
       post.bloomScale = city ? 1 : 0.35;      // rooms are small and full of glowing panels
       try { post.render(target, cam); }
@@ -452,7 +490,7 @@ export function createCityLook(scene, renderer, makeRoomEnvironment) {
   setLight(minutes, day);
 
   const api = {
-    ready, setLight, applyPreset, render, uniforms, trees,
+    ready, setLight, applyPreset, setTrim, prewarm, render, uniforms, trees,
     /** The street trees are not needed to start, so game.js asks for them once the streets are in. */
     loadTrees() { return trees.load().then(() => { slow = 0; api.onArrive?.(); }); },
     /** Called when signs or trees arrive after the first frames: graphics.js draws them once behind the menu. */

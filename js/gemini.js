@@ -118,7 +118,8 @@ export class GeminiNano {
     this.message = this.label + (this.local ? ': checking local model…' : ': checking Chrome…');
     this.reason = '';
     this.progress = 0;
-    this.queue = Promise.resolve();
+    this.jobs = [];      // waiting, in the order asked
+    this.running = null;
     this.generationCount = 0;
   }
 
@@ -235,54 +236,94 @@ export class GeminiNano {
     return true;
   }
 
-  // One prompt at a time through a single queue, so a slow model never blocks the
-  // game loop or races another prompt. Resolves { ok, text } and never rejects.
-  _run(prompt, { timeout = 20000, responseConstraint = null } = {}) {
+  // Requests that are running or waiting. Small talk on the phone only starts when this is 0.
+  get pending() { return this.jobs.length + (this.running ? 1 : 0); }
+
+  // One prompt at a time, so a slow model never blocks the game loop or races another prompt.
+  // A higher priority stops a lower one, waiting or running: a person in the street must not
+  // wait behind a rewrite. Resolves { ok, text } and never rejects.
+  _run(prompt, { timeout = 20000, responseConstraint = null, signal = null, priority = 5, retryPlain = false } = {}) {
     this.generationCount++;
-    const run = async () => {
-      // A timeout aborts the request too, or later prompts would wait behind abandoned work.
-      const controller = new AbortController(), { signal } = controller;
-      let clone = null, timer;
-      try {
-        const work = (async () => {
-          let session = this.session;
-          // Chrome sessions remember every prompt: ask a throwaway copy so one request never
-          // colours the next. Desktop already resets its history, and its clone() is costly.
-          if (!this.local && typeof session.clone === 'function') {
-            session = await session.clone({ signal });
-            if (signal.aborted) { session.destroy?.(); throw signal.reason; }
-            clone = session;
-          }
-          return session.prompt(prompt, responseConstraint ? { signal, responseConstraint } : { signal });
-        })();
-        const text = await Promise.race([
-          work,
-          new Promise((_, reject) => { timer = setTimeout(() => { const error = new Error('Gemini Nano timed out'); reject(error); controller.abort(error); }, timeout); }),
-        ]);
-        return { ok: true, text: typeof text === 'string' ? text : text && text.text };
-      } catch (error) {
-        console.warn('Gemini Nano generation failed', error);
-        // The local model's process is gone; saying "ready" would leave every answer scripted unannounced.
-        if (this.local && error?.name === 'InvalidStateError') {
-          try { this.destroy(); } catch { this.session = null; }
-          this.markUnavailable('the local AI stopped; restart the game to use it again');
+    return new Promise(resolve => {
+      const job = { prompt, timeout, responseConstraint, priority, retryPlain, controller: new AbortController(), done: false };
+      job.finish = result => {
+        if (job.done) return;
+        job.done = true;
+        signal?.removeEventListener('abort', job.abort);
+        this.jobs = this.jobs.filter(other => other !== job);
+        if (this.running === job) this.running = null;
+        resolve(result);
+        this._next();
+      };
+      job.abort = () => {
+        const error = new Error('request dropped');
+        job.aborted = true;
+        job.controller.abort(error);
+        job.finish({ ok: false, error });
+      };
+      if (signal?.aborted) { job.abort(); return; }
+      signal?.addEventListener('abort', job.abort);
+      const lower = [this.running, ...this.jobs].filter(other => other && other.priority < priority);
+      this.jobs.push(job);
+      for (const other of lower) other.abort();
+      this._next();
+    });
+  }
+
+  _next() {
+    if (this.running || !this.jobs.length) return;
+    const job = this.running = this.jobs.shift();
+    queueMicrotask(() => { if (!job.done) this._work(job); });
+  }
+
+  async _work(job) {
+    // A timeout aborts the request too, or later prompts would wait behind abandoned work.
+    const { controller, prompt, timeout, responseConstraint } = job, { signal } = controller;
+    let clone = null, timer;
+    try {
+      const work = (async () => {
+        let session = this.session;
+        // Chrome sessions remember every prompt: ask a throwaway copy so one request never
+        // colours the next. Desktop already resets its history, and its clone() is costly.
+        if (!this.local && typeof session.clone === 'function') {
+          session = await session.clone({ signal });
+          if (signal.aborted) { session.destroy?.(); throw signal.reason; }
+          clone = session;
         }
-        return { ok: false, error };
-      } finally {
-        clearTimeout(timer);
-        clone?.destroy?.();
+        if (!responseConstraint) return session.prompt(prompt, { signal });
+        try { return await session.prompt(prompt, { signal, responseConstraint }); }
+        catch (error) {
+          // An older browser refuses the schema: ask once more in words only.
+          if (!job.retryPlain || signal.aborted || !['NotSupportedError', 'TypeError'].includes(error?.name)) throw error;
+          return session.prompt(prompt, { signal });
+        }
+      })();
+      const text = await Promise.race([
+        work,
+        new Promise((_, reject) => { timer = setTimeout(() => { const error = new Error('Gemini Nano timed out'); reject(error); controller.abort(error); }, timeout); }),
+        new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true })),
+      ]);
+      job.finish({ ok: true, text: typeof text === 'string' ? text : text && text.text });
+    } catch (error) {
+      // Stopped on purpose is not a fault, and browser tests fail on noise.
+      if (!job.aborted) console.warn('Gemini Nano generation failed', error);
+      // The local model's process is gone; saying "ready" would leave every answer scripted unannounced.
+      if (this.local && error?.name === 'InvalidStateError') {
+        try { this.destroy(); } catch { this.session = null; }
+        this.markUnavailable('the local AI stopped; restart the game to use it again');
       }
-    };
-    const result = this.queue.then(run, run);
-    this.queue = result.then(() => undefined, () => undefined);
-    return result;
+      job.finish({ ok: false, error });
+    } finally {
+      clearTimeout(timer);
+      clone?.destroy?.();
+    }
   }
 
   // Validated JSON for the director. Any failure resolves the scripted fallback.
-  generateJSON(prompt, fallback, { timeout = 20000, fields = null } = {}) {
+  generateJSON(prompt, fallback, { timeout = 20000, fields = null, signal, priority } = {}) {
     if (!this.session || this.mode !== 'ready') return Promise.resolve({ ...fallback, source: 'scripted' });
     const responseConstraint = this.local ? schemaFromFallback(fallback, fields) : null;
-    return this._run(prompt, { timeout, responseConstraint }).then(({ ok, text }) => {
+    return this._run(prompt, { timeout, responseConstraint, signal, priority }).then(({ ok, text }) => {
       const parsed = ok ? extractJSON(text) : null;
       if (!parsed) return { ...fallback, source: 'scripted' };
       return { ...parsed, source: 'nano' };
@@ -290,10 +331,12 @@ export class GeminiNano {
   }
 
   // Free-form line for the dialogue embellishment in story.js. Resolves
-  // { ok: true, text } or { ok: false, reason } and never rejects.
-  generateText(prompt, { timeout = 20000, responseConstraint = null } = {}) {
+  // { ok: true, text } or { ok: false, reason } and never rejects. `schema` shapes the answer in
+  // the browser too; `responseConstraint` stays for the desktop model only.
+  generateText(prompt, { timeout = 20000, responseConstraint = null, schema = null, signal, priority } = {}) {
     if (!this.session || this.mode !== 'ready') return Promise.resolve({ ok: false, reason: 'scripted' });
-    return this._run(prompt, { timeout, responseConstraint: this.local ? responseConstraint : null });
+    return this._run(prompt, { timeout, signal, priority, retryPlain: Boolean(schema),
+      responseConstraint: schema || (this.local ? responseConstraint : null) });
   }
 
   destroy() {

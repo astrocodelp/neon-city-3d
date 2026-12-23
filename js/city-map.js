@@ -3,8 +3,9 @@
 // how many marks it drew, so a legend can leave out what is not in view.
 import { streets, phase, AREAS, LANDMARKS, SPACING } from './city-layout.js';
 
-// Where the water starts on the sea side: the beach wall, then the quay east of x = 77.6.
-const SHORE_Z = 220.5, QUAY_X = 77.6, QUAY_Z = 258.5;
+// Where the water starts on the sea side: the beach wall, then the quay east of x = 77.6, and past
+// x = 258.5 the harbour beside the port, up to where the port ends in the north.
+const SHORE_Z = 220.5, QUAY_X = 77.6, QUAY_Z = 258.5, PORT_X = 258.5, PORT_Z = 134;
 const PIER = { x0: -60, x1: -52, z0: 220, z1: 282 };
 
 // Is the box between two map points at least partly on the canvas?
@@ -75,7 +76,73 @@ export function drawSea(ctx, T, { color = '#0b2a3f', pier = '#49637b' } = {}) {
     ctx.fillStyle = color; ctx.fillRect(x0, y, x1 - x0, height - y);
     drawn++;
   }
+  const [portX, portY] = T(PORT_X, PORT_Z), top = Math.max(0, portY), east = Math.max(0, portX);
+  if (east < width && quayY > top && top < height) {
+    ctx.fillStyle = color; ctx.fillRect(east, top, width - east, Math.min(height, quayY) - top);
+    drawn++;
+  }
   const a = T(PIER.x0, PIER.z0), b = T(PIER.x1, PIER.z1);
   if (inView(ctx, a, b)) { ctx.fillStyle = pier; ctx.fillRect(a[0], a[1], b[0] - a[0], b[1] - a[1]); }
+  return drawn;
+}
+
+// ---------- marks on the full map and the phone ----------
+
+/** A square letter badge for a home or a shop. */
+export function drawDoor(ctx, x, y, size, letter, chosen, color = '#eac18c') {
+  ctx.fillStyle = chosen ? '#8cddff' : color;
+  ctx.strokeStyle = '#0b1120'; ctx.lineWidth = 2;
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x - size / 2, y - size / 2, size, size, size / 4);
+  else ctx.rect(x - size / 2, y - size / 2, size, size);
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#0e1927';
+  ctx.font = `800 ${Math.round(size * 0.62)}px system-ui`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(letter, x, y + 1);
+}
+
+/** A round dot for a person. */
+export function drawPerson(ctx, x, y, color) {
+  ctx.beginPath(); ctx.arc(x, y, 6.5, 0, Math.PI * 2);
+  ctx.fillStyle = color; ctx.fill();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+}
+
+/** A pin whose point is on the spot. */
+export function drawPin(ctx, x, y, color) {
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.arc(x, y - 16, 9, Math.PI * 0.75, Math.PI * 0.25);
+  ctx.closePath();
+  ctx.fillStyle = color; ctx.fill();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.beginPath(); ctx.arc(x, y - 16, 3.5, 0, Math.PI * 2);
+  ctx.fillStyle = '#fff'; ctx.fill();
+}
+
+/**
+ * Names under the marks, on a dark plate. A name that would cover another name or a mark is left
+ * out; the chosen one is first in line. marks: [{ px, py, r, name, chosen }]; one with no name is
+ * only kept clear of.
+ */
+export function drawNames(ctx, marks) {
+  ctx.font = '600 12px system-ui';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const taken = marks.map(m => [m.px - m.r, m.py - m.r, m.px + m.r, m.py + m.r]);
+  const free = ([a, b, c, d]) => !taken.some(([e, f, g, h]) => a < g && c > e && b < h && d > f);
+  let drawn = 0;
+  for (const mark of marks.filter(m => m.name).sort((a, b) => Boolean(b.chosen) - Boolean(a.chosen))) {
+    const half = ctx.measureText(mark.name).width / 2 + 4;
+    // under the mark, else over it
+    const box = [mark.r + 9, -mark.r - 9].map(dy => [mark.px - half, mark.py + dy - 8, mark.px + half, mark.py + dy + 8]).find(free);
+    if (!box) continue;
+    taken.push(box);
+    ctx.fillStyle = 'rgba(9,13,26,0.85)';
+    ctx.fillRect(box[0], box[1], half * 2, 16);
+    ctx.fillStyle = mark.chosen ? '#8cddff' : '#e8eefc';
+    ctx.fillText(mark.name, mark.px, box[1] + 8.5);
+    drawn++;
+  }
   return drawn;
 }

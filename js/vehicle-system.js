@@ -1,4 +1,5 @@
 import { edgePenalty } from './city-layout.js';
+import { pace } from './car-wear.js';
 
 export function exitOffsets(vehicle) {
   return [
@@ -31,7 +32,7 @@ export function createVehicleSystem({ onCrime = () => {}, onCollision = () => {}
     dt = Math.min(0.05, Math.max(0, dt));
     collisionCooldown = Math.max(0, collisionCooldown - dt);
     const throttle = input.forward ? 1 : input.back ? -1 : 0;
-    const maxForward = v.maxSpeed || 25;
+    const maxForward = (v.maxSpeed || 25) * pace(v.health); // a wreck only limps
     const maxReverse = -9;
     if (input.brake) v.speed = Math.sign(v.speed)*Math.max(0,Math.abs(v.speed)-30*brakingScale()*dt);
     else if (throttle > 0) v.speed = Math.min(maxForward, v.speed + 12 * dt);

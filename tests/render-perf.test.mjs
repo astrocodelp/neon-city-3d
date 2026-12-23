@@ -17,16 +17,18 @@ const read = path => readFileSync(new URL(path, root), 'utf8');
 const memory = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), m }; };
 
 // ---------- presets ----------
-test('presets scale every budget monotonically from Low to High', () => {
-  const [low, medium, high] = PRESET_ORDER.map(id => PRESETS[id]);
+test('presets scale every budget monotonically from Very low to Ultra', () => {
+  const { low, medium } = PRESETS;
   for (const key of ['dprCap', 'cars', 'peds', 'far', 'fogFar', 'pedHide', 'pedFullRate']) {
-    assert.ok(low[key] <= medium[key] && medium[key] <= high[key], `${key} must not shrink as quality rises`);
+    for (let i = 1; i < PRESET_ORDER.length; i++) assert.ok(PRESETS[PRESET_ORDER[i - 1]][key] <= PRESETS[PRESET_ORDER[i]][key], `${key} must not shrink as quality rises`);
   }
   assert.ok(low.dprCap <= 1 && low.peds < medium.peds && low.cars < medium.cars);
   assert.equal(presetFor('nope').id, 'medium');
-  assert.equal(stepPreset('low', -1), 'low');
+  assert.deepEqual(PRESET_ORDER, ['very-low', 'low', 'medium', 'high', 'ultra']);
+  assert.equal(stepPreset('low', -1), 'very-low');
+  assert.equal(stepPreset('very-low', -1), 'very-low');
   assert.equal(stepPreset('medium', +1), 'high');
-  assert.equal(stepPreset('high', +5), 'high');
+  assert.equal(stepPreset('high', +5), 'ultra');
 });
 
 test('Medium keeps the counts the browser harnesses rely on', () => {
@@ -231,7 +233,7 @@ test('bucketed collision returns exactly what the full scan returns', () => {
 });
 
 // ---------- signals ----------
-test('40 signals draw as four instanced meshes and lenses follow the phase', async () => {
+test('the signals draw as four instanced meshes and lenses follow the phase', async () => {
   globalThis.matchMedia ??= () => ({ matches: false });
   const { Traffic } = await import('../js/agents.js');
   const { TrafficSim, signalLayout } = await import('../js/traffic-sim.js');
@@ -240,8 +242,9 @@ test('40 signals draw as four instanced meshes and lenses follow the phase', asy
   t.sim = new TrafficSim({ seed: 1, count: 0 });
   t.addSignalLamps();
   assert.deepEqual(added.map(o => [o.name, o.isInstancedMesh, o.count]),
-    [['signal_poles', true, 40], ['signal_heads', true, 40], ['signal_lenses', true, 120], ['signal_stoplines', true, 40]]);
+    [['signal_poles', true, 112], ['signal_heads', true, 112], ['signal_lenses', true, 336], ['signal_stoplines', true, 112]]);
   const layout = signalLayout();
+  assert.equal(layout.length, 112);
   t.lamps.forEach((l, i) => { assert.equal(l.g.position.x, layout[i].x); assert.equal(l.g.position.z, layout[i].z); assert.equal(l.g.position.y, 0.4); });
   const check = () => {
     const c = new (t.lensMesh.instanceColor.array.constructor)(3);

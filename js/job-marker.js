@@ -1,5 +1,6 @@
 // Three.js marker for the active street job: a cyan ring and beam (heist objectives are gold).
 import * as THREE from './three.module.js';
+import { clearOf } from './heist-view.js';
 
 export class JobMarker {
   constructor(scene, ground = 0.4) {
@@ -18,12 +19,14 @@ export class JobMarker {
     scene.add(this.group);
   }
   /** target: { x, z, radius? } or null to hide. */
-  update(t, target) {
+  update(t, target, eye) {
     this.group.visible = !!target;
     if (!target) return;
     this.group.position.set(target.x, 0, target.z);
     const r = Math.max(1, (target.radius || 4) / 2);
     this.ring.scale.setScalar(r * (1 + Math.sin(t * 3) * 0.06));
-    this.beam.material.opacity = 0.2 + Math.sin(t * 2) * 0.07;
+    const clear = clearOf(target, eye);
+    this.beam.material.opacity = (0.2 + Math.sin(t * 2) * 0.07) * clear;
+    this.beam.visible = clear > 0;
   }
 }

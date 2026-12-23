@@ -41,7 +41,7 @@ export function createJobsGame({
   let pending = null;                 // the finished run waiting for its results screen
   let shownResults = false, shownCongrats = false;
   let confirmAbandon = false;         // second press needed to give up the contract
-  let debtKey = '', debtText = '';
+  let debtKey = '';
   const texts = new Map();            // job id -> { title, pitch, source } from Gemini Nano
 
   // ---- DOM: debt HUD, job HUD, garage menu --------------------------------------------------
@@ -72,8 +72,15 @@ export function createJobsGame({
 
   function updateHud() {
     const key = economy.cleared ? 'paid' : String(economy.debt);
-    if (key !== debtKey) { debtKey = key; debtText = economy.cleared ? 'DEBT PAID' : `${money(economy.debt)} / ${money(DEBT_GOAL)}`; }
-    setText(debtEl, debtText);
+    if (key !== debtKey) {
+      debtKey = key;
+      // The total is its own span: a narrow top bar has room for the label or the total, not both.
+      if (economy.cleared) debtEl.textContent = 'DEBT PAID';
+      else {
+        const total = make('span', 'debt-total', ` / ${money(DEBT_GOAL)}`);
+        debtEl.replaceChildren(money(economy.debt), total);
+      }
+    }
     debtEl.classList.toggle('paid', economy.cleared);
     const v = runner.active ? runner.view() : null;
     if (hud.hidden !== !v) hud.hidden = !v;

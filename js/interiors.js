@@ -1,4 +1,7 @@
-import { loadVenueWorker, placeVenueWorker } from './venue-workers.js';
+import { loadGuests, loadVenueWorker, placeVenueWorker } from './venue-workers.js';
+import { createRoomShell } from './room-shell.js';
+import { buildProp } from './job-props.js';
+import { atRoomTask, ROOM_TASKS, TASK_REACH } from './job-props-plan.js';
 import { buildingName } from './building-names.js';
 import { isShop, SHOPS, shopStation } from './commerce.js';
 import { createShopRoom } from './shop-room.js';
@@ -140,10 +143,10 @@ export class Interiors {
         : (await this.loader.loadAsync(isApartment(door.file) ? apartmentAssetPath(door.file) : versioned(`assets/models/Interiors/${door.file}.glb`))).scene;
       this.owner = registerWorldTile(this.registry,door.file,model);
       this.owner.releaseOwned();
-      const asset = await loadVenueWorker(this.loader);
+      const [asset, guests] = await Promise.all([loadVenueWorker(this.loader, door.file), loadGuests(door.file, this.loader)]);
       if (this.session.blocked || this.session.panel || !this.allowed()) {
         this.owner.release();
-        registerWorldTile(this.registry,'unused-worker',asset.model).release();
+        for (const {model} of [asset, ...guests]) registerWorldTile(this.registry,'unused-worker',model).release();
         this.status.textContent = '';
         return;
       }
@@ -163,6 +166,12 @@ export class Interiors {
       const hq = door.file === 'Astrocode_HQ';
       this.width = hq ? 6.56 : 5.56; this.depth = hq ? 6.56 : 4.56;
       this.boxes = obstacles(model.userData.solids ?? model); // detailed rooms bring plain boxes
+      // A contract task in here has its own thing to work on, with a gold ring in front of it.
+      const plan = this.task(door) ? ROOM_TASKS[door.file] : null;
+      const job = plan ? {plan, prop: buildProp(plan), at: false, progress: null} : null;
+      const solid = (x, z, hx, hz) => this.boxes.push(new THREE.Box3(new THREE.Vector3(x-hx-.27,0,z-hz-.27), new THREE.Vector3(x+hx+.27,2,z+hz+.27)));
+      if (job?.prop.solid) solid(plan.x, plan.z, job.prop.solid.hx, job.prop.solid.hz);
+      for (const guest of guests) solid(guest.x, guest.z, .1, .1);
       const spawn = new THREE.Vector3(0,1.7,this.depth-(apartment ? 0.72 : 0.33));
       for (let i=0; this.blocked(spawn.x,spawn.z); i++) {
         if (i>90) throw Error('No clear entry');
@@ -172,7 +181,16 @@ export class Interiors {
       this.camera.position.copy(spawn); this.camera.rotation.set(0,0,0,'YXZ');
       const worker = placeVenueWorker(door,asset,spawn,(x,z)=>this.blocked(x,z));
       const extras = new THREE.Group();
-      extras.add(worker.model);
+      extras.add(worker.model, ...guests.map(guest => guest.model));
+      const shell = createRoomShell(door.file, model, door.color);
+      if (shell) { extras.add(shell); key.position.y = fill.position.y = 2; } // clear of the new ceiling
+      if (job) {
+        const ring = new THREE.Mesh(new THREE.RingGeometry(.62,.8,36),new THREE.MeshBasicMaterial({color:0xffe156,side:THREE.DoubleSide}));
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(plan.stand.x,.03,plan.stand.z);
+        extras.add(job.prop.group, ring);
+        job.ring = ring;
+      }
       const exit = new THREE.Mesh(new THREE.RingGeometry(.56,.64,28),new THREE.MeshBasicMaterial({color:0x8fe7fc,side:THREE.DoubleSide}));
       exit.rotation.x = -Math.PI / 2;
       exit.position.set(spawn.x,.026,spawn.z);
@@ -180,7 +198,7 @@ export class Interiors {
       this.extrasOwner = registerWorldTile(this.registry,'extras:'+door.file,extras);
       this.extrasOwner.releaseOwned();
       room.add(extras);
-      this.current = {door,room,key,fill,spawn,model,worker};
+      this.current = {door,room,key,fill,spawn,model,worker,guests,job};
       model.userData.showAppearance?.(this.commerce);
       if (apartment) {
         this.lightApartment();
@@ -196,7 +214,7 @@ export class Interiors {
         this.status.textContent = this.venueState.ice ? 'Ice lights' : 'Rose lights';
       }
       if (door.file === 'BEK_Studios') this.status.textContent = 'Studio desk · One shift per day';
-      if (this.task(door)) this.status.textContent = 'Contract task ready';
+      if (this.task(door)) this.status.textContent = job ? 'Walk to ' + plan.thing : 'Contract task ready';
       this.session.held.clear(); this.canvas.focus({preventScroll:true});
     } catch (err) {
       this.owner?.release(); this.extrasOwner?.release(); this.status.textContent = 'Room unavailable. Try again.';
@@ -215,9 +233,29 @@ export class Interiors {
     const worker = this.workerNearby();
     if (worker) this.status.textContent = worker.name + ' · ' + worker.role + ' — ' + worker.tip;
   }
-  updateEntrance(dt) {
+  // At the thing the contract task is about. While the task runs the player may shift about a little.
+  atTask(slack = 0) {
+    const {x, z} = this.camera.position;
+    return !this.current || atRoomTask(this.current.door.file, x, z, TASK_REACH + slack);
+  }
+  // progress: null before the task, 0 to 1 while it runs, 1 once it is done.
+  updateTask(progress) {
+    const {job, door} = this.current;
+    if (!job) return;
+    job.prop.set(progress ?? 0, performance.now() / 1000);
+    job.ring.visible = progress === null;
+    const at = progress === null && this.atTask();
+    if (progress === null && (at !== job.at || job.progress !== null)) {
+      this.status.textContent = at ? 'Contract task ready' : 'Walk to ' + job.plan.thing;
+    }
+    job.at = at; job.progress = progress;
+    this.service.toggleAttribute('data-far', progress === null && !at && !!this.task(door));
+  }
+  updateEntrance(dt, progress = null) {
     const worker = this.current.worker;
     worker.mixer?.update(dt);
+    for (const guest of this.current.guests) guest.mixer.update(dt);
+    this.updateTask(progress);
     this.current.model.userData.stage?.update(dt, this.camera);
     if (!this.canExit && document.activeElement === this.toggle) this.canvas.focus({preventScroll:true});
     this.toggle.hidden = !this.canExit;
@@ -462,6 +500,7 @@ export class Interiors {
     this.session.held.clear(); this.removePlacedFurniture(); this.extrasOwner?.release(); this.extrasOwner = null; this.current.model.userData.dispose?.(); this.owner.release(); this.owner = this.current = this.boxes = null;
     document.body.classList.remove('inside');
     this.service.hidden = this.remote.hidden = true; this.status.textContent = '';
+    this.service.removeAttribute('data-far');
     this.speak.hidden = true; this.toggle.hidden = false;
     this.toggle.textContent = this.key('E · ')+'Enter '+this.near.name;
     const focus = this.saved.focus;

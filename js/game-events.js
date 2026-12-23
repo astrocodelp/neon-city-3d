@@ -23,11 +23,12 @@
 //   job:end             result      a street job finished, failed or was abandoned
 //   vehicle:enter       { vehicle, stolen }  the player is now in the driver seat
 //   vehicle:exit        { vehicle }          the player is on foot again (also after an arrest)
+//   story:choice        { heist, memory }  an answer to a fixer that the contract will remember
 //
 // Reserved: nothing emits these yet. Use these names and details; do not add others.
 // A hold-up emits holdup:* and never `crime`: every crime plays a dispatch line.
 //   police:order        { inCar }           police:fined        { amount }
-//   story:prologue      { reason }          story:choice        { heist, memory }
+//   story:prologue      { reason }
 //   story:call          { id }              story:ending        { id }
 //   secret:found        { id, n, total }
 //   holdup:start        { file }            holdup:alarm        { file }

@@ -57,3 +57,27 @@ test('active building labels are unique and obsolete baked logos are filtered', 
   assert.equal(replacedSign('NC21_Astrocode_Entrance_Text'), true);
   assert.equal(replacedSign('Window frame'), false);
 });
+
+test('a driver who stops as told gets the ticket, even when the officer cannot reach the car', () => {
+  const citations = createTickets();
+  const officer = {holder: {position: {x: 18, z: 0}}};
+  const frame = {speed: SPEED_LIMIT + 2, driving: true, heat: 0, player: {x: 0, z: 0}};
+  citations.update(1.2, frame);
+  citations.update(.1, {...frame, officer});
+  const stopped = {...frame, speed: 0, officer: undefined};
+  let result = null, waited = 0;
+  while (!result && waited < 30) { result = citations.update(.5, stopped); waited += .5; }
+  assert.equal(result.type, 'ticket');
+  assert.equal(waited, 6);
+});
+
+test('driving on from a pull-over is still evading', () => {
+  const citations = createTickets();
+  const officer = {holder: {position: {x: 18, z: 0}}};
+  const frame = {speed: SPEED_LIMIT + 2, driving: true, heat: 0, player: {x: 0, z: 0}};
+  citations.update(1.2, frame);
+  citations.update(.1, {...frame, officer});
+  let result = null;
+  for (let i = 0; !result && i < 60; i++) result = citations.update(.5, frame);
+  assert.equal(result.type, 'evaded');
+});

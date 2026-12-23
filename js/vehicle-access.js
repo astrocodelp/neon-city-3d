@@ -1,3 +1,5 @@
+import { edgePenalty } from './city-layout.js';
+
 // The same decision is used after the simulation tick and again on E / tap.
 export const STOP_SPEED = 0.5; // m/s; traffic often creeps rather than reaching zero
 export function restriction(car) {
@@ -46,7 +48,7 @@ function insideCar(x, z, c) {
 export function safeExit(vehicle, offsets, walls, parked, traffic, people) {
   for (const [dx,dz] of offsets) {
     const x = vehicle.x+dx, z = vehicle.z+dz;
-    if (Math.max(Math.abs(x), Math.abs(z)) > 109) continue;
+    if (edgePenalty(x, z) > 0) continue;
     if (people.some(p => Math.hypot(x-p.x,z-p.z) < 1.15)) continue;
     // Check the short path too: never teleport through a thin wall or a car.
     let clear = true;

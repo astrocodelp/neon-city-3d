@@ -2,7 +2,6 @@
 // Street-side point the GPS routes to for targets that sit against a facade, keyed "x,z".
 export const APPROACH = {
   "75.4,-62.5":{"x":76,"z":-63},
-  "66,-37":{"x":66,"z":-36},
-  "14,-38":{"x":14,"z":-37},
+  "-71,-36.1":{"x":-71,"z":-36},
 };
 export const approachFor = p => (p ? APPROACH[`${p.x},${p.z}`] || null : null);

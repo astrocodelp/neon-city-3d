@@ -41,8 +41,9 @@ export function createBannerQueue({ ttl = 6, gap = 2, stale = 20, max = 3 } = {}
   };
 }
 
-// Anything here owns the message row or asks for attention first.
-const BUSY = ['narrative', 'hint-line', 'story-call', 'notice', 'ai-subtitle', 'skip-voicemail'];
+// Anything here owns the message row or asks for attention first. Not the hint line: a newcomer has one
+// for the whole first contract, so on touch the hint steps aside instead (phone.css).
+const BUSY = ['narrative', 'story-call', 'notice', 'ai-subtitle', 'skip-voicemail'];
 
 export function createBanner(element, { announce, onTap, sound = () => {}, openKey = () => 'P', doc = document } = {}) {
   const queue = createBannerQueue();

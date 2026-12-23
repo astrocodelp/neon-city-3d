@@ -1,7 +1,7 @@
 import { cycleFocus, focusFirst, isTypingTarget, trapTab } from './input.js';
 
 // Single owner for gameplay keyboard input, modal focus and pointer-lock recovery.
-export function createGameSession({ controls, canvas, story, heists, start, help, casino, shop, phone, photo, onPhoto = () => {}, onPhotoClose = () => {}, photoKey = () => {}, onPhone = () => {}, onPhoneClose = () => {}, onPhoneBack = () => false, saves = null, savesBack = () => false, interact, talk = () => {}, indoor = () => false, service = () => {}, tvRemote = () => {}, arcadeKey = () => {}, jump, save, reload = () => {}, toggleWeapon = () => {}, fireWeapon = () => {}, stats = () => {}, onKey = () => {}, onHardEscape = () => {}, usingPad = () => false, now = () => performance.now() }) {
+export function createGameSession({ controls, canvas, story, heists, start, help, casino, shop, phone, photo, onPhoto = () => {}, onPhotoClose = () => {}, photoKey = () => {}, onPhone = () => {}, onPhoneClose = () => {}, onPhoneBack = () => false, onMap = () => {}, saves = null, savesBack = () => false, interact, talk = () => {}, indoor = () => false, service = () => {}, tvRemote = () => {}, notice = () => {}, arcadeKey = () => {}, jump, save, reload = () => {}, toggleWeapon = () => {}, fireWeapon = () => {}, stats = () => {}, onKey = () => {}, onHardEscape = () => {}, usingPad = () => false, now = () => performance.now() }) {
   const held = new Set();
   // Analogue sticks (-1..1 after the dead zone). Cleared wherever the held keys are.
   const axes = { move: { x: 0, y: 0 }, look: { x: 0, y: 0 } };
@@ -192,6 +192,7 @@ export function createGameSession({ controls, canvas, story, heists, start, help
   }
 
   function openHeists() {
+    if (indoor() && started && !blocked) notice('Step outside to open Heists.');
     if (indoor() || !started || story.active() || visible(help)) return false;
     if (heists.isOpen()) { heists.hide(); return true; }
     if (blocked || visible(start)) return false;
@@ -333,6 +334,10 @@ export function createGameSession({ controls, canvas, story, heists, start, help
     }
     if (event.code === 'KeyP' && (!active || active === phone)) {
       if (!event.repeat) { event.preventDefault(); openPhone(); }
+      return;
+    }
+    if (event.code === 'KeyL' && (!active || active === phone)) {
+      if (!event.repeat) { event.preventDefault(); onMap(); }
       return;
     }
     if (active) {

@@ -1,3 +1,58 @@
+# A bigger city, officers on foot and a phone that answers (unreleased)
+
+**A bigger city**
+
+- The city is almost twice as big: the outer ring of streets is open, with traffic, people, signals and pavements. Drive all the way round it in either direction; the wall at the old edge is gone.
+- Four places to visit in the outer districts, all on the map: Night Owl Noodles, Westgate Repairs, the Scanner Shack and the Skyline Lookout.
+- Rooms have ceilings, lights and a closed exit door, and show your cash, health and stars.
+- A battered car smokes, and with no health left it only limps until you have it repaired.
+- The ring has its own edge: street lamps, neon along the wall and a far skyline on every side.
+- Streets near you stay busy wherever you go, street jobs can send you out to the ring, and four more parked cars wait there.
+- Traffic drives round a car left standing in the lane instead of waiting behind it for ever.
+
+**Police**
+
+- Officers get out of their cars, walk up, order you to stop and arrest you. A bar shows how close they are, and running or driving off breaks it.
+- One star is now a $40 fine on the spot. You stay where you are and play goes on.
+- Officers wear uniforms and caps, with a sign over their heads when they look for you or act.
+- Low health no longer means an instant arrest, and stun pulses never put you down.
+- If a crew is shot, a new one arrives within a minute.
+- You get a moment after a new star, or after getting into a car, before anybody can arrest you, and the time left counts down steadily, also in a stopped car.
+- Standing still at the scene no longer makes a silent alarm go away.
+- Stopping when you are told to gets you a ticket, not a star, and the getaway car the game points you to no longer adds stars.
+
+**The map**
+
+- Full-screen city map: tap the small map, press L, or use Full map in the phone. Zoom, pan and pick a place to set a route, with touch, mouse, keyboard or controller.
+- Pick a home, a shop, a person or any spot. The route goes to the nearest place you can reach and clears itself when you arrive.
+- Clearer maps: calm blue blocks, sharp on phone screens, marks that no longer pile up, names, and a legend of what is shown.
+
+**The phone in the game**
+
+- New Messages app: text the people you know, use quick replies or write your own, and tap a route to find them.
+- New Kerbglow feed: the city posts about what happens, and you can post, light up, follow and reply. Followers unlock new wallpapers.
+- Posting your district while wanted starts the police search again, unless you take the post down in time.
+- Chats and the feed work with keyboard, touch and controller, and stay in your save.
+- A new text shows on screen during your first contract too, and the faces in the phone match the people in the street.
+
+**Story**
+
+- Meeting a fixer is now a short talk that says who they are, what you take and why it matters to you. You can skip it.
+- Fixers ask their first question out loud, and your answer can change what the contract pays or says at the end.
+- Results show what each contract proved about your debt, and the city news reports it.
+- Every contract task has a thing to work on, such as a guest list, a ghost container or a power box, and it changes when you finish. Tasks are done on foot.
+- After the last contract the game says where to pay your debt and sets the route.
+- A goal line shows where your case stands, and Continue names the contract and step you return to.
+- Mara, Patch, Dex and Victor now look like the people you hear.
+- Heists lights up only when it is your next step, and the objective marker is gold everywhere. A new game starts facing Mara and the gold route, and a contract's door comes before its neighbour's.
+
+**Graphics**
+
+- Graphics on Auto now tests your device behind the menu and picks one of five qualities, from Very low to Ultra. PLAY never waits for it.
+- The game lightens the picture for a while when frames come late, and brings it back when there is room.
+- New Graphics box: what was detected, frame rate, a new device test and advanced settings.
+- If the device takes the graphics away, the game saves, comes back by itself, or offers a reload.
+
 # Your game, your phone, fairer police (unreleased)
 
 **Saves**

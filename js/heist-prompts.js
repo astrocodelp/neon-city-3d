@@ -10,6 +10,7 @@ export function objectivePrompt({ stage, block = null, touch = false, driving = 
   if (!stage) return null;
   if (!block) return `${useLabel(touch)} to ${stage.prompt}`;
   if (block === 'need-car') return 'You need a car for the getaway';
+  if (block === 'on-foot') return `Park and get out to ${stage.prompt}`;
   if (block === 'moving') return 'Brake to a stop in the gold ring';
   if (block !== 'wanted') return null;
   const text = wantedState === 'search'

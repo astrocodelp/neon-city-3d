@@ -3,24 +3,49 @@ import { prepareCharacter } from './material-fix.js';
 import { SHOPS } from './commerce.js';
 import { versioned } from './asset-version.js';
 
+// Name, role, body (number of the character model) and what they say when you walk up to them.
 const WORKERS = {
-  BEK_Studios: ['Inez', 'Studio coordinator'], Nexus_Cafe: ['Tara', 'Barista'],
-  Neon_Bank: ['Jo', 'Teller'], After_Dark_Nightclub: ['Rhea', 'Host'],
-  Neon_Motors_Garage: ['Mateo', 'Mechanic'], Police_Station: ['Dani', 'Desk officer'],
-  Neon_Casino: ['Remy', 'Floor attendant'], Astrocode_HQ: ['Ellis', 'Receptionist'],
-  Player_Apartment: ['Sal', 'Caretaker'], Skyline_Loft: ['Drew', 'Concierge'],
-  Garden_Flat: ['Noor', 'Caretaker'], Switchback_Suite: ['Kit', 'Concierge'],
-  Daybreak_Market: ['Rin', 'Cashier'], Prism_Strand_Salon: ['Yara', 'Stylist'],
-  Ironcomb_Barber: ['Vik', 'Barber'], Meridian_Motors: ['Celia', 'Sales adviser'],
-  Ionworks_Armory: ['Quinn', 'Shopkeeper'],
+  BEK_Studios: ['Inez', 'Studio coordinator', '06', 'One shift a day at the studio desk. It pays, and nobody asks questions.'],
+  Nexus_Cafe: ['Tara', 'Barista', '05', 'You look like you need a coffee. Five dollars, and you walk out steadier.'],
+  Neon_Bank: ['Jo', 'Teller', '08', 'You can pay your debt here, as much or as little as you like.'],
+  After_Dark_Nightclub: ['Rhea', 'Host', '07', 'Welcome to Violet Hour. Rose light or ice light tonight? You choose.'],
+  Neon_Motors_Garage: ['Mateo', 'Mechanic', '02', 'Leave the car outside. Rook decides what we build into it, and what you still owe.'],
+  Police_Station: ['Dani', 'Desk officer', '04', 'Want to know where you stand with us? Ask at the desk.'],
+  Neon_Casino: ['Remy', 'Floor attendant', '04', 'Walk up to any table. The house is patient.'],
+  Astrocode_HQ: ['Ellis', 'Receptionist', '03', 'The diagnostics terminal is open to visitors.'],
+  Player_Apartment: ['Sal', 'Caretaker', '04', 'It is not big, but the door locks. Get some sleep.'],
+  Skyline_Loft: ['Drew', 'Concierge', '03', 'Best view in the building. The entry desk handles the papers.'],
+  Garden_Flat: ['Noor', 'Caretaker', '08', 'Quiet street, good neighbours. The entry desk handles the papers.'],
+  Switchback_Suite: ['Kit', 'Concierge', '02', 'The suite sells itself. The entry desk handles the papers.'],
+  Daybreak_Market: ['Rin', 'Cashier', '06'], Prism_Strand_Salon: ['Yara', 'Stylist', '05'],
+  Ironcomb_Barber: ['Vik', 'Barber', '04'], Meridian_Motors: ['Celia', 'Sales adviser', '07'],
+  Ionworks_Armory: ['Quinn', 'Shopkeeper', '08'],
 };
+const person = body => versioned(`assets/models/Characters/NC7_Pedestrian_${body}_001.glb`);
+const idleOf = gltf => gltf.animations.find(clip => /^idle$/i.test(clip.name)) ?? gltf.animations[0];
 
-export async function loadVenueWorker(loader) {
+// Guests of the club: [body, x, z, turn]. They stand where nobody has to squeeze past.
+const GUESTS = { After_Dark_Nightclub: [['05', -.9, -.9, .7], ['03', .3, -1.3, -.6], ['08', -3.3, 2.2, 3], ['02', 5, 2.5, -2.2]] };
+/** The people already in the room: [{ model, mixer, x, z }]. A model that fails to load is left out. */
+export async function loadGuests(file, loader) {
+  const loaded = await Promise.allSettled((GUESTS[file] ?? []).map(async ([body, x, z, turn], i) => {
+    const gltf = await loader.loadAsync(person(body));
+    prepareCharacter(gltf.scene);
+    gltf.scene.position.set(x, 0, z);
+    gltf.scene.rotation.y = turn;
+    const mixer = new T.AnimationMixer(gltf.scene), idle = idleOf(gltf);
+    if (idle) { mixer.clipAction(idle).play(); mixer.update(i * .7); } // not all in step
+    return { model: gltf.scene, mixer, x, z };
+  }));
+  return loaded.flatMap(r => (r.status === 'fulfilled' ? [r.value] : []));
+}
+
+export async function loadVenueWorker(loader, file) {
   try {
-    const gltf = await loader.loadAsync(versioned('assets/models/Characters/NC7_Pedestrian_04_001.glb'));
+    const gltf = await loader.loadAsync(person(WORKERS[file]?.[2] ?? '04'));
     const model = gltf.scene;
     prepareCharacter(model);
-    return {model, idle: gltf.animations.find(clip => /^idle$/i.test(clip.name)) ?? gltf.animations[0]};
+    return {model, idle: idleOf(gltf)};
   } catch {
     const model = new T.Group();
     const body = new T.Mesh(new T.CapsuleGeometry(.25, .64, 4, 10), new T.MeshStandardMaterial({color: 0x506f80}));
@@ -33,7 +58,7 @@ export async function loadVenueWorker(loader) {
 }
 
 export function placeVenueWorker(door, asset, spawn, blocked) {
-  const [name, role] = WORKERS[door.file] ?? ['Lee', 'Attendant'];
+  const [name, role, , line] = WORKERS[door.file] ?? ['Lee', 'Attendant'];
   const candidates = [[-1.6, 3.1], [1.9, 3.0], [-2.3, 2.35], [2.1, 1.5], [0, -.5], [-1.8, .1]];
   const [x, z] = candidates.find(([x,z]) => !blocked(x,z) &&
     Math.hypot(x - spawn.x, z - spawn.z) > 1.35 && (!SHOPS[door.file] ||
@@ -42,6 +67,6 @@ export function placeVenueWorker(door, asset, spawn, blocked) {
   asset.model.rotation.y = Math.atan2(spawn.x - x, spawn.z - z);
   const mixer = asset.idle ? new T.AnimationMixer(asset.model) : null;
   if (mixer) mixer.clipAction(asset.idle).play();
-  const tip = SHOPS[door.file] ? 'The marked counter opens the shop.' : door.action + '. Follow the floor light to find the exit.';
+  const tip = line ?? 'Have a look around. I am at the counter when you are ready.';
   return {model: asset.model, mixer, name, role, tip, x, z};
 }

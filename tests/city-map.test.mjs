@@ -16,6 +16,7 @@ const view = (ctx, x, z, scale) => Object.assign((a, b) => [ctx.canvas.width / 2
 const named = (ctx, name) => ctx.calls.filter(c => c[0] === name).map(c => c.slice(1));
 
 test('the core map draws the eight lines the minimap draws today', () => {
+  setPhase(0);
   const ctx = canvas(240, 240);
   assert.equal(drawStreets(ctx, view(ctx, 0, 0, 1), { color: '#fff', width: 3 }), 8);
   const lines = named(ctx, 'moveTo').map((a, k) => [...a, ...named(ctx, 'lineTo')[k]].map(v => v - 120).join()).sort();
@@ -34,6 +35,7 @@ test('streets outside the view are skipped', () => {
 });
 
 test('district names wait until they fit, landmarks and sea belong to phase 2', () => {
+  setPhase(0);
   const ctx = canvas(600, 600), T = view(ctx, 50, 60, 1);
   assert.deepEqual([drawAreas(ctx, T), drawLandmarks(ctx, T), drawSea(ctx, T)], [0, 0, 0]);
   assert.equal(named(ctx, 'fillText').length + named(ctx, 'fillRect').length, 0);
@@ -43,7 +45,7 @@ test('district names wait until they fit, landmarks and sea belong to phase 2', 
   setPhase(2);
   assert.equal(drawAreas(ctx, T), 7);
   assert.equal(drawLandmarks(ctx, T), 2);
-  assert.equal(drawSea(ctx, T), 2);
+  assert.equal(drawSea(ctx, T), 3, 'the beach, the quay and the harbour east of the port');
   assert.equal(drawSea(ctx, view(ctx, 0, -100, 2)), 0, 'no sea in view up north');
 });
 
@@ -57,4 +59,14 @@ test('the sea reaches the canvas edges and never covers the land', () => {
   assert.equal(west[1], T(0, 220.5)[1]);
   assert.equal(east[1], T(0, 258.5)[1]);
   assert.equal(west[0] + west[2], east[0]);
+});
+
+test('the harbour east of the port is water from where the port ends', () => {
+  setPhase(2);
+  const ctx = canvas(400, 400), T = view(ctx, 258, 190, 2);
+  drawSea(ctx, T);
+  const [east, strip] = named(ctx, 'fillRect');
+  assert.deepEqual([strip[0], strip[1]], T(258.5, 134));
+  assert.equal(strip[0] + strip[2], 400, 'out to the canvas edge');
+  assert.equal(strip[1] + strip[3], east[1], 'down to the sea south of the quay');
 });

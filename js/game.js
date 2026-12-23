@@ -72,7 +72,7 @@ import { createJobsGame, money } from './jobs-ui.js';
 import { JobMarker } from './job-marker.js';
 import { districtAt } from './districts.js';
 import { createMapLayers } from './map-layers.js';
-import { outsideCity } from './city-layout.js';
+import { AREAS, outsideCity } from './city-layout.js';
 import { drawStreets } from './city-map.js';
 // region saves
 import { createSaveSlots, hasProgress, parseSave } from './save-slots.js';
@@ -93,6 +93,10 @@ import { starsForHeat } from './wanted-system.js';
 // region police
 import { createIncident } from './police-incident.js';
 import { createPoliceUI } from './police-ui.js';
+import { createOfficers, MAX_OFFICERS } from './police-officers.js';
+import { createOfficerViews } from './officer-views.js';
+import { FINE } from './police-rules.js';
+import { isLowEnd } from './settings.js';
 import { skyAt, createSkyState } from './sky.js';
 import { randomFor } from './run-options.js';
 // endregion police
@@ -102,6 +106,11 @@ import { randomFor } from './run-options.js';
 // region phone
 import { contactsPhone } from './phone/contacts-page.js';
 import { createPhonePrefs, settingsPhone } from './phone/settings-page.js';
+import { createComms } from './phone/comms.js';
+import { messagesPage } from './phone/messages-page.js';
+import { feedPage } from './phone/feed-page.js';
+import { FEED_NAME } from './phone/people.js';
+import { DEBT_GOAL } from './garage.js';
 import { weatherAt } from './sky.js';
 import { HEISTS } from './heists.js';
 // endregion phone
@@ -109,6 +118,11 @@ import { HEISTS } from './heists.js';
 
 
 // region map
+import { MAP_BOUNDS, clampToRoad } from './city-layout.js';
+import { drawAreas, drawDoor, drawNames, drawPerson, drawPin, drawSea } from './city-map.js';
+import { createMapView, spread } from './map-view.js';
+import { createMapScreen } from './map-screen.js';
+import { BLOCK } from './gps.js';
 // endregion map
 
 
@@ -123,11 +137,24 @@ import { createTouchOptions, mountPedals, stickRoute, touchWords } from './touch
 
 
 // region world
+import { setPhase } from './city-layout.js';
+import { createCrowdFocus } from './crowd-focus.js';
+import { createRingEdge } from './ring-edge.js';
+import { edgeColliders } from './ring-edge-plan.js';
+import { runOptions } from './run-options.js';
+import { ROOM_TASKS } from './job-props-plan.js';
+import { CarSmoke, wearNote } from './car-wear.js';
+import { createJobProps } from './job-props.js';
+import { createPlaces, placeNear, PLACES, standOf } from './outer-places.js';
+import { createOuterViews } from './outer-views.js';
+import { characterBounds } from './agents.js';
 // endregion world
 
 
 
 // region story
+import { createStoryState } from './story-state.js';
+import { CASE, planScene } from './story-content.js';
 // endregion story
 
 
@@ -170,11 +197,11 @@ const GROUND = 0.4; // sidewalk height in the city model
 // DISTRICTS moved to js/districts.js (shared with the job generator).
 // The story characters and where they stand (in front of their shop).
 const NPCS = [
-  { name: 'Mara Chen', model: 'NC7_BusinessOwner_19_001.glb', district: 'Neon Strip', x: -10, z: 35, color: 0xff2d7b, personality: 'ambitious nightclub owner, power broker, strategic and ruthless' },
-  { name: 'Dex Holloway', model: 'NC7_BusinessOwner_20_001.glb', district: 'Eastside', x: 18, z: 21.6, color: 0xffe156, personality: 'smooth-talking fixer and information broker, cunning and opportunistic' },
-  { name: 'Victor Sato', model: 'NC7_BusinessOwner_21_001.glb', district: 'Downtown Core', x: -4, z: 21.6, color: 0x00d4ff, personality: 'corporate executive, cold and calculating but principled, mentor figure' },
+  { name: 'Mara Chen', model: 'NC7_BusinessOwner_23_001.glb', district: 'Neon Strip', x: -10, z: 35, color: 0xff2d7b, personality: 'ambitious nightclub owner, power broker, strategic and ruthless' },
+  { name: 'Dex Holloway', model: 'NC7_BusinessOwner_21_001.glb', district: 'Eastside', x: 18, z: 21.6, color: 0xffe156, personality: 'smooth-talking fixer and information broker, cunning and opportunistic' },
+  { name: 'Victor Sato', model: 'NC7_BusinessOwner_20_001.glb', district: 'Downtown Core', x: -4, z: 21.6, color: 0x00d4ff, personality: 'corporate executive, cold and calculating but principled, mentor figure' },
   { name: 'Luna Reyes', model: 'NC7_BusinessOwner_22_001.glb', district: 'Old Town', x: -35, z: 62, color: 0xb829dd, personality: 'street artist and community leader, creative and rebellious, warm spirit' },
-  { name: 'Patch', model: 'NC7_BusinessOwner_23_001.glb', district: 'The Harbor', x: 75.4, z: -62.5, color: 0xff6b35, personality: 'gruff mechanic with a heart of gold, indebted to the wrong people, honest' },
+  { name: 'Patch', model: 'NC7_BusinessOwner_19_001.glb', district: 'The Harbor', x: 75.4, z: -62.5, color: 0xff6b35, personality: 'gruff mechanic with a heart of gold, indebted to the wrong people, honest' },
 ];
 const DIALOGUE = {
   'Mara Chen': { text: "Welcome to my club, darling. You look like someone with... potential. What do you want?", choices: [
@@ -261,15 +288,29 @@ function setupScene() {
   document.body.prepend(renderer.domElement);
   // Phones drop the GPU context in the background. three rebuilds its own state on restore;
   // js/city-look.js remakes the environment maps and glow targets, and leaves a room's own map alone.
-  renderer.domElement.addEventListener('webglcontextlost', () => {
-    contextLost = true;
-    session?.pause();
-    setText('start-hint', 'Graphics paused by the device. Tap Resume.');
-    if (started) saveGame();
-  });
-  renderer.domElement.addEventListener('webglcontextrestored', () => {
-    contextLost = false;
-    setText('start-hint', 'Graphics are back. Tap Resume.');
+  const resumeWords = () => (started ? words('Press Resume to go on.', 'Tap Resume.', 'Press A to resume.') : 'You can start now.');
+  let kept = false;
+  gfx.guardContext({ // graphics
+    canvas: renderer.domElement,
+    onLost() {
+      contextLost = true;
+      session?.pause();
+      $('graphics-reload').hidden = true;
+      setText('start-hint', 'Graphics paused by the device. One moment.');
+      kept = started && saveGame();
+    },
+    onRestored({ heavy, lighter }) {
+      contextLost = false;
+      $('graphics-reload').hidden = true;
+      setText('start-hint', lighter ? 'Graphics are back, a little lighter so the game stays smooth. ' + resumeWords()
+        : heavy ? 'Graphics are back. If this happens again, pick a lower quality below. ' + resumeWords()
+          : 'Graphics are back. ' + resumeWords());
+    },
+    onGiveUp() {
+      if ($('start').hidden) session?.pause(); // resumed too early: the message and the button are on the menu
+      setText('start-hint', 'The device did not give the graphics back.' + (kept ? ' Your progress is saved.' : ''));
+      $('graphics-reload').hidden = false;
+    },
   });
   addEventListener('resize', onResize);
   addEventListener('orientationchange', () => setTimeout(onResize, 250)); // iOS reports the size late
@@ -327,14 +368,14 @@ const START_YAW = Math.atan2(0.6, -0.8); // toward the first stretch of the gold
 const PLAYER_RADIUS = 0.45;
 let colliders = []; // { x, z, hx, hz, top }
 let colliderGrid = null; // 16 m buckets of colliders (js/collider-grid.js)
-async function buildColliders() {
+async function buildColliders(more = []) {
   colliders = [];
   try {
     const res = await fetch('assets/city/colliders.json');
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
     const cells = Array.isArray(data) ? data : data.cells || [];
-    colliders = cells.filter(c => c.top >= 2.5 && c.hx >= 0.4 && c.hz >= 0.4);
+    colliders = cells.filter(c => c.top >= 2.5 && c.hx >= 0.4 && c.hz >= 0.4).concat(more);
   } catch (err) {
     console.warn('collision data failed to load; buildings will not block movement', err);
     colliders = [];
@@ -361,6 +402,16 @@ function collide(px, pz) {
   }
   return [px, pz];
 }
+// The same push for the few props standing in the street (js/job-props.js, js/outer-views.js).
+function besideProps([x, z]) {
+  for (const c of standing()) {
+    const ox = c.hx + PLAYER_RADIUS - Math.abs(x - c.x), oz = c.hz + PLAYER_RADIUS - Math.abs(z - c.z);
+    if (ox <= 0 || oz <= 0) continue;
+    if (ox < oz) x = c.x + Math.sign(x - c.x || 1) * (c.hx + PLAYER_RADIUS);
+    else z = c.z + Math.sign(z - c.z || 1) * (c.hz + PLAYER_RADIUS);
+  }
+  return [x, z];
+}
 const EYE = 1.7;
 function updatePlayer(dt) {
   if (!started || dialogueOpen || window.__nc?.freeze || vehicleSystem?.driving) return;
@@ -383,7 +434,7 @@ function updatePlayer(dt) {
   vel.x = move.x; vel.z = move.z;
   const p = camera.position;
   let nx = p.x + vel.x * dt, nz = p.z + vel.z * dt;
-  [nx, nz] = collide(nx, nz);
+  [nx, nz] = besideProps(collide(nx, nz));
   p.x = nx; p.z = nz;
   // gravity and jump
   vy -= 22 * dt * (easterEggs?.lowGravity() ? 0.35 : 1);
@@ -452,19 +503,12 @@ function updatePropertyRoute() {
 const mapLayers = createMapLayers();
 const mapTransform = (scale, ox, oy) => Object.assign((x, z) => [ox + x * scale, oy + z * scale], { scale });
 function dot(g, x, y, r) { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }
-mapLayers.add({ id: 'buildings', order: 15, draw(g, T) {
-  if (!mapLayer) return 0;
-  const [x, y] = T(mapLayer.x0, mapLayer.z0), ratio = T.scale / mapLayer.scale;
-  g.drawImage(mapLayer.canvas, x, y, mapLayer.canvas.width * ratio, mapLayer.canvas.height * ratio);
-  return 1;
-} });
-mapLayers.add({ id: 'streets', order: 20, draw: (g, T, { where }) =>
-  drawStreets(g, T, { color: where === 'mini' ? 'rgba(0,212,255,0.25)' : '#49637b' }) });
 // On the city map the route runs under the doors; on the minimap it is drawn over them, below.
 function propertyRoute(g, T) {
   if (!propertyTarget) return 0;
-  drawRoute(g, T, propertyGps.ahead(player), '#8cddff');
-  return 1;
+  const line = propertyGps.ahead(player); // empty indoors and on arrival
+  drawRoute(g, T, line, '#8cddff');
+  return line.length > 1 ? 1 : 0;
 }
 const routeLegend = { label: 'Your route', color: '#8cddff' };
 mapLayers.add({ id: 'route', order: 40, where: 'city', draw: propertyRoute, legend: routeLegend });
@@ -485,19 +529,13 @@ mapLayers.add({ id: 'fixers', order: 50, where: 'mini', draw(g, T) {
   }
   return NPCS.length;
 } });
-mapLayers.add({ id: 'doors', order: 50, legend: { label: 'Homes and shops', color: '#eac18c' }, draw(g, T, { where, w, h }) {
-  g.textAlign = 'center';
+mapLayers.add({ id: 'doors', order: 50, legend: { label: 'Homes and shops', color: '#eac18c' }, draw(g, T, { where, w, h, marks: placed }) {
   if (where === 'city') {
-    g.font = 'bold 15px system-ui';
-    for (const door of routeDoors) {
-      const [x, y] = T(door.x, door.z);
-      g.fillStyle = door === propertyTarget ? '#8cddff' : '#eac18c';
-      g.fillRect(x - 12, y - 12, 24, 24);
-      g.fillStyle = '#0e1927';
-      g.fillText(markerFor(door.file), x, y + 5);
-    }
-    return routeDoors.length;
+    const seen = placed.filter(m => m.kind === 'door');
+    for (const m of seen) drawDoor(g, m.px, m.py, m.r * 2, markerFor(m.door.file), m.door === propertyTarget);
+    return seen.length;
   }
+  g.textAlign = 'center';
   let marks = 0;
   g.font = 'bold 10px system-ui';
   g.lineWidth = 1;
@@ -514,9 +552,11 @@ mapLayers.add({ id: 'doors', order: 50, legend: { label: 'Homes and shops', colo
   }
   return marks;
 } });
+// Where the contract or job wants you in the city. Indoors the guide points at a spot in the room.
+const cityGoal = () => ((heists.active() || jobs?.active) && !guide?.inside ? guide?.target : null);
 mapLayers.add({ id: 'objective', order: 50, where: 'mini', draw(g, T, { w, h }) {
-  const goal = guide?.target;
-  if (!goal || !(heists.active() || jobs?.active)) return 0; // jobs-economy: jobs draw their route too
+  const goal = cityGoal();
+  if (!goal) return 0; // jobs-economy: jobs draw their route too
   drawRoute(g, T, gps?.ahead(player) || []);
   const [x, y] = T(goal.x, goal.z);
   if (x > 0 && x < w && y > 0 && y < h) {
@@ -529,22 +569,18 @@ mapLayers.add({ id: 'route-mini', order: 50, where: 'mini', draw: propertyRoute,
 mapLayers.add({ id: 'player', order: 90, legend: { label: 'You', color: '#fff' }, draw(g, T, { where }) {
   const [x, y] = T(player.x, player.z);
   g.fillStyle = '#fff';
-  if (where === 'city') { dot(g, x, y, 5); return 1; }
-  // The minimap arrow points where the camera looks.
+  // The arrow points where the camera looks, on both maps.
   camera.getWorldDirection(mapDir);
   g.translate(x, y); g.rotate(Math.PI - Math.atan2(mapDir.x, mapDir.z));
+  if (where === 'city') { g.scale(1.3, 1.3); g.strokeStyle = '#0b1120'; g.lineWidth = 1.5; }
   g.beginPath(); g.moveTo(0, -8); g.lineTo(5, 6); g.lineTo(-5, 6); g.closePath(); g.fill();
+  if (where === 'city') g.stroke();
   return 1;
 } });
 
-function drawPhoneMap(canvas) {
-  const ctx = canvas.getContext('2d');
-  const {width, height} = canvas;
-  const scale = Math.min(1.36, (height / 2 - 25) / Math.max(Math.abs(player.x), Math.abs(player.z), 110));
-  ctx.fillStyle = '#10192a';
-  ctx.fillRect(0, 0, width, height);
-  mapLayers.draw(ctx, mapTransform(scale, width / 2, height / 2), { where: 'city', full: false, w: width, h: height });
-}
+// The Map page of the phone and the full-screen map (js/map-screen.js, made in boot).
+let mapScreen = null;
+const drawPhoneMap = () => mapScreen?.render();
 
 function drawMinimap() {
   const c = $('minimap');
@@ -613,7 +649,7 @@ function updateTouchHud() {
 function updateHUD() {
   setText('money', '$' + (juice ? juice.money(state.money) : state.money)); // core-feel: count-up
   setText('health', String(Math.round(state.health)));
-  setText('weapon', combat?.equipped ? combat.active.toUpperCase()+' · '+(combat.remaining?'Reloading…':combat.ammo+(say()==='pad'?'/8 · X reload':'/8 · R reload')) : (say()==='pad'?'Y · Equip':'Q · Equip'));
+  setText('weapon', combat?.equipped ? combat.active.toUpperCase()+' · '+(combat.remaining?'Reloading…':combat.ammo+(say()==='pad'?'/8 · X reload':say()?'/8':'/8 · R reload')) : (say()==='pad'?'Y · Equip':'Q · Equip'));
   updateTouchHud();
   wantedUI.setStars(wanted.stars, wanted.state); // wanted-police
   const h = Math.floor(state.minutes / 60) % 24, m = Math.floor(state.minutes % 60);
@@ -629,7 +665,9 @@ function updateHUD() {
     if (jumpBrake.getAttribute('aria-label') !== label) jumpBrake.setAttribute('aria-label', label);
   }
   const here = districtAt(camera.position.x, camera.position.z);
-  setText('location', here ? here.name : 'Neon City');
+  const { x, z } = camera.position;
+  const outer = here ? null : AREAS.find(a => x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1);
+  setText('location', (here ?? outer)?.name ?? 'Neon City');
   jobs?.updateHud(); // jobs-economy: debt goal and job HUD
 }
 function advanceTime(min) {
@@ -765,6 +803,7 @@ const policeRandom = randomFor('police'); // ?seed= makes warnings, calls and wi
 const incident = createIncident({ random: policeRandom });
 const policeSky = createSkyState();
 let policeNight = 0, policeNightAt = 0;
+let crew = null; // the people of the cruisers: officer-views.js
 // An alarm is running: a contract getaway or handover, or a job that needs the heat off.
 const policeStrict = () => ['getaway', 'handover'].includes(heists.stage()?.kind) || !!(jobs?.active && jobs.runner.stage?.needCalm);
 // endregion police
@@ -774,7 +813,50 @@ const policeStrict = () => ['getaway', 'handover'].includes(heists.stage()?.kind
 // region phone
 // Wallpaper and banners, part 'phone' of the save: they belong to the run, not the device.
 const phonePrefs = createPhonePrefs(() => saveGame());
-slots.register('phone', phonePrefs);
+// Messages: the words come from js/phone, the facts from the game. Nothing comes back but words.
+const phoneRandom = randomFor('phone');
+let phonePlaces = () => null; // set once the doors exist
+const comms = createComms({
+  prefs: phonePrefs, facts: commsFacts, watch: commsWatch, getNano: () => nano, random: phoneRandom, feedRandom: randomFor('feed'),
+  events: { emit: (name, detail) => gameEvents.emit(name, detail) },
+  notify(message, person) {
+    if (phoneMessages?.thread === person.id && !$('phone').hidden) { phoneMessages.update(); return; }
+    phoneUI?.notify({ app: 'messages', title: person.name, text: message.x, face: person.id, detail: person.id });
+  },
+});
+let phoneMessages = null;
+// While the phone is open: what arrived since the last look. The pages give it its work.
+let phoneStep = () => {};
+slots.register('phone', comms);
+const ownedHomes = () => apartmentDoors.filter(door => apartmentOwned(door.file, homes)).length;
+const doneContracts = () => HEISTS.filter(h => heists.get(h.id).status === 'complete').map(h => h.id);
+const nextContract = () => HEISTS.find(h => heists.get(h.id).status === 'available') ?? null;
+function commsWatch() {
+  return {
+    day: state.day, debt: jobs?.economy.debt ?? DEBT_GOAL, homes: ownedHomes(),
+    bought: Object.values(commerce.bag).reduce((sum, n) => sum + n, 0),
+    stars: wanted.stars, free: !venues?.current && !dialogueOpen,
+    active: heists.active(), available: nextContract(), done: doneContracts().length,
+    knowsLuna: comms.messages.thread('luna').length > 0,
+    // For Kerbglow: where you are, how long you have played, and the police sheet.
+    district: districtAt(player.x, player.z)?.name ?? '', minutes: state.minutes, playtime: slots.playtime,
+    wanted, strict: policeStrict(), toast: line => story.showNarrative(line),
+  };
+}
+// What a person may be told, asked only when a text or an answer is needed.
+function commsFacts(id) {
+  const active = heists.active(), next = nextContract(), spot = id && phonePlaces(id);
+  const done = doneContracts(), memory = {};
+  for (const h of HEISTS) memory[h.fixer] = story?.conversation.memory(h.fixer).memory;
+  const metres = spot ? Math.round(Math.hypot(spot.x - player.x, spot.z - player.z)) : 0;
+  return {
+    day: state.day, minutes: state.minutes, district: districtAt(player.x, player.z)?.name ?? '',
+    place: spot?.label ?? '', metres, debt: jobs?.economy.debt ?? 0, stars: wanted.stars,
+    active: active ? { id: active.id, title: active.title, fixer: active.fixer, text: heists.stage()?.text ?? '' } : null,
+    next: next && !active ? { id: next.id, title: next.title, fixer: next.fixer } : null,
+    done, memory, choice: memory['Mara Chen'] === 'clean-job' ? 'They told Mara nobody gets hurt.' : '',
+  };
+}
 const PHONE_FACES = { 'Mara Chen': 'mara', 'Dex Holloway': 'dex', 'Victor Sato': 'victor', 'Luna Reyes': 'luna', Patch: 'patch' };
 const PHONE_JOBS = { 'Mara Chen': 'Club owner', 'Dex Holloway': 'Information broker', 'Victor Sato': 'Executive', 'Luna Reyes': 'Street artist', Patch: 'Mechanic', Rook: 'Garage and debts' };
 // The picture on the home screen is the minimap's view, larger and always centred on the player:
@@ -799,14 +881,93 @@ function setWaypoint(spot) {
   propertyTarget = spot ? { name: spot.name, x: spot.x, z: spot.z, waypoint: true } : null;
   updatePropertyRoute();
 }
-// A door has its letter on the map; any other spot gets a ring.
-mapLayers.add({ id: 'waypoint', order: 65, draw(g, T) {
+// What stands on the city map, in the order it may claim room: [{ kind, name, x, z, px, py, r, door }].
+// Marks that would pile up are pushed apart, and a tap picks them where they are drawn.
+function mapMarks(T, w, h) {
+  const size = clamp(T.scale * 10, 15, 22);
+  const goal = cityGoal();
+  const list = [
+    ...(propertyTarget?.waypoint ? [{ kind: 'waypoint', name: propertyTarget.name, x: propertyTarget.x, z: propertyTarget.z, r: 9 }] : []),
+    ...(goal ? [{ kind: 'goal', name: 'Your job', x: goal.x, z: goal.z, r: 9 }] : []),
+    ...routeDoors.map(door => ({ kind: 'door', name: door.name, x: door.x, z: door.z, r: size / 2, door })),
+    ...PLACES.map(p => ({ kind: 'place', name: p.name, ...standOf(p), r: size / 2, letter: p.letter })),
+    ...NPCS.map(n => ({ kind: 'person', name: n.name, x: n.x, z: n.z, r: 7.5, color: '#' + n.color.toString(16).padStart(6, '0') })),
+  ];
+  const placed = spread(list.map(m => { const [px, py] = T(m.x, m.z); return { ...m, px, py }; }));
+  return placed.filter(m => m.px >= -m.r && m.px <= w + m.r && m.py >= -m.r && m.py <= h + m.r);
+}
+function drawCityMap(ctx, T, { w, h, full }) {
+  ctx.fillStyle = '#0f1728';
+  ctx.fillRect(0, 0, w, h);
+  const marks = mapMarks(T, w, h);
+  mapLayers.draw(ctx, T, { where: 'city', full, w, h, marks });
+  return marks;
+}
+const PLACE_COLOR = '#8ee6b0';
+mapLayers.add({ id: 'sea', order: 10, legend: { label: 'Water', color: '#12456a' }, draw: (g, T) => drawSea(g, T, { color: '#12456a' }) });
+// Buildings: the small map keeps its bitmap; the city map draws them again at any zoom, so they stay sharp.
+mapLayers.add({ id: 'buildings', order: 15, draw(g, T, { where, w, h }) {
+  if (where !== 'city') {
+    if (!mapLayer) return 0;
+    const [x, y] = T(mapLayer.x0, mapLayer.z0), ratio = T.scale / mapLayer.scale;
+    g.drawImage(mapLayer.canvas, x, y, mapLayer.canvas.width * ratio, mapLayer.canvas.height * ratio);
+    return 1;
+  }
+  g.beginPath();
+  for (const c of colliders) {
+    const [x, y] = T(c.x - c.hx, c.z - c.hz), width = 2 * c.hx * T.scale, height = 2 * c.hz * T.scale;
+    if (x < w && y < h && x + width > 0 && y + height > 0) g.rect(x, y, width, height);
+  }
+  // edge first, fill second: only the outline of walls that touch stays visible
+  g.strokeStyle = BLOCK.edge; g.lineWidth = 2; g.stroke();
+  g.fillStyle = '#1b2a47'; g.fill();
+  return 1;
+} });
+mapLayers.add({ id: 'streets', order: 20, draw: (g, T, { where }) => drawStreets(g, T,
+  where === 'mini' ? { color: 'rgba(0,212,255,0.25)' } : { color: '#2f3f5e', width: Math.max(3, 12 * T.scale) }) });
+mapLayers.add({ id: 'areas', order: 35, where: 'city', draw: (g, T) =>
+  (T.scale < 1 ? 0 : drawAreas(g, T, { color: '#93a8c8', font: '600 12px system-ui' })) });
+mapLayers.add({ id: 'places', order: 50, where: 'city', legend: { label: 'Outer places', color: PLACE_COLOR }, draw(g, T, { marks }) {
+  const seen = marks.filter(m => m.kind === 'place');
+  for (const m of seen) drawDoor(g, m.px, m.py, m.r * 2, m.letter, false, PLACE_COLOR);
+  return seen.length;
+} });
+mapLayers.add({ id: 'people', order: 50, where: 'city', legend: { label: 'People', color: '#ff2d7b' }, draw(g, T, { marks }) {
+  const seen = marks.filter(m => m.kind === 'person');
+  for (const m of seen) drawPerson(g, m.px, m.py, m.color);
+  return seen.length;
+} });
+mapLayers.add({ id: 'goal', order: 55, where: 'city', legend: { label: 'Your job', color: '#ffe156' }, draw(g, T, { marks }) {
+  const goal = marks.find(m => m.kind === 'goal');
+  if (!goal && !cityGoal()) return 0;
+  drawRoute(g, T, gps?.ahead(player) || []);
+  if (!goal) return 0;
+  g.strokeStyle = '#ffe156'; g.lineWidth = 3; g.fillStyle = '#0b1120';
+  g.beginPath(); g.arc(goal.px, goal.py, 10, 0, Math.PI * 2); g.fill(); g.stroke(); // over the route's end
+  g.fillStyle = '#ffe156'; dot(g, goal.px, goal.py, 4);
+  return 1;
+} });
+// A door has its letter on the map; any other spot gets a pin, a ring on the small map.
+mapLayers.add({ id: 'waypoint', order: 65, legend: { label: 'Waypoint', color: '#ff4f9a' }, draw(g, T, { where, marks }) {
   if (!propertyTarget?.waypoint) return 0;
+  if (where === 'city') {
+    const pin = marks.find(m => m.kind === 'waypoint');
+    if (pin) drawPin(g, pin.px, pin.py, '#ff4f9a');
+    return pin ? 1 : 0;
+  }
   g.fillStyle = '#ff4f9a';
   dot(g, ...T(propertyTarget.x, propertyTarget.z), 7);
   g.fillStyle = '#fff';
   dot(g, ...T(propertyTarget.x, propertyTarget.z), 3);
   return 1;
+} });
+// Names come last, over the streets and routes. The picked place is named at any size.
+mapLayers.add({ id: 'names', order: 85, where: 'city', draw(g, T, { full, marks }) {
+  const chosen = m => m.kind === 'waypoint' || Boolean(m.door && m.door === propertyTarget);
+  const all = full && T.scale >= 1.6, [px, py] = T(player.x, player.z);
+  // Every mark is kept clear of, so is your arrow; only the named ones get words.
+  return drawNames(g, [{ px, py, r: 9 }, ...marks.map(m => ({ ...m, chosen: chosen(m),
+    name: chosen(m) || (all && m.kind !== 'goal') ? m.name : '' }))]);
 } });
 // endregion map
 
@@ -818,7 +979,12 @@ const chase = createChaseCamera({ reduced: () => REDUCED.matches });
 const assist = createDriveAssist();
 let touchOptions = null, sticks = [], upright = innerHeight > innerWidth;
 const releaseSticks = () => { for (const stick of sticks) stick(); };
-const fingerWords = text => (touchOptions && fingerPlay() ? touchWords(text, touchOptions.value) : text);
+const fingerWords = text => {
+  if (!touchOptions || !fingerPlay()) return text;
+  const out = touchWords(text, touchOptions.value);
+  // At the wheel the button is labelled Brake, not Jump / Brake.
+  return vehicleSystem?.driving ? out?.replaceAll('Jump / Brake', 'Brake') : out;
+};
 const fingerPlay = () => COARSE.matches && !pad?.active;
 function onResize() {
   camera.aspect = innerWidth / innerHeight;
@@ -863,11 +1029,97 @@ function touchDriveNote() {
 
 
 // region world
+let crowdFocus = null, ringEdge = null, jobProps = null, outerViews = null, carSmoke = null;
+const places = createPlaces();
+slots.register('places', places);
+const outerPlace = () => (outdoors() && !vehicleSystem?.driving ? placeNear(player.x, player.z) : null);
+function usePlace({ id }) {
+  const result = places.use(id, { player: state, wanted, cars: playerVehicles.list, at: player });
+  if (result.ok) { sfx.click?.(); updateHUD(); saveGame(); }
+  story.showNarrative(result.message);
+}
+// The city's walls plus the solid props standing now. The list is only rebuilt when a prop comes or goes.
+let wallList = null, wallsFrom = null, wallsAt = -1;
+const standing = () => (jobProps ? [...jobProps.solids, ...outerViews.solids] : []);
+function solidWalls() {
+  const revision = jobProps ? jobProps.revision + outerViews.revision : 0;
+  if (wallsFrom !== colliders || wallsAt !== revision) {
+    wallsFrom = colliders; wallsAt = revision;
+    wallList = standing().length ? colliders.concat(standing()) : colliders;
+  }
+  return wallList;
+}
+// A person somebody still counts on: hurt, writing a ticket, provoked, on duty, or in a scene.
+const busyPerson = v => v.incapacitated || v.ticketing || v.provoked || v.duty || v.intent || v.hostile > 0 || v.engage === true;
+function focusCrowd(dt) {
+  const tailed = jobs?.active && jobs.runner.stage?.kind === 'tail' ? jobs.markerTarget() : null;
+  crowdFocus?.update(dt, {
+    player, traffic, peds, vehicles: playerVehicles.list, hide: peds.hideDistance,
+    // the wall check last: it walks the whole line
+    hidden: (x, z) => !inView(x, z) || !lineOfSight(camera.position, { x, z }, 3),
+    keepCar: car => !!tailed && car.x === tailed.x && car.z === tailed.z,
+    keepPed: i => busyPerson(peds.list[i]),
+    moved: (kind, i) => (kind === 'car' ? traffic : peds).snap(i),
+  });
+}
+// A door sign hangs lower than the camera behind the car: beside the kerb it would cover the road.
+// The ring on the ground before a far door is a line of one pixel, and costs a draw call like any other.
+function clearView() {
+  const { x, z } = camera.position;
+  for (const { door, tag, ring } of venues?.markers ?? []) {
+    const far = Math.hypot(door.x - x, door.z - z);
+    ring.visible = far < 70;
+    if (vehicleSystem?.driving && far < 11) tag.visible = false;
+  }
+  // Fixers stay in sight far longer than the crowd, whose people go at 45 to 80 m.
+  for (const { obj } of npcList) obj.visible = Math.hypot(obj.position.x - x, obj.position.z - z) < 110;
+}
 // endregion world
 
 
 
 // region story
+const caseState = createStoryState({ heists, debt: () => ({ left: jobs?.economy.debt ?? DEBT_GOAL, cleared: !!jobs?.economy.cleared }) });
+slots.register('story', { serialize: caseState.serialize, restore: caseState.restore });
+let metInPerson = false, goalShort = null; // goalShort: the goal as last announced
+// The step of the running contract, for Continue and the start screen.
+function contractLine() {
+  const h = heists.active(), s = heists.stage();
+  return h && s ? `${h.title}, step ${heists.get(h.id).stage + 1} of ${h.stages.length}: ${s.action}.` : null;
+}
+// Heists is lit only when opening it is the next step, and the goal line says where the case stands.
+function updateCase() {
+  const { long, short } = caseState.goal();
+  const allDone = heists.HEISTS.every(h => heists.get(h.id).status === 'complete');
+  const open = !heists.active() && !jobs?.active && !allDone;
+  $('heist-open').toggleAttribute('data-next', open);
+  setText('goal-line', allDone && !jobs?.economy.cleared ? long + ' Pay it at Torque Works.' : long);
+  $('goal-line').hidden = !!venues?.current;
+  // A phone has no room for a standing line: it says it when the case moves, not on each payment.
+  const key = short.replace(/\$[\d,]+/, '');
+  if (goalShort !== null && goalShort !== key && COARSE.matches) contractNote(long);
+  goalShort = key; // the first reading after PLAY or a load is not news
+}
+// The plan is a talk with the fixer, face to face: who is asking, what you take, why you care.
+function planTalk(result) {
+  const h = result.heist, npc = npcList.find(n => n.def.name === h.fixer);
+  const next = () => contractNote(stageToast(result, say()));
+  const scene = planScene(h.id);
+  toasts.drop('contract');
+  $('skip-voicemail')?.click(); // the fixer is here: no voicemail over their own words
+  if (!scene || !npc || npc.incapacitated) return next();
+  facePerson(npc);
+  story.openScene({ ...scene, speaker: h.fixer + ' — ' + story.conversation.scripts[h.fixer].role, onClose: next });
+}
+function facePerson(npc) {
+  if (vehicleSystem.driving) return;
+  const x = camera.position.x - npc.obj.position.x, z = camera.position.z - npc.obj.position.z;
+  if (Math.hypot(x, z) < 0.3) return; // standing inside them: any turn would be a guess
+  npc.obj.rotation.y = Math.atan2(x, z);
+  // The talk panel takes the bottom of an upright screen and the right of a sideways one.
+  const sideways = innerWidth > innerHeight && innerHeight <= 520;
+  camera.rotation.set(sideways ? -0.08 : -0.3, Math.atan2(x, z) - (sideways ? 0.35 : 0), 0, 'YXZ');
+}
 // endregion story
 
 
@@ -1069,6 +1321,11 @@ function onHeistChange() {
     }
   }
 }
+// Indoors the HUD is away, so the venue panel carries cash, health and stars.
+function showVenueStats() {
+  const stars = wanted.stars;
+  setText('venue-stats', `${money(state.money)} · Health ${Math.round(state.health)}` + (stars ? ` · ${'★'.repeat(stars)}` : ''));
+}
 // Touch has no room for the contract card indoors, so the venue panel carries the task and its progress.
 function updateVenueTask() {
   const box = $('venue-progress');
@@ -1111,6 +1368,9 @@ function contractAccepted(h, text = 'Contract accepted: ' + h.title + '. Follow 
   director?.remember('contract', 'Accepted ' + h.title);
   toasts.drop('contract');
   contractNote(text);
+  // The briefing card is up by now (js/ai-media.js listens to heist:accept).
+  const card = document.querySelector('.ai-brief:not(.leaving) > div');
+  if (card) card.querySelector('.ai-skip').before(Object.assign(document.createElement('p'), { className: 'heist-stake', textContent: 'Why it matters: ' + CASE[h.id].stake }));
   showHeistBrief(h);
   raiseAlarm();
   onHeistChange(); saveGame();
@@ -1142,6 +1402,7 @@ function updateHint(dt) {
     busy: heists.isBusy(), stageKind: heists.stage()?.kind, atDoor: atTaskDoor(), barred: policeAtDoor(), block: ringBlock(), wantedState: wanted.state,
     firstContract: heists.HEISTS.every(h => heists.get(h.id).status !== 'complete'),
   })));
+  updateCase();
 }
 function awardRep(rep) {
   for (const [k, v] of Object.entries(rep || {})) if (Number.isFinite(state.rep[k])) state.rep[k] = clamp(state.rep[k] + v, 0, 99);
@@ -1235,23 +1496,29 @@ function showUfo() {
 function handleHeistResult(result) {
   if (!result) return;
   gameEvents.emit('heist:' + result.type, result);
-  if (result.type === 'interrupted') { contractNote(interruptedText(say())); return; }
+  if (result.type === 'interrupted') {
+    contractNote(venues?.current ? `You walked off. Go back to ${ROOM_TASKS[venues.current.door.file]?.thing ?? 'the task'} and start again.` : interruptedText(say()));
+    return;
+  }
   if (result.type === 'heist-complete') {
     milestone = true;
     progression.award('contract', result.heist.id, state.day);
-    state.money += result.reward + result.bonus;
+    const after = caseState.settle(result); // null if this contract already had its say
+    state.money += result.reward + result.bonus + (after?.cash || 0);
     awardRep(result.heist.rep);
+    awardRep(after?.rep);
     toasts.drop('contract');
     story.showNarrative('HEIST COMPLETE: ' + result.heist.title + ' +' + money(result.reward) + ' · ' + brief(heists), 'money');
     sfx.money();
-    heistUI.showResult(result, { rep: result.heist.rep, moneyTotal: state.money }); // the frame loop opens it
+    heistUI.showResult(result, { rep: result.heist.rep, moneyTotal: state.money, found: after }); // the frame loop opens it
+    showDebtStep();
     if (director) {
       director.remember('heist', 'Completed ' + result.heist.title + '.');
-      director.pushNews('Completed heist: ' + result.heist.title);
+      if (after) director.publish(after.news);
     }
   } else if (result.type === 'stage-complete') {
-    contractNote(stageToast(result, say()));
-    if (result.stage.plan) contractNote(result.stage.plan, 'dialogue');
+    if (result.stage.kind === 'prepare') planTalk(result);
+    else contractNote(stageToast(result, say()));
     if (director) director.remember('objective', result.stage.title + ' · ' + result.heist.title);
     if (result.next.kind === 'getaway') raiseAlarm();
   } else if (result.type === 'failed') {
@@ -1263,6 +1530,15 @@ function handleHeistResult(result) {
     if (director) director.remember('failed', 'Failed contract: ' + result.heist.title);
   }
   story.updateRep(); updateHUD(); onHeistChange(); saveGame();
+}
+// After the first pay, say where the debt is paid. After the last contract, route there too.
+function showDebtStep() {
+  if (jobs?.economy.cleared) return;
+  const done = doneContracts().length;
+  if (done !== 1 && done !== HEISTS.length) return;
+  story.showNarrative('Pay off your debt at Torque Works or the Meridian Trust bank.', 'objective');
+  const garage = done === HEISTS.length && doors.find(d => d.file === 'Neon_Motors_Garage');
+  if (garage) setWaypoint({ name: 'Torque Works', x: garage.x, z: garage.z });
 }
 function openHeists() {
   if (venues?.current || venues?.loading) return;
@@ -1291,6 +1567,7 @@ function interact() {
   else if (block && vehicleSystem?.driving && heists.stage().kind === 'getaway') contractNote(ringPrompt(block));
   else if (vehicleSystem?.driving) exitVehicle();
   else if (venues?.near) return venues.interact();
+  else if (!block && outerPlace()) usePlace(outerPlace());
   else {
     const {target, reason} = carAccess();
     if (target) enterVehicle(target);
@@ -1407,14 +1684,19 @@ function jobTick(dt) {
     if (guide) { if (gps?.update(player, guide, !!vehicleSystem?.driving, performance.now() / 1000) === 'reroute') sfx.reroute(); }
     else gps?.clear();
   }
-  jobMarker?.update(performance.now() / 1000, jobs.markerTarget());
+  jobMarker?.update(performance.now() / 1000, jobs.markerTarget(), camera.position);
   // A finished job (or the debt ending) opens its screen as soon as the game allows it.
   if (jobs.wantsPanel() && !heistUI?.isOpen() && started && !session?.blocked) openHeists();
 }
 function jobCollision(impact = 0) {
   const v = vehicleSystem?.driving?.vehicle;
   const hit = jobs ? jobs.absorb(Math.max(0, impact - 3)) : 0; // armor soaks part of every crash
-  if (v && hit > 0) v.health = Math.max(0, (v.health ?? 100) - hit);
+  if (v && hit > 0) {
+    const before = v.health ?? 100;
+    v.health = Math.max(0, before - hit);
+    const note = wearNote(before, v.health);
+    if (note) story.showNarrative(note);
+  }
   jobs?.addDamage(hit);
   if (impact > 12 && jobs) state.health = Math.max(1, state.health - jobs.absorb((impact - 12) * 0.5));
 }
@@ -1437,6 +1719,7 @@ function assessCrime(crime, { x, z, officerVictim = false } = {}) {
   for (const cruiser of police?.cruisers || []) {
     if (cruiser.mode === 'chase') policeWitnesses.push({ x: cruiser.x, z: cruiser.z });
   }
+  for (const o of police?.officers.list || []) if (o.kind === 'crew' && o.state !== 'down') policeWitnesses.push({ x: o.x, z: o.z });
   for (const npc of npcList) {
     const p = witnessPoint(npc);
     if (p) civilianWitnesses.push(p);
@@ -1455,6 +1738,8 @@ function setupGameplaySystems() {
   vehicleSystem = createVehicleSystem({
     brakingScale: () => progression.has('brake-control') ? 1.2 : 1,
     onCrime: crime => {
+      // The car the getaway step points at is the crew's: taking it is what the objective asks for.
+      if (heists.stage()?.kind === 'getaway' && crime.vehicle === guide?.target) return;
       const report = assessCrime(crime);
       const outcome = applyCrimeReport('vehicle-theft', report, { x: crime.x, z: crime.z });
       state.rep.notoriety = clamp(state.rep.notoriety + 3, 0, 99);
@@ -1467,7 +1752,7 @@ function setupGameplaySystems() {
       if (director) director.remember('crime', outcome === 'none' ? 'Stole a vehicle without a police report.' : 'Stole an occupied vehicle.');
       story.updateRep();
     },
-    onCollision: info => { if (info.impact >= 6) { roadViolation = 'collision'; story.showNarrative('Collision. Slow down and leave room to exit.'); } gameEvents.emit('vehicle:collision', info); jobCollision(info?.impact); }, // core-feel payload { type, impact }; jobs-economy damage
+    onCollision: info => { if (info.impact >= 6) { roadViolation = 'collision'; if (!wanted.stars) story.showNarrative('Crash. Ease off before the next one.'); } gameEvents.emit('vehicle:collision', info); jobCollision(info?.impact); }, // core-feel payload { type, impact }; jobs-economy damage
   });
   gear = createGear(scene,camera);
   combat = createCombatSystem({
@@ -1497,8 +1782,12 @@ function setupGameplaySystems() {
       story.updateRep();
     },
   });
-  police = createPolice({ scene, THREE, loadModel: url => loader.loadAsync(versioned(url)), prepare: prepareCharacter, random: policeRandom }); // wanted-police
-  wantedGame = createWantedGame({ wanted, police, events: gameEvents, story, state, sfx, clamp, onBusted: detain, incident, words, ui: createPoliceUI() });
+  crew = createOfficerViews({ scene, models: peds.officerModels?.length ? peds.officerModels : peds.peopleModels || [], max: isLowEnd(gfx.preset.id) ? 2 : MAX_OFFICERS });
+  for (const view of crew.list) combat.register(view.id, view);
+  police = createPolice({ scene, THREE, loadModel: url => loader.loadAsync(versioned(url)), prepare: prepareCharacter, random: policeRandom, // wanted-police
+    officers: createOfficers({ random: policeRandom, views: crew, max: crew.list.length, collide }) });
+  wantedGame = createWantedGame({ wanted, police, events: gameEvents, story, state, sfx, clamp, onBusted: detain, onFined: fined, incident, words,
+    ui: createPoliceUI({ words }), godMode: () => !!easterEggs?.godMode() });
   for (const n of npcList) {
     n.nonLethal = true; // core-feel: fixers flee and turn hostile for 3 minutes instead of dying
     n.health = 100; n.id = 'story-' + n.def.name; n.name = n.def.name; n.x = n.def.x; n.z = n.def.z;
@@ -1508,7 +1797,7 @@ function setupGameplaySystems() {
     const view = peds.list[i];
     if (!view) continue;
     view.route = ped; view.health = 100; view.id = 'ped-' + i; view.name = 'Pedestrian ' + (i + 1); view.police = i % 6 === 0;
-    if (view.police) view.name = 'Patrol officer';
+    if (view.police) { view.name = 'Patrol officer'; view.engage = false; } // police-officers.js decides who closes in
     dress(view,i); combat.register(view.id, view);
   }
   // region saves
@@ -1523,7 +1812,7 @@ function setupGameplaySystems() {
 
   // region police
   // Released or patched up with the weapon away, or the next officer warns at once.
-  for (const name of ['police:detained', 'police:flatlined']) gameEvents.on(name, () => { combat.equip(false); $('crosshair').classList.remove('combat-hit'); });
+  for (const name of ['police:fined', 'police:detained', 'police:flatlined']) gameEvents.on(name, () => { combat.equip(false); $('crosshair').classList.remove('combat-hit'); });
   // endregion police
 
 
@@ -1549,7 +1838,14 @@ function setupGameplaySystems() {
 
 
   // region story
-  // endregion story
+    // The start screen names the contract and step that Continue goes back to.
+    const stepLine = () => {
+      const line = $('continue-line').hidden ? null : contractLine();
+      setText('continue-step', line || '');
+      $('continue-step').hidden = !line;
+    };
+    new MutationObserver(stepLine).observe($('continue-line'), { attributes: true, childList: true, characterData: true, subtree: true });
+    // endregion story
 
 
 
@@ -1601,7 +1897,7 @@ function exitPoint(v) {
   const people = [...npcList, ...peds.list].filter(n => !n.incapacitated).map(n => (n.holder || n.obj).position);
   return safeExit(v, exitOffsets(v), colliders, playerVehicles.list, traffic.sim?.cars || [], people);
 }
-function exitVehicle(respawn = false) {
+function exitVehicle(respawn = false, quiet = false) {
   const v = vehicleSystem.driving?.vehicle; if (!v) return;
   if (Math.abs(v.speed)>1) return story.showNarrative('Brake to a stop before exiting');
   const result = vehicleSystem.exit(v, player, () => respawn ? PLAYER_SPAWN : exitPoint(v));
@@ -1610,23 +1906,23 @@ function exitVehicle(respawn = false) {
   camera.position.set(result.position.x, GROUND + EYE, result.position.z);
   camera.lookAt(v.x,GROUND + EYE,v.z);
   player.x = result.position.x; player.z = result.position.z;
-  story.showNarrative('Exited safely. On-foot controls restored.');
+  if (!quiet) story.showNarrative('Exited safely. On-foot controls restored.');
   gameEvents.emit('vehicle:exit', { vehicle: v });
 }
 function updateVehicle(dt) {
   if (!vehicleSystem?.driving || session.blocked || session.panel) return;
   const v = vehicleSystem.driving.vehicle;
-  const before = {x:v.x,z:v.z};
+  const before = {x:v.x,z:v.z}, walls = solidWalls();
   const input=steerHelp(v, {forward:keys.f,back:keys.b,left:keys.l||session.held.has('ArrowLeft'),right:keys.r||session.held.has('ArrowRight'),brake:session.held.has('Space'),
     steer:-(session.axes.move.x+session.axes.look.x)}, dt); // + is left
   for(let time=dt; time>1e-6; time-=1/60){
     const heading=v.heading;
     const parked=playerVehicles.list, trafficCars=traffic.sim?.cars||[];
-    const wasPenalty=collisionPenalty(v,colliders,parked,trafficCars);
+    const wasPenalty=collisionPenalty(v,walls,parked,trafficCars);
     const move=vehicleSystem.step(input,Math.min(time,1/60));
     v.x+=move.dx; v.z+=move.dz;
-    if(blockedPose(v,colliders,parked,trafficCars)){
-      const nowPenalty=collisionPenalty(v,colliders,parked,trafficCars);
+    if(blockedPose(v,walls,parked,trafficCars)){
+      const nowPenalty=collisionPenalty(v,walls,parked,trafficCars);
       // Escaping a spawn overlap is allowed: without this, one bumper touch made
       // every direction "blocked" and the car could not be driven at all.
       if (nowPenalty >= wasPenalty - 1e-6) {
@@ -1635,7 +1931,7 @@ function updateVehicle(dt) {
         const free=(x,z,turned)=>{
           const ox=v.x, oz=v.z, oh=v.heading;
           v.x=x; v.z=z; v.heading=turned;
-          const hit=blockedPose(v,colliders,parked,trafficCars);
+          const hit=blockedPose(v,walls,parked,trafficCars);
           v.x=ox; v.z=oz; v.heading=oh;
           return !hit;
         };
@@ -1665,7 +1961,7 @@ function fireWeapon() {
   if (!started || session?.blocked || dialogueOpen || heistUI.isOpen()) return;
   if (!combat.equipped) { story.showNarrative(words('Press Q to equip the pulse sidearm first.', 'Tap Equip first.', 'Press Y to equip the pulse sidearm first.')); return; }
   if (vehicleSystem.driving) { story.showNarrative('Holster while driving. Exit the vehicle to aim.'); return; }
-  const targets = [...npcList, ...peds.list].filter(n => !n.incapacitated).map(n => {
+  const targets = [...npcList, ...peds.list, ...crew.list.filter(v => v.used)].filter(n => !n.incapacitated).map(n => {
     const pos=(n.holder || n.obj).position; n.x=pos.x; n.z=pos.z;
     return n;
   });
@@ -1681,7 +1977,8 @@ function fireWeapon() {
     story.showNarrative((result.incapacitated ? 'Target down.'
       : result.nonLethal ? 'You shot a contact. They run, then hunt you for three minutes.'
       : 'Hit confirmed · target health '+result.health) + policeNote);
-  } else if (!result.ok && result.reason !== 'Recharging') story.showNarrative(result.reason);
+  } else if (!result.ok && result.reason !== 'Recharging') story.showNarrative(result.reason !== 'R · Reload' ? result.reason
+    : words(result.reason, 'Empty. Tap Reload.', 'Empty. Press X to reload.'));
 }
 // ---- wanted-police: chase step and DETAINED ----
 const _fwd = new THREE.Vector3();
@@ -1702,21 +1999,6 @@ function lineOfSight(a, b, step = 1.5) {
     if (near.some(w => Math.abs(x - w.x) < w.hx && Math.abs(z - w.z) < w.hz)) return false;
   }
   return true;
-}
-// Only the nearest few officers with a clear view respond to a wanted level. The rest keep
-// walking instead of every patrol within 68 m converging on the player at once.
-function updatePoliceEngagement() {
-  const cops = peds.list.filter(view => view.police && !view.incapacitated);
-  const limit = Math.max(1, Math.min(3, wanted.stars || 1));
-  const near = [];
-  for (const cop of cops) {
-    const pos = cop.holder.position;
-    const d = Math.hypot(pos.x - player.x, pos.z - player.z);
-    if (d < 34 && lineOfSight(pos, player)) near.push({ cop, d });
-  }
-  near.sort((a, b) => a.d - b.d);
-  const chosen = new Set(near.slice(0, limit).map(entry => entry.cop));
-  for (const cop of cops) cop.engage = chosen.has(cop);
 }
 function updatePolice(dt) {
   const obstacles = [
@@ -1771,7 +2053,7 @@ function detain() {
   if (heists.activeId) handleHeistResult(heists.fail('Detained by police'));
   jobs?.fail('detained'); // a running street job ends as a failure before the sheet is wiped
   wanted.reset('detained'); police.clear(); calmNpcs(npcList);
-  if (vehicleSystem.driving) { vehicleSystem.driving.vehicle.speed = 0; exitVehicle(true); }
+  if (vehicleSystem.driving) { vehicleSystem.driving.vehicle.speed = 0; exitVehicle(true, true); }
   const door = doors.find(d => d.file === 'Police_Station');
   camera.position.set(door.x, GROUND + EYE, door.z); player.x = door.x; player.z = door.z; vy = 0;
   wantedUI.showScreen('detained', 'Fine $' + fine + ' · released at South Precinct');
@@ -1779,13 +2061,20 @@ function detain() {
   gameEvents.emit('police:detained', { fine }); updateHUD();
   saveGame(); // a reload must not bring the stars or the fine back
 }
+// One star: a fine on the spot, and play goes on where it is. The officer walks off by himself.
+function fined() {
+  const amount = Math.min(FINE, Math.max(0, Math.floor(state.money))); state.money -= amount;
+  wanted.reset('reset');
+  story.showNarrative(amount ? 'Fined $' + amount + '. You are free to go.' : 'Let off with a warning. You are free to go.', 'objective');
+  gameEvents.emit('police:fined', { amount }); updateHUD();
+  saveGame(); // a reload must not bring the star or the fine back
+}
 // paused: nobody moves, reloads or cools down, but poses and the weapon's visibility stay right.
 function updateCombat(dt, paused) {
   if (!combat) return;
   if (!paused) { combat.tick(dt); policeCooldown = Math.max(0, policeCooldown-dt); }
   gear.update(combat,!vehicleSystem.driving && !paused,dt);
-  if (!paused) updatePoliceEngagement();
-  const neighbors = [...peds.list, ...npcList];
+  const neighbors = [...peds.list, ...npcList, ...crew.list.filter(v => v.used)];
   for (const view of neighbors) {
     pose(view,dt,scene);
     if(paused || view.incapacitated) continue;
@@ -1795,7 +2084,8 @@ function updateCombat(dt, paused) {
     if (view.ring) view.ring.visible=!view.intent;
     if (attacking && policeCooldown<=0 && !(view.police && wantedGame?.yields)) {
       const cost=view.police ? 8 : 5;
-      policeCooldown=2.4; if (!easterEggs?.godMode()) state.health=clamp(state.health-cost,0,100);
+      policeCooldown=2.4; // A patrol only stuns: his pulses alone never put the player down.
+      if (!easterEggs?.godMode()) state.health=clamp(state.health-cost,view.police?Math.min(5,state.health):0,100);
       story.showNarrative((view.police?'Patrol stun pulse':'Counterattack')+' · −'+cost+' HP'
         +(view.police && wanted.stars && !vehicleSystem.driving ? ' · To give up, stand still with the gun away' : '')); sfx.hurt();
       if (state.health<=0) {
@@ -1825,18 +2115,34 @@ const story = createStory({
     if (heists.get(id)?.status === 'complete') { story.showNarrative('Already paid. Another fixer has work.'); return; }
     if (!heists.accept(id)) { contractNote('Finish or abandon your active contract first.', 'dialogue'); return; }
     const h = heistById(id);
-    if (h) contractAccepted(h);
+    if (!h) return;
+    metInPerson = true;
+    contractAccepted(h);
+    $('skip-voicemail')?.click(); // you just heard it from them
   },
   onBeforeOpen: () => session?.beforeDialogue(),
-  onAfterClose: () => { if (started && !heistUI.isOpen()) session?.resume(); },
-  onChoice(npc, text) {
+  onAfterClose: () => {
+    // Taking a job from the fixer in person goes straight on to the plan.
+    const meet = metInPerson && heists.stage()?.kind === 'prepare' && streetTask();
+    metInPerson = false;
+    if (meet) handleHeistResult(heists.begin(player.x, player.z, heistContext()));
+    if (started && !dialogueOpen && !heistUI.isOpen()) session?.resume(); // no plan talk opened: back to the city
+  },
+  onQuestion(name) {
+    // After the fixer's hello has been queued (js/ai-media.js reads the panel a moment later).
+    setTimeout(() => { if (dialogueOpen) media?.audio?.say(['conv.' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.trust'], { priority: 'dialogue' }); }, 0);
+  },
+  onChoice(npc, text, memory) {
+    media?.audio?.stopVoice('dialogue'); // an answer cuts off the question still being read
+    const job = HEISTS.find(h => h.fixer === npc);
+    if (job && memory && caseState.choose(job.id, memory)) gameEvents.emit('story:choice', { heist: job.id, memory });
     director?.remember('dialogue', npc + ': ' + text);
     if (progression.award('contact', npc, state.day)) {
       if (progression.has('goodwill')) { awardRep({community: 2}); story.updateRep(); }
       saveGame();
     }
   },
-  onSay: text => easterEggs?.phrase(text),
+  onSay: (text, name) => easterEggs?.phrase(text, name),
 });
 let easterStorage = null;
 try { easterStorage = localStorage; } catch { /* storage is optional */ }
@@ -1860,6 +2166,8 @@ function promptText() {
     return Math.abs(v.speed)>1 ? 'Brake before exiting' : exitPoint(v) ? use+' to exit' : 'Move to a clear spot to exit';
   }
   if (venues.near) return null; // the venue panel speaks at a door
+  const place = !block && outerPlace();
+  if (place) return `${use} to ${place.action}${place.price ? ` · $${place.price}` : ''}`;
   const { target, reason } = carAccess();
   if (target) return use+(target.occupied?' to steal occupied vehicle':' to enter parked vehicle');
   if (block) return ringPrompt(block);
@@ -1894,8 +2202,22 @@ function padInteract() {
   }
   interact();
 }
+// L or a tap on the minimap opens the phone on its full map; leaving then closes the phone too.
+function openFullMap() {
+  if (session.panel === 'phone') { phoneUI.openAt('gps'); mapScreen.full(true); return; }
+  session.openPhone();
+  if (session.panel !== 'phone') return; // not started, paused or another panel in front
+  phoneUI.openAt('gps');
+  mapScreen.full(true, { play: true });
+}
+function toggleFullMap() {
+  if (!mapScreen?.isFull) openFullMap();
+  else if (!mapScreen.leave()) session.close();
+}
+
 function padContext() {
   const where = padUI.scope();
+  if (where?.id === 'phone' && mapScreen?.isFull) return { mode: 'map' };
   if (where) return where.id === 'photo' ? { mode: 'photo' } : { mode: 'ui', id: where.id };
   if (!started || session.blocked) return { mode: 'ui' };
   if (pixelArena?.view?.run?.shields) return { mode: 'arcade' };
@@ -1915,6 +2237,8 @@ function startGamepad() {
     actions: {
       interact: padInteract, back: padUI.back, confirm: padUI.confirm, start: padUI.start,
       navigate: padUI.navigate, scroll: padUI.scroll, walk: padUI.dropVenueFocus,
+      map: { pan: (x, y) => mapScreen.move(x, y), zoom: factor => mapScreen.zoom(factor), pick: () => mapScreen.choose(),
+        centre: () => mapScreen.centreOnYou(), clear: () => $('phone-clear').click() },
       view: () => { if (session.panel === 'phone') session.openPhone(); },
       reload: () => (venues?.current ? venues.activate() : reload()),
       equip: toggleWeapon, fire: fireWeapon, jump,
@@ -1996,7 +2320,10 @@ function frame(now) {
   // ?bench drives the camera along a fixed route (js/perf-hud.js); streaming follows it.
   if (perf.driveBench(camera, now, world.pending.size === 0)) { player.x = camera.position.x; player.z = camera.position.z; }
   if (venues.current) {
-    venues.updateEntrance(dt);
+    // The thing the task is about moves with it, and stays finished until the player leaves.
+    const busyIn = heists.isBusy() ? heists.busy : null;
+    venues.updateEntrance(dt, busyIn ? 1 - busyIn.remaining / busyIn.total : venues.task(venues.current.door) ? null : 1);
+    showVenueStats();
     if (propertyTarget) updatePropertyRoute();
     const file = venues.current.door.file;
     if (file === CASINO) venues.refreshCasinoService();
@@ -2009,12 +2336,13 @@ function frame(now) {
     }
     if (!paused) {
       const {door} = venues.current;
-      // Hiding indoors runs the normal search and clear clock; cruisers do not wait at the door.
+      // Hiding indoors runs the normal search and clear clock; nobody waits frozen at the door.
       wanted.update(dt, { seenByPolice: false });
-      if (!wanted.stars && police?.count) police.clear();
+      if (police?.count || police?.officers.list.length) police.clear();
       // A street job's clock keeps running; a tail needs moving traffic, which holds still indoors.
       if (jobs?.active && jobs.runner.job?.template !== 'tail') jobs.tick(dt);
-      const result = heists.tick(dt, {x:door.x,z:door.z,playerHealth:state.health});
+      const here = venues.atTask(1) ? door.x : door.x + 99; // walking off breaks the task, as in the street
+      const result = heists.tick(dt, {x:here,z:door.z,playerHealth:state.health});
       if (result) {
         handleHeistResult(result);
         if (result.type === 'stage-complete') {
@@ -2081,9 +2409,13 @@ function frame(now) {
     }
     updateVenueTask();
     if (draw) perf.render(venues.current.room, venues.current.model.userData.stage?.view ?? camera);
+    perf.endFrame(); // graphics
     return;
   }
-  if (heistMarkers) heistMarkers.update(performance.now() / 1000, guide?.target);
+  if (heistMarkers) heistMarkers.update(performance.now() / 1000, guide?.target, camera.position);
+  jobProps?.update(player, performance.now() / 1000);
+  outerViews?.update(player);
+  if (!paused) carSmoke?.update(dt, vehicleSystem?.driving?.vehicle, GROUND);
   const routeGps = propertyTarget ? propertyGps : (heists.active() || jobs?.active) && !guide?.inside ? gps : null;
   chevrons?.update(routeGps?.ahead(player) || [], performance.now() / 1000);
   if (started) {
@@ -2127,10 +2459,9 @@ function frame(now) {
 
 
       // region map
-      if (propertyTarget?.waypoint && Math.hypot(propertyTarget.x - player.x, propertyTarget.z - player.z) < (vehicleSystem.driving ? 6 : 2.4)) {
-        const there = propertyTarget.name;
+      if (propertyTarget?.waypoint && Math.hypot(propertyTarget.x - player.x, propertyTarget.z - player.z) < (vehicleSystem.driving ? 9 : 4)) {
         setWaypoint(null);
-        story.showNarrative('You are at ' + there + '.');
+        story.showNarrative('You are here.');
       }
       // endregion map
 
@@ -2142,6 +2473,7 @@ function frame(now) {
 
 
       // region world
+      focusCrowd(dt);
       // endregion world
 
 
@@ -2179,7 +2511,7 @@ function frame(now) {
   if (nearby && nearby !== previousSpeaker && started && !session.blocked && !session.panel && !vehicleSystem.driving && !venues.near) {
     const contact = heists.HEISTS.find(h => h.fixer === nearby.def.name);
     if (contact && heists.get(contact.id).status === 'available' && !heists.active()) {
-      story.showNarrative(nearby.def.name + ': “I have a lead on your signature. Check Heists for ' + contact.title + '.”');
+      story.showNarrative(nearby.def.name + ': “I have a lead on your signature. Check Heists for ' + contact.title + '.”', 'dialogue', { topic: 'contract' });
     }
   }
   for (const n of npcList) {
@@ -2230,6 +2562,7 @@ function frame(now) {
 
 
   // region phone
+  if (started && !paused) comms.tick(dt);
   phoneUI?.tickBanner(dt);
   // endregion phone
 
@@ -2246,6 +2579,8 @@ function frame(now) {
 
 
   // region world
+  ringEdge?.update(camera);
+  clearView();
   // endregion world
 
 
@@ -2276,6 +2611,7 @@ function frame(now) {
   juice.beginRender(dt);
   if (draw) perf.render(scene, camera);
   juice.endRender();
+  perf.endFrame(); // graphics
 }
 
 async function boot() {
@@ -2287,6 +2623,9 @@ async function boot() {
     setupScene();
     controls = new PointerLockControls(camera, renderer.domElement);
     heistMarkers = new HeistMarkers(scene, heists, GROUND);
+    jobProps = createJobProps(scene, heists, GROUND);
+    outerViews = createOuterViews(scene, GROUND);
+    carSmoke = new CarSmoke(scene);
     jobMarker = new JobMarker(scene, GROUND); // jobs-economy
     setupJobs();
     chevrons = new RouteChevrons(scene);
@@ -2306,12 +2645,13 @@ async function boot() {
       controls, canvas: renderer.domElement, story, heists: heistUI,
       start: $('start'), casino: $('casino'), shop: $('shop'), phone: $('phone'), photo: $('photo'), help: $('keyboard-help'),
       onPhoto: () => photo?.open(), onPhotoClose: () => photo?.close(), photoKey: (...args) => photo?.key(...args),
-      onPhone: () => { updatePropertyRoute(); phoneUI?.open(); },
-      onPhoneClose: () => phoneUI?.close(),
-      onPhoneBack: () => phoneUI?.back() ?? false,
+      onPhone: () => { updatePropertyRoute(); phoneUI?.open(); comms.open(() => phoneStep()); },
+      onPhoneClose: () => { comms.close(); phoneUI?.close(); },
+      onPhoneBack: () => (mapScreen?.isFull ? mapScreen.leave() : phoneUI?.back() ?? false),
+      onMap: toggleFullMap,
       saves: $('saves'), savesBack: () => saveUI?.back() ?? false,
       stats: () => perf.toggle(),
-      interact, talk, tvRemote, arcadeKey: (...args) => pixelArena?.key(...args), indoor: () => venues?.current || venues?.loading, service: () => venues.activate(), jump, save: () => saveGame(true), toggleWeapon, fireWeapon, reload,
+      interact, talk, tvRemote, arcadeKey: (...args) => pixelArena?.key(...args), indoor: () => venues?.current || venues?.loading, notice: text => story.showNarrative(text), service: () => venues.activate(), jump, save: () => saveGame(true), toggleWeapon, fireWeapon, reload,
       // A code typed on the loading screen would be spent on a game that is not there yet.
       onKey: event => { if (loaded) easterEggs?.key(event.code, event.key); },
       onHardEscape: () => hideGalaxyEnding(true),
@@ -2342,9 +2682,10 @@ async function boot() {
     document.addEventListener('gesturestart', e => e.preventDefault()); // iOS pinch ignores the viewport
     found = slots.boot();
     setP(10, 'Reading the city map...');
+    setPhase(runOptions.phase); // before anything asks where the streets are
     const manifest = await loadManifest();
     manifest.tileSet = new Set(manifest.tiles.map(t => t.k));
-    await buildColliders();
+    await buildColliders(edgeColliders());
     const walk = router(colliders), drive = router(colliders, true);
     gps = createGps({walk, drive});
     propertyGps = createGps({walk, drive});
@@ -2352,6 +2693,7 @@ async function boot() {
     setP(25, 'Building the streets...');
     const early = resumePlan(parseSave(found.text).data, { spawn: PLAYER_SPAWN });
     if (!BENCH && edgePenalty(early.x, early.z) === 0) { player.x = early.x; player.z = early.z; }
+    if (!BENCH) traffic.near = peds.near = { x: player.x, z: player.z };
     world.update(player.x, player.z);
     // Characters and cars do not depend on the tiles, so they load beside them.
     playerVehicles = new PlayerVehicles(scene, loader);
@@ -2370,6 +2712,9 @@ async function boot() {
     setP(80, 'Starting the traffic...');
     await street;
     carRecycler = createCarRecycler({ vehicles: playerVehicles.list, traffic });
+    if (!BENCH) crowdFocus = createCrowdFocus();
+    ringEdge = createRingEdge(scene);
+    for (const n of npcList) characterBounds(n.obj); // so the fixers cost nothing behind the player
     setP(90, 'Almost there...');
     setupGameplaySystems();
     await police.init().catch(e => console.warn('police', e)); // wanted-police
@@ -2408,14 +2753,16 @@ async function boot() {
         return result;
       },
       navigate(file) {
-        propertyTarget = routeDoors.find(door => door.file === file) ?? null;
+        // 'waypoint' is the picked spot, listed in the destinations so the list shows where the route goes.
+        propertyTarget = file === 'waypoint' ? propertyTarget : routeDoors.find(door => door.file === file) ?? null;
         updatePropertyRoute();
       },
       navigation: () => ({target: propertyTarget, directions: propertyDirections}),
       drawMap: drawPhoneMap, drawHomeMap,
       prefs: phonePrefs,
       info: () => ({ day: state.day, minutes: state.minutes, cash: state.money,
-        weather: weatherAt(state.minutes, state.day).rain > 0.2 ? 'rain' : 'clear', district: districtAt(player.x, player.z)?.name }),
+        weather: weatherAt(state.minutes, state.day).rain > 0.2 ? 'rain' : 'clear', district: districtAt(player.x, player.z)?.name,
+        followers: comms.feed.followers }),
       dismiss: () => session.close(),
       openPhone: () => session.openPhone(),
       openKey: () => (say() === 'pad' ? 'View' : 'P'),
@@ -2444,6 +2791,7 @@ async function boot() {
       busy: () => heists.isBusy(),
       use({door,key}) {
         // The stage room comes first: the bank is also a free venue and would answer with its balance.
+        if (door.file === heists.stage()?.room && !venues.atTask()) return 'Walk to ' + ROOM_TASKS[door.file].thing + ' first';
         if (door.file === heists.stage()?.room && heists.begin(door.x,door.z)) return 'Working…';
         if (heists.active() && !FREE_VENUES.includes(door.file)) return 'Task complete · Exit to continue';
         if (isShop(door.file)) {
@@ -2576,7 +2924,9 @@ async function boot() {
     for(const [name,action] of Object.entries({interact,toggleWeapon,fireWeapon,reload})){
       $(name).onclick=()=>{if(started&&!session.blocked&&!session.panel&&!venues.current)action()};
     }
-    gfx.bindUI($('gfx-box'));
+    const reloadGame = () => { if (started) saveGame(); location.reload(); }; // graphics
+    gfx.bindUI($('gfx-box'), { reload: reloadGame });
+    $('graphics-reload').onclick = reloadGame;
     startGamepad();
     // region saves
     // endregion saves
@@ -2589,6 +2939,7 @@ async function boot() {
 
 
     // region police
+    police.officers.setNav(walk); // the same paths the walking route uses
     // endregion police
 
 
@@ -2600,7 +2951,7 @@ async function boot() {
       && (vehicleSystem.driving || $('interact-prompt').hidden));
     const rook = doors.find(door => door.file === 'Neon_Motors_Garage');
     const contacts = contactsPhone($('phone-contacts-app'), {
-      people: [...NPCS.map(n => ({ name: n.name, face: PHONE_FACES[n.name], job: PHONE_JOBS[n.name], place: n.district, x: n.x, z: n.z })),
+      people: [...NPCS.map(n => ({ name: n.name, face: PHONE_FACES[n.name], job: PHONE_JOBS[n.name], place: districtAt(n.x, n.z)?.name ?? n.district, x: n.x, z: n.z })),
         ...(rook ? [{ name: 'Rook', face: 'rook', job: PHONE_JOBS.Rook, place: 'Torque Works', x: rook.x, z: rook.z }] : [])],
       status(name) {
         const theirs = HEISTS.filter(h => h.fixer === name);
@@ -2609,10 +2960,40 @@ async function boot() {
         return theirs.every(h => heists.get(h.id).status === 'complete') ? 'Paid in full' : 'Has a contract for you';
       },
       route(person) { setWaypoint(person); phoneUI.openAt('gps'); },
+      message: person => phoneUI.openAt('messages', person.name),
     });
+    const market = shopDoors.find(door => /market/i.test(door.file));
+    phonePlaces = id => {
+      if (id === 'rook') return rook ? { x: rook.x, z: rook.z, name: 'Rook', label: 'Torque Works' } : null;
+      if (id === 'rin') return market ? { x: market.x, z: market.z, name: 'Rin', label: 'the market counter' } : null;
+      const npc = NPCS.find(n => PHONE_FACES[n.name] === id);
+      return npc ? { x: npc.x, z: npc.z, name: npc.name, label: districtAt(npc.x, npc.z)?.name ?? 'the city' } : null;
+    };
+    const phoneRoute = id => { const spot = phonePlaces(id); if (spot) { setWaypoint(spot); phoneUI.openAt('gps'); } };
+    phoneMessages = messagesPage($('phone-messages-app'), {
+      messages: comms.messages, today: () => state.day, label: () => nano.status().label,
+      place: id => phonePlaces(id)?.label ?? '', metres: id => commsFacts(id).metres, wanted: () => wanted.stars > 0,
+      routed: id => { const spot = phonePlaces(id); return Boolean(spot && propertyTarget && Math.hypot(propertyTarget.x - spot.x, propertyTarget.z - spot.z) < 1); },
+      status: id => { const label = phonePlaces(id)?.label; return label ? 'At ' + label.replace(/^The /, 'the ') : 'Somewhere in the city'; },
+      onRoute: phoneRoute,
+      onOffer: () => session.swap(openHeists),
+      onContacts: () => phoneUI.openAt('contacts'),
+    });
+    phoneUI.addPage({ id: 'messages', label: 'Messages', order: 2, render: phoneMessages.render, open: phoneMessages.open,
+      back: phoneMessages.back, leave: phoneMessages.leave, unread: () => comms.messages.unread() });
+    const phoneFeed = feedPage($('phone-feed-app'), {
+      feed: comms.feed, post: draft => { const result = comms.post(draft); if (result.ok) saveGame(); return result; },
+      careless: show => comms.careless(show), wary: () => comms.wary,
+      district: () => districtAt(player.x, player.z)?.name ?? '', label: () => nano.status().label,
+    });
+    phoneUI.addPage({ id: 'feed', label: FEED_NAME, order: 3, render: phoneFeed.render, open: phoneFeed.open,
+      back: phoneFeed.back, leave: phoneFeed.leave, unread: () => comms.feed.unread() });
+    phoneStep = () => { phoneMessages.update(); phoneFeed.update(); phoneUI.refresh(); };
+    gameEvents.on('*', (detail, name) => comms.event(name, detail));
     phoneUI.addPage({ id: 'contacts', label: 'Contacts', order: 6, render: contacts.render });
     const phoneSettings = settingsPhone($('phone-settings-app'), {
       prefs: phonePrefs,
+      followers: () => comms.feed.best,
       onChange: () => phoneUI.setWall(),
       pauseMenu: () => session.swap(session.pause),
     });
@@ -2628,6 +3009,44 @@ async function boot() {
 
 
     // region map
+    // A spot picked on the map: a door or a person keeps its name, anything else becomes a waypoint
+    // on the nearest place that can be reached. Picking the chosen one again clears it.
+    function pickSpot(spot) {
+      const same = propertyTarget && (spot.kind === 'waypoint' || (spot.door && spot.door === propertyTarget)
+        || (propertyTarget.waypoint && spot.name === propertyTarget.name && spot.x === propertyTarget.x));
+      if (same) setWaypoint(null);
+      else if (spot.door) { propertyTarget = spot.door; updatePropertyRoute(); }
+      else if (spot.kind) setWaypoint(spot);
+      else {
+        const path = vehicleSystem.driving ? [] : walk({ x: player.x, z: player.z }, spot);
+        setWaypoint({ name: 'Waypoint', ...(path.length > 1 ? path.at(-1) : clampToRoad(spot)) });
+      }
+    }
+    let listed = null;
+    mapScreen = createMapScreen({
+      root: $('phone'),
+      view: createMapView({ bounds: MAP_BOUNDS }),
+      draw: drawCityMap,
+      onPick: pickSpot,
+      here: () => player,
+      legend: () => mapLayers.legend(),
+      hasTarget: () => !!propertyTarget,
+      status: full => (propertyTarget ? propertyDirections : !full ? 'Select a home to get directions.'
+        : words('Click a place to set a route.', 'Tap a place to set a route.', 'Move the map, then press A.')),
+      // The list of destinations names where the route goes, a picked spot included.
+      changed() {
+        if (propertyTarget === listed) return;
+        listed = propertyTarget;
+        const select = $('phone-destination');
+        select.querySelector('[value="waypoint"]')?.remove();
+        if (listed?.waypoint) select.add(new Option(listed.name, 'waypoint'));
+        if (listed) select.value = listed.waypoint ? 'waypoint' : listed.file;
+      },
+      close: () => session.close(),
+    });
+    $('minimap').addEventListener('click', openFullMap);
+    $('minimap').dataset.tap = 'up';
+    attachTaps([$('minimap')]); // also with the other thumb on the stick
     // endregion map
 
 
@@ -2697,6 +3116,7 @@ async function boot() {
   director = director || new StoryDirector({ nano, getState: () => state, getHeists: () => heists, onNews: () => {} });
   // Route dialogue through the director without rebuilding the story module.
   window.__neonBoot?.ready();
+  if (!NOGL && !BENCH) gfx.menuReady(); // graphics: shaders, then the device test
   $('loading').hidden = true;
   if (BENCH) $('start').hidden = true; // the benchmark measures the city, not the menu
   const btn = $('startBtn');
@@ -2773,6 +3193,7 @@ async function boot() {
     const first = !started;
     started = true;
     gameEvents.emit('game:start');
+    gfx.playStarted(); // graphics
     $('start').hidden = true;
     session.begin();
     $('pause-save').hidden = false;
@@ -2790,6 +3211,8 @@ async function boot() {
       const auto = journal ? null : autoAcceptTarget({ get: heists.get, activeId: heists.active()?.id });
       const chased = wanted.stars > 0 && plan?.heat >= 10;
       if (auto && heists.accept(auto.id)) contractAccepted(auto, 'Contract accepted: ' + auto.title + '. Follow the gold route to the marker.');
+      // In a contract, the first thing said after Continue is that contract and its step.
+      else if (!journal && contractLine()) contractNote(contractLine());
       else if (!journal && !chased && !plan?.droppedJob) story.showNarrative(brief(heists) + words(' · H / Heists', ' · Open Heists', ' · D-pad up / Heists'));
       if (chased) story.showNarrative('The police are still after you. Break line of sight.', 'objective');
       if (plan?.droppedJob) story.showNarrative('Your street job was dropped. Open Heists to start it again.', 'objective');
@@ -2818,18 +3241,19 @@ async function boot() {
 
 
     // region police
-    Object.assign(window.__nc, { incident, wantedGame });
+    Object.assign(window.__nc, { incident, wantedGame, jobProps, places });
     // endregion police
 
 
 
     // region phone
-    if (window.__nc) Object.assign(window.__nc, { phoneUI, phonePrefs, setWaypoint, waypoint: () => propertyTarget });
+    if (window.__nc) Object.assign(window.__nc, { phoneUI, phonePrefs, comms, messages: comms.messages, feed: comms.feed, setWaypoint, waypoint: () => propertyTarget });
     // endregion phone
 
 
 
     // region map
+    if (window.__nc) Object.assign(window.__nc, { mapScreen });
     // endregion map
 
 
@@ -2845,6 +3269,7 @@ async function boot() {
 
 
     // region world
+    window.__nc.crowd = () => crowdFocus;
     // endregion world
 
 

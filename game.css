@@ -191,9 +191,9 @@ canvas:focus-visible { outline: 2px solid #00d4ff; outline-offset: -2px; }
 .dialogue-head h2, .help-heading h2, .heist-head h2 { margin: 0; }
 .close-button, .heist-close, #help-close { color: #fff; background: #18233c; border: 1px solid #00d4ff; padding: 10px 14px; min-height: 44px; cursor: pointer; }
 .panel-guide { color: #d6e5ff; font-size: 14px; }
-#heist-journal { overflow-y: auto; overscroll-behavior: contain; max-height: calc(100dvh - 40px); }
+#heist-journal { overflow-y: auto; overscroll-behavior: contain; }
 #heist-journal > [role="dialog"] { outline: none; }
-.heist-card { margin: 12px 0; padding: 14px; background: #10182d; border: 1px solid #52627c; }
+.heist-card { margin: 12px auto; padding: 14px; background: #10182d; border: 1px solid #52627c; }
 .heist-card.active { border-color: #ffd166; }
 .heist-card-top { display: flex; justify-content: space-between; gap: 12px; }
 .heist-card h3 { margin: 0; }
@@ -219,7 +219,7 @@ body:has(#wanted-screen:not([hidden])) #venue { display: none !important; }
   .action-btn { min-height: 44px; white-space: nowrap; }
   .help-panel { padding: 16px; }
   .help-panel dl > div { grid-template-columns: 1fr; gap: 5px; }
-  #heist-journal { width: calc(100vw - 24px); max-height: calc(100dvh - 24px); padding: 12px; }
+  #heist-journal { padding: 12px; }
   .heist-card-top { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }
@@ -230,6 +230,13 @@ body:has(#wanted-screen:not([hidden])) #venue { display: none !important; }
 #venue button, #walking button { min-height:44px; min-width:46px; background:#102741; color:white; border:1px solid #75eaff; border-radius:8px; padding:8px; font:bold 14px system-ui; cursor:pointer; touch-action:none; }
 #venue button:focus-visible, #walking button:focus-visible { outline:3px solid #ffe678; outline-offset:2px; }
 #venue-status:not(:empty) { display:block; margin:6px; color:white; }
+/* At a door the button is the panel: a second frame around it would look like two buttons. */
+body:not(.inside) #venue { background:none; border-color:transparent; }
+body:not(.inside) #venue-status:not(:empty) { background:#071125; border-radius:8px; padding:4px 8px; }
+#venue-stats { display:none; margin:2px 6px; color:#9fe9ff; font:600 12px system-ui; font-variant-numeric:tabular-nums; }
+.inside #venue-stats { display:block; }
+/* A room task before you stand at it. */
+#venue #service[data-far] { border-style:dashed; color:#c3d3df; }
 .inside #venue { top:12px; }
 .inside :is(#hud,#story-panel,#reputation,#minimap,#actions,#interact-prompt,#crosshair), body:has(:is(#start,#keyboard-help):not([hidden])) :is(#walking,#venue) { display:none!important; }
 #walking { display:none; inset:0; z-index:122; width:auto; max-width:none; transform:none; pointer-events:none; }
@@ -347,9 +354,28 @@ body:has(#wanted-screen:not([hidden])) #venue { display: none !important; }
 .gfx-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; font-size: 13px; }
 .gfx-box select { font: inherit; color: #fff; background: #10101e; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; min-height: 32px; }
 .gfx-check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+#gfx-more .gfx-check { font-size: 13px; }
 .gfx-check input { width: 18px; height: 18px; }
-.gfx-box :is(select, input, a):focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
-#gfx-note, .gfx-links { margin: 0; font-size: 12px; color: #e6e6e6; }
+.gfx-box button { min-height: 32px; padding: 6px 12px; font-size: 13px; color: #fff; background: transparent; border: 1px solid var(--blue); border-radius: 6px; }
+.gfx-box button:hover { background: rgba(0,212,255,0.16); }
+#gfx-box .gfx-row label:not(.gfx-check) { display: inline-flex; align-items: center; gap: 8px; }
+@media (max-width: 480px), (pointer: coarse) {
+  /* One setting per line, all lists in one column. */
+  #gfx-box .gfx-row label { width: 100%; justify-content: space-between; }
+  #gfx-box .gfx-row select { width: 180px; }
+}
+#gfx-reload, #graphics-reload { color: #07071a; background: var(--yellow); border-color: var(--yellow); font-weight: 700; }
+#gfx-reload:hover { background: #fff; }
+#gfx-more { border-top: 1px solid var(--line); }
+#gfx-more summary { padding: 8px 0 4px; font-size: 13px; cursor: pointer; }
+#gfx-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px 24px; margin: 4px 0 10px; font-size: 13px; }
+#gfx-grid label { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+#gfx-grid select { width: 96px; }
+#gfx-box label:not(.gfx-check) { white-space: nowrap; }
+#gfx-reset { margin: 8px 0; display: block; }
+#graphics-reload { min-height: 44px; flex-shrink: 0; margin: 10px 0; padding: 8px 20px; border: 0; border-radius: 6px; }
+.gfx-box :is(select, input, a, button, summary):focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+#gfx-note, .gfx-links { margin: 0; font-size: 12px; line-height: 1.4; color: #e6e6e6; }
 .gfx-links a { color: var(--blue); }
 
 /* Performance HUD (?stats or F3) and benchmark result (?bench), js/perf-hud.js */
@@ -546,7 +572,7 @@ html, body { touch-action:pan-x pan-y; } /* no pinch zoom: there is no way back 
   body { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
   input, textarea { -webkit-user-select:text; user-select:text; }
   #start summary { padding:14px 0; }
-  .gfx-box select, .gfx-check, #photo label, .ai-mixer input[type="range"] { min-height:44px; }
+  .gfx-box select, .gfx-box button, .gfx-check, #photo label, .ai-mixer input[type="range"] { min-height:44px; }
   /* Notched phones held sideways: everything stays inside the side insets. */
   #hud { left:calc(6px + env(safe-area-inset-left, 0px)); right:calc(6px + env(safe-area-inset-right, 0px)); }
   .joystick-move { left:calc(12px + env(safe-area-inset-left, 0px)); }

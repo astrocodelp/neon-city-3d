@@ -102,42 +102,38 @@ test('PIT contact slows the player and hurts, once per cooldown; parked players 
   assert.equal(farAway.update(0.05, { stars: 2, player: player(28, 0, { speed: 12 }) }).pit.length, 0, '4 m is not contact');
 });
 
-test('busted: >= 2 stars, stopped within 6 m of a cruiser for 2 s', () => {
-  const police = make();
-  police.add(28, 5);
-  const stopped = player(28, 0, { speed: 0.2 });
-  const r = step(police, 1.9, { stars: 3, player: stopped });
-  assert.equal(r.busted, false);
-  assert.equal(step(police, 0.3, { stars: 3, player: stopped }).busted, true);
-  // two stars: standing still near the cruiser also ends the chase (it used to be stuck forever)
-  const two = make(); two.add(28, 5);
-  assert.equal(step(two, 1.9, { stars: 2, player: stopped }).busted, false);
-  assert.equal(step(two, 0.3, { stars: 2, player: stopped }).busted, true);
-  // one star has no cruisers and no arrest
-  const one = make(); one.add(28, 5);
-  assert.equal(step(one, 5, { stars: 1, player: stopped }).busted, false);
-  // moving resets the timer
-  const moving = make(); moving.add(28, 5);
-  step(moving, 1.5, { stars: 3, player: stopped });
-  step(moving, 0.1, { stars: 3, player: { ...stopped, speed: 6 } });
-  assert.equal(moving.stoppedFor, 0);
-  // too far (7 m) is not enough
-  const far = make(); far.add(28, 7).speed = 0;
-  const r7 = far.update(0.05, { stars: 3, player: stopped });
-  assert.equal(r7.busted, false);
-  assert.equal(far.stoppedFor, 0, '7 m does not start the arrest timer');
+// The arrest is made by people now: it used to be a hidden 2 s timer near a parked cruiser, and at
+// 3 stars with low health it was instant.
+const outcomeOf = (police, seconds, ctx) => {
+  for (let t = 0; t < seconds; t += 0.05) { const r = police.update(0.05, ctx); if (r.outcome) return { at: t, outcome: r.outcome, busted: r.busted }; }
+  return null;
+};
+
+test('stopped beside a cruiser at 2 or 3 stars: the crew gets out and the arrest takes its time', () => {
+  for (const stars of [2, 3]) {
+    const police = make(); police.add(28, 6);
+    const end = outcomeOf(police, 30, { stars, player: player(28, 0, { speed: 0, heading: 0 }) });
+    assert.equal(end?.busted, true, `${stars} stars`);
+    assert.ok(end.at > 6 && end.at < 20, `after ${end.at.toFixed(1)} s`);
+  }
 });
 
-test('busted on foot: within 4 m at low HP, only at >= 3 stars', () => {
-  const foot = (extra = {}) => player(28, 0, { driving: false, speed: 3, ...extra });
-  const near = make(); near.add(28, 3);
-  assert.equal(near.update(0.05, { stars: 3, player: foot({ health: 20 }) }).busted, true);
-  const healthy = make(); healthy.add(28, 3);
-  assert.equal(healthy.update(0.05, { stars: 3, player: foot({ health: 80 }) }).busted, false);
-  const lowTwo = make(); lowTwo.add(28, 3);
-  assert.equal(lowTwo.update(0.05, { stars: 2, player: foot({ health: 20 }) }).busted, false);
-  const distant = make(); distant.add(28, 5.5);
-  assert.equal(distant.update(0.05, { stars: 3, player: foot({ health: 20 }) }).busted, false);
+test('driving off ends the arrest, and one star never ends in a cell', () => {
+  const police = make(); police.add(28, 6);
+  const stopped = player(28, 0, { speed: 0, heading: 0 });
+  for (let t = 0; t < 30 && !police.arresting; t += 0.05) police.update(0.05, { stars: 3, player: stopped });
+  assert.equal(police.arresting, true);
+  step(police, 1.5, { stars: 3, player: { ...stopped, speed: 9 } });
+  assert.equal(police.arresting, false);
+  const one = make(); one.add(28, 6);
+  assert.equal(outcomeOf(one, 20, { stars: 1, player: stopped })?.busted || false, false);
+});
+
+test('low health at 3 stars makes the arrest quicker, never instant', () => {
+  const time = health => { const police = make(); police.add(28, 5); return outcomeOf(police, 30, { stars: 3, player: player(28, 0, { driving: false, speed: 0, health }) }).at; };
+  const weak = time(20), fit = time(100);
+  assert.ok(weak > 3, `weak: ${weak}`);
+  assert.ok(weak < fit, `${weak} < ${fit}`);
 });
 
 test('sim: a stationary player on foot at 2 stars is eventually busted, never stuck', () => {

@@ -52,10 +52,23 @@ export function createShell(root, { now = () => performance.now(), reduced = () 
     focus(first ?? entry.button);
   }
 
+  // The controller's right stick turns the part marked data-scroll: the innermost one on show that has
+  // more to read, else the page itself.
+  let scroller = main;
+  const scrollers = [...root.querySelectorAll('[data-scrolls]')];
+  function markScroller() {
+    const box = scrollers.filter(b => b.getClientRects().length && b.scrollHeight > b.clientHeight).at(-1) ?? main;
+    if (box === scroller) return;
+    scroller.removeAttribute('data-scroll');
+    scroller = box;
+    box.setAttribute('data-scroll', '');
+  }
+
   function unreadOf(entry) {
     return entry.unread ? entry.unread() : notices.filter(n => n.app === entry.id && !n.seen).length;
   }
   function refresh() {
+    markScroller();
     let total = 0;
     for (const entry of pages.values()) {
       const count = unreadOf(entry) || 0;
@@ -138,7 +151,10 @@ export function createShell(root, { now = () => performance.now(), reduced = () 
     if (entry.run) { entry.run(); return true; }
     show(id);
     entry.open?.(detail);
-    focusPage(entry);
+    // A page that opened on one thing has put the focus there itself.
+    if (detail && entry.pane?.contains(doc.activeElement) && usable(doc.activeElement)) focus(doc.activeElement);
+    else focusPage(entry);
+    markScroller();
     return true;
   }
 
