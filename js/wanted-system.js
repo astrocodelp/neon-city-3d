@@ -28,8 +28,13 @@ export const CRIMES = {
   'heist-stage': 6,
 };
 
-// Fine for a DETAINED arrest: 10% of cash, at least $50, never more than the player has.
-export const detainedFine = money => Math.min(Math.max(0, Math.floor(money)), Math.max(50, Math.round(money * 0.1)));
+// Fine for a DETAINED arrest: a share of the cash and a minimum, both growing with the stars,
+// and never more than half of the cash.
+const DETAIN = { 2: [0.1, 50], 3: [0.15, 100], 4: [0.2, 150], 5: [0.25, 250] };
+export function detainedFine(money, stars = 2) {
+  const cash = Math.max(0, Math.floor(money) || 0), [share, least] = DETAIN[Math.max(2, Math.min(5, stars | 0))];
+  return Math.min(Math.floor(cash / 2), Math.max(least, Math.round(cash * share)));
+}
 
 export const starsForHeat = heat => STAR_THRESHOLDS.reduce((n, t) => n + (heat >= t ? 1 : 0), 0);
 

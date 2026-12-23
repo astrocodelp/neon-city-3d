@@ -339,7 +339,7 @@ export function createOfficers({ random = Math.random, max = MAX_OFFICERS, views
 
     // Pulses: on foot only, from an officer with a clear line, charged where the player can see it.
     const pulse = rules.stun, armedOn = o => o.state !== 'down' && ['chase', 'cover', 'arrest', 'order'].includes(o.state) && dist(o, player) < 10 && vis(o.id) > 0;
-    if (!stars || !pulse || driving || player.yields || hold) { stunFor = 0; stunner = null; }
+    if (!stars || !pulse || !ordered || driving || player.yields || hold) { stunFor = 0; stunner = null; } // never a pulse before the order
     else if (stunner) {
       stunner.sign = '!';
       if ((stunFor += dt) >= pulse.every) {
@@ -374,6 +374,8 @@ export function createOfficers({ random = Math.random, max = MAX_OFFICERS, views
 
   return {
     update, clear, list, crewOf,
+    /** The next hand on the player needs a new order first: something worse has happened. */
+    warn() { ordered = false; orderLeft = 0; },
     /** walk(from, to) -> points, the walking router of js/heist-route.js. */
     setNav(fn) { walk = fn; },
     get arrest() { return arrest.value; },

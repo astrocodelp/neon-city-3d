@@ -69,5 +69,19 @@ export function createCarRecycler({ vehicles, traffic, spawns = CAR_SPAWNS, deal
     return done;
   }
 
-  return { update };
+  // After an arrest the police keep a stolen car: a street car goes back to its owner's kerb, one
+  // taken out of traffic goes back into it, or is towed away when there is no room yet.
+  function impound(vehicle, player) {
+    const i = vehicles.indexOf(vehicle);
+    if (i < 0 || vehicle.playerOwned) return false;
+    if (String(vehicle.id).startsWith('traffic-')) {
+      const away = (x, z) => Math.hypot(x - player.x, z - player.z) > range;
+      if (!traffic?.sim || !refill(vehicle, away)) { vehicles.splice(i, 1); vehicle.holder?.parent?.remove(vehicle.holder); }
+      return true;
+    }
+    sendHome(vehicle, () => true);
+    return true;
+  }
+
+  return { update, impound };
 }
