@@ -82,6 +82,20 @@ const SIZES = [
       await tap('#map-close');
       assert.deepEqual([(await state(page)).panel, (await state(page)).full], [null, false]);
 
+      // A thumb on the stick leaves the minimap alive: the browser makes no click for a second finger.
+      if (size.touch) {
+        const cdp = await page.context().newCDPSession(page);
+        const middle = async id => { const b = await box(page, id); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+        const stick = { id: 1, ...await middle('stick-move') }, mini = { id: 2, ...await middle('minimap') };
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [stick] });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [stick, mini] });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await page.waitForFunction(() => __nc.mapScreen.isFull);
+        await page.waitForTimeout(600);
+        await tap('#map-close');
+        assert.equal((await state(page)).panel, null);
+      }
+
       // A spot in a block becomes a waypoint on reachable ground, with metres.
       await minimap();
       await page.waitForFunction(() => __nc.mapScreen.isFull);
@@ -243,6 +257,21 @@ const SIZES = [
     await press('b');
     await page.waitForFunction(() => !__nc.session.panel);
     passed('a controller opens, pans, zooms, picks, clears and closes it');
+
+    // Indoors the contract's guide points at a spot in the room, which is no place in the city.
+    assert.equal(await page.evaluate(() => __nc.mapScreen.places.some(m => m.kind === 'goal')), true, 'the contract is on the map outdoors');
+    await page.evaluate(() => {
+      const { door } = __nc.mapScreen.places.find(m => m.door?.file === 'Player_Apartment');
+      __nc.camera.position.set(door.x, __nc.camera.position.y, door.z);
+    });
+    await page.waitForFunction(() => __nc.venues.near?.file === 'Player_Apartment');
+    await press('a');
+    await page.waitForFunction(() => __nc.venues.current && !__nc.venues.loading);
+    await page.waitForTimeout(500);
+    await page.keyboard.press('l');
+    await page.waitForFunction(() => __nc.mapScreen.isFull);
+    assert.equal(await page.evaluate(() => __nc.mapScreen.places.some(m => m.kind === 'goal')), false, 'no job ring at a room position');
+    passed('indoors the map shows no false job ring');
 
     assert.deepEqual(errors, []);
   } finally {

@@ -506,9 +506,11 @@ mapLayers.add({ id: 'doors', order: 50, legend: { label: 'Homes and shops', colo
   }
   return marks;
 } });
+// Where the contract or job wants you in the city. Indoors the guide points at a spot in the room.
+const cityGoal = () => ((heists.active() || jobs?.active) && !guide?.inside ? guide?.target : null);
 mapLayers.add({ id: 'objective', order: 50, where: 'mini', draw(g, T, { w, h }) {
-  const goal = guide?.target;
-  if (!goal || !(heists.active() || jobs?.active)) return 0; // jobs-economy: jobs draw their route too
+  const goal = cityGoal();
+  if (!goal) return 0; // jobs-economy: jobs draw their route too
   drawRoute(g, T, gps?.ahead(player) || []);
   const [x, y] = T(goal.x, goal.z);
   if (x > 0 && x < w && y > 0 && y < h) {
@@ -791,7 +793,7 @@ function setWaypoint(spot) {
 // Marks that would pile up are pushed apart, and a tap picks them where they are drawn.
 function mapMarks(T, w, h) {
   const size = clamp(T.scale * 10, 15, 22);
-  const goal = (heists.active() || jobs?.active) && guide?.target;
+  const goal = cityGoal();
   const list = [
     ...(propertyTarget?.waypoint ? [{ kind: 'waypoint', name: propertyTarget.name, x: propertyTarget.x, z: propertyTarget.z, r: 9 }] : []),
     ...(goal ? [{ kind: 'goal', name: 'Your job', x: goal.x, z: goal.z, r: 9 }] : []),
@@ -838,7 +840,7 @@ mapLayers.add({ id: 'people', order: 50, where: 'city', legend: { label: 'People
 } });
 mapLayers.add({ id: 'goal', order: 55, where: 'city', legend: { label: 'Your job', color: '#ffe156' }, draw(g, T, { marks }) {
   const goal = marks.find(m => m.kind === 'goal');
-  if (!goal && !((heists.active() || jobs?.active) && guide?.target)) return 0;
+  if (!goal && !cityGoal()) return 0;
   drawRoute(g, T, gps?.ahead(player) || []);
   if (!goal) return 0;
   g.strokeStyle = '#ffe156'; g.lineWidth = 3; g.fillStyle = '#0b1120';
@@ -2741,6 +2743,8 @@ async function boot() {
       close: () => session.close(),
     });
     $('minimap').addEventListener('click', openFullMap);
+    $('minimap').dataset.tap = 'up';
+    attachTaps([$('minimap')]); // also with the other thumb on the stick
     // endregion map
 
 
