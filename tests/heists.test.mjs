@@ -10,6 +10,7 @@ function finishStage(h) {
  assert.equal(h.canInteract(c.x,c.z,c),true,s.kind+' must become playable');
  const b=h.begin(c.x,c.z,c); assert.ok(b);
  if(b.type){return b}
+ h.solve(); // a step with an action is played through its own rules; a timed one runs out
  for(let i=0;i<200&&h.isBusy();i++){const r=h.tick(.1,c);if(r?.type==='heist-complete')return r}
  return h.stage();
 }

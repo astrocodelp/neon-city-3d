@@ -36,8 +36,11 @@ test('stage toasts say what happened, what is next and how, per device', () => {
   const toast = (stage, next, touch) => stageToast({ stage, next }, touch);
   assert.equal(toast(prepare, photo, false), 'You know the plan. Next: Photograph the guest list. Go inside and press R at the task.');
   assert.match(toast(prepare, photo, true), /Go inside and tap Task\.$/);
-  assert.match(toast(photo, loop, false), /Press E in the ring and hold your ground\.$/);
-  assert.match(toast(photo, loop, true), /Tap Use \/ Car in the ring and hold your ground\.$/);
+  // The loop step is played by hand now, so it is started, not sat out; timed steps are unchanged.
+  assert.match(toast(photo, loop, false), /Press E in the ring to start\.$/);
+  assert.match(toast(photo, loop, true), /Tap Use \/ Car in the ring to start\.$/);
+  const timed = HEISTS[1].stages[1];
+  assert.match(toast(prepare, timed, false), /Press E in the ring and hold your ground\.$/);
   assert.ok(toast(loop, getaway, false).endsWith(getaway.text));
 });
 
