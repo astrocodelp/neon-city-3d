@@ -2,6 +2,7 @@
 // It only draws what messages.js holds, adding to the log rather than rebuilding it.
 import { face, icon } from './art.js';
 import { heistById } from '../heists.js';
+import { followKeyboard } from './keyboard.js';
 import { personById } from './people.js';
 
 const NEAR_END = 80;
@@ -227,7 +228,7 @@ export function messagesPage(root, { messages, today = () => 1, label = () => ''
     thread.hidden = true;
     listView.hidden = false;
     delete screen.dataset.thread;
-    typing(false);
+    keyboard.off();
     renderList();
     return from;
   }
@@ -240,27 +241,7 @@ export function messagesPage(root, { messages, today = () => 1, label = () => ''
 
   // ---- the touch keyboard ----
 
-  const view = doc.defaultView.visualViewport;
-  function measure() {
-    const room = view ? Math.max(0, doc.defaultView.innerHeight - view.height - view.offsetTop) : 0;
-    screen.style.setProperty('--kb', room + 'px');
-    if (!more.hidden) return;
-    log.scrollTop = log.scrollHeight;
-  }
-  function typing(on) {
-    if (on === ('typing' in screen.dataset)) return;
-    for (const type of ['resize', 'scroll']) view?.[on ? 'addEventListener' : 'removeEventListener'](type, measure);
-    if (on) {
-      screen.dataset.typing = '';
-      measure();
-      if (!view) field.scrollIntoView({ block: 'nearest' });
-    } else {
-      delete screen.dataset.typing;
-      screen.style.removeProperty('--kb');
-    }
-  }
-  field.addEventListener('focus', () => typing(true));
-  field.addEventListener('blur', () => typing(false));
+  const keyboard = followKeyboard(screen, field, () => { if (more.hidden) log.scrollTop = log.scrollHeight; });
   // An input method ends a word with Enter; that is not "send".
   field.addEventListener('keydown', event => { if (event.key === 'Enter' && event.isComposing) event.preventDefault(); });
   // Losing the field would move the thread under the finger before the tap lands on a button.

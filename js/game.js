@@ -104,6 +104,8 @@ import { contactsPhone } from './phone/contacts-page.js';
 import { createPhonePrefs, settingsPhone } from './phone/settings-page.js';
 import { createComms } from './phone/comms.js';
 import { messagesPage } from './phone/messages-page.js';
+import { feedPage } from './phone/feed-page.js';
+import { FEED_NAME } from './phone/people.js';
 import { DEBT_GOAL } from './garage.js';
 import { weatherAt } from './sky.js';
 import { HEISTS } from './heists.js';
@@ -781,7 +783,7 @@ const phonePrefs = createPhonePrefs(() => saveGame());
 const phoneRandom = randomFor('phone');
 let phonePlaces = () => null; // set once the doors exist
 const comms = createComms({
-  prefs: phonePrefs, facts: commsFacts, watch: commsWatch, getNano: () => nano, random: phoneRandom,
+  prefs: phonePrefs, facts: commsFacts, watch: commsWatch, getNano: () => nano, random: phoneRandom, feedRandom: randomFor('feed'),
   events: { emit: (name, detail) => gameEvents.emit(name, detail) },
   notify(message, person) {
     if (phoneMessages?.thread === person.id && !$('phone').hidden) { phoneMessages.update(); return; }
@@ -789,8 +791,8 @@ const comms = createComms({
   },
 });
 let phoneMessages = null;
-// While the phone is open: what arrived since the last look.
-function phoneStep() { phoneMessages?.update(); phoneUI?.refresh(); }
+// While the phone is open: what arrived since the last look. The pages give it its work.
+let phoneStep = () => {};
 slots.register('phone', comms);
 const ownedHomes = () => apartmentDoors.filter(door => apartmentOwned(door.file, homes)).length;
 const doneContracts = () => HEISTS.filter(h => heists.get(h.id).status === 'complete').map(h => h.id);
@@ -802,6 +804,9 @@ function commsWatch() {
     stars: wanted.stars, free: !venues?.current && !dialogueOpen,
     active: heists.active(), available: nextContract(), done: doneContracts().length,
     knowsLuna: comms.messages.thread('luna').length > 0,
+    // For Kerbglow: where you are, how long you have played, and the police sheet.
+    district: districtAt(player.x, player.z)?.name ?? '', minutes: state.minutes, playtime: slots.playtime,
+    wanted, strict: policeStrict(), toast: line => story.showNarrative(line),
   };
 }
 // What a person may be told, asked only when a text or an answer is needed.
@@ -2350,7 +2355,7 @@ async function boot() {
       controls, canvas: renderer.domElement, story, heists: heistUI,
       start: $('start'), casino: $('casino'), shop: $('shop'), phone: $('phone'), photo: $('photo'), help: $('keyboard-help'),
       onPhoto: () => photo?.open(), onPhotoClose: () => photo?.close(), photoKey: (...args) => photo?.key(...args),
-      onPhone: () => { updatePropertyRoute(); phoneUI?.open(); comms.open(phoneStep); },
+      onPhone: () => { updatePropertyRoute(); phoneUI?.open(); comms.open(() => phoneStep()); },
       onPhoneClose: () => { comms.close(); phoneUI?.close(); },
       onPhoneBack: () => phoneUI?.back() ?? false,
       saves: $('saves'), savesBack: () => saveUI?.back() ?? false,
@@ -2459,7 +2464,8 @@ async function boot() {
       drawMap: drawPhoneMap, drawHomeMap,
       prefs: phonePrefs,
       info: () => ({ day: state.day, minutes: state.minutes, cash: state.money,
-        weather: weatherAt(state.minutes, state.day).rain > 0.2 ? 'rain' : 'clear', district: districtAt(player.x, player.z)?.name }),
+        weather: weatherAt(state.minutes, state.day).rain > 0.2 ? 'rain' : 'clear', district: districtAt(player.x, player.z)?.name,
+        followers: comms.feed.followers }),
       dismiss: () => session.close(),
       openPhone: () => session.openPhone(),
       openKey: () => (say() === 'pad' ? 'View' : 'P'),
@@ -2674,10 +2680,19 @@ async function boot() {
     });
     phoneUI.addPage({ id: 'messages', label: 'Messages', order: 2, render: phoneMessages.render, open: phoneMessages.open,
       back: phoneMessages.back, leave: phoneMessages.leave, unread: () => comms.messages.unread() });
+    const phoneFeed = feedPage($('phone-feed-app'), {
+      feed: comms.feed, post: draft => { const result = comms.post(draft); if (result.ok) saveGame(); return result; },
+      careless: show => comms.careless(show), wary: () => comms.wary,
+      district: () => districtAt(player.x, player.z)?.name ?? '', label: () => nano.status().label,
+    });
+    phoneUI.addPage({ id: 'feed', label: FEED_NAME, order: 3, render: phoneFeed.render, open: phoneFeed.open,
+      back: phoneFeed.back, leave: phoneFeed.leave, unread: () => comms.feed.unread() });
+    phoneStep = () => { phoneMessages.update(); phoneFeed.update(); phoneUI.refresh(); };
     gameEvents.on('*', (detail, name) => comms.event(name, detail));
     phoneUI.addPage({ id: 'contacts', label: 'Contacts', order: 6, render: contacts.render });
     const phoneSettings = settingsPhone($('phone-settings-app'), {
       prefs: phonePrefs,
+      followers: () => comms.feed.best,
       onChange: () => phoneUI.setWall(),
       pauseMenu: () => session.swap(session.pause),
     });
@@ -2889,7 +2904,7 @@ async function boot() {
 
 
     // region phone
-    if (window.__nc) Object.assign(window.__nc, { phoneUI, phonePrefs, comms, messages: comms.messages, setWaypoint, waypoint: () => propertyTarget });
+    if (window.__nc) Object.assign(window.__nc, { phoneUI, phonePrefs, comms, messages: comms.messages, feed: comms.feed, setWaypoint, waypoint: () => propertyTarget });
     // endregion phone
 
 

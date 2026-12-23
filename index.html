@@ -363,10 +363,48 @@
             <button type="button" id="msg-more" hidden>New message</button>
           </div>
           <div class="msg-foot" id="msg-foot">
-            <div id="msg-quick"></div>
-            <form id="msg-form"><input id="msg-text" maxlength="160" autocomplete="off" enterkeyhint="send" aria-label="Message"><button type="submit" id="msg-send" class="msg-round" aria-label="Send"></button></form>
+            <div id="msg-quick" class="msg-quick"></div>
+            <form id="msg-form" class="msg-form"><input id="msg-text" maxlength="160" autocomplete="off" enterkeyhint="send" aria-label="Message"><button type="submit" id="msg-send" class="msg-round" aria-label="Send"></button></form>
           </div>
         </div>
+      </section>
+      <section id="phone-feed-app" aria-label="Kerbglow" hidden>
+        <div id="feed-main">
+          <div id="feed-scroll" data-scroll>
+            <header class="phone-bar"><h3 class="feed-logo">kerb<em>glow</em></h3><button type="button" id="feed-mine" aria-label="Your posts"></button></header>
+            <div id="feed-goal"><b></b> <span>followers</span><small></small><div><i></i></div></div>
+            <div id="feed-chips" role="group" aria-label="Show"></div>
+            <div id="feed-who" hidden></div>
+            <ul id="feed-list"></ul>
+            <p id="feed-empty" class="feed-hint" hidden></p>
+          </div>
+          <button type="button" id="feed-say" data-first><span>What do you see?</span><i></i></button>
+        </div>
+        <div id="feed-post" hidden>
+          <header class="phone-bar"><button type="button" id="feed-cancel-post" class="msg-round" aria-label="Back to the feed"></button><h3>Post</h3></header>
+          <div id="feed-one" data-scroll></div>
+          <div class="msg-foot" id="feed-foot">
+            <div id="feed-quick" class="msg-quick"></div>
+            <p id="feed-reply-error" class="feed-error" role="status"></p>
+            <form id="feed-reply" class="msg-form"><input id="feed-answer" maxlength="140" autocomplete="off" enterkeyhint="send" placeholder="Write a reply" aria-label="Write a reply"><button type="submit" id="feed-send-reply" class="msg-round" aria-label="Send reply"></button></form>
+          </div>
+        </div>
+        <form id="feed-compose" hidden>
+          <header class="phone-bar"><button type="button" id="feed-cancel" class="msg-round" aria-label="Back to the feed"></button><h3>New post</h3><button type="submit" id="feed-send">Post</button></header>
+          <div class="feed-comp" data-scroll>
+            <div class="feed-draft">
+              <div id="feed-writer"><textarea id="feed-text" maxlength="140" rows="3" enterkeyhint="send" placeholder="What do you see?" aria-label="Your post"></textarea></div>
+              <p class="feed-meta"><span id="feed-where"></span><span id="feed-count">0 / 140</span></p>
+              <p id="feed-error" class="feed-error" role="status"></p>
+              <p id="feed-warn" role="status" hidden><span><b></b><span></span></span></p>
+              <div class="feed-says"><h4>Or say</h4><div id="feed-ready"></div></div>
+            </div>
+            <div class="feed-extras">
+              <div class="feed-says"><h4>Photo</h4><div id="feed-pics"></div></div>
+              <button type="button" id="feed-district" class="phone-switch" role="switch" aria-checked="true"><span>Show the district</span><i></i></button>
+            </div>
+          </div>
+        </form>
       </section>
       <!-- endregion phone -->
 

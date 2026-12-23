@@ -18,6 +18,10 @@ export const ICONS = {
   home: 'M12 18.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13z',
   close: 'M5 9l7 7 7-7',
   lock: 'M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z',
+  send: 'M12 19V5M5.5 11.5L12 5l6.5 6.5',
+  plus: 'M12 5v14M5 12h14',
+  reply: 'M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H11l-5 4v-4.2a2.5 2.5 0 0 1-2-2.3z',
+  warn: 'M12 4l9 16H3zM12 10v4.5M12 17.2h.01',
 };
 
 // Busts: hair behind, hair in front, skin; each person has one rim light colour.
@@ -51,6 +55,14 @@ const SIGNS = {
   precinct: ['#12233f', '#6ea8ff', 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z'],
   credit: ['#0f3330', '#4fe0c0', 'M4 10l8-5 8 5M6 11v7M10 11v7M14 11v7M18 11v7M4 20h16'],
   unknown: ['#26262f', '#9aa7c5', 'M9 9a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1.2-1.5 2.4M12 18v.5'],
+  // Kerbglow's residents and the news account.
+  tram: ['#0d4a5c', '#4fd8ff', 'M7 5h10v11H7zM7 11h10M9 19l-1.5 2M15 19l1.5 2M9.5 14h.01M14.5 14h.01M10 5l2-2 2 2'],
+  bowl: ['#6a3512', '#ff9a62', 'M4 11h16a8 8 0 0 1-16 0zM9 8c0-2 1.5-2 1.5-4M13.5 8c0-2 1.5-2 1.5-4M9 20h6'],
+  cat: ['#46246b', '#a98bff', 'M6 20v-9L5 5l4 3h6l4-3-1 6v9zM9.5 12.5h.01M14.5 12.5h.01M12 15v1'],
+  pen: ['#5c1a3a', '#ff4f9a', 'M5 19l1-4L16 5l3 3L9 18zM14 7l3 3'],
+  moon: ['#1f3a2e', '#5fe3a1', 'M15 4a8 8 0 1 0 5 12 7 7 0 0 1-5-12z'],
+  pin: ['#4a3a10', '#ffd65a', 'M12 21s6-5.2 6-10a6 6 0 0 0-12 0c0 4.8 6 10 6 10zM10 11h4'],
+  citywire: ['#1d3d7a', '#8fb8ff', 'M4 12h3l2-6 4 12 2-6h5'],
 };
 
 // Every copy gets its own gradient id: two faces sharing one lose it when the first is hidden.
