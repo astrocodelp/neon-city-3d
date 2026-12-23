@@ -105,7 +105,7 @@ async function walk(page, key = 'w', milliseconds = 220) {
     passed('number 1 accepts a heist; mouse, WASD, and arrow-key camera still work');
 
     // Position at the real objective to avoid a long traversal in this input test.
-    // The first contract step ("Meet the fixer") completes on arrival; the next
+    // The first contract step ("Meet the fixer") completes with E; the next
     // step is the timed hold that E must start. Assert the timed step, since
     // that is the behaviour under test, not the authored stage order.
     await page.evaluate(() => {
@@ -114,6 +114,9 @@ async function walk(page, key = 'w', milliseconds = 220) {
       window.__nc.camera.position.set(stage.x, 1.7, stage.z);
     });
     await page.keyboard.press('e'); await settle(page);
+    // Meeting the fixer opens the plan talk, which owns the keys until it is closed.
+    assert.equal(await page.evaluate(() => window.__nc.session.panel), 'dialogue', 'the fixer tells the plan');
+    await page.keyboard.press('Escape'); await assertPlayable(page, 'Esc skips the plan');
     await page.evaluate(() => {
       const stage = window.__nc.heists.stage();
       window.__nc.player.x = stage.x; window.__nc.player.z = stage.z;
