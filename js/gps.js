@@ -88,6 +88,9 @@ export function createGps({ walk, drive }) {
   };
 }
 
+// Buildings on both maps: calm blue, so the route and the marks stand out.
+export const BLOCK = { fill: 'rgba(30,45,74,0.95)', edge: 'rgba(104,146,196,0.55)' };
+
 /**
  * Pre-render collider footprints (dark fill, neon edge) once, at `scale` px per metre.
  * Blit with ctx.drawImage(layer.canvas, cx + (layer.x0 - px) * scale, cy + (layer.z0 - pz) * scale).
@@ -99,8 +102,8 @@ export function footprintLayer(walls, scale, makeCanvas = (w, h) => Object.assig
   x0 -= 2; z0 -= 2; x1 += 2; z1 += 2;
   const canvas = makeCanvas(Math.ceil((x1 - x0) * scale), Math.ceil((z1 - z0) * scale));
   const g = canvas.getContext('2d');
-  g.fillStyle = 'rgba(28,22,52,0.95)';
-  g.strokeStyle = 'rgba(255,61,196,0.75)'; g.lineWidth = 1;
+  g.fillStyle = BLOCK.fill;
+  g.strokeStyle = BLOCK.edge; g.lineWidth = 1;
   for (const c of walls) {
     const x = (c.x - c.hx - x0) * scale, y = (c.z - c.hz - z0) * scale, w = 2 * c.hx * scale, h = 2 * c.hz * scale;
     g.fillRect(x, y, w, h);
