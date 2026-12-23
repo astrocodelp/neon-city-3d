@@ -69,3 +69,9 @@ test('the source does not spell the blocked words out', () => {
   const source = readFileSync(new URL('../js/phone/topics.js', import.meta.url), 'utf8');
   assert.equal(/\b(porn|suicide|slut|rape)\b/i.test(source), false);
 });
+
+test('a wrecked car is a question about repairs, not about driving', () => {
+  assert.equal(detectTopic('can you fix my car, it is wrecked').id, 'repair');
+  assert.equal(detectTopic('my car is smashed').id, 'repair');
+  assert.equal(detectTopic('need a car').id, 'car');
+});

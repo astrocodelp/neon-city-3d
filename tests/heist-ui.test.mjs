@@ -46,7 +46,7 @@ function setup(options = {}) {
 }
 const advance = (system, stage) => {
   while (system.get(system.activeId).stage < stage) {
-    const s = system.stage(), ctx = { x: s.x, z: s.z, inVehicle: true };
+    const s = system.stage(), ctx = { x: s.x, z: s.z, inVehicle: s.kind === 'getaway' }; // tasks are done on foot
     system.begin(s.x, s.z, ctx);
     while (system.isBusy()) system.tick(.1, ctx);
   }

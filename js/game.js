@@ -72,7 +72,7 @@ import { createJobsGame, money } from './jobs-ui.js';
 import { JobMarker } from './job-marker.js';
 import { districtAt } from './districts.js';
 import { createMapLayers } from './map-layers.js';
-import { outsideCity } from './city-layout.js';
+import { AREAS, outsideCity } from './city-layout.js';
 import { drawStreets } from './city-map.js';
 // region saves
 import { createSaveSlots, hasProgress, parseSave } from './save-slots.js';
@@ -634,7 +634,7 @@ function updateTouchHud() {
 function updateHUD() {
   setText('money', '$' + (juice ? juice.money(state.money) : state.money)); // core-feel: count-up
   setText('health', String(Math.round(state.health)));
-  setText('weapon', combat?.equipped ? combat.active.toUpperCase()+' · '+(combat.remaining?'Reloading…':combat.ammo+(say()==='pad'?'/8 · X reload':'/8 · R reload')) : (say()==='pad'?'Y · Equip':'Q · Equip'));
+  setText('weapon', combat?.equipped ? combat.active.toUpperCase()+' · '+(combat.remaining?'Reloading…':combat.ammo+(say()==='pad'?'/8 · X reload':say()?'/8':'/8 · R reload')) : (say()==='pad'?'Y · Equip':'Q · Equip'));
   updateTouchHud();
   wantedUI.setStars(wanted.stars, wanted.state); // wanted-police
   const h = Math.floor(state.minutes / 60) % 24, m = Math.floor(state.minutes % 60);
@@ -650,7 +650,9 @@ function updateHUD() {
     if (jumpBrake.getAttribute('aria-label') !== label) jumpBrake.setAttribute('aria-label', label);
   }
   const here = districtAt(camera.position.x, camera.position.z);
-  setText('location', here ? here.name : 'Neon City');
+  const { x, z } = camera.position;
+  const outer = here ? null : AREAS.find(a => x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1);
+  setText('location', (here ?? outer)?.name ?? 'Neon City');
   jobs?.updateHud(); // jobs-economy: debt goal and job HUD
 }
 function advanceTime(min) {
@@ -955,7 +957,12 @@ const chase = createChaseCamera({ reduced: () => REDUCED.matches });
 const assist = createDriveAssist();
 let touchOptions = null, sticks = [], upright = innerHeight > innerWidth;
 const releaseSticks = () => { for (const stick of sticks) stick(); };
-const fingerWords = text => (touchOptions && fingerPlay() ? touchWords(text, touchOptions.value) : text);
+const fingerWords = text => {
+  if (!touchOptions || !fingerPlay()) return text;
+  const out = touchWords(text, touchOptions.value);
+  // At the wheel the button is labelled Brake, not Jump / Brake.
+  return vehicleSystem?.driving ? out?.replaceAll('Jump / Brake', 'Brake') : out;
+};
 const fingerPlay = () => COARSE.matches && !pad?.active;
 function onResize() {
   camera.aspect = innerWidth / innerHeight;
@@ -1042,9 +1049,10 @@ function contractLine() {
 // Heists is lit only when opening it is the next step, and the goal line says where the case stands.
 function updateCase() {
   const { long, short } = caseState.goal();
-  const open = !heists.active() && !jobs?.active && !(jobs?.economy.cleared && heists.HEISTS.every(h => heists.get(h.id).status === 'complete'));
+  const allDone = heists.HEISTS.every(h => heists.get(h.id).status === 'complete');
+  const open = !heists.active() && !jobs?.active && !allDone;
   $('heist-open').toggleAttribute('data-next', open);
-  setText('goal-line', long);
+  setText('goal-line', allDone && !jobs?.economy.cleared ? long + ' Pay it at Torque Works.' : long);
   $('goal-line').hidden = !!venues?.current;
   // A phone has no room for a standing line: it says it when the case moves, not on each payment.
   const key = short.replace(/\$[\d,]+/, '');
@@ -1454,6 +1462,7 @@ function handleHeistResult(result) {
     story.showNarrative('HEIST COMPLETE: ' + result.heist.title + ' +' + money(result.reward) + ' · ' + brief(heists), 'money');
     sfx.money();
     heistUI.showResult(result, { rep: result.heist.rep, moneyTotal: state.money, found: after }); // the frame loop opens it
+    showDebtStep();
     if (director) {
       director.remember('heist', 'Completed ' + result.heist.title + '.');
       if (after) director.publish(after.news);
@@ -1472,6 +1481,15 @@ function handleHeistResult(result) {
     if (director) director.remember('failed', 'Failed contract: ' + result.heist.title);
   }
   story.updateRep(); updateHUD(); onHeistChange(); saveGame();
+}
+// After the first pay, say where the debt is paid. After the last contract, route there too.
+function showDebtStep() {
+  if (jobs?.economy.cleared) return;
+  const done = doneContracts().length;
+  if (done !== 1 && done !== HEISTS.length) return;
+  story.showNarrative('Pay off your debt at Torque Works or the Meridian Trust bank.', 'objective');
+  const garage = done === HEISTS.length && doors.find(d => d.file === 'Neon_Motors_Garage');
+  if (garage) setWaypoint({ name: 'Torque Works', x: garage.x, z: garage.z });
 }
 function openHeists() {
   if (venues?.current || venues?.loading) return;
@@ -1665,6 +1683,8 @@ function setupGameplaySystems() {
   vehicleSystem = createVehicleSystem({
     brakingScale: () => progression.has('brake-control') ? 1.2 : 1,
     onCrime: crime => {
+      // The car the getaway step points at is the crew's: taking it is what the objective asks for.
+      if (heists.stage()?.kind === 'getaway' && crime.vehicle === guide?.target) return;
       const report = assessCrime(crime);
       const outcome = applyCrimeReport('vehicle-theft', report, { x: crime.x, z: crime.z });
       state.rep.notoriety = clamp(state.rep.notoriety + 3, 0, 99);
@@ -1677,7 +1697,7 @@ function setupGameplaySystems() {
       if (director) director.remember('crime', outcome === 'none' ? 'Stole a vehicle without a police report.' : 'Stole an occupied vehicle.');
       story.updateRep();
     },
-    onCollision: info => { if (info.impact >= 6) { roadViolation = 'collision'; story.showNarrative('Collision. Slow down and leave room to exit.'); } gameEvents.emit('vehicle:collision', info); jobCollision(info?.impact); }, // core-feel payload { type, impact }; jobs-economy damage
+    onCollision: info => { if (info.impact >= 6) { roadViolation = 'collision'; if (!wanted.stars) story.showNarrative('Crash. Ease off before the next one.'); } gameEvents.emit('vehicle:collision', info); jobCollision(info?.impact); }, // core-feel payload { type, impact }; jobs-economy damage
   });
   gear = createGear(scene,camera);
   combat = createCombatSystem({
@@ -1822,7 +1842,7 @@ function exitPoint(v) {
   const people = [...npcList, ...peds.list].filter(n => !n.incapacitated).map(n => (n.holder || n.obj).position);
   return safeExit(v, exitOffsets(v), colliders, playerVehicles.list, traffic.sim?.cars || [], people);
 }
-function exitVehicle(respawn = false) {
+function exitVehicle(respawn = false, quiet = false) {
   const v = vehicleSystem.driving?.vehicle; if (!v) return;
   if (Math.abs(v.speed)>1) return story.showNarrative('Brake to a stop before exiting');
   const result = vehicleSystem.exit(v, player, () => respawn ? PLAYER_SPAWN : exitPoint(v));
@@ -1831,7 +1851,7 @@ function exitVehicle(respawn = false) {
   camera.position.set(result.position.x, GROUND + EYE, result.position.z);
   camera.lookAt(v.x,GROUND + EYE,v.z);
   player.x = result.position.x; player.z = result.position.z;
-  story.showNarrative('Exited safely. On-foot controls restored.');
+  if (!quiet) story.showNarrative('Exited safely. On-foot controls restored.');
   gameEvents.emit('vehicle:exit', { vehicle: v });
 }
 function updateVehicle(dt) {
@@ -1902,7 +1922,8 @@ function fireWeapon() {
     story.showNarrative((result.incapacitated ? 'Target down.'
       : result.nonLethal ? 'You shot a contact. They run, then hunt you for three minutes.'
       : 'Hit confirmed · target health '+result.health) + policeNote);
-  } else if (!result.ok && result.reason !== 'Recharging') story.showNarrative(result.reason);
+  } else if (!result.ok && result.reason !== 'Recharging') story.showNarrative(result.reason !== 'R · Reload' ? result.reason
+    : words(result.reason, 'Empty. Tap Reload.', 'Empty. Press X to reload.'));
 }
 // ---- wanted-police: chase step and DETAINED ----
 const _fwd = new THREE.Vector3();
@@ -1977,7 +1998,7 @@ function detain() {
   if (heists.activeId) handleHeistResult(heists.fail('Detained by police'));
   jobs?.fail('detained'); // a running street job ends as a failure before the sheet is wiped
   wanted.reset('detained'); police.clear(); calmNpcs(npcList);
-  if (vehicleSystem.driving) { vehicleSystem.driving.vehicle.speed = 0; exitVehicle(true); }
+  if (vehicleSystem.driving) { vehicleSystem.driving.vehicle.speed = 0; exitVehicle(true, true); }
   const door = doors.find(d => d.file === 'Police_Station');
   camera.position.set(door.x, GROUND + EYE, door.z); player.x = door.x; player.z = door.z; vy = 0;
   wantedUI.showScreen('detained', 'Fine $' + fine + ' · released at South Precinct');
@@ -2563,7 +2584,7 @@ async function boot() {
       onMap: toggleFullMap,
       saves: $('saves'), savesBack: () => saveUI?.back() ?? false,
       stats: () => perf.toggle(),
-      interact, talk, tvRemote, arcadeKey: (...args) => pixelArena?.key(...args), indoor: () => venues?.current || venues?.loading, service: () => venues.activate(), jump, save: () => saveGame(true), toggleWeapon, fireWeapon, reload,
+      interact, talk, tvRemote, arcadeKey: (...args) => pixelArena?.key(...args), indoor: () => venues?.current || venues?.loading, notice: text => story.showNarrative(text), service: () => venues.activate(), jump, save: () => saveGame(true), toggleWeapon, fireWeapon, reload,
       // A code typed on the loading screen would be spent on a game that is not there yet.
       onKey: event => { if (loaded) easterEggs?.key(event.code, event.key); },
       onHardEscape: () => hideGalaxyEnding(true),
@@ -2862,7 +2883,7 @@ async function boot() {
       && (vehicleSystem.driving || $('interact-prompt').hidden));
     const rook = doors.find(door => door.file === 'Neon_Motors_Garage');
     const contacts = contactsPhone($('phone-contacts-app'), {
-      people: [...NPCS.map(n => ({ name: n.name, face: PHONE_FACES[n.name], job: PHONE_JOBS[n.name], place: n.district, x: n.x, z: n.z })),
+      people: [...NPCS.map(n => ({ name: n.name, face: PHONE_FACES[n.name], job: PHONE_JOBS[n.name], place: districtAt(n.x, n.z)?.name ?? n.district, x: n.x, z: n.z })),
         ...(rook ? [{ name: 'Rook', face: 'rook', job: PHONE_JOBS.Rook, place: 'Torque Works', x: rook.x, z: rook.z }] : [])],
       status(name) {
         const theirs = HEISTS.filter(h => h.fixer === name);

@@ -17,7 +17,7 @@ export function arrestFor({ arrest = 0, driving = false, fine = 0 }, words = key
   return {
     fill: arrest,
     text: fine ? `Being stopped · $${fine} fine` : 'Being arrested',
-    help: driving ? 'Drive off' : words('Hold Shift to run', 'Push the left stick all the way', 'Hold RB to run'),
+    help: driving ? 'Drive off' : words('Shift runs: break free', 'Break free: full left stick', 'RB runs: break free'),
   };
 }
 

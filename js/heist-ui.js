@@ -98,6 +98,7 @@ export function createHeistUI({ root, system, onAccept, onOpen, onClose, extra, 
       // What the job proved about your debt, then what your answer to the fixer was worth.
       const told = element('div', 'heist-found');
       told.appendChild(element('h4', '', 'What you found'));
+      if (found.question) told.appendChild(element('p', 'heist-meta', found.question));
       told.appendChild(element('p', '', found.answer));
       if (found.line) told.appendChild(element('p', 'heist-found-choice', found.line));
       s.appendChild(told);
@@ -135,7 +136,11 @@ export function createHeistUI({ root, system, onAccept, onOpen, onClose, extra, 
       clip.scrollIntoView({block:'nearest'});
     });
     intro.appendChild(play);
+    // The board is at the foot of a long list.
     dialog.appendChild(intro);
+    // The board is at the foot of a long list.
+    if (extra && !pending) dialog.appendChild(button('Street jobs', 'choice', () =>
+      root.querySelector('[aria-label="Street jobs"]')?.scrollIntoView({ block: 'center' })));
     for (const [index, h] of HEISTS.entries()) {
       const p = system.get(h.id);
       const card = document.createElement('article');
@@ -208,6 +213,7 @@ export function createHeistUI({ root, system, onAccept, onOpen, onClose, extra, 
     root.hidden = false;
     extra?.opened?.();
     render();
+    root.scrollTop = 0; // results are at the top: do not reopen where the list was left
     focusFirst(dialog);
     dialog.querySelector('[data-autofocus]')?.focus({ preventScroll: true }); // jobs-economy: Next job takes Enter
     onOpen?.();

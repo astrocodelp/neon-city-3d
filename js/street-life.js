@@ -120,7 +120,9 @@ export function moveActor(actor, home, player, heat, dt, collide, cars = [], nei
       if (ax || az) [nx,nz] = collide(nx+ax*Math.min(step,.25), nz+az*Math.min(step,.25));
     }
     // Yield before stepping off the kerb, never after entering the road.
-    if (!actor.crossing && onStreet({x:nx,z:nz}) && cars.some(car => Math.hypot(car.x-nx,car.z-nz)<12)) {
+    // An officer writing a ticket walks past cars that stand still: they are queued behind the stopped driver.
+    if (!actor.crossing && onStreet({x:nx,z:nz}) && cars.some(car => Math.hypot(car.x-nx,car.z-nz)<12 &&
+        (actor.intent !== 'citation' || Math.abs(car.v ?? car.speed ?? 0) > .5))) {
       moving = false;
     } else {
       pos.x=nx; pos.z=nz;

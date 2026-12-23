@@ -31,6 +31,7 @@ const PATTERNS = [
   ['pay', /\b(how much|pay|paid|payout|money|cash|lend|loan)\b/],
   ['police', /\b(cops?|police|stars?|wanted|chas(e|ing|ed)|hiding|after me)\b/],
   ['meet', /\b(meet|come by|on my way|omw|see (you|u|ya) (at|there|tonight|soon|later today))\b/],
+  ['repair', /\b(fix|repair|mend)\b.*\b(car|ride)\b|\b(car|ride)\b.*\b(wrecked|broken|damaged|smashed|dented)\b/],
   ['car', /\b(cars?|drive|driving|wheels|fast|brakes?)\b/],
 ];
 // Small words count only in a short text: in a long one they are part of something else.

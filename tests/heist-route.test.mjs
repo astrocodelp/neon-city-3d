@@ -167,3 +167,16 @@ test('getaway guidance prefers a free car, names a theft and asks for the stars 
   h.stars = 2;
   assert.deepEqual(go({}, []), { target: s, action: 'Lose the police first', key: '2 stars' });
 });
+
+test('a contract task is done on foot, not from the driver seat', () => {
+  const h = createHeistSystem();
+  h.accept(HEISTS[1].id);
+  const s0 = h.stage();
+  h.begin(s0.x, s0.z);
+  const task = h.stage();
+  assert.equal(task.kind, 'objective');
+  assert.equal(h.block(task.x, task.z, { inVehicle: true }), 'on-foot');
+  assert.equal(h.canInteract(task.x, task.z, { inVehicle: true }), false);
+  assert.equal(h.canInteract(task.x, task.z, { inVehicle: false }), true);
+  assert.equal(guidance(h, { x: 0, z: 0 }, true, [], null, [], false).action, 'Park and get out');
+});

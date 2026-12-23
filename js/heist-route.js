@@ -301,5 +301,6 @@ export function guidance(h,player,car,cars,room,doors,touch){
     return {target:target||s,action:!target?'Find a stopped car':taken(target)?'Steal the marked car':'Get in the marked car',key:use};
   }
   if((s.kind==='handover'||s.kind==='getaway')&&h.stars>0)return {target:s,action:'Lose the police first',key:h.stars+(h.stars===1?' star':' stars')};
-  return {target:s,action:s.kind==='getaway'?'Stop in the gold ring':s.action,key:use};
+  const park=car&&(s.kind==='objective'||s.kind==='entry');
+  return {target:s,action:s.kind==='getaway'?'Stop in the gold ring':park?'Park and get out':s.action,key:use};
 }

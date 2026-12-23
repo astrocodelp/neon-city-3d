@@ -49,3 +49,6 @@ body:has(#notice:not([hidden])) #news-ticker { display: none; }
   #notice { padding-inline: 8px; }
   #notice svg { display: none; } /* the words need the whole row */
 }
+
+/* The arrest card says the way out: the exit prompt under it would only run into it. */
+body:has(#arrest:not([hidden])) #interact-prompt { display: none !important; }

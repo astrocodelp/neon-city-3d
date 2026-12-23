@@ -35,6 +35,7 @@ export function hintFor(ctx = {}) {
     return touch ? 'Tap Enter, then tap Task' : 'Press [E] to go inside, then [R] at the task';
   }
   if (block === 'need-car') return 'The getaway needs a car · follow the gold route to one';
+  if (block === 'on-foot') return 'Park and get out to do this step';
   if (block === 'wanted') return wantedState === 'search' ? 'Stay hidden until the stars clear' : 'Break line of sight to lose the police';
   if (block === 'moving') return touch ? 'Tap Jump / Brake to stop in the gold ring' : '[Space] brake to a stop in the gold ring';
   if (hasContract && nearObjective) return touch ? 'Tap Use / Car at the marker' : 'Press [E] at the marker';
@@ -67,6 +68,7 @@ function padHint({ driving, speed = 0, moved, hasContract, nearObjective, elapse
   if (busy) return 'Stay in the ring until the bar fills';
   if (atDoor) return driving ? 'Park, press [A] to get out, then go inside' : 'Press [A] to go inside, then [A] at the task';
   if (block === 'need-car') return 'The getaway needs a car · follow the gold route to one';
+  if (block === 'on-foot') return 'Park and get out to do this step';
   if (block === 'wanted') return wantedState === 'search' ? 'Stay hidden until the stars clear' : 'Break line of sight to lose the police';
   if (block === 'moving') return '[LB] brake to a stop in the gold ring';
   if (hasContract && nearObjective) return 'Press [A] at the marker';

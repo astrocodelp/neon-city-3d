@@ -123,7 +123,10 @@ export function createComms({ prefs, facts, watch, notify, getNano = () => null,
       nextSilence = SILENCE_FIRST;
       messages.drop('silence');
       messages.join(detail?.fixer);
-      if ((watch().done ?? 0) < 2) text('rook', TEXTS.accept, 20);
+      // Never the same words twice: a second contract or a resumed one must not read as a repeat.
+      const fresh = TEXTS.accept.filter(line => !messages.thread('rook').some(m => m.x === line));
+      messages.drop('accept');
+      if ((watch().done ?? 0) < 2 && fresh.length) text('rook', fresh, 20, { key: 'accept' });
     } else if (name === 'heist:failed') {
       const id = fixerOf(detail.heist);
       failed = { id, at: t };

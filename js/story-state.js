@@ -42,6 +42,7 @@ export function createStoryState({ heists, debt }) {   // debt: () => ({ left, c
     const kept = choice && (choice.if === 'quiet' ? quiet : choice.if === 'fast' ? fast : true);
     const [headline, body] = NEWS[h.id];
     return {
+      question: CASE[h.id].question,
       answer: CASE[h.id].answer,
       line: choice ? (kept ? choice.line : choice.missed) : null,
       cash: kept ? choice.cash || 0 : 0,

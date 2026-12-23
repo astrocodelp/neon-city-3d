@@ -102,6 +102,7 @@ export function createHeistSystem({ onChange = () => {}, wanted: shared = null }
     const s=stage();if(!s||busy||progress[activeId]?.status!=='active')return null;
     if(!inRange(s,x,z))return null;
     if(s.kind==='getaway'&&!context.inVehicle)return 'need-car';
+    if((s.kind==='objective'||s.kind==='entry')&&context.inVehicle)return 'on-foot';
     if((s.kind==='getaway'||s.kind==='handover')&&wanted.stars>0)return 'wanted';
     if(s.kind==='getaway'&&Math.abs(context.speed||0)>1)return 'moving';
     return null;
