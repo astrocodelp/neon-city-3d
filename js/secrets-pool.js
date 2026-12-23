@@ -53,7 +53,8 @@ export const ACT = {
   say: { words: ['say', 'words', 'whisper', 'tell'], does: 'say an old password to the right person' },
 };
 
-// fx names the effect a later release plays on a find; one set never holds two of the same.
+// fx groups secrets that feel alike: one set never holds two of the same. No effect is drawn yet,
+// so a line must not promise a sight.
 const T = (id, kind, at, fx, who, name, clues, line, more = {}) => ({ id, kind, at, fx, who, name, clues, line, when: 'any', ...more });
 export const TEMPLATES = [
   // starters: on foot, any hour, within 45 m of the spawn
@@ -64,13 +65,13 @@ export const TEMPLATES = [
   T('steam-cat', 'photo', 'kettle', 'cat', 'a barista on a break', 'House Cat', ['Point a camera at the coffee steam. Something in it likes being looked at.', 'I took a picture by the coffee door. There is a tail in it. We have no pets.'], 'That is not our cat. That is nobody\'s cat.', { starter: true }),
   T('warm-delivery', 'chain', 'kettle', 'lanterns', 'a courier with cold hands', 'While It Is Hot', ['Start at the coffee, then hurry to the middle of the towers before it goes cold.', 'From the steam to the centre, hurry, on foot, no stopping. The old couriers still time it.'], 'Still warm. You would have been one of us.', { starter: true, to: 'center', within: 40 }),
   // phone: no travel, works anywhere
-  T('ghost-signal', 'tune', null, 'drones', 'a voice under the static', 'Dead Air', ['Turn the dial slowly. One station plays only to people who are looking for it.', 'There is a signal between the stations. It has been saying hello for years.'], 'Oh. Somebody is there. Look up, please.'),
+  T('ghost-signal', 'tune', null, 'drones', 'a voice under the static', 'Dead Air', ['Turn the dial slowly. One station plays only to people who are looking for it.', 'There is a signal between the stations. It has been saying hello for years.'], 'Oh. Somebody is there. Stay on the line, please.'),
   T('sleepy-signal', 'tune', null, 'snow', 'a weather reader who never went home', 'Tomorrow\'s Weather', ['One radio station reads the weather for a city that is not this one.', 'Turn the dial past the music. A tired voice forecasts something we never get here.'], 'And now, against all advice, snow.'),
   T('wrong-number', 'dial', null, 'ghostcar', 'a driver who hung up years ago', 'Wrong Number', ['An old taxi card still has a number on it. The phone gets answered.', 'Ring the number on the back of the card. A car always comes. Nobody drives it.'], 'Your car is outside. Do not get in.'),
   T('time-line', 'dial', null, 'lanterns', 'the speaking clock', 'At The Tone', ['Before clocks were free you had to call one. It still picks up the phone.', 'One number rings the oldest voice in the city. She only knows one thing.'], 'At the tone, it will be later than you think.'),
   T('toy-line', 'dial', null, 'cards', 'a very small voice', 'Magic Shop', ['The magic shop closed. Its phone did not. Call and pick a card.', 'Someone wrote a number on a playing card and left it on a bench. It rings.'], 'Is this your card? What about this one? And this one?'),
-  T('old-password', 'say', null, 'drones', 'Dex Holloway', 'Old Friends', ['Dex keeps an old password for old friends. Say it and he remembers you.', 'There are words Dex has not heard in years. Whisper them and watch his face.'], 'Nobody has said that to me in eleven years. Look up.', { npc: 'Dex Holloway' }),
-  T('painters-password', 'say', null, 'bubbles', 'Luna Reyes', 'The Night Crew', ['Luna will smile if you say the words the painters used at night.', 'The mural crew had a password. Tell it to Luna when nobody is painting.'], 'You knew the crew! Then you should see this.', { npc: 'Luna Reyes' }),
+  T('old-password', 'say', null, 'drones', 'Dex Holloway', 'Old Friends', ['Dex keeps an old password for old friends. Say it and he remembers you.', 'There are words Dex has not heard in years. Whisper them and watch his face.'], 'Nobody has said that to me in eleven years. You are all right.', { npc: 'Dex Holloway' }),
+  T('painters-password', 'say', null, 'bubbles', 'Luna Reyes', 'The Night Crew', ['Luna will smile if you say the words the painters used at night.', 'The mural crew had a password. Tell it to Luna when nobody is painting.'], 'You knew the crew! They still owe me a ladder.', { npc: 'Luna Reyes' }),
   T('workshop-joke', 'say', null, 'confetti', 'Patch', 'Workshop Joke', ['Apprentices were sent to Patch with a joke. Say it and he may forgive you.', 'Tell Patch the oldest joke in the workshop. The words must be exact.'], 'Forty years. Forty years and it still gets me.', { npc: 'Patch' }),
   // on foot, further out in the old city
   T('fireflies', 'stand', 'mural', 'fireflies', 'a night painter', 'Wet Paint', ['Wait by the fresh paint at night. Some of the colour is not dry, and some is not paint.', 'After dark the mural lane glows if you stand still long enough.'], 'I never painted those. I never even bought that colour.', { when: 'night' }),
