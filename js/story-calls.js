@@ -46,6 +46,7 @@ export function createCallCard({ doc, audio, onEnd = () => {} }) {
     later(() => {
       who.textContent = call.from;
       line.textContent = call.text;
+      card.querySelector('.story-call-badge').hidden = !call.clip; // only where somebody is heard
       card.hidden = false;
       if (call.clip && voice?.unlocked) voice.say([call.clip], { priority: 'narrative' });
       later(hangUp, Math.max(MIN_MS, call.text.length * PER_LETTER_MS));
