@@ -20,7 +20,7 @@
 
 import { LINES, ROAD_HALF, DIRS, NODES, step } from './city-layout.js';
 import { limitOf, streetType, JUNCTION, RING_THROUGH, STREET } from './street-type.js';
-import { driverOf } from './vehicle-classes.js';
+import { driverOf, specOf, axisPoint } from './vehicle-classes.js';
 
 export { LINES, ROAD_HALF };
 export const LANE = 3;           // lane centre from the road centre line
@@ -37,7 +37,7 @@ export const POLE_KERB = 0.7;    // pole distance in from the kerb, on the sidew
 const V_RIGHT = 4.5, V_LEFT = 6.5;
 const B_COMF = 3.0, B_MAX = 8.0, S0 = 2.5;
 const GREEN = 12, YELLOW = 3, ALL_RED = 3;
-const PATIENCE = 6, PASS_SPEED = 3.5, PASS_SLOPE = 0.55; // seconds behind a standing vehicle, then round it
+const PATIENCE = 6, PATIENCE_HEAVY = 12, PASS_SPEED = 3.5, PASS_SLOPE = 0.55; // seconds behind a standing vehicle, then round it
 const NEAR = 100;                // metres round `near` that fill with cars and people first
 const CYCLE = 2 * (GREEN + YELLOW + ALL_RED);
 
@@ -139,6 +139,8 @@ function wanted(car, piece) {
   return piece.limit ? Math.min(car.top, piece.limit * car.pace) : piece.vmax * car.turnK;
 }
 // Slow enough now to arrive at the next piece, `left` metres ahead, with speed v.
+const HEAVY = 7;                 // metres: longer ones think twice before they drive round something
+const spot = { x: 0, z: 0 };
 const easing = (v, left) => Math.sqrt(v * v + 2 * B_COMF * 0.8 * Math.max(0, left));
 // The same place `lat` metres to the right, its nose turned by the slope of the way there.
 function beside({ x, z, hx, hz }, lat, slope = 0) {
@@ -174,22 +176,28 @@ export class TrafficSim {
     const dOut = ex[Math.floor(this.rand() * ex.length)];
     car.turn = turnPiece(e.to, e.d, dOut); car.next = edgePiece(e.to, dOut); car.committed = false;
   }
-  // The first stretch of lane, from a random street on, that passes clear(x, z).
+  // The first stretch of lane, from a random street on, that passes clear(x, z, piece).
   freeLane(clear) {
     const edges = allEdges(), first = Math.floor(this.rand() * edges.length);
     for (let k = 0; k < edges.length; k++) {
       const [n, d] = edges[(first + k) % edges.length], piece = edgePiece(n, d);
       for (const s of [6, 18, 30]) {
         const p = piece.at(s);
-        if (clear(p.x, p.z)) return { piece, s };
+        if (clear(p.x, p.z, piece)) return { piece, s };
       }
     }
     return null;
   }
+  // May a car of this length be put at (x, z) on a lane with speed v? Whoever comes must have the room
+  // to slow down, and nobody may be on that lane against the traffic, on the way round something.
+  open(car, len, v, x, z, piece) {
+    return this.cars.every(o => o === car || (o.pass?.oncoming !== piece.id &&
+      Math.hypot(o.x - x, o.z - z) >= 5.2 + (len + o.len) / 2 + Math.max(0, o.v - v) ** 2 / (2 * B_COMF)));
+  }
   // Puts a recycled car back on a stretch of lane that passes clear(x, z) (js/car-recycle.js).
   // Returns the new car, or null when no stretch passes.
   respawn({ id, model }, clear) {
-    const lane = this.freeLane(clear);
+    const { L } = specOf({ model }), lane = this.freeLane((x, z, piece) => clear(x, z) && this.open(null, L, 0, x, z, piece));
     if (!lane) return null;
     const car = { id, model, occupied: true, ...lane, v: 0, vPref: V_MAX * (0.85 + 0.15 * this.rand()), a: 0, committed: false };
     this.drive(car); this.plan(car); this.cars.push(car); this.place();
@@ -198,72 +206,97 @@ export class TrafficSim {
   // Moves a car to another street (js/crowd-focus.js). Not one in a junction: others count on it there.
   relocate(car, clear) {
     if (car.piece.kind !== 'edge' || car.committed) return false;
-    const lane = this.freeLane((x, z) => clear(x, z) && this.cars.every(o => o === car || Math.hypot(o.x - x, o.z - z) >= 10));
+    const lane = this.freeLane((x, z, piece) => this.open(car, car.len, car.vPref * 0.6, x, z, piece) && clear(x, z));
     if (!lane) return false;
     Object.assign(car, lane, { v: car.vPref * 0.6, a: 0, waited: 0, pass: null, lat: 0, slope: 0 });
     this.plan(car); this.place([car]);
     return true;
   }
   route(car) { return car.piece.kind === 'edge' ? [car.piece, car.turn, car.next] : [car.piece, car.next]; }
-  // distance from car to the rear-relevant centre of the nearest thing ahead on its route
+  // Free road between the nose of the car and the tail of the nearest thing ahead on its route.
+  // It keeps more distance to a standing vehicle: enough to steer round it later.
   leaderGap(car, player, vehicles = []) {
-    const route = this.route(car); let best = Infinity, bestV = 0; car.behind = null;
+    const route = this.route(car), reach = Math.max(30, 12 + car.v * car.v / 7); let best = Infinity, bestV = 0; car.behind = null;
     const at = (p, s) => (p === car.piece && car.lat ? beside(p.at(s), car.lat) : p.at(s));
     for (const o of this.cars) {
       if (o === car) continue;
-      let acc = -car.s;
+      let acc = -car.s; const half = (car.len + o.len) / 2;
       for (const p of route) {
-        if (o.piece === p || o.piece.id === p.id) { const g = acc + o.s; if (g > 0 && g < best) { best = g; bestV = o.v; } break; }
+        if (o.piece === p || o.piece.id === p.id) { const g = acc + o.s; if (g > 0 && g - half < best) { best = g - half; bestV = o.v; } break; }
         // a car still turning into my exit lane counts as already at that lane's start
         if (p.kind === 'edge' && p !== car.piece && o.piece.kind === 'turn' && o.next.id === p.id && o.piece.id !== route[route.indexOf(p) - 1]?.id) {
-          const g = acc - (o.piece.len - o.s); if (g > -CAR_LEN && g < best) { best = Math.max(g, 0.01); bestV = o.v; } break;
+          const g = acc - (o.piece.len - o.s); if (g > -half && g - half < best) { best = Math.max(g, 0.01) - half; bestV = o.v; } break;
         }
         // one that comes the other way in my lane, round a standing vehicle
-        if (o.pass?.oncoming === p.id) { const g = acc + p.len - o.s; if (g > 0 && g < best) { best = g; bestV = 0; } }
+        if (o.pass?.oncoming === p.id) { const g = acc + p.len - o.s; if (g > 0 && g - half < best) { best = g - half; bestV = 0; } }
         acc += p.len;
       }
     }
     // Player cars no longer have a route. Keep following traffic behind them
     // even after the player steps out and walks away.
     for (const vehicle of vehicles) {
-      if (Math.hypot(car.x-vehicle.x, car.z-vehicle.z) > 32 || car.pass?.vehicle === vehicle) continue;
+      if (Math.hypot(car.x-vehicle.x, car.z-vehicle.z) > reach + 6 || car.pass?.vehicle === vehicle) continue;
+      const it = specOf(vehicle), old = !car.cls && !it.cls;
+      // two of the old cars: 2.4 m from the middle. Others: both half widths from the middle line.
+      const near = old ? CAR_WID : (car.laneW + it.laneW) / 2 - 0.01, back = old ? CAR_LEN : car.len / 2 + CAR_LEN / 2;
       let acc = -car.s;
       ahead: for (const p of route) {
         for (let s = p === car.piece ? car.s : 0; s <= p.len; s++) {
           const gap = acc+s;
-          if (gap > 30 || gap >= best) break ahead;
-          const q = at(p, s);
-          if (Math.hypot(q.x-vehicle.x, q.z-vehicle.z) < CAR_WID) {
-            best = gap; bestV = 0; car.behind = vehicle; break ahead;
+          if (gap > reach || gap - back >= best + (old ? 0 : 4.5)) break ahead;
+          const q = at(p, s), to = old ? vehicle : axisPoint(vehicle, q.x, q.z, spot);
+          if (Math.hypot(q.x-to.x, q.z-to.z) < near) {
+            let free = gap - back;
+            if (!old) { // from here to its tail, seen along the lane
+              const hx = Math.sin(vehicle.heading), hz = Math.cos(vehicle.heading), turn = Math.abs(hx * q.hx + hz * q.hz);
+              free += (vehicle.x - q.x) * q.hx + (vehicle.z - q.z) * q.hz - it.L / 2 * turn - it.W / 2 * Math.sqrt(Math.max(0, 1 - turn * turn));
+            }
+            if (free < best) { best = free; bestV = 0; car.behind = vehicle; }
+            break ahead;
           }
         }
         acc += p.len;
       }
     }
-    // The player standing in the lane ahead. A hit needs at most 30 m of route and 1.9 m off it,
-    // so anyone further than 32 m in a straight line cannot match; skip the sampling.
-    if (player && Math.hypot(car.x - player.x, car.z - player.z) <= 32) {
+    // The player standing in the lane ahead. A hit needs at most `reach` metres of route and 1.9 m off
+    // it, so anyone further away in a straight line cannot match; skip the sampling.
+    if (player && Math.hypot(car.x - player.x, car.z - player.z) <= reach + 2) {
       let acc = -car.s;
       outer: for (const p of route) {
         for (let s = Math.max(0, car.s * (p === car.piece)); s <= p.len; s += 1) {
-          const g = acc + s; if (g > 30) break outer; if (g <= 0) continue;
-          const q = at(p, s); if (Math.hypot(q.x - player.x, q.z - player.z) < 1.9) { if (g + CAR_LEN / 2 < best) { best = g + CAR_LEN / 2; bestV = 0; car.behind = null; } break outer; }
+          const g = acc + s; if (g > reach) break outer; if (g <= 0) continue;
+          const q = at(p, s); if (Math.hypot(q.x - player.x, q.z - player.z) < 1.9) { if (g - car.len / 2 < best) { best = g - car.len / 2; bestV = 0; car.behind = null; } break outer; }
         }
         acc += p.len;
       }
     }
-    return { gap: best - CAR_LEN, v: bestV };
+    return { gap: best, v: bestV };
   }
   stopLineGap(car) { // distance to where the car must stop, or Infinity
     if (car.piece.kind !== 'edge' || car.committed) return Infinity;
     // nose to the near edge of the stop line (the edge piece starts at the junction box, ROAD_HALF out)
-    const toLine = car.piece.len - car.s - CAR_LEN / 2 - (STOP_LINE + STOP_LINE_W / 2 - ROAD_HALF);
+    const toLine = car.piece.len - car.s - car.len / 2 - (STOP_LINE + STOP_LINE_W / 2 - ROAD_HALF);
     const st = this.lights.state(car.piece.to, car.piece.d, this.t);
     let stop = st === 'R' || (st === 'Y' && toLine > car.v * car.v / (2 * 4.0));
     // do not enter the junction when the exit lane has no room
-    if (!stop) for (const o of this.cars) if (o !== car && ((o.piece.id === car.next.id && o.s < CAR_LEN + S0 + 1.5) || (o.piece.kind === 'turn' && o.next.id === car.next.id && o.piece.id !== car.turn.id))) { stop = true; break; }
+    if (!stop) for (const o of this.cars) if (o !== car && ((o.piece.id === car.next.id && o.s < o.len / 2 + car.len + car.gap - 0.9) || (o.piece.kind === 'turn' && o.next.id === car.next.id && o.piece.id !== car.turn.id))) { stop = true; break; }
+    if (!stop && car.cls) stop = this.junctionFull(car);
     if (!stop) { if (toLine < 3) car.committed = true; return Infinity; }
     return toLine;
+  }
+  // Would the car stand in the junction, or meet someone who is still crossing it? Long and slow
+  // vehicles need longer to clear it than the pause between two greens.
+  junctionFull(car) {
+    const { to: node, d } = car.piece;
+    let tail = Infinity, need = car.len + car.gap - 0.9;
+    for (const o of this.cars) {
+      if (o === car) continue;
+      const turning = o.piece.kind === 'turn', path = turning ? o.piece : o.s < o.len / 2 + 1 ? o.prev : null;
+      if (node.degree > 2 && path?.node === node && path.dIn % 2 !== d % 2) return true;
+      if (turning && o.piece.id === car.turn.id) need += o.len + o.gap;
+      else if (o.piece.id === car.next.id) tail = Math.min(tail, o.s - o.len / 2 + o.v * o.v / (2 * B_COMF));
+    }
+    return tail < need;
   }
   // How to get round the standing vehicle ahead: { vehicle, x, z, s, lat, oncoming }, lat in metres to
   // the right of the lane. Null when there is no room, something comes, or the junction is too close.
@@ -272,15 +305,16 @@ export class TrafficSim {
     if (piece.kind !== 'edge') return null;
     const o = piece.at(0), along = v => (v.x - o.x) * o.hx + (v.z - o.z) * o.hz, across = v => (v.z - o.z) * o.hx - (v.x - o.x) * o.hz;
     // half its width as seen from the lane, my own half width and a hand's breadth
-    const room = v => { const turn = Math.abs(Math.sin(v.heading ?? 0) * o.hx + Math.cos(v.heading ?? 0) * o.hz); return 1.4 + 1.2 * turn + 2.4 * Math.sqrt(Math.max(0, 1 - turn * turn)); };
+    const mine = car.laneW / 2, ahead = 4.2 + car.len;
+    const room = v => { const { L, laneW } = specOf(v), turn = Math.abs(Math.sin(v.heading ?? 0) * o.hx + Math.cos(v.heading ?? 0) * o.hz); return mine + 0.2 + laneW / 2 * turn + L / 2 * Math.sqrt(Math.max(0, 1 - turn * turn)); };
     const s = along(vehicle), u = across(vehicle), left = Math.min(0, u - room(vehicle)), right = Math.max(0, u + room(vehicle));
-    const lat = right <= 1.8 ? right : left;
-    if (s > piece.len - 9 || lat < -7.5) return null;
-    for (const v of vehicles) if (v !== vehicle && along(v) > car.s && along(v) < s + 9 && Math.abs(across(v) - lat) < room(v)) return null;
+    const lat = right <= 3 - mine ? right : left;
+    if (s > piece.len - ahead || lat < (car.len > HEAVY ? -4 : mine - 8.7)) return null;
+    for (const v of vehicles) if (v !== vehicle && along(v) > car.s - Math.max(0, car.len - CAR_LEN) / 2 && along(v) < s + ahead && Math.abs(across(v) - lat) < room(v)) return null;
     let oncoming = null;
     if (lat < -0.9) {
       oncoming = `${piece.to.i},${piece.to.j},${(piece.d + 2) % 4}`;
-      if (this.cars.some(c => (c.piece.id === oncoming && piece.len - c.s > car.s - CAR_LEN) || (c.piece.kind === 'turn' && c.next.id === oncoming))) return null;
+      if (this.cars.some(c => (c.piece.id === oncoming && piece.len - c.s > car.s - (car.len + c.len) / 2) || (c.piece.kind === 'turn' && c.next.id === oncoming))) return null;
     }
     return { vehicle, x: vehicle.x, z: vehicle.z, s, lat, oncoming };
   }
@@ -288,10 +322,11 @@ export class TrafficSim {
   passing(car, vehicles, dt) {
     const { pass } = car;
     if (pass) {
-      if (car.piece.kind !== 'edge' || car.s > pass.s + CAR_LEN + 1.5 || Math.hypot(pass.vehicle.x - pass.x, pass.vehicle.z - pass.z) > 1) car.pass = null;
+      if (car.piece.kind !== 'edge' || car.s > pass.s + (car.len + specOf(pass.vehicle).L) / 2 + 1.5 || Math.hypot(pass.vehicle.x - pass.x, pass.vehicle.z - pass.z) > 1) car.pass = null;
     } else if (car.behind && car.v < 0.3 && Math.abs(car.behind.speed || 0) < 0.5) {
       car.waited = (car.waited || 0) + dt;
-      if (car.waited > PATIENCE) { car.pass = this.wayRound(car, car.behind, vehicles); car.waited = car.pass ? 0 : PATIENCE - 1; }
+      const patience = car.len > HEAVY ? PATIENCE_HEAVY : PATIENCE;
+      if (car.waited > patience) { car.pass = this.wayRound(car, car.behind, vehicles); car.waited = car.pass ? 0 : patience - 1; }
     } else if (car.v > 1) car.waited = 0;
     const from = car.lat || 0, step = PASS_SLOPE * car.v * dt, to = car.pass?.lat ?? 0;
     car.lat = from + Math.max(-step, Math.min(step, to - from));
