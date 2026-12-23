@@ -29,11 +29,13 @@ flowchart TB
     input["input.js<br/>keyboard policy, camera look"]
     hui["heist-ui.js<br/>contract journal"]
     cf["case-file.js<br/>leads, briefs, prologue film"]
+    casestate["story-state.js, story-content.js<br/>the case: plan talks, choices, findings"]
     plc["PointerLockControls.js<br/>safe wrapper"]
     padui["pad-ui.js<br/>controller focus in menus"]
     guard["boot-guard.js<br/>failed or stalled load"]
     saveui["save-ui.js<br/>Continue, New game, slots panel"]
-    phoneui["property-phone.js + phone/*<br/>home screen, apps, banners"]
+    phoneui["property-phone.js + phone/*<br/>home screen, apps, banners,<br/>Messages, Kerbglow"]
+    mapui["map-screen.js, map-view.js<br/>full-screen map"]
     touchui["touch.js, joystick.js,<br/>touch-options.js"]
   end
 
@@ -59,7 +61,9 @@ flowchart TB
     budget["render-budget.js<br/>tile ownership, pixel ratio"]
     mfix["material-fix.js"]
     saves["save-slots.js, save-store.js,<br/>save-world.js"]
-    police["police-incident.js, police-senses.js,<br/>police-rules.js"]
+    police["police-incident.js, police-senses.js,<br/>police-rules.js, police-officers.js"]
+    layout["city-layout.js<br/>every street, edge and limit"]
+    crowd["crowd-focus.js<br/>keeps the streets near you busy"]
     drive["chase-camera.js, wall-slide.js,<br/>drive-assist.js"]
   end
 
@@ -95,7 +99,9 @@ flowchart TB
     perfstats["perf-stats.js<br/>percentiles, GPU timer"]
     cgrid["collider-grid.js<br/>collision buckets"]
     carbody["car-body.js<br/>one mesh per car"]
-    fgov["frame-governor.js<br/>30 fps menu, pixel limit"]
+    fgov["frame-governor.js<br/>30 fps menu, pixel limit, late frames"]
+    autoq["gpu-profile.js, auto-quality.js<br/>device name and test"]
+    ctxg["context-guard.js<br/>lost graphics"]
   end
 
   subgraph vendor["Vendored (MIT, not edited)"]
@@ -121,7 +127,9 @@ flowchart TB
   game --> gps & chev
   game --> graphics & perfhud & cgrid
   game --> saves & saveui & phoneui & touchui & police & drive
-  graphics --> fgov
+  graphics --> fgov & autoq & ctxg
+  game --> casestate & mapui & layout & crowd
+  tsim & route & police --> layout
   game -. fetch .-> colliders
 
   gs --> input
@@ -161,7 +169,7 @@ Two things the map shows that are worth knowing:
 `js/jobs.js` generates repeatable street jobs from a seed (courier, car theft, hold the ring,
 getaway, tail) and runs them in a pure state machine. Targets are drawn only from points the
 game already validates: sidewalk loops (`ped-paths.js`), door approach points (`interiors.js`),
-contract stage points (`heists.js`), the road lattice (`traffic-sim.js` `LINES`) and the parked-car
+contract stage points (`heists.js`), the streets of `city-layout.js` and the parked-car
 spawns (`car-spawns.js`). Score is time plus damage minus stars evaded; medal thresholds, reward
 tiers and best times (`localStorage` key `neon-city-jobs-v1`) follow from it. Pitch text comes from
 the pool in `jobs-content.js`; `refineJobText()` may replace title and pitch with Gemini Nano text
@@ -272,7 +280,11 @@ notices a drawn weapon, warns, and adds a star only when he is ignored; a crime 
 his reaction time; a crime seen by a civilian waits for a phone call, which `hush()` can stop.
 `police-senses.js` says how well one officer sees the player, `police-rules.js` holds the numbers (`CAR_SIGHT`
 keeps officers on foot from recognising a passing car far away), and `police-ui.js` writes the `#notice` line.
-`wanted-game.js` joins them to the game and emits `police:warn` and `police:call`. The radio dispatch in
+`wanted-game.js` joins them to the game and emits `police:warn` and `police:call`.
+`police-officers.js` moves the people: patrols and crews that get out of a cruiser, walk the same paths as the
+walking route, order a stop and fill the arrest bar (`fined()` at one star, `detain()` above). `officer-views.js`
+draws them from a small pool. An officer who has not come out yet is not `used` and must stay out of every
+hit test. The radio dispatch in
 `ai-media.js` plays for a crime an officer saw, or on `police:call`, never for one nobody reported.
 
 ## The phone in the game
@@ -280,7 +292,44 @@ keeps officers on foot from recognising a passing car far away), and `police-ui.
 `property-phone.js` owns the panel and `js/phone/shell.js` its frame: home screen, icon strip, Back, lock
 glimpse. An app is added with `phoneUI.addPage({ id, label, order, render })` and markup `#phone-<id>-app`.
 `phoneUI.notify({ app, title, text })` queues a banner (`phone/banner.js`), which waits until no message,
-hint, prompt or police notice needs the row. `setWaypoint({ name, x, z })` in `game.js` routes to any spot.
+hint, prompt or police notice needs the row. `setWaypoint({ name, x, z })` in `game.js` routes to any spot;
+the map, Contacts and Messages all call it, so there is one route at a time.
+
+`js/phone/comms.js` joins Messages (`messages.js`) and Kerbglow (`feed.js`) to the game: it hears every game
+event, keeps its own clock while the phone is open and the city stands still, and is the save part `phone`
+(16,000 characters at most, the oldest texts go first). Words come from `lines.js` and `feed-lines.js`;
+`js/ai/rewrite.js` may reword one, and refuses text that adds a sum or a promise. `gemini.js` runs one request
+at a time by priority: talk 5, text answer 4, story 3, feed 2. Nothing typed or generated can change money,
+stars or a contract. A part of a page that scrolls carries `data-scrolls`; the shell gives the controller's
+right stick to the innermost one on show.
+
+## Streets and maps
+
+`js/city-layout.js` is the only place that knows where streets are and where the city ends. `setPhase()` is
+called once in `boot()` before anything asks: phase 0 is the old core, 1 the outer ring (the default). Use
+`clampToRoad`, `roadSpots`, `edgePenalty` and `outsideCity`; never write a coordinate as a limit. The ring's
+wall, lamps and skyline are planned in `ring-edge-plan.js` and drawn by `ring-edge.js`. `tools/open-ring.mjs`
+cut the towers out of the ring road, `tools/gen_outer_loops.mjs` made its pavements. `crowd-focus.js` moves
+cars and people that are far away and out of sight to the streets around the player, never one that is on
+duty, hurt or part of a scene.
+
+`js/map-layers.js` draws the small map and the city map from the same layers. To put a mark on the full map
+add a layer with `where: 'city'`; to make it pickable, and kept clear of the others, add it to `mapMarks()`
+in `game.js` too. Indoors use `cityGoal()`, not `guide.target`, which is then a spot in the room.
+
+## The case
+
+`story-content.js` holds the unvoiced words of the case and `story-state.js` works out, from the contracts
+and the player's answers, what is known, the goal line and what a contract proved. It is the save part
+`story`. An old save without that part still has a case, because finished contracts count as known.
+
+## Picking the quality
+
+`gpu-profile.js` guesses from the name of the graphics chip, `auto-quality.js` measures behind the menu and
+keeps the result on the device (a new `ASSET_VERSION` measures again), `settings.js` holds the five presets and
+`frame-governor.js` lowers the picture in play when frames come late. A quality chosen by hand is never changed.
+`context-guard.js` saves and recovers when the browser takes the graphics away. See
+[PERFORMANCE.md](PERFORMANCE.md).
 
 ## Touch layout
 
