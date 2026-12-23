@@ -905,11 +905,11 @@ function planTalk(result) {
 function facePerson(npc) {
   if (vehicleSystem.driving) return;
   const x = camera.position.x - npc.obj.position.x, z = camera.position.z - npc.obj.position.z;
-  if (Math.hypot(x, z) < 1.2) return; // standing inside them: any turn would be a guess
+  if (Math.hypot(x, z) < 0.3) return; // standing inside them: any turn would be a guess
   npc.obj.rotation.y = Math.atan2(x, z);
   // The talk panel takes the bottom of an upright screen and the right of a sideways one.
   const sideways = innerWidth > innerHeight && innerHeight <= 520;
-  camera.rotation.set(innerWidth > innerHeight ? -0.08 : -0.3, Math.atan2(x, z) - (sideways ? 0.35 : 0), 0, 'YXZ');
+  camera.rotation.set(sideways ? -0.08 : -0.3, Math.atan2(x, z) - (sideways ? 0.35 : 0), 0, 'YXZ');
 }
 // endregion story
 
@@ -2251,7 +2251,7 @@ function frame(now) {
   if (nearby && nearby !== previousSpeaker && started && !session.blocked && !session.panel && !vehicleSystem.driving && !venues.near) {
     const contact = heists.HEISTS.find(h => h.fixer === nearby.def.name);
     if (contact && heists.get(contact.id).status === 'available' && !heists.active()) {
-      story.showNarrative(nearby.def.name + ': “I have a lead on your signature. Check Heists for ' + contact.title + '.”');
+      story.showNarrative(nearby.def.name + ': “I have a lead on your signature. Check Heists for ' + contact.title + '.”', 'dialogue', { topic: 'contract' });
     }
   }
   for (const n of npcList) {

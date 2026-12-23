@@ -121,6 +121,13 @@ const shots = process.env.SHOT_DIR;
       await page.waitForFunction(() => __nc.heists.stage()?.kind === 'objective' && /^Patch\. /.test(document.querySelector('#dialogue-text').textContent));
       await page.waitForTimeout(800);
       await fits();
+      // Face to face even from closer than a step, and the old "check Heists" lead is gone.
+      assert.ok(await page.evaluate(() => {
+        const c = __nc.camera, n = __nc.npcs.find(n => n.def.name === 'Patch').obj.position;
+        const off = Math.atan2(c.position.x - n.x, c.position.z - n.z) - c.rotation.y;
+        return Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < 0.4;
+      }), 'the plan talk faces the fixer');
+      assert.doesNotMatch(await page.locator('#narrative:visible').allTextContents().then(t => t.join('')), /Check Heists/);
       await shot('patch-plan');
       await choice('I am ready');
       await shut();
