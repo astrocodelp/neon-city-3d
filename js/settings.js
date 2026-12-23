@@ -1,6 +1,9 @@
 // Graphics quality: presets, the automatic pick and dynamic resolution.
 // No three.js and no DOM at import time, so every rule here runs in node tests
-// (tests/render-perf.test.mjs); game.js applies the numbers to the renderer.
+// (tests/render-perf.test.mjs); graphics.js applies the numbers to the renderer.
+import { guessPreset } from './gpu-profile.js';
+
+export { guessPreset };
 
 // Medium is the shipped default and matches what the game drew before presets
 // existed (20 cars, 40 pedestrians, DPR cap 1.5, 400 m far plane), so automated
@@ -20,6 +23,18 @@
 //   videos       city billboards that may play at once (the rest show their still picture)
 //   trees        how far street trees are drawn (reach, metres); half draws every other leaf card
 export const PRESETS = Object.freeze({
+  'very-low': Object.freeze({
+    id: 'very-low', label: 'Very low',
+    dprCap: 1, maxPixels: 0.55, antialias: false,
+    cars: 8, peds: 14,
+    far: 160, fogNear: 45, fogFar: 150,
+    pedHide: 32, pedFullRate: 12,
+    contactShadows: false,
+    look: Object.freeze({
+      shaders: 0, bloom: null, mirror: false, shadow: 0, shadowRange: 0,
+      rain: 0, glows: 40, carLights: false, detail: 30, carHide: 110, videos: 0, trees: Object.freeze({ reach: 50, half: true }),
+    }),
+  }),
   low: Object.freeze({
     id: 'low', label: 'Low',
     dprCap: 1, maxPixels: 2.1, antialias: false,
@@ -56,8 +71,20 @@ export const PRESETS = Object.freeze({
       rain: 1300, glows: 640, carLights: true, detail: 160, carHide: 300, videos: 2, trees: Object.freeze({ reach: 220, half: false }),
     }),
   }),
+  ultra: Object.freeze({
+    id: 'ultra', label: 'Ultra',
+    dprCap: 2, maxPixels: 8.3, antialias: true,
+    cars: 32, peds: 64,
+    far: 400, fogNear: 110, fogFar: 380,
+    pedHide: 100, pedFullRate: 45,
+    contactShadows: true,
+    look: Object.freeze({
+      shaders: 2, bloom: Object.freeze({ divide: 2, levels: 6, strength: 0.5, threshold: 0.9 }), mirror: true, shadow: 4096, shadowRange: 64,
+      rain: 1800, glows: 900, carLights: true, detail: 240, carHide: 340, videos: 3, trees: Object.freeze({ reach: 260, half: false }),
+    }),
+  }),
 });
-export const PRESET_ORDER = ['low', 'medium', 'high'];
+export const PRESET_ORDER = ['very-low', 'low', 'medium', 'high', 'ultra'];
 export const SETTINGS_KEY = 'neon-city-graphics-v1';
 
 /** The presets for weak devices. Ask this, never `id === 'low'`. */
@@ -69,14 +96,41 @@ export function stepPreset(id, delta) {
   return PRESET_ORDER[Math.max(0, Math.min(PRESET_ORDER.length - 1, i + delta))];
 }
 
-// First guess from the unmasked GPU string, before a single frame has been timed.
-// Software rasterisers and phone GPUs start Low; known discrete or Apple Pro GPUs start High.
-export function guessPreset(gpu = '', { mobile = false } = {}) {
-  const s = String(gpu);
-  if (/swiftshader|llvmpipe|softpipe|software|microsoft basic render/i.test(s)) return 'low';
-  if (mobile || /mali|adreno|powervr|apple gpu|intel\(r\) hd|intel hd|uhd graphics 6/i.test(s)) return 'low';
-  if (/rtx|gtx 1[06-9]|radeon rx|radeon pro|arc a[0-9]|apple m[1-9] (pro|max|ultra)/i.test(s)) return 'high';
-  return 'medium';
+export function lowerPreset(a, b) { return PRESET_ORDER[Math.min(PRESET_ORDER.indexOf(a), PRESET_ORDER.indexOf(b))]; }
+
+// The Advanced rows of the Graphics panel. 'auto' is not stored: it means what the preset says.
+export const CUSTOM_KEY = 'neon-city-graphics-custom-v1';
+export const CUSTOM_VALUES = Object.freeze({
+  fps: ['30', '60'], scale: ['50', '75', '100'], view: ['near', 'normal'], shadow: ['off', 'on'], glow: ['off', 'on'], crowd: ['few', 'normal', 'many'],
+});
+export function readCustom(storage) {
+  let raw;
+  try { raw = JSON.parse(storage?.getItem(CUSTOM_KEY) || 'null'); } catch { raw = null; }
+  const own = {};
+  for (const [key, values] of Object.entries(CUSTOM_VALUES)) if (values.includes(raw?.[key])) own[key] = raw[key];
+  return own;
+}
+export function saveCustom(storage, own) {
+  try { storage?.setItem(CUSTOM_KEY, JSON.stringify(own)); return true; } catch { return false; }
+}
+/**
+ * The preset with the player's own choices in it, or the preset itself when they change nothing.
+ * Call it once per change and keep the result: city-look.js rebuilds the glow pass for a new `look`.
+ */
+export function applyOverrides(preset, own = {}) {
+  const view = own.view && PRESETS[own.view === 'near' ? 'very-low' : 'medium'];
+  const crowd = own.crowd && PRESETS[{ few: 'very-low', normal: 'medium', many: 'ultra' }[own.crowd]];
+  const { shadow, shadowRange, bloom, mirror } = PRESETS.high.look;
+  const top = { ...(view && { far: view.far, fogNear: view.fogNear, fogFar: view.fogFar }), ...(crowd && { cars: crowd.cars, peds: crowd.peds }) };
+  const look = {
+    // Without a range the shadow camera is empty, so the two go together.
+    ...(own.shadow === 'off' ? { shadow: 0, shadowRange: 0 } : own.shadow === 'on' && !preset.look.shadow && { shadow, shadowRange }),
+    ...(own.glow === 'off' ? { bloom: null, mirror: false } : own.glow === 'on' && !preset.look.mirror && { bloom, mirror }),
+  };
+  const differs = (a, b) => Object.keys(a).some(key => a[key] !== b[key]);
+  const newLook = differs(look, preset.look);
+  if (!newLook && !differs(top, preset)) return preset;
+  return Object.freeze({ ...preset, ...top, look: newLook ? Object.freeze({ ...preset.look, ...look }) : preset.look });
 }
 
 // After a short warm-up: keep the guess when frames are comfortable, step down when the
@@ -100,7 +154,7 @@ export function pixelRatio(baseRatio, preset, scale = 1, { mobile = false, cssPi
   return Math.max(0.5, Math.round(capped * scale * 100) / 100);
 }
 
-// Reads ?quality=low|medium|high|auto, ?dynres=0|1 and a saved choice. Automated browsers
+// Reads ?quality=<preset id>|auto, ?dynres=0|1 and a saved choice. Automated browsers
 // (navigator.webdriver) default to a fixed Medium with dynamic resolution off, so harnesses
 // that set their own pixel ratio and count cars and people see the same scene every run.
 export function readSettings({ search = '', storage = null, webdriver = false } = {}) {
@@ -126,9 +180,9 @@ export function saveSettings(storage, settings) {
   } catch { return false; }
 }
 // The preset to build the scene with at boot.
-export function bootPreset(settings, gpu, opts) {
+export function bootPreset(settings, gpu, { max = 'ultra', ...opts } = {}) {
   if (settings.choice !== 'auto') return presetFor(settings.choice).id;
-  return settings.autoPreset || guessPreset(gpu, opts);
+  return lowerPreset(settings.autoPreset || guessPreset(gpu, opts), max);
 }
 
 // Dynamic resolution. Decisions use the median frame time of the last `window` frames, so a
@@ -151,12 +205,15 @@ export function createDynamicResolution({
   const quantile = (arr, q) => { const s = arr.slice().sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(q * s.length))]; };
   const ctl = {
     scale: max, ema: null, lastChange: -Infinity, enabled: true,
+    get limits() { return { min, floor, high, low, slowMs }; },
+    /** Another target frame rate (js/frame-governor.js). What is left out stays. */
+    setLimits(next) { ({ min = min, floor = floor, high = high, low = low, slowMs = slowMs } = next); },
     /** Median frame time of the recent window (ms), or null before the first frame. */
     get typical() { return recent.length ? quantile(recent, 0.5) : null; },
     /** Estimated display refresh interval (ms): a low percentile of the long window. */
     get refreshMs() { return long.length ? quantile(long, 0.1) : null; },
     /** Median frame time below which the scale may step up. */
-    get upThreshold() { const r = ctl.refreshMs; return r == null ? low : Math.max(low, Math.min(high - 1, r * 1.1)); },
+    get upThreshold() { const r = ctl.refreshMs; return r == null ? low : Math.max(low, Math.min(high - 0.5, r * 1.1)); },
     // Returns the new scale when it changed, otherwise null.
     update(frameMs, now) {
       if (!Number.isFinite(frameMs) || frameMs <= 0) return null;

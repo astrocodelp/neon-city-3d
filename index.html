@@ -104,18 +104,26 @@
   </section>
   <section class="gfx-box" id="gfx-box" aria-labelledby="gfx-title">
     <h2 id="gfx-title">Graphics</h2>
-    <div class="gfx-row">
-      <label for="gfx-quality">Quality</label>
-      <select id="gfx-quality" aria-describedby="gfx-note">
-        <option value="auto">Auto (measured)</option>
-        <option value="low">Low</option>
-        <option value="medium">Medium</option>
-        <option value="high">High</option>
-      </select>
-      <label class="gfx-check"><input type="checkbox" id="gfx-dynres"> Dynamic resolution</label>
-    </div>
     <p id="gfx-note" role="status" aria-live="polite"></p>
-    <p class="gfx-links keyboard-only"><kbd>F3</kbd> performance stats · <a href="?bench">Run the 60 s benchmark</a></p>
+    <div class="gfx-row">
+      <label>Quality <select id="gfx-quality" aria-describedby="gfx-note"></select></label>
+      <label>Frame rate <select id="gfx-fps">
+        <option value="auto">Auto</option>
+        <option value="30">30, saves battery</option>
+        <option value="60">60</option>
+      </select></label>
+    </div>
+    <div class="gfx-row">
+      <button type="button" id="gfx-test">Test my device again</button>
+      <button type="button" id="gfx-reload" hidden>Reload to apply</button>
+    </div>
+    <details id="gfx-more">
+      <summary>Advanced</summary>
+      <div id="gfx-grid"></div>
+      <label class="gfx-check"><input type="checkbox" id="gfx-dynres"> Lower the resolution when it gets busy</label>
+      <button type="button" id="gfx-reset">Undo my changes</button>
+      <p class="gfx-links"><span class="keyboard-only"><kbd>F3</kbd> performance stats · </span><a href="?bench">Run the 60 s benchmark</a></p>
+    </details>
   </section>
   <!-- region touch -->
   <section class="gfx-box touch-only" id="touch-box" aria-labelledby="touch-title">
@@ -177,6 +185,7 @@
 
 
   <p class="hint" id="start-hint">The city loads the streets around you as you walk. Progress saves in this browser.</p>
+  <button type="button" id="graphics-reload" hidden>Reload the game</button>
   <p class="start-links"><a id="privacy-link" href="https://neon-city-3d-khaki.vercel.app/privacy" target="_blank" rel="noopener">Privacy policy</a></p>
 </div>
 <div id="wanted-screen" hidden role="alert" data-kind="flatlined"><div><h2 id="wanted-screen-title"></h2><p id="wanted-screen-sub"></p></div></div>

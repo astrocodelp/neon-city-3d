@@ -12,8 +12,9 @@ use the deployed site, then open it in desktop Chrome or Edge with hardware acce
 | `/?stats` or press **F3** in game | Live HUD, bottom left: FPS, frame time p50/p95, CPU time inside `renderer.render`, GPU time (from `EXT_disjoint_timer_query_webgl2` where the browser exposes it), draw calls, triangles, textures, shader programs, geometries, JS heap, pixel ratio, preset and the unmasked GPU name. |
 | `/?bench` | The 60 second benchmark (below). |
 | `/?bench=20` | A shorter run, for a quick check. |
-| `/?bench&quality=low` (or `medium`, `high`) | Benchmark one preset. Without `quality` the benchmark runs **Medium**. |
+| `/?bench&quality=low` (or `very-low`, `medium`, `high`, `ultra`) | Benchmark one preset. Without `quality` the benchmark runs **Medium**. |
 | `/?quality=low` and `/?dynres=0` | Force a preset, or turn dynamic resolution off, for normal play. |
+| `/?quality=auto&probe=1` | Let an automated browser run the device test too (it is off there by default). |
 
 ### Running the benchmark
 
@@ -61,28 +62,29 @@ Please run each machine before and after a performance change, at the same windo
 ## Quality presets
 
 `js/settings.js` holds the rules (tested in `tests/render-perf.test.mjs`); `js/graphics.js` applies
-them. The panel on the start and pause screen picks Auto, Low, Medium or High and turns dynamic
-resolution on or off. The choice is saved in `localStorage`.
+them. The Graphics box on the start and pause screen (`js/graphics-panel.js`) picks Auto or one of five
+presets and a frame rate; the rows under Advanced change single parts of a preset. All of it is saved
+in `localStorage`, for the device and not in a save slot.
 
-| | Low | Medium (default) | High |
-| --- | --- | --- | --- |
-| Pixel ratio cap | 1.0 | 1.5 | 2.0 |
-| Most pixels drawn (`maxPixels`) | 2.1 million | 3.7 million | 4.7 million |
-| Antialiasing (MSAA) | off | on | on |
-| Traffic cars | 12 | 20 | 28 |
-| Pedestrians | 24 | 40 | 56 |
-| Far plane / fog end | 220 m / 200 m | 400 m / 340 m | 400 m / 380 m |
-| Pedestrians hidden beyond | 45 m | 60 m | 80 m |
-| Cars hidden beyond (`carHide`) | 150 m | 260 m | 300 m |
-| Full-rate animation within | 18 m | 25 m | 35 m |
-| Contact shadows under people | off | on | on |
-| City materials | stock | neon light, wet roads, haze | same, plus stars, clouds and a far skyline |
-| Glow pass (bloom) | none | quarter size, 4 levels | half size, 6 levels |
-| Street mirrored in wet asphalt | off | off | half size, only when wet |
-| Sun and moon shadow | none | none | 2048, 92 m wide |
-| Rain streaks / glow sprites | 0 / 72 | 500 / 320 | 1300 / 640 |
-| Small parts hidden beyond | 45 m | 90 m | 160 m |
-| Billboards playing at once | 0 | 1 | 2 |
+| | Very low | Low | Medium (default) | High | Ultra |
+| --- | --- | --- | --- | --- | --- |
+| Pixel ratio cap | 1.0 | 1.0 | 1.5 | 2.0 | 2.0 |
+| Most pixels drawn (`maxPixels`) | 0.55 million | 2.1 million | 3.7 million | 4.7 million | 8.3 million |
+| Antialiasing (MSAA) | off | off | on | on | on |
+| Traffic cars | 8 | 12 | 20 | 28 | 32 |
+| Pedestrians | 14 | 24 | 40 | 56 | 64 |
+| Far plane / fog end | 160 m / 150 m | 220 m / 200 m | 400 m / 340 m | 400 m / 380 m | 400 m / 380 m |
+| Pedestrians hidden beyond | 32 m | 45 m | 60 m | 80 m | 100 m |
+| Cars hidden beyond (`carHide`) | 110 m | 150 m | 260 m | 300 m | 340 m |
+| Full-rate animation within | 12 m | 18 m | 25 m | 35 m | 45 m |
+| Contact shadows under people | off | off | on | on | on |
+| City materials | stock | stock | neon light, wet roads, haze | same, plus stars, clouds and a far skyline | as High |
+| Glow pass (bloom) | none | none | quarter size, 4 levels | half size, 6 levels | half size, 6 levels |
+| Street mirrored in wet asphalt | off | off | off | half size, only when wet | as High |
+| Sun and moon shadow | none | none | none | 2048, 92 m wide | 4096, 128 m wide |
+| Rain streaks / glow sprites | 0 / 40 | 0 / 72 | 500 / 320 | 1300 / 640 | 1800 / 900 |
+| Small parts hidden beyond | 30 m | 45 m | 90 m | 160 m | 240 m |
+| Billboards playing at once | 0 | 0 | 1 | 2 | 3 |
 
 Pixel ratio, draw distance, fog and pedestrian distances change at once. Car and crowd counts and
 antialiasing change after a reload (the panel says so). Ask `isLowEnd(id)` for the weak presets, never
@@ -97,8 +99,9 @@ from the real pixel ratio (up to 2) on screens 600 px and wider.
 The start and pause screen is opaque, so the city is not drawn behind it (`js/frame-governor.js`). Four
 frames still go through, and four more after a resize, a new preset, a restored context or when the
 signs and trees arrive: they upload textures and compile shaders before PLAY. The updates keep running,
-at 30 frames a second. Frames behind the menu do not count for Auto or dynamic resolution. If Auto then
-wants another preset, the change waits for the next pause, unless the median frame is over 60 ms.
+at 30 frames a second. Frames behind the menu do not count for dynamic resolution. If Auto
+wants another preset during play, the change waits for the next pause, unless frames take over 60 ms.
+The device test below is the one thing that draws there for longer.
 `#start` must stay opaque. `tests/graphics-budget-browser.cjs` watches the draw counter.
 
 ### One draw call per car
@@ -149,13 +152,43 @@ and add a row above. The first things to turn down in `look` are `bloom` and `mi
 
 Run `node tools/gen_city_lights.mjs` after changing neon in the city models.
 
-**Auto** starts from the GPU name (software renderers and phone GPUs start Low, known discrete GPUs
-and Apple Pro/Max start High, everything else Medium), then times about two seconds of frames after
-the first 45. A median over 33 ms steps down two presets, over 20 ms one, under 9 ms steps up one.
-The pick is remembered, so the next visit builds the scene with the right counts.
+### Auto
+
+1. **The name** (`js/gpu-profile.js`). The graphics chip's name gives the first preset, so the game can
+   start at once. Hidden or grouped names start on Medium, on a phone on Low. A software renderer, a phone
+   and a phone with little memory have a highest preset that nothing below may pass.
+2. **The test** (`js/auto-quality.js`). While the start or pause screen is open, about 16 frames of the
+   real city are drawn behind it, at full and at 0.6 size, and `readPixels` waits for the GPU after each.
+   Two sizes tell the work per frame from the work per pixel; `COST` turns that into a time for every
+   other preset. The best one within 70% of a 60 fps frame wins (55% on a phone, which slows down once
+   warm). If none fits, it is Very low at 30. The test takes at most two seconds, PLAY ends it at once, and
+   a cut-off test may move only one preset from the name's.
+3. **Play** (`createGovernor` in `js/frame-governor.js`). When frames come late, the resolution goes down
+   first. Then the wet mirror, half the rain, two of three shadow updates and the billboards go, then part
+   of the crowd. If the processor is the slow part, the crowd goes first and the resolution stays. A phone
+   that still cannot hold 60 is held at a steady 30, any other device gets a lower preset at the next pause.
+   What was taken comes back after ten good seconds, or later each time that proves too early.
+
+The result is kept per chip and per `RENDER_VERSION`, in `neon-city-graphics-auto-v1`. Raise the first number
+of `RENDER_VERSION` when a frame gets clearly cheaper or dearer, and everyone is measured again.
+"Test my device again" does the same by hand. `COST` is an estimate until a phone and a laptop have run
+`/?bench` on two presets each: replace it with the ratios of their frame times.
+
+A chosen preset is never changed by itself; only dynamic resolution works there, if it is on.
 
 **Dynamic resolution** keeps an exponential moving average of frame time. Above 18 ms it lowers the
-render scale by 0.1 (down to 0.6), below 12 ms it raises it again, at most once a second.
+render scale by 0.1 (down to 0.6), below 12 ms it raises it again, at most once a second. The limits
+follow when the target is 30.
+
+**Shaders** are compiled behind the menu (`prewarm` in `js/city-look.js`), for everything around the
+player and not only what is in view.
+
+### When the graphics are taken away
+
+A phone short of memory takes the WebGL context, or closes the page. `js/context-guard.js` pauses and saves
+the game, and on Auto brings it back one preset lower if the city had been in view for five seconds. A
+phone page that ended in the middle of play without a goodbye also starts one preset lower. That happens
+twice at most, until the next device test. After six seconds without graphics the start screen offers a reload.
 
 Automated browsers (`navigator.webdriver`) always get Medium with dynamic resolution off, unless
 the URL says otherwise, so the browser harnesses see the same scene every run.
@@ -225,7 +258,7 @@ are baked into the nodes and all skinned parts are merged into body + hair cards
 of the full city model into `assets/models/Environment/Street_Trees.glb` (365 KB: six shapes, four
 512 px WebP textures, placements in the scene extras; leaves are alpha tested, never blended).
 `js/street-trees.js` loads it after the spawn streets and draws at most 11 instanced meshes, only for
-trees within 70 / 150 / 220 m (Low / Medium / High) whose tile is loaded; Low draws every other leaf
+trees within 50 / 70 / 150 / 220 / 260 m (Very low to Ultra) whose tile is loaded; Low and Very low draw every other leaf
 card. At the Medium spawn view this is +11 draw calls and about +62,000 triangles (Low +11 and +26,000).
 
 The game reads meshopt through the MeshoptDecoder registered in `js/GLTFLoader.js`.

@@ -17,16 +17,18 @@ const read = path => readFileSync(new URL(path, root), 'utf8');
 const memory = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), m }; };
 
 // ---------- presets ----------
-test('presets scale every budget monotonically from Low to High', () => {
-  const [low, medium, high] = PRESET_ORDER.map(id => PRESETS[id]);
+test('presets scale every budget monotonically from Very low to Ultra', () => {
+  const { low, medium } = PRESETS;
   for (const key of ['dprCap', 'cars', 'peds', 'far', 'fogFar', 'pedHide', 'pedFullRate']) {
-    assert.ok(low[key] <= medium[key] && medium[key] <= high[key], `${key} must not shrink as quality rises`);
+    for (let i = 1; i < PRESET_ORDER.length; i++) assert.ok(PRESETS[PRESET_ORDER[i - 1]][key] <= PRESETS[PRESET_ORDER[i]][key], `${key} must not shrink as quality rises`);
   }
   assert.ok(low.dprCap <= 1 && low.peds < medium.peds && low.cars < medium.cars);
   assert.equal(presetFor('nope').id, 'medium');
-  assert.equal(stepPreset('low', -1), 'low');
+  assert.deepEqual(PRESET_ORDER, ['very-low', 'low', 'medium', 'high', 'ultra']);
+  assert.equal(stepPreset('low', -1), 'very-low');
+  assert.equal(stepPreset('very-low', -1), 'very-low');
   assert.equal(stepPreset('medium', +1), 'high');
-  assert.equal(stepPreset('high', +5), 'high');
+  assert.equal(stepPreset('high', +5), 'ultra');
 });
 
 test('Medium keeps the counts the browser harnesses rely on', () => {
