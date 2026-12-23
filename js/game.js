@@ -173,11 +173,11 @@ const GROUND = 0.4; // sidewalk height in the city model
 // DISTRICTS moved to js/districts.js (shared with the job generator).
 // The story characters and where they stand (in front of their shop).
 const NPCS = [
-  { name: 'Mara Chen', model: 'NC7_BusinessOwner_19_001.glb', district: 'Neon Strip', x: -10, z: 35, color: 0xff2d7b, personality: 'ambitious nightclub owner, power broker, strategic and ruthless' },
-  { name: 'Dex Holloway', model: 'NC7_BusinessOwner_20_001.glb', district: 'Eastside', x: 18, z: 21.6, color: 0xffe156, personality: 'smooth-talking fixer and information broker, cunning and opportunistic' },
-  { name: 'Victor Sato', model: 'NC7_BusinessOwner_21_001.glb', district: 'Downtown Core', x: -4, z: 21.6, color: 0x00d4ff, personality: 'corporate executive, cold and calculating but principled, mentor figure' },
+  { name: 'Mara Chen', model: 'NC7_BusinessOwner_23_001.glb', district: 'Neon Strip', x: -10, z: 35, color: 0xff2d7b, personality: 'ambitious nightclub owner, power broker, strategic and ruthless' },
+  { name: 'Dex Holloway', model: 'NC7_BusinessOwner_21_001.glb', district: 'Eastside', x: 18, z: 21.6, color: 0xffe156, personality: 'smooth-talking fixer and information broker, cunning and opportunistic' },
+  { name: 'Victor Sato', model: 'NC7_BusinessOwner_20_001.glb', district: 'Downtown Core', x: -4, z: 21.6, color: 0x00d4ff, personality: 'corporate executive, cold and calculating but principled, mentor figure' },
   { name: 'Luna Reyes', model: 'NC7_BusinessOwner_22_001.glb', district: 'Old Town', x: -35, z: 62, color: 0xb829dd, personality: 'street artist and community leader, creative and rebellious, warm spirit' },
-  { name: 'Patch', model: 'NC7_BusinessOwner_23_001.glb', district: 'The Harbor', x: 75.4, z: -62.5, color: 0xff6b35, personality: 'gruff mechanic with a heart of gold, indebted to the wrong people, honest' },
+  { name: 'Patch', model: 'NC7_BusinessOwner_19_001.glb', district: 'The Harbor', x: 75.4, z: -62.5, color: 0xff6b35, personality: 'gruff mechanic with a heart of gold, indebted to the wrong people, honest' },
 ];
 const DIALOGUE = {
   'Mara Chen': { text: "Welcome to my club, darling. You look like someone with... potential. What do you want?", choices: [
@@ -1892,7 +1892,7 @@ const story = createStory({
     const meet = metInPerson && heists.stage()?.kind === 'prepare' && streetTask();
     metInPerson = false;
     if (meet) handleHeistResult(heists.begin(player.x, player.z, heistContext()));
-    else if (started && !heistUI.isOpen()) session?.resume();
+    if (started && !dialogueOpen && !heistUI.isOpen()) session?.resume(); // no plan talk opened: back to the city
   },
   onQuestion(name) {
     // After the fixer's hello has been queued (js/ai-media.js reads the panel a moment later).
@@ -1908,7 +1908,7 @@ const story = createStory({
       saveGame();
     }
   },
-  onSay: text => easterEggs?.phrase(text),
+  onSay: (text, name) => easterEggs?.phrase(text, name),
 });
 let easterStorage = null;
 try { easterStorage = localStorage; } catch { /* storage is optional */ }

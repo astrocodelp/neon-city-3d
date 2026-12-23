@@ -57,8 +57,9 @@ export function createStory(ctx) {
  async function say(raw){
    const input=$('dialogue-say-input');const text=String(raw??'').trim();
    if(!text||sayBusy||!currentNpc||!isDialogueOpen())return false;
-   onSay(text);
-   sayBusy=true;const t=token,npc=currentNpc,name=npc.def.name;
+   const t=token,npc=currentNpc,name=npc.def.name;
+   onSay(text,name);
+   sayBusy=true;
    try{
      const tk=await ensureTalk();
      if(!tk){sayEl('dialogue-reply').textContent='…';return false}

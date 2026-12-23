@@ -33,18 +33,18 @@ export const CASE = {
 // The short talk at the start of a contract: who is asking, what you take, why you care.
 export const PLANS = {
   'after-hours-ledger': {
-    who: 'Mara Chen. I run Violet Hour, and three buyers want the ledger I keep there. You are going to lift it first.',
+    who: 'Mara Chen. I run Violet Hour. I sold one ledger to three buyers, and you are going to lift it before they collect.',
     why: 'Somebody bought your debt and signed your name. My guest list has the names of the people buying. Get it and you learn who owns you.',
-    how: 'Photograph the guest list inside the club, loop the street cameras, crack the ledger. The alarm will go. Take a car, lose every star, then bring it to me.',
+    how: 'Photograph the guest list inside the club, loop the street cameras, crack the ledger. The alarm will go off. Take a car, lose every star, then bring it to me.',
   },
   'harbor-ghost': {
-    who: 'Patch. I fix engines down here. A ghost container holds drives seized from the community centres, and they get wiped soon.',
-    why: 'Your signature was copied, and drives like these are where from. Bring back the originals and you can see how it was done.',
-    how: 'Copy the manifest, open the container, secure the drives. The yard alarm will go. Get a car, lose every star, then bring the drives to me.',
+    who: 'Patch. I fix engines down here. A ghost container holds drives seized from the community centers, and they get wiped soon.',
+    why: 'Your signature was copied from drives like these. Bring me the originals and you will see how it was done.',
+    how: 'Copy the manifest, open the container, secure the drives. The yard alarm will go off. Get a car, lose every star, then bring the drives to me.',
   },
   'dead-drop-frequency': {
     who: 'Dex Holloway. I put on air what others will not. A transmitter is reading private debts on a dead band, and I want its core.',
-    why: 'Tonight it reads yours. Its codes show who else is being sold, so you learn if this is only about you.',
+    why: 'Tonight it reads yours. Its codes show who else is being sold, so you learn whether this is only about you.',
     how: 'Tune the relay, clone the codes, pull the core. They will hear it go quiet. Take a car, lose every star, then hand me the core.',
   },
   'heights-ransom': {
@@ -53,7 +53,7 @@ export const PLANS = {
     how: 'Clone the executive key, blind the grid, copy the archive. Security will call it in. Take a car, lose every star, then deliver it to me.',
   },
   'eastside-dawn': {
-    who: 'Luna Reyes. I organise on the Eastside. Our community fund was run through a market ledger and taken.',
+    who: 'Luna Reyes. I organize on the Eastside. Our community fund was run through a market ledger and taken.',
     why: 'Somebody paid for all those debts. Follow our fund and you see whose money it was.',
     how: 'Collect the paint and plans, recover the fund, replace the ledger. It will get loud. Take a car, lose every star, then bring the record home.',
   },
@@ -97,7 +97,7 @@ export const CHOICES = {
 
 // The wire after each contract. Agrees with the recorded radio reports.
 export const NEWS = {
-  'after-hours-ledger': ['Break-in at After Dark', 'The club says nothing of value is missing. Three regulars left town before breakfast.'],
+  'after-hours-ledger': ['Break-in at Mara Chen’s club', 'The club says nothing of value is missing. Three regulars left town before breakfast.'],
   'harbor-ghost': ['Container opened in the harbor', 'Drives with thousands of copied signatures were left at owners’ doors overnight.'],
   'dead-drop-frequency': ['The midnight voice goes silent', 'A frequency that read out private debts is off the air. Nobody knows who has the recordings.'],
   'heights-ransom': ['Quarto Holdings under audit', 'A copied archive ties one company to debts all over the city. Its director says the signature is false.'],

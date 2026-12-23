@@ -102,7 +102,7 @@ const shots = process.env.SHOT_DIR;
       assert.equal(await page.evaluate(() => __nc.state.money) - before, 2500 + 500 + 250);
       await page.locator('.heist-found').scrollIntoViewIfNeeded();
       await shot('results');
-      assert.equal(await page.locator('#news-headline').textContent(), 'Break-in at After Dark');
+      assert.equal(await page.locator('#news-headline').textContent(), 'Break-in at Mara Chen’s club');
       await press('#heist-journal .heist-close');
       await page.waitForFunction(() => !__nc.heistUI.isOpen());
       await page.waitForSelector('#heist-open[data-next]'); // nothing running: Heists is next
