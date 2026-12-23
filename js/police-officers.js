@@ -42,9 +42,10 @@ export function createArrest() {
   };
 }
 
-// A car is a box nobody walks through. Whoever touches it goes round the shorter end.
-function aroundCar(x, z, goal, car, step) {
-  const h = headingOf(car), sin = Math.sin(h), cos = Math.cos(h), L = 2.55, W = 1.3;
+// A car is a box nobody walks through. Whoever touches it goes round the shorter end,
+// and somebody wedged between two of them (`tight`) turns sideways and squeezes through.
+function aroundCar(x, z, goal, car, step, tight = 0) {
+  const h = headingOf(car), sin = Math.sin(h), cos = Math.cos(h), L = 2.55 - tight, W = 1.3 - tight;
   const dx = x - car.x, dz = z - car.z, along = dx * sin + dz * cos, side = dx * cos - dz * sin;
   if (Math.abs(along) >= L || Math.abs(side) >= W) return null;
   const gx = goal.x - car.x, gz = goal.z - car.z, ga = gx * sin + gz * cos, gs = gx * cos - gz * sin;
@@ -86,7 +87,10 @@ export function createOfficers({ random = Math.random, max = MAX_OFFICERS, views
     for (let k = 0; k < n; k++) {
       const id = freeId();
       if (!id) return;
-      const seat = list.some(o => o.car === c && o.seat === 0) ? 1 : 0, at = door(c, seat, 0.6);
+      let seat = list.some(o => o.car === c && o.seat === 0) ? 1 : 0;
+      const free = i => { const q = door(c, i, 1.7), [x, z] = collide(q.x, q.z); return Math.hypot(x - q.x, z - q.z) < 0.3; };
+      if (!free(seat) && free(1 - seat)) seat = 1 - seat; // a wall on this side: out through the other door
+      const at = door(c, seat, 0.6);
       const o = officer({ id, kind: 'crew', car: c, cruiserId: c.id, seat, ...at, yaw: c.heading, state: 'exit', t: -0.5 * k, place });
       o.view = views?.spawn(o) || null;
       list.push(o);
@@ -146,7 +150,7 @@ export function createOfficers({ random = Math.random, max = MAX_OFFICERS, views
       else x += (o.id < other.id ? -1 : 1) * 3 * dt;
     }
     [x, z] = clearOfCars(o, x, z, to, step, ctx);
-    [x, z] = collide(x, z);
+    [x, z] = collide(...nudge(o, x, z, step + 3 * dt)); // a car that rolls or turns pushes him, it does not throw him
     const moved = Math.hypot(x - o.x, z - o.z);
     turn(o, moved > 1e-4 ? Math.atan2(x - o.x, z - o.z) : Math.atan2(to.x - o.x, to.z - o.z), dt);
     o.x = x; o.z = z; o.pace = Math.min(speed, moved / Math.max(dt, 1e-4));
@@ -156,10 +160,15 @@ export function createOfficers({ random = Math.random, max = MAX_OFFICERS, views
     else if (o.stuckFor > 1.5) { o.stuckFor = 0; o.fails++; o.detour = 3; o.look = 0; o.path = null; }
     return false;
   }
+  // At most `most` metres from where he stands.
+  function nudge(o, x, z, most) {
+    const d = Math.hypot(x - o.x, z - o.z);
+    return d <= most ? [x, z] : [o.x + (x - o.x) / d * most, o.z + (z - o.z) / d * most];
+  }
   function clearOfCars(o, x, z, to, step, ctx) {
     for (const c of ctx.solid) {
       if (Math.abs(c.x - x) > 4 || Math.abs(c.z - z) > 4) continue;
-      const p = aroundCar(x, z, to, c, step);
+      const p = aroundCar(x, z, to, c, step, 0.3 * Math.min(3, o.fails));
       if (p) [x, z] = p;
     }
     return [x, z];
@@ -208,6 +217,7 @@ export function createOfficers({ random = Math.random, max = MAX_OFFICERS, views
         for (const p of near) {
           if (onDuty() >= limit || list.filter(o => o.kind === 'patrol').length >= share) break;
           borrow(p, 'chase');
+          unseen = 0; // he has half an eye on the player: time to make sure before he gives up
         }
       }
     } else if (suspect && !list.some(o => o.id === suspect.id)) {
@@ -246,7 +256,7 @@ export function createOfficers({ random = Math.random, max = MAX_OFFICERS, views
         if ((o.t > 20 && !visible(o.x, o.z)) || o.t > 90) { remove(o); continue; }
       } else if (o.state === 'exit') {
         if (o.t > 0) {
-          const at = door(o.car, o.seat, 0.6 + 1.1 * Math.min(1, o.t / 0.7)), [x, z] = collide(at.x, at.z);
+          const at = door(o.car, o.seat, 0.6 + 1.1 * Math.min(1, o.t / 0.7)), [x, z] = collide(...nudge(o, at.x, at.z, 4 * dt));
           o.x = x; o.z = z; o.pace = 1.6; turn(o, Math.atan2(at.x - o.car.x, at.z - o.car.z), dt);
           if (o.t >= 0.7) enter(o, o.place && !(stars && seen) ? 'search' : 'chase');
         }
@@ -334,7 +344,7 @@ export function createOfficers({ random = Math.random, max = MAX_OFFICERS, views
       }
     } else if (list.some(armedOn) && (stunFor += dt) >= pulse.every - STUN_WARNING) { stunner = list.find(armedOn); say('charge'); }
 
-    views?.signs?.(list);
+    views?.draw?.(list, dt);
     return out;
   }
 
@@ -355,7 +365,7 @@ export function createOfficers({ random = Math.random, max = MAX_OFFICERS, views
     for (const o of [...list]) { if (o.kind === 'patrol') release(o); else remove(o); }
     arrest.clear(); ordered = false; orderLeft = still = stunFor = 0; unseen = 99; stunner = lead = null;
     out.arrest = 0; out.outcome = null; out.stun.length = out.say.length = 0;
-    views?.signs?.(list);
+    views?.draw?.(list, 0);
   }
 
   return {

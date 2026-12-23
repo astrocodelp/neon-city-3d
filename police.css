@@ -19,6 +19,19 @@
 #arrest-bar::-webkit-progress-value { background: #ff6b6b; }
 #arrest-bar::-moz-progress-bar { background: #ff6b6b; }
 body:has(#arrest:not([hidden])) #hint-line { display: none; }
+/* Below spoken subtitles, which use the same place on a desktop. */
+body:has(#ai-subtitle:not([hidden])) #arrest { transform: translate(-50%, 12vh); }
+/* On a phone it moves up just enough to clear the buttons: 258 px of them upright, 118 px sideways. */
+@media (pointer: coarse) {
+  #arrest, body:has(#ai-subtitle:not([hidden])) #arrest { transform: translate(-50%, min(0px, 42vh - 258px - env(safe-area-inset-bottom, 0px) - 100%)); }
+}
+/* A short upright phone has just enough room between the message and the buttons. */
+@media (pointer: coarse) and (orientation: portrait) and (max-height: 700px) {
+  #arrest { gap: 4px; padding-block: 5px 6px; }
+}
+@media (pointer: coarse) and (max-height: 560px) {
+  #arrest, body:has(#ai-subtitle:not([hidden])) #arrest { transform: translate(-50%, min(0px, 42vh - 118px - env(safe-area-inset-bottom, 0px) - 100%)); }
+}
 
 :is(body.inside, body.photo-clean) :is(#notice, #arrest), body:has(#start:not([hidden])) #arrest { display: none; }
 

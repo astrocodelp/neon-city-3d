@@ -48,7 +48,7 @@ export function createWantedGame({ wanted, police, events, story, state, sfx = {
     const call = incident.call;
     ui.update({
       stars: wanted.stars, phase: incident.phase, notice: incident.notice, patience: incident.patience,
-      arrest, ordering: !!police.officers?.ordering, fine: wanted.stars === 1 && !strictNow ? Math.min(FINE, Math.max(0, Math.floor(state.money ?? FINE))) : 0,
+      arrest, fine: wanted.stars === 1 && !strictNow ? Math.min(FINE, Math.max(0, Math.floor(state.money ?? FINE))) : 0,
       driving: !!player.driving, heard: incident.heard,
       calling: call ? call.progress : null,
       far: !!call && Math.hypot(player.x - call.x, player.z - call.z) > CALL_FAR,

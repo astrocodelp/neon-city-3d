@@ -12,13 +12,12 @@ export function noticeFor({ stars = 0, phase = 'calm', notice = 0, patience = 0,
 }
 
 /** The arrest card, or null: what is happening, how far it is, and the way out of it. `fill` 0..1. */
-export function arrestFor({ arrest = 0, ordering = false, driving = false, fine = 0 }, words = keyboard => keyboard) {
-  if (!(arrest > 0) && !ordering) return null;
-  const way = driving ? 'drive off' : words('hold Shift to run', 'push the left stick all the way to run', 'hold RB to run');
+export function arrestFor({ arrest = 0, driving = false, fine = 0 }, words = keyboard => keyboard) {
+  if (!(arrest > 0)) return null;
   return {
     fill: arrest,
-    text: arrest > 0 ? (fine ? `Being stopped · $${fine} fine` : 'Being arrested') : 'The police want you to stop',
-    help: arrest > 0 ? way[0].toUpperCase() + way.slice(1) : 'Stay still to give up, or ' + way,
+    text: fine ? `Being stopped · $${fine} fine` : 'Being arrested',
+    help: driving ? 'Drive off' : words('Hold Shift to run', 'Push the left stick all the way', 'Hold RB to run'),
   };
 }
 

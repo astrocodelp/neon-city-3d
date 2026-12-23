@@ -94,6 +94,23 @@ test('they walk round a cruiser and round the player\'s car, never through', () 
   assert.equal(outcome, 'detained');
 });
 
+test('wedged between two cruisers he squeezes out; a car that turns never throws anybody', () => {
+  const s = scene({ stars: 3, player: { driving: true, x: 87.8, z: -78.6, heading: 2.22 },
+    cruisers: [car({ x: 84, z: -75.8, heading: 2.2 }), car({ id: 2, x: 84.5, z: -79.3, heading: 1.34 })] });
+  const at = new Map();
+  const outcome = s.tick(30, {}, q => {
+    q.cruisers[1].heading += 0.02;
+    for (const o of q.officers.list) { const p = at.get(o); if (p) assert.ok(Math.hypot(o.x - p.x, o.z - p.z) < 0.55, o.state); at.set(o, { x: o.x, z: o.z }); }
+  });
+  assert.equal(outcome, 'detained');
+});
+
+test('a door against a wall stays shut: he gets out on the other side', () => {
+  const s = scene({ walls: [{ x: -3, z: 8, hx: 1.5, hz: 6 }, { x: 3, z: 8, hx: 0.01, hz: 0.01 }], cruisers: [car({ heading: Math.PI })] });
+  s.tick(1.5, {}, q => { for (const o of q.officers.list) assert.ok(o.x > -1.2, `${o.x}`); });
+  assert.equal(s.officers.list.length, 2);
+});
+
 test('a wall in between is walked round along the path, and nobody ends up inside it', () => {
   const s = scene({ walls: [{ x: 0, z: 4, hx: 3, hz: 0.5 }], cruisers: [car({ z: 9 })] });
   s.officers.setNav((from, to) => [from, { x: 4.5, z: 6 }, { x: 4.5, z: 2 }, to]);
@@ -108,6 +125,15 @@ test('stun pulses: charged in sight, on foot only, and never for somebody who gi
   assert.ok(s.stuns.every(p => p.floor >= 5));
   for (const player of [{ yields: true }, { driving: true, heading: 0 }]) { const q = scene({ stars: 4, player }); q.tick(5); assert.equal(q.stuns.length, 0); }
   const low = scene({ stars: 2, player: { speed: 3 } }); low.tick(6); assert.equal(low.stuns.length, 0);
+});
+
+test('a patrol who has only half an eye on the player stays on it, he does not turn round and go home', () => {
+  const patrol = { id: 'p', x: 0, z: 10, yaw: Math.PI, view: { holder: { position: { x: 0, y: 0, z: 10 }, rotation: { y: 0 } } } };
+  const s = scene({ stars: 1, cruisers: [], patrols: [patrol], vis: () => 0.3 });
+  s.seen = false; // the sighting has not counted yet
+  s.tick(1.5, {}, q => assert.ok(['chase', 'order'].includes(q.officers.list[0]?.state), q.officers.list[0]?.state));
+  s.seen = true;
+  assert.equal(s.tick(20), 'fined');
 });
 
 test('a patrol is borrowed at a star and given back afterwards; a struck one is left alone', () => {
