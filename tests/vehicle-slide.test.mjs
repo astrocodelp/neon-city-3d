@@ -57,12 +57,11 @@ test('a short slide gives no boost, and boosting is no faster than holding the g
   assert.equal(short.car.boost, 0);
   const plain = start(25), chained = start(25);
   plain.run({ forward: true }, 10);
-  let metres = 0;
   for (let t = 0; t < 10; t += 2.5) {
     chained.run({ forward: true, brake: true, [t % 5 ? 'left' : 'right']: true }, 1);
     for (let i = 0; i < 90; i++) { chained.run({ forward: true }, DT); }
   }
-  metres = Math.hypot(chained.car.x, chained.car.z);
+  const metres = Math.hypot(chained.car.x, chained.car.z);
   assert.ok(metres < plain.car.z, `${metres} against ${plain.car.z}`);
 });
 

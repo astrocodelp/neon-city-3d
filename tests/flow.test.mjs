@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CHAIN, NEAR, carGap, createFlow } from '../js/fx/flow.js';
-import { collisionPenalty } from '../js/vehicle-system.js';
+import { collisionPenalty, createVehicleSystem } from '../js/vehicle-system.js';
 
 const DT = 1 / 60;
 const rig = () => {
@@ -9,9 +9,10 @@ const rig = () => {
   const flow = createFlow({ emit: (name, detail) => log.push([name, detail]) });
   const names = () => log.map(([name]) => name);
   const wait = (seconds, car = { x: 0, z: 0, heading: 0, speed: 0 }) => { for (let t = 0; t < seconds; t += DT) flow.update(DT, { car }); };
+  // A cruiser has a heading and a speed, as js/police-system.js makes them; traffic has hx, hz, v.
   // Meet a car head-on, `side` metres beside its middle line.
-  const pass = ({ side = 2.5, speed = 15, v = 10, police = false, other = { hx: 0, hz: -1 } } = {}) => {
-    Object.assign(other, { x: side, z: 20, v });
+  const pass = ({ side = 2.5, speed = 15, v = 10, police = false, other = police ? { heading: Math.PI, speed: v } : { hx: 0, hz: -1, v } } = {}) => {
+    Object.assign(other, { x: side, z: 20 });
     const car = { x: 0, z: 0, heading: 0, speed };
     for (let t = 0; t < 2.5; t += DT) {
       car.z += speed * DT; other.z -= v * DT;
@@ -101,4 +102,18 @@ test('a crash or leaving the car loses a chain, and says so only when there was 
     assert.equal(names().filter(name => name === 'flow:lost').length, 1);
     assert.ok(!names().includes('flow:bank'));
   }
+});
+
+test('sliding round in circles for ten minutes pays far less than street jobs', () => {
+  const car = { x: 0, z: 0, heading: 0, speed: 20 }, system = createVehicleSystem();
+  let money = 0;
+  const flow = createFlow({ emit: (name, detail) => { if (name === 'flow:bank') money += detail.pay; } });
+  system.enter(car, car);
+  for (let t = 0; t < 600; t += DT) {
+    const slide = t % 2.8 < 1.3 && flow.state.points * flow.state.mult < CHAIN.maxPay;
+    const move = system.step({ forward: true, brake: slide, left: slide }, DT);
+    car.x += move.dx; car.z += move.dz;
+    flow.update(DT, { car });
+  }
+  assert.ok(money > 0 && money <= CHAIN.purse + 600 * CHAIN.refill, `$${money}`);
 });

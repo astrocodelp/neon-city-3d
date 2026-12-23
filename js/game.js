@@ -2528,7 +2528,7 @@ function frame(now) {
 
 
       // region feel
-      feel.update(dt, session.held.has('Space'));
+      feel.update(dt, session.held.has('Space') || keys.b);
       showLock(dt);
       // endregion feel
     }
@@ -3135,7 +3135,8 @@ async function boot() {
     $('touch-buzz-row').hidden = !canBuzz();
     $('touch-buzz').addEventListener('change', () => haptics?.buzz('tap')); // turned on: this is how it feels
     $('pad-aim').checked = touchOptions.value.aimHelp;
-    $('pad-aim').addEventListener('change', () => touchOptions.set('aimHelp', $('pad-aim').checked));
+    $('pad-aim').addEventListener('change', () => { $('touch-aim').checked = $('pad-aim').checked; touchOptions.set('aimHelp', $('pad-aim').checked); });
+    $('touch-aim').addEventListener('change', () => { $('pad-aim').checked = touchOptions.value.aimHelp; }); // a phone with a controller shows both
     // Settings sit under the story on the pause screen: one button goes there.
     gameEvents.on('game:start', () => { $('settings-jump').hidden = false; });
     $('settings-jump').addEventListener('click', () => {
