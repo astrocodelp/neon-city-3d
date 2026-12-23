@@ -45,6 +45,16 @@ const read = () => ({
   try {
     const p = await open({ viewport: { width: 1280, height: 720 } });
     await p.evaluate(stage);
+    // Officers still in their cars wait hidden in the middle of the map: a shot there hits nobody.
+    const early = await p.evaluate(() => {
+      const { camera, combat, player, gameEvents, wanted } = __nc, home = camera.position.clone(), hits = [];
+      gameEvents.on('weapon:fire', r => hits.push(!!r.hit));
+      camera.position.set(1.5, home.y, 0); player.x = 1.5; player.z = 0; camera.rotation.set(0, Math.PI / 2, 0); combat.equip(true);
+      document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyF', key: 'f' }));
+      return [hits, wanted.stars];
+    });
+    assert.deepEqual(early, [[false], 0], 'hit somebody who is not there');
+    await p.evaluate(stage);
     await p.keyboard.press('q');
     await p.waitForFunction(() => __nc.incident.phase === 'curious');
     assert.equal((await p.evaluate(read)).notice, 'An officer is looking at you');

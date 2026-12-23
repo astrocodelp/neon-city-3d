@@ -25,6 +25,7 @@ export const PIT_COOLDOWN = 1.2;
 export const SPAWN_MIN = 60, SPAWN_MAX = 90;
 export const REPLAN_EVERY = 0.5;
 export const CRUISER_GAP = 3.6;
+const EMPTY_SECONDS = 15; // s a cruiser without a crew is left standing
 
 // A pursuit target is a point on the road surface, never a point through a building. When the
 // player is on the road or at the kerb this returns their own position; deeper inside a block
@@ -198,9 +199,10 @@ export function createPolice({
       if (c.mode === 'leave') {
         if (officers.crewOf(c)) { c.speed = 0; continue; } // they get in first
         c.leaveFor += dt;
-        if (c.crew <= 0) { // stays where it stands until the player is elsewhere
+        if (c.crew <= 0) { // stands empty for a while, then somebody fetches it and makes room for the next crew
           c.speed = 0;
-          if (dist(c, player) > 100 || (c.leaveFor > 8 && !visible(c.x, c.z) && dist(c, player) > 30)) despawn(c);
+          if (c.leaveFor > EMPTY_SECONDS) { c.crew = 1; c.leaveFor = 0; }
+          else if (dist(c, player) > 100 || (c.leaveFor > 8 && !visible(c.x, c.z) && dist(c, player) > 30)) despawn(c);
           continue;
         }
         // Drive away from the player along the road we are on, then vanish once far or hidden.

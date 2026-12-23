@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createArrest, createOfficers } from '../js/police-officers.js';
+import { createPolice } from '../js/police-system.js';
 import { POLICE, rulesFor } from '../js/police-rules.js';
 
 const DT = 0.05;
@@ -161,4 +162,30 @@ test('the officer who noticed a weapon turns, walks up to 8 m and stops', () => 
 test('clear takes everybody off the street', () => {
   const s = scene(); s.tick(5); s.officers.clear();
   assert.equal(s.officers.list.length, 0); assert.equal(s.officers.arrest, 0);
+});
+
+test('a crew that was shot makes room: the next one arrives within a minute, and nobody is left waiting', () => {
+  const views = { spawn: o => ({ id: o.id, holder: { position: { x: o.x, y: 0, z: o.z }, rotation: { y: 0 } } }), free() {} };
+  const officers = createOfficers({ random: () => 0.5, max: 2, views });
+  const police = createPolice({ random: () => 0.5, officers });
+  police.add(28, 6);
+  const ctx = { stars: 2, player: { x: 28, z: 0, speed: 0, driving: false, health: 100 }, visible: () => true };
+  const until = (seconds, done) => { for (let t = 0; t < seconds; t += DT) { police.update(DT, ctx); if (done()) return t; } return null; };
+  assert.notEqual(until(5, () => officers.list.length === 2), null);
+  const first = [...officers.list];
+  for (const o of first) o.view.incapacitated = true;
+  assert.notEqual(until(60, () => officers.list.some(o => !first.includes(o) && o.state !== 'down')), null, 'nobody came');
+});
+
+test('one who got out to look round turns to a player who draws a weapon', () => {
+  const look = { x: 0, z: 0, wait: 1 };
+  const s = scene({ stars: 0, cruisers: [car({ look })], player: { x: 12, z: 8 } });
+  s.tick(3);
+  const [o] = s.officers.list;
+  assert.equal(o.state, 'search');
+  Object.assign(s, { suspect: { id: o.id, approach: false } });
+  s.officers.update(DT, { stars: 0, rules: rulesFor(0), player: s.player, cruisers: s.cruisers, suspect: s.suspect });
+  assert.equal(o.state, 'investigate');
+  s.officers.update(DT, { stars: 0, rules: rulesFor(0), player: s.player, cruisers: s.cruisers });
+  assert.equal(o.state, 'search', 'and goes on once it is over');
 });

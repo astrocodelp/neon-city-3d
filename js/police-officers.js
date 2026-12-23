@@ -223,6 +223,10 @@ export function createOfficers({ random = Math.random, max = MAX_OFFICERS, views
     } else if (suspect && !list.some(o => o.id === suspect.id)) {
       const p = patrols.find(q => q.id === suspect.id);
       if (p && fit(p)) borrow(p, 'investigate');
+    } else if (suspect) {
+      // One who got out to look round stops looking and turns to him.
+      const o = list.find(q => q.id === suspect.id);
+      if (o.state === 'search') enter(o, 'investigate');
     }
     for (const c of cruisers) {
       if (c.mode !== 'chase' || c.speed > 1.5 || (c.crew ?? CREW) <= 0 || crewOf(c)) continue;
@@ -252,8 +256,8 @@ export function createOfficers({ random = Math.random, max = MAX_OFFICERS, views
       if (stars && !giveUp && ['investigate', 'search', 'return'].includes(o.state) && seen) { o.place = null; enter(o, 'chase'); }
 
       if (o.state === 'down') {
-        // Stays where he fell until nobody is looking.
-        if ((o.t > 20 && !visible(o.x, o.z)) || o.t > 90) { remove(o); continue; }
+        // Stays where he fell until nobody is looking, but not so long that no new crew can come.
+        if ((o.t > 10 && !visible(o.x, o.z)) || o.t > 30) { remove(o); continue; }
       } else if (o.state === 'exit') {
         if (o.t > 0) {
           const at = door(o.car, o.seat, 0.6 + 1.1 * Math.min(1, o.t / 0.7)), [x, z] = collide(...nudge(o, at.x, at.z, 4 * dt));

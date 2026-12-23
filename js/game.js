@@ -1442,6 +1442,7 @@ function assessCrime(crime, { x, z, officerVictim = false } = {}) {
   for (const cruiser of police?.cruisers || []) {
     if (cruiser.mode === 'chase') policeWitnesses.push({ x: cruiser.x, z: cruiser.z });
   }
+  for (const o of police?.officers.list || []) if (o.kind === 'crew' && o.state !== 'down') policeWitnesses.push({ x: o.x, z: o.z });
   for (const npc of npcList) {
     const p = witnessPoint(npc);
     if (p) civilianWitnesses.push(p);
@@ -1674,7 +1675,7 @@ function fireWeapon() {
   if (!started || session?.blocked || dialogueOpen || heistUI.isOpen()) return;
   if (!combat.equipped) { story.showNarrative(words('Press Q to equip the pulse sidearm first.', 'Tap Equip first.', 'Press Y to equip the pulse sidearm first.')); return; }
   if (vehicleSystem.driving) { story.showNarrative('Holster while driving. Exit the vehicle to aim.'); return; }
-  const targets = [...npcList, ...peds.list, ...crew.list].filter(n => !n.incapacitated).map(n => {
+  const targets = [...npcList, ...peds.list, ...crew.list.filter(v => v.used)].filter(n => !n.incapacitated).map(n => {
     const pos=(n.holder || n.obj).position; n.x=pos.x; n.z=pos.z;
     return n;
   });
