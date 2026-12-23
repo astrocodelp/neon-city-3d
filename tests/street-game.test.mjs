@@ -102,3 +102,12 @@ test('D-pad right moves the focus unless there is a street action', () => {
     assert.equal(calls.includes('navigate'), !busy);
   }
 });
+
+test('the police wait at the robbed shop only, not at the door of any other room', () => {
+  const s = setup();
+  s.game.act();
+  for (let i = 0; i < 300 && !s.wanted.stars; i++) s.game.tickIndoors(0.1);
+  assert.equal(s.game.tickIndoors(0.1).hold, true);
+  s.venues.current = { door: { file: 'Prism_Strand_Salon' }, worker: {} };
+  assert.equal(s.game.tickIndoors(0.1).hold, false);
+});

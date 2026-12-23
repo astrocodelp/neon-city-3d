@@ -74,7 +74,10 @@ function fakePad(names) {
     while (Date.now() < until) {
       const at = await page.evaluate(() => ({ nerve: __nc.street.holdup.nerve, packing: __nc.street.holdup.packing }));
       if (!at.packing) return;
-      if (at.nerve < 46) await push();
+      // The button goes away when the last note is in the bag, maybe under the finger.
+      if (at.nerve < 46) await push().catch(async error => {
+        if (await page.evaluate(() => __nc.street.holdup.packing)) throw error;
+      });
       await page.waitForTimeout(150);
     }
     throw new Error('the till never emptied');
@@ -83,7 +86,7 @@ function fakePad(names) {
   try {
     for (const touch of [false, true]) {
       const page = await open(touch ? 320 : 960, touch ? 640 : 720, { touch });
-      const push = () => (touch ? page.locator('#hold-up').tap() : page.keyboard.press('g'));
+      const push = () => (touch ? page.locator('#hold-up').tap({ timeout: 3000 }) : page.keyboard.press('g'));
       await enter(page, 'Daybreak_Market');
       await page.locator('#hold-up').waitFor();
       assert.equal(await text(page, '#hold-up'), touch ? 'Hold up the till' : 'G · Hold up the till');
@@ -96,6 +99,16 @@ function fakePad(names) {
       assert.ok(box.height >= (touch ? 48 : 44), 'button height ' + box.height);
       assert.ok(panel.y >= 0 && panel.x >= 0 && panel.x + panel.width <= page.viewportSize().width, JSON.stringify(panel));
       await shot(page, 'packing');
+      if (touch) {
+        const tops = await page.evaluate(() => {
+          const status = document.querySelector('#venue-status'), was = status.textContent;
+          const top = line => { status.textContent = line; return document.querySelector('#hold-up').getBoundingClientRect().top; };
+          const out = [top('Rin is packing. $64'), top('Rin glances under the counter. Go now or risk it.')];
+          status.textContent = was;
+          return out;
+        });
+        assert.ok(Math.abs(tops[0] - tops[1]) < 2, 'the button moves under the thumb: ' + tops);
+      }
       await rob(page, push);
       assert.equal(await text(page, '#venue-status'), 'The till is empty. Walk to the door.');
       await shot(page, 'full');
@@ -158,6 +171,15 @@ function fakePad(names) {
       await witness();
       await page.locator('#street-act').waitFor();
       assert.equal(await text(page, '#street-act'), 'G · Pay $40 to drop the call');
+      const clash = await page.evaluate(() => {
+        const text = document.querySelector('#ai-subtitle'), was = [text.hidden, text.innerHTML];
+        text.hidden = false; text.textContent = 'Get down! Everybody get down!';
+        const boxes = ['#street-act', '#ai-subtitle', '#interact-prompt'].map(q => document.querySelector(q).getBoundingClientRect());
+        [text.hidden, text.innerHTML] = was;
+        const [a, ...rest] = boxes;
+        return rest.filter(b => b.height && a.bottom > b.top && a.top < b.bottom).length;
+      });
+      assert.equal(clash, 0, 'the button is clear of the subtitle and the prompt');
       await shot(page, 'caller');
       const money = await page.evaluate(() => __nc.state.money);
       await page.keyboard.press('g');

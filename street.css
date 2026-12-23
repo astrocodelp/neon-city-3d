@@ -1,6 +1,6 @@
 /* Styles for the street action, the till and loot. */
 /* One button for what is here to do. Touch positions are in touch.css. */
-#street-act { position: fixed; z-index: 110; left: 50%; transform: translateX(-50%); bottom: 28%; width: max-content; max-width: 92vw; min-height: 44px;
+#street-act { position: fixed; z-index: 110; left: 50%; transform: translateX(-50%); bottom: calc(22% + 60px); width: max-content; max-width: 92vw; min-height: 44px;
   padding: 8px 14px; background: #102741; color: white; border: 1px solid #ffe156; border-radius: 8px; font: bold 14px system-ui; white-space: nowrap; cursor: pointer; touch-action: none; }
 #street-act:focus-visible { outline: 3px solid #ffe678; outline-offset: 2px; }
 #street-act[hidden] { display: none; }
@@ -10,3 +10,8 @@
 #till { display: flex; justify-content: center; gap: 10px; margin: 0 6px 4px; color: #ffe9a3; font: bold 12px system-ui; }
 #till label { display: flex; align-items: center; gap: 5px; }
 #till :is(meter, progress) { width: clamp(56px, 18vw, 120px); height: 12px; accent-color: #ffe156; }
+/* Room for two lines during a run: the panel must not move under a tapping thumb when the text wraps. */
+.inside #venue:has(#till:not([hidden])) #venue-status { min-height: 2.6em; }
+/* A crime is followed by a shout from the street: its subtitle would lie on the button. */
+@media not (pointer: coarse) { body:has(#ai-subtitle:not([hidden])) #street-act { bottom: calc(31% + 66px); } }
+@media (pointer: coarse) { #street-act { white-space: normal; } }
