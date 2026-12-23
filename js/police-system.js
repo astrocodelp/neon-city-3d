@@ -199,7 +199,7 @@ export function createPolice({
     result.seen = sight(dt, { stars, player, losBlocked, night, crowd, armed, patrols, look: looking });
     // A hunt starts from where the player was, even before anybody has had a proper look.
     if (!stars) { lastKnown = null; unseen = 99; }
-    else if (result.seen || !lastKnown) lastKnown = { x: player.x, z: player.z };
+    else if (result.seen || !lastKnown) { if (!lastKnown) unseen = 0; lastKnown = { x: player.x, z: player.z }; }
     if (result.seen) unseen = 0; else unseen += dt;
     lastSeen = result.seen;
     const searching = unseen >= SEARCH_AFTER;
