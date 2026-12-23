@@ -1,5 +1,6 @@
 import { approachFor } from './route-approach.js';
 import { createWanted, starsForHeat } from './wanted-system.js';
+import { actionFor, createAction, stepAction, goodInput, seedOf, manifestCode, MISS_HEAT, EASY_AFTER, CLOCK } from './heist-actions.js';
 
 // Each task point is the ring in front of a thing to work on (js/job-props-plan.js); move both together.
 // Five playable contracts. State transitions are deterministic; rendering never grants rewards.
@@ -55,7 +56,7 @@ export const HEISTS = plans.map(([id,title,fixer,district,reward,rep,brief,actio
   alarmHeat:extras[id].alarmHeat, par:extras[id].par, closing:extras[id].closing,
   stages: [
     { kind:'prepare', title:'Meet the fixer', action:'Review the plan with '+fixer, text:brief, prompt:'go over the plan with '+fixer, doing:'Going over the plan', done:'You know the plan.', plan:extras[id].plan, x:drop[0], z:drop[1], radius:6 },
-    ...actions.map((action,i)=>({ room:rooms[id]?.[i], kind:i===1?'entry':'objective', title:action, action, text:rooms[id]?.[i]?'Go inside the marked venue and walk to the gold ring.':'Start the task in the ring, then hold your ground.', prompt:extras[id].tasks[i][0], doing:extras[id].tasks[i][1], done:extras[id].tasks[i][2], x:points[i][0],z:points[i][1],radius:5,duration:2.4+i*.4 })),
+    ...actions.map((action,i)=>({ room:rooms[id]?.[i], kind:i===1?'entry':'objective', title:action, action, play:actionFor(id,i+1)?.type, text:rooms[id]?.[i]?'Go inside the marked venue and walk to the gold ring.':actionFor(id,i+1)?'Start the task in the ring.':'Start the task in the ring, then hold your ground.', prompt:extras[id].tasks[i][0], doing:extras[id].tasks[i][1], done:extras[id].tasks[i][2], x:points[i][0],z:points[i][1],radius:5,duration:2.4+i*.4 })),
     { kind:'getaway', title:'Lose the pursuit', action:'Reach the safe route', text:'Take a car to the gold ring. Lose every star, then stop inside it.', prompt:'switch to the clean route', doing:'Switching routes', done:'You are clear.', x:84,z:hi%2===0?66:-16,radius:8 },
     { kind:'handover', title:'Complete the handover', action:'Return to '+fixer, text:'Bring the objective back to the fixer. The contract pays only on handover.', prompt:extras[id].handover, doing:'Handing it over', done:'Handover complete.',x:drop[0],z:drop[1],radius:6 },
   ],
@@ -72,12 +73,15 @@ export function rateHeist({ elapsed, peakStars, failures, heist }) {
 }
 const CHECKPOINT = 4;          // the getaway: a late arrest does not replay the tasks
 const MAX_ELAPSED = 1e7;       // seconds; only guards against a broken save
+const noInput = () => ({ x: 0, dx: 0, press: null });
+// What one try at a step leaves behind: cleared when the step is done or the contract dropped.
+const FRESH = { misses: 0, clock: 0, lates: 0 };
 const clamp = (v, max) => { const n = Number(v); return Number.isFinite(n) ? Math.max(0, Math.min(max, n)) : 0; };
 // `wanted` is the shared wanted-system (js/wanted-system.js); a private one is created for tests and tools.
 export function createHeistSystem({ onChange = () => {}, wanted: shared = null } = {}) {
   const ownsWanted = !shared, wanted = shared || createWanted();
-  const progress = Object.fromEntries(HEISTS.map(h=>[h.id,{status:'available',stage:0,attempt:0,rewarded:0,failures:0,runFailures:0,checkpoint:0,elapsed:0,peakStars:0}]));
-  let activeId=null,busy=null,revision=0;
+  const progress = Object.fromEntries(HEISTS.map(h=>[h.id,{status:'available',stage:0,attempt:0,rewarded:0,failures:0,runFailures:0,checkpoint:0,elapsed:0,peakStars:0,...FRESH}]));
+  let activeId=null,busy=null,revision=0,beats=0,held=noInput();
   const active=()=>activeId?heistById(activeId):null;
   const get=id=>({...progress[id]});
   const stage=()=>{const h=active();return h?h.stages[progress[h.id].stage]||null:null};
@@ -94,7 +98,7 @@ export function createHeistSystem({ onChange = () => {}, wanted: shared = null }
   // Heat is left alone: dropping a contract must not be a way to shake the police.
   function reset(id,checkpoint) {
     if(!id||id!==activeId||!progress[id])return false;
-    progress[id]={...progress[id],status:'available',stage:0,checkpoint};
+    progress[id]={...progress[id],...FRESH,status:'available',stage:0,checkpoint};
     activeId=null;busy=null;changed();return true;
   }
   const abandon=(id=activeId)=>reset(id,0);
@@ -117,11 +121,21 @@ export function createHeistSystem({ onChange = () => {}, wanted: shared = null }
     if(!canInteract(x,z,context))return null;
     const h=active(),s=stage();
     if(s.kind==='prepare'||s.kind==='handover'||s.kind==='getaway'){return completeStage(s);}
-    busy={id:h.id,index:progress[h.id].stage,remaining:s.duration||1,total:s.duration||1};wanted.addCrime('heist-stage',{seen:false});changed();
+    const p=progress[h.id],play=actionFor(h.id,p.stage);
+    // A step with an action has no timer: its own progress is what the bar and the prop show.
+    busy={id:h.id,index:p.stage,remaining:play?1:s.duration||1,total:play?1:s.duration||1,
+      action:play?createAction(play,{seed:actionSeed(h.id),misses:p.misses}):null};
+    held=noInput();wanted.addCrime('heist-stage',{seen:false});changed();
     return {heist:h,stage:s,index:busy.index};
   }
+  const actionSeed=id=>seedOf(id,progress[id].attempt);
   function completeStage(s) {
     const h=active(),p=progress[h.id],index=p.stage;busy=null;
+    p.misses=0;
+    if(h.id===CLOCK.id){
+      if(index===CLOCK.stage-1)p.clock=p.lates>=EASY_AFTER?CLOCK.easy:CLOCK.seconds;
+      else if(index===CLOCK.stage){p.clock=0;p.lates=0;}
+    }
     if(index+1>=h.stages.length){
       p.status='complete';p.stage=h.stages.length;p.checkpoint=0;activeId=null;
       p.peakStars=Math.max(p.peakStars,wanted.stars);
@@ -130,19 +144,54 @@ export function createHeistSystem({ onChange = () => {}, wanted: shared = null }
       wanted.reduce(12);changed();
       return {type:'heist-complete',heist:h,stage:s,reward,bonus:paid?0:bonus,rating,elapsed,failures};
     }
-    p.stage=index+1;changed();return {type:'stage-complete',heist:h,stage:s,next:h.stages[p.stage]};
+    p.stage=index+1;changed();
+    const next=h.stages[p.stage];
+    // The manifest step tells the box number that the next step asks for.
+    const done=actionFor(h.id,p.stage)?.type==='pick'?`${s.done} The ghost box is ${manifestCode(actionSeed(h.id))}.`:s.done;
+    return {type:'stage-complete',heist:h,stage:done===s.done?s:{...s,done},next};
   }
   function tick(dt,context={}) {
-    dt=Math.max(0,Math.min(dt,.1));if(ownsWanted)wanted.update(dt,{seenByPolice:false});
+    dt=Math.max(0,Math.min(dt,.1));beats++;if(ownsWanted)wanted.update(dt,{seenByPolice:false});
     // Time and peak stars feed the rating; no revision bump, nothing visible changes.
-    if(activeId){const p=progress[activeId];p.elapsed+=dt||0;p.peakStars=Math.max(p.peakStars,wanted.stars);}
+    if(activeId){
+      const p=progress[activeId];p.elapsed+=dt||0;p.peakStars=Math.max(p.peakStars,wanted.stars);
+      // The grid comes back: cut it again. Never a failed contract.
+      if(p.clock>0&&(p.clock-=dt)<=0){
+        p.clock=0;p.lates++;p.stage=CLOCK.stage-1;busy=null;changed();
+        return {type:'power-back',heist:active(),stage:stage()};
+      }
+    }
     if(!busy)return null;
     const h=active(),s=stage();
     if(!s||progress[busy.id].stage!==busy.index||Math.hypot(context.x-s.x,context.z-s.z)>(s.radius||5)+1){busy=null;changed();return {type:'interrupted',heist:h,stage:s};}
     if(context.incapacitated||context.playerHealth<=0){fail('You were incapacitated.');return {type:'failed',heist:h,stage:s};}
+    const a=busy.action;
+    if(a){
+      const event=stepAction(a,dt,held);held.dx=0;held.press=null;
+      busy.remaining=1-a.progress;
+      if(event==='miss'){progress[h.id].misses=a.misses;wanted.addHeat(MISS_HEAT[a.type],'heist-miss');changed();}
+      return a.done?completeStage(s):null;
+    }
     busy.remaining-=dt;if(busy.remaining>0)return null;
     return completeStage(s);
   }
+  /** What the player is doing to the running action; x stays until changed, dx and press are used once. */
+  function input({x,dx,press}={}){
+    if(!busy?.action)return false;
+    if(x!==undefined)held.x=x;
+    if(dx)held.dx+=dx;
+    if(press!==undefined&&press!==null)held.press=press;
+    return true;
+  }
+  // Play the running action to its end as a good player would (tests and play scripts).
+  // The next tick then completes the step, so the game handles it like any other.
+  function solve(){
+    const a=busy?.action;if(!a)return false;
+    for(let i=0;i<3000&&!a.done;i++)stepAction(a,1/30,goodInput(a));
+    busy.remaining=1-a.progress;return a.done;
+  }
+  /** The Stop button: put the task down without leaving the ring. */
+  function cancel(){if(!busy)return false;busy=null;changed();return true;}
   function fail(reason='Contract interrupted') {
     const h=active();if(!h)return false;
     const p=progress[h.id],checkpoint=p.stage>=CHECKPOINT?CHECKPOINT:0;
@@ -162,11 +211,13 @@ export function createHeistSystem({ onChange = () => {}, wanted: shared = null }
         stage:paid?h.stages.length:Math.min(h.stages.length-Number(running),index),
         attempt:Number(p.attempt)||0,rewarded:paid?h.reward:0,failures:Number(p.failures)||0,runFailures:Math.floor(clamp(p.runFailures,1e6)),
         checkpoint:!paid&&Number(p.checkpoint)===CHECKPOINT?CHECKPOINT:0,
-        elapsed:clamp(p.elapsed,MAX_ELAPSED),peakStars:Math.floor(clamp(p.peakStars,5))};
+        elapsed:clamp(p.elapsed,MAX_ELAPSED),peakStars:Math.floor(clamp(p.peakStars,5)),
+        misses:running?Math.floor(clamp(p.misses,9)):0,lates:running?Math.floor(clamp(p.lates,9)):0,
+        clock:running&&h.id===CLOCK.id&&index===CLOCK.stage?clamp(p.clock,CLOCK.easy):0};
       if(running)activeId=h.id;
     }
     busy=null;if(ownsWanted)wanted.restore({heat:data.heat});changed();return true;
   }
-  return {HEISTS,get,active,stage,accept,abandon,fail,block,canInteract,begin,tick,addHeat,serialize,restore,isBusy:()=>!!busy,
-    get wanted(){return wanted},get stars(){return wanted.stars},get activeId(){return activeId},get busy(){return busy},get heat(){return wanted.heat},get revision(){return revision}};
+  return {HEISTS,get,active,stage,accept,abandon,fail,block,canInteract,begin,tick,input,solve,cancel,addHeat,serialize,restore,isBusy:()=>!!busy,
+    get wanted(){return wanted},get stars(){return wanted.stars},get activeId(){return activeId},get busy(){return busy},get heat(){return wanted.heat},get beats(){return beats},get revision(){return revision}};
 }
