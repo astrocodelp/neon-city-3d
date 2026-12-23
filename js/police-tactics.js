@@ -109,15 +109,15 @@ export function createTactics({ random = Math.random } = {}) {
       // Where he was heading counts: the first car looks a moment further on.
       const on = velocity ? clampToRoad({ x: lastKnown.x + velocity.x * 1.5, z: lastKnown.z + velocity.z * 1.5 }) : lastKnown;
       const order = [...cars].sort((a, b) => manhattan(a, lastKnown) - manhattan(b, lastKnown));
-      for (const [i, c] of order.entries()) give(c, 'sector', i ? null : { x: on.x, z: on.z });
+      for (const [i, c] of order.entries()) { give(c, 'sector', i ? null : { x: on.x, z: on.z }); c.rush = true; }
     }
     const taken = free();
     for (const c of cars) if (c.role === 'sector' && c.goal) taken.add(key(c.goal));
     for (const c of cars) {
-      if (c.role !== 'sector') give(c, 'sector');
+      if (c.role !== 'sector') { give(c, 'sector'); c.rush = true; } // full speed to the first place, then slowly
       if (c.goal && Math.hypot(c.goal.x - c.x, c.goal.z - c.z) < 8) c.waited += dt;
       if (c.goal && c.waited < LOOK_FOR && c.roleFor < 14) continue;
-      if (c.goal) visited.add(key(c.goal));
+      if (c.goal) { visited.add(key(c.goal)); c.rush = false; }
       let next = null;
       for (let reach = 1; reach <= 2 && !next; reach++) next = searchSectors(lastKnown, { random, reach }).find(p => !visited.has(key(p)) && !taken.has(key(p)));
       if (!next) { visited.clear(); next = { x: lastKnown.x, z: lastKnown.z }; }

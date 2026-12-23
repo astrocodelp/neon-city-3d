@@ -114,7 +114,7 @@ export function createPolice({
     const err = wrap(want - c.heading);
     const turn = Math.sign(err) * Math.min(Math.abs(err), (1.4 + Math.min(c.speed, 12) * 0.08) * dt * 2.2);
     c.heading = wrap(c.heading + turn);
-    let vmax = c.mode === 'leave' ? 12 : c.look ? 10 : c.role === 'sector' ? 9 : Math.min(20, 12 + 1.6 * stars);
+    let vmax = c.mode === 'leave' ? 12 : c.look ? 10 : c.role === 'sector' && !c.rush ? 9 : Math.min(20, 12 + 1.6 * stars);
     // Nobody takes a corner at full speed.
     const next = c.mode === 'chase' && c.route?.[c.routeIdx + 1];
     if (next && d < 14 && Math.abs(wrap(Math.atan2(next.x - goal.x, next.z - goal.z) - want)) > 0.8) vmax = Math.min(vmax, CORNER);
