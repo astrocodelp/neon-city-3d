@@ -221,10 +221,10 @@ const HUD = ['stick-move', 'stick-look', 'actions', 'minimap', 'touch-actions', 
     for (let i = 0; i < 40; i++) { reached.add(await pad.evaluate(() => document.activeElement.dataset.app || '')); await tap('right'); }
     const all = await pad.evaluate(() => [...document.querySelectorAll('.phone-app')].map(b => b.dataset.app));
     assert.deepEqual(all.filter(id => !reached.has(id)), [], 'the D-pad reaches every icon');
-    // Up and down go by rows: Skills is right under Map, and Back is under the last row.
+    // Up and down go by rows: with Messages added, Bag is right under Map, and Back is under the last row.
     for (let i = 0; i < 40 && await pad.evaluate(() => document.activeElement.id) !== 'phone-gps'; i++) await tap('right');
     await tap('down');
-    assert.equal(await pad.evaluate(() => document.activeElement.id), 'phone-progress');
+    assert.equal(await pad.evaluate(() => document.activeElement.id), 'phone-profile');
     await tap('down');
     assert.equal(await pad.evaluate(() => document.activeElement.id), 'phone-back');
     await pad.evaluate(() => document.querySelector('#phone-progress').focus());

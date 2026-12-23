@@ -240,10 +240,10 @@
   #phone header.msg-head { padding-top: 0; padding-bottom: 2px; }
   .msg-foot { padding: 4px 0; }
   #msg-quick { padding-bottom: 4px; }
-  #msg-list-view .phone-list { grid-template-columns: 1fr 1fr; column-gap: 8px; }
+  /* One person to a row, as drawn: the two columns of other lists cut every last message short. */
+  #msg-list-view .phone-list { grid-template-columns: minmax(0, 1fr); }
   #phone[data-thread] #phone-messages-app { display: grid; grid-template: minmax(0, 1fr) / minmax(200px, 36%) minmax(0, 1fr); }
   #phone[data-thread] #msg-list-view { min-height: 0; overflow: hidden auto; scrollbar-width: none; border-right: 1px solid #ffffff14; }
-  #phone[data-thread] #msg-list-view .phone-list { grid-template-columns: minmax(0, 1fr); }
   #phone[data-thread] .msg-row { grid-template-columns: 40px minmax(0, 1fr) auto; min-height: 58px; gap: 8px; }
   #phone[data-thread] .msg-row .phone-face { width: 40px; height: 40px; }
   #phone[data-thread] .msg-row[aria-current] { background: var(--raise); }

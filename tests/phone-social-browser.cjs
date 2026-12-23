@@ -11,6 +11,13 @@ const SIZES = {
   wide: { width: 844, height: 390, touch: true },
 };
 
+const PAD = ['a', 'b', 'x', 'y', 'lb', 'rb', 'lt', 'rt', 'view', 'start', 'l3', 'r3', 'up', 'down', 'left', 'right'];
+const fakePad = names => {
+  window.__pad = { down: [] };
+  navigator.getGamepads = () => [{ index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0],
+    buttons: names.map(n => ({ pressed: window.__pad.down.includes(n), value: window.__pad.down.includes(n) ? 1 : 0 })) }];
+};
+
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined,
     args: ['--no-sandbox', '--enable-unsafe-swiftshader'] });
@@ -30,8 +37,9 @@ const SIZES = {
       __nc.traffic.update = () => {};
     });
   }
-  async function open({ width, height, touch }) {
+  async function open({ width, height, touch }, { pad = false } = {}) {
     const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width, height }, hasTouch: touch, isMobile: touch });
+    if (pad) await context.addInitScript(fakePad, PAD);
     const page = await context.newPage();
     page.setDefaultTimeout(60000);
     page.on('pageerror', e => errors.push(e.message));
@@ -233,6 +241,56 @@ const SIZES = {
       passed(name + ': arrive, open, reply, type, route, Escape');
       await page.context().close();
     }
+    // Out in the city a text puts up a banner, and a tap on it lands in that thread.
+    const out = await open(SIZES.tall);
+    await out.evaluate(() => {
+      document.querySelector('.ai-skip')?.click();
+      // The banner waits for a free message row, and the game keeps talking: silence it.
+      for (const id of ['narrative', 'hint-line', 'story-call', 'notice', 'ai-subtitle']) {
+        const e = document.getElementById(id);
+        if (!e) continue;
+        e.style.display = 'none';
+        Object.defineProperty(e, 'hidden', { get: () => true, set() {} });
+      }
+      __nc.messages.receive({ from: 'mara', text: 'Door is open. Come when you like.' });
+    });
+    await out.locator('#phone-banner', { hasText: 'Door is open' }).waitFor({ timeout: 25000 });
+    await shot(out, 'banner-message-tall');
+    await out.locator('#phone-banner').tap();
+    await out.locator('#msg-thread').waitFor();
+    assert.match(await out.locator('#msg-head').textContent(), /Mara Chen/);
+    await out.context().close();
+    passed('the banner of a text opens its thread');
+
+    // A controller alone: View, Messages, a thread, a quick reply, and B back out one step at a time.
+    const pad = await open(SIZES.desk, { pad: true });
+    const frames = () => pad.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+    const tap = async button => {
+      await pad.evaluate(b => { window.__pad.down = [b]; }, button); await frames();
+      await pad.evaluate(() => { window.__pad.down = []; }); await frames();
+    };
+    const focus = () => pad.evaluate(() => document.activeElement.dataset.to || document.activeElement.id || document.activeElement.className);
+    const seek = async (button, wanted) => {
+      for (let i = 0; i < 40 && await focus() !== wanted; i++) await tap(button);
+      assert.equal(await focus(), wanted);
+    };
+    await tap('view');
+    await seek('right', 'phone-messages');
+    await tap('a');
+    await seek('down', 'mara');
+    await tap('a');
+    assert.equal(await focus(), 'msg-chip');
+    await tap('a');
+    await answered(pad, 'mara', 1);
+    await tap('b');
+    assert.equal(await pad.locator('#msg-list-view').isVisible(), true);
+    await tap('b');
+    assert.equal(await pad.locator('#phone-home-app').isVisible(), true);
+    await tap('b');
+    assert.equal(await pad.evaluate(() => __nc.session.panel), null);
+    await pad.context().close();
+    passed('a controller reads, answers and backs out');
+
     assert.deepEqual(errors, []);
     passed('no console or page errors');
   } finally {
