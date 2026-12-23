@@ -10,6 +10,9 @@ const WORDS = /[\p{L}\p{N}][\p{L}\p{N}'’]*/gu;
 // Names of the city's people: not allowed even at the start of a sentence unless the facts have them.
 const NAMES = ['mara', 'chen', 'rook', 'patch', 'dex', 'holloway', 'victor', 'sato', 'luna', 'reyes', 'rin', 'ada', 'quill', 'quarto'];
 
+// Saying something was done for the player, when the script did not say so.
+const DEEDS = /\b(cleared|removed|wiped|erased|paid off|transferred|unlocked|refunded|added|sent you|gave you|got you|i have paid|i paid)\b/i;
+
 // The model's line, or '' when it says more than it was given.
 export function acceptLine(raw, { base, facts = [], must = [], max = 140, min = 8, avoid = [] }) {
   if (typeof raw !== 'string' || raw.trim().length > max) return '';
@@ -19,7 +22,7 @@ export function acceptLine(raw, { base, facts = [], must = [], max = 140, min = 
   if (must.some(word => !lower(line).includes(lower(word)))) return '';
   // A figure the facts hold (the debt) is allowed; any other talk of money is not.
   const rest = must.reduce((text, word) => text.split(word).join(' '), line);
-  if (hasAmount(rest)) return '';
+  if (hasAmount(rest) || (DEEDS.test(line) && !DEEDS.test(base))) return '';
   const known = [base, ...facts].join(' ');
   const given = new Set((lower(known).match(WORDS) ?? []).map(w => w.replace(/['’]s$/, '')));
   const digits = new Set(known.match(/\d+/g) ?? []);
