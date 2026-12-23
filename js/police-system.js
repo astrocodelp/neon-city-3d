@@ -12,12 +12,12 @@
 //   arrest    police-officers.js: the crew gets out, orders a stop and holds on until the bar is full;
 //             `outcome` is 'fined' at 1 star, else 'detained' (= `busted`). Never while `hold`.
 //   leave     at 0 stars (or surplus) cruisers drive away and despawn, once their crew is back in
-import { clampToRoad, roadSpots } from './city-layout.js';
+import { verticalAt, horizontalAt, clampToRoad, roadSpots } from './city-layout.js';
 import { roadRoute as defaultRoadRoute } from './heist-route.js';
 import { SEARCH_AFTER } from './wanted-system.js';
 import { createSenses } from './police-senses.js';
 import { createOfficers } from './police-officers.js';
-import { createTactics, BLIND } from './police-tactics.js';
+import { createTactics, BLIND, BLOCK_CLEAR } from './police-tactics.js';
 import { rulesFor, CAR_SIGHT, NIGHT_LOSS, STREET } from './police-rules.js';
 
 export const MAX_CRUISERS = 4;
@@ -26,6 +26,9 @@ export const PIT_DIST = 2.5;
 export const PIT_COOLDOWN = 1.2;
 export const SPAWN_MIN = 60, SPAWN_MAX = 90;
 export const REPLAN_EVERY = 0.5;
+const CORNER = 5;   // m/s through a turn
+const SQUEEZE = 8; // m/s past a car in the next lane
+const LINE_UP = 10; // m ahead at which a car aims for the middle of its street
 export const CRUISER_GAP = 3.6;
 const EMPTY_SECONDS = 15; // s a cruiser without a crew is left standing
 
@@ -96,18 +99,25 @@ export function createPolice({
       while (c.routeIdx < c.route.length - 1 && dist(c, c.route[c.routeIdx]) < 3) c.routeIdx++;
       goal = c.route[c.routeIdx];
     } else if (c.mode === 'leave') goal = roadPoint(target);
-    const dx = goal.x - c.x, dz = goal.z - c.z, d = Math.hypot(dx, dz);
+    let dx = goal.x - c.x, dz = goal.z - c.z;
+    const d = Math.hypot(dx, dz);
     // Distance left along the planned route, not just to the next waypoint. Without this a
     // cruiser arrives at the last corner at full speed and brakes too late to avoid the player.
     let remaining = d;
     if (c.mode === 'chase' && c.route?.length) {
       for (let i = c.routeIdx; i < c.route.length - 1; i++) remaining += dist(c.route[i], c.route[i + 1]);
     }
+    // Along a street, back to its line within a few metres: between the lanes there is room to pass traffic.
+    if (Math.abs(dx) > LINE_UP && Math.abs(dz) < 7) dx = Math.sign(dx) * LINE_UP;
+    else if (Math.abs(dz) > LINE_UP && Math.abs(dx) < 7) dz = Math.sign(dz) * LINE_UP;
     const want = Math.atan2(dx, dz); // heading 0 = +z, pi/2 = +x (vehicle-system convention)
     const err = wrap(want - c.heading);
     const turn = Math.sign(err) * Math.min(Math.abs(err), (1.4 + Math.min(c.speed, 12) * 0.08) * dt * 2.2);
     c.heading = wrap(c.heading + turn);
-    const vmax = c.mode === 'leave' ? 12 : c.look ? 10 : c.role === 'sector' ? 9 : Math.min(20, 12 + 1.6 * stars);
+    let vmax = c.mode === 'leave' ? 12 : c.look ? 10 : c.role === 'sector' ? 9 : Math.min(20, 12 + 1.6 * stars);
+    // Nobody takes a corner at full speed.
+    const next = c.mode === 'chase' && c.route?.[c.routeIdx + 1];
+    if (next && d < 14 && Math.abs(wrap(Math.atan2(next.x - goal.x, next.z - goal.z) - want)) > 0.8) vmax = Math.min(vmax, CORNER);
     let vt = vmax * Math.max(0.25, Math.cos(Math.min(Math.abs(err), 1.4)));
     if (c.mode === 'chase') {
       // Arrive instead of ramming: a follower keeps the gap of the star level behind a car that
@@ -126,20 +136,29 @@ export function createPolice({
     // Traffic and parked cars are solid. Look ahead along the chassis and brake to a following
     // gap instead of driving through them; same-direction traffic may keep rolling.
     const sin = Math.sin(c.heading), cos = Math.cos(c.heading);
+    let ahead = false;
     for (const o of obstacles) {
       const ox = o.x - c.x, oz = o.z - c.z;
       const forward = ox * sin + oz * cos;
       if (forward <= 0 || forward > 26) continue;
       const lateral = Math.abs(ox * cos - oz * sin);
-      if (lateral > 2.5) continue;
+      if (lateral > 2.5) { if (forward < 12 && lateral < 4.5 && c.mode === 'chase') vt = Math.min(vt, SQUEEZE); continue; }
       const oh = o.hx !== undefined ? Math.atan2(o.hx, o.hz ?? 0) : (o.heading ?? 0);
       const sameWay = Math.sin(oh) * sin + Math.cos(oh) * cos > 0.25;
       const os = sameWay ? Math.abs(o.speed ?? o.v ?? 0) : 0;
       vt = Math.min(vt, Math.max(0, os + Math.max(0, forward - 4.5) * 1.3));
+      ahead ||= forward < 7;
+    }
+    // Nose to nose with a car that waits for this one in turn: ease over to the middle of the street.
+    c.held = ahead && c.speed < 0.5 && c.mode === 'chase' && remaining > 8 && !officers.crewOf(c) ? (c.held || 0) + dt : 0;
+    if (c.held > 1.5) {
+      const alongX = Math.abs(sin) > Math.abs(cos), line = alongX ? horizontalAt(c.x, c.z) : verticalAt(c.x, c.z);
+      const off = (line - (alongX ? c.z : c.x)) || 0, step = Math.sign(off) * Math.min(Math.abs(off), 1.5 * dt);
+      if (alongX) c.z += step; else c.x += step;
     }
     c.speed += Math.sign(vt - c.speed) * Math.min(Math.abs(vt - c.speed), (vt > c.speed ? 7 : 13) * dt);
     // The last metres of a block: slide into the lane and turn across it.
-    if (c.role === 'block' && c.goal && dist(c, c.goal) < 4) {
+    if (c.role === 'block' && c.goal && dist(c, c.goal) < 4 && (c.across || ctx.playerAway(c) > BLOCK_CLEAR)) {
       const k = Math.min(1, dt * 3), turned = wrap(c.goal.across - c.heading);
       c.speed = 0; c.x += (c.goal.x - c.x) * k; c.z += (c.goal.z - c.z) * k;
       c.heading = wrap(c.heading + Math.sign(turned) * Math.min(Math.abs(turned), 3 * dt));
@@ -210,7 +229,7 @@ export function createPolice({
     const playerSpeed = Math.abs(player.speed || 0);
     const heading = player.driving && player.heading !== undefined ? player.heading + (player.speed < 0 ? Math.PI : 0) : undefined;
     tactics.update(dt, cruisers.filter(c => c.mode === 'chase' && !c.look), { stars, player, heading, speed: playerSpeed, unseen, lastKnown });
-    const ctx = { stars, playerSpeed, playerMoving: playerSpeed > 2, onFoot: !player.driving, obstacles };
+    const ctx = { stars, playerSpeed, playerMoving: playerSpeed > 2, onFoot: !player.driving, obstacles, playerAway: c => dist(c, player) };
     for (const c of [...cruisers]) {
       c.age += dt; c.pitCooldown = Math.max(0, c.pitCooldown - dt);
       c.parked = c.speed < 1 ? (c.parked || 0) + dt : 0;
@@ -286,7 +305,11 @@ export function createPolice({
     // traffic. This prevents cruisers visibly overlapping cars they are following.
     for (const c of cruisers) {
       for (const o of obstacles) {
-        if (Math.abs(c.x - o.x) < 6 && Math.abs(c.z - o.z) < 6) pushOut(c, o.x, o.z, 3.3);
+        if (Math.abs(c.x - o.x) > 6 || Math.abs(c.z - o.z) > 6) continue;
+        const h = o.hx !== undefined ? Math.atan2(o.hx, o.hz ?? 0) : (o.heading ?? 0), sin = Math.sin(h), cos = Math.cos(h);
+        // Side by side in two lanes is not a collision.
+        if (Math.abs(Math.cos(c.heading - h)) > 0.9 && Math.abs((c.x - o.x) * cos - (c.z - o.z) * sin) > 2.6) continue;
+        pushOut(c, o.x, o.z, 3.3);
       }
       if (!c.across) pushOut(c, player.x, player.z, player.driving ? 3.4 : 1.7); // a block is met above
     }

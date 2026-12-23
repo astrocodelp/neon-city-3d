@@ -52,6 +52,33 @@ test('seen: one follows, the others get ahead, and never two blocks', () => {
   assert.equal(new Set(goals).size, goals.length, 'no two to the same place');
 });
 
+test('a car on his tail never pushes past him to get ahead', () => {
+  const p = driver();
+  assert.equal(pickCutoff(p, car(1, -75, 28), { heading: east, speed: 14 }), null, 'behind on the same street');
+  const tactics = createTactics({ random: rngFrom(5) });
+  const cars = [car(1, -90, 28), car(2, -28, -28)], ctx = { stars: 5, player: p, heading: east, speed: 14, unseen: 0 };
+  tactics.update(0.05, cars, ctx);
+  assert.ok(['cutoff', 'block'].includes(cars[1].role), cars[1].role);
+  Object.assign(cars[1], { x: p.x - 9, z: 28 }); // it came out of the side street behind him after all
+  tactics.update(1.1, cars, ctx);
+  assert.equal(cars[1].role, 'follow');
+});
+
+test('a block is parked well before the player gets there, or not at all', () => {
+  const near = driver(-20, 30.5, { speed: 14 }), still = { update() {}, clear() {}, release() {} };
+  const police = createPolice({ random: rngFrom(4), tactics: still }), c = police.add(0, 30.5, east);
+  Object.assign(c, { role: 'block', goal: { x: 0, z: 30.5, across: 0 } });
+  police.update(0.05, { stars: 4, player: near });
+  assert.ok(!c.across, 'never across the lane 20 m in front of him');
+});
+
+test('traffic coming the other way does not leave a police car standing nose to nose', () => {
+  const police = createPolice({ random: rngFrom(3) }), c = police.add(-50, 25, east);
+  const waits = { x: -44, z: 25, hx: -1, hz: 0, v: 0 }; // the oncoming lane, waiting for the police car
+  for (let t = 0; t < 12; t += 0.05) police.update(0.05, { stars: 2, player: driver(60, 31, { speed: 0 }), obstacles: [waits] });
+  assert.ok(c.x > -30, `still at ${c.x.toFixed(0)}`);
+});
+
 test('two stars only follow', () => {
   const tactics = createTactics();
   const cars = [car(1, -84, 28), car(2, -28, -28)];
@@ -176,6 +203,10 @@ test('the police keep a stolen car: a street car goes home, one out of traffic g
   const recycle = createCarRecycler({ vehicles, traffic: {}, spawns, dealership: {} });
   assert.equal(recycle.impound(taken, { x: 0, z: 0 }), true);
   assert.deepEqual([taken.x, taken.z, taken.maxSpeed], [100, 28, undefined]);
+  // Somebody parked on its kerb: it goes to another free one, and never stays outside the station.
+  const kerbs = [{ x: 50, z: 28, heading: 0 }, { x: 90, z: 28, heading: 0 }], late = { id: 'car-0', x: 0, z: 0 };
+  assert.equal(createCarRecycler({ vehicles: [late, { id: 'x', x: 50, z: 28 }], traffic: {}, spawns: kerbs, dealership: {} }).impound(late, { x: 0, z: 0 }), true);
+  assert.equal(late.x, 90);
   assert.equal(recycle.impound(lifted, { x: 0, z: 0 }), true);
   assert.equal(recycle.impound(owned, { x: 0, z: 0 }), false);
   assert.deepEqual(vehicles.map(v => v.id), ['car-0', 'owned-x']);

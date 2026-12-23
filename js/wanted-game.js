@@ -62,6 +62,7 @@ export function createWantedGame({ wanted, police, events, story, state, sfx = {
   events.on?.('wanted:change', c => {
     if (c?.prev > 0 && c.stars === 0 && !isWantedReset(c.reason)) say('You lost them. The police have given up.');
     if (c?.stars > c?.prev) grace = STAR_GRACE;
+    if (c?.stars === 0 && c?.prev > 0) hurt = false; // the sheet is clean again
     if (c?.reason === 'resume') resumed = true; // Continue in the middle of a hunt
     // A silent alarm brings crews to the place, not to somebody they can see: they comb it first.
     if (c?.reason === 'heist-alarm') sceneWait = 0;

@@ -13,6 +13,8 @@ const RETHINK = 1, KEEP = 4;                 // s between two decisions, and how
 const RUNNING = 6;                           // m/s above which a driver is worth cutting off
 const BLOCK_AHEAD = 35, BLOCK_BACK = 14;     // m: never parked closer than this, and this far before the junction
 const BLOCK_LANE = 2.5, BLOCK_REST = 12;     // m from the centre line; s before another car may block
+export const BLOCK_CLEAR = 28;               // m: a car never turns across the lane closer to the player than this
+const HEAD_START = 3;                        // s a block has to be there before the player
 const WAIT_ASIDE = 3.5;                      // m from the centre line, on the side the driver is not using
 const LOOK_FOR = 3;                          // s a searching car stays at a junction
 
@@ -35,6 +37,12 @@ function junctionAhead(p, d) {
   return dx ? nodeAt(next, across) : nodeAt(across, next);
 }
 
+// On his street and not in front of him: getting ahead would mean pushing past him.
+function onTail(player, car, d) {
+  const [px, pz] = DIRS[d], ox = car.x - player.x, oz = car.z - player.z;
+  return Math.abs(ox * pz - oz * px) < 8 && ox * px + oz * pz < 8;
+}
+
 /**
  * A junction ahead of the driver that this car reaches first, or null. `block` asks for a place to
  * park across the lane just before it. `taken` holds keys of junctions another car has already.
@@ -42,6 +50,7 @@ function junctionAhead(p, d) {
 export function pickCutoff(player, car, { heading, speed, taken = new Set(), block = false }) {
   const d = axisOf(heading), first = junctionAhead(player, d);
   if (!first) return null;
+  if (onTail(player, car, d)) return null;
   const ahead = [first];
   for (let node = first, k = 0; k < 2 && node; k++) { node = step(node, d); if (node) ahead.push(node); }
   for (const turn of [(d + 3) % 4, (d + 1) % 4]) { const side = step(first, turn); if (side) ahead.push(side); }
@@ -56,7 +65,7 @@ export function pickCutoff(player, car, { heading, speed, taken = new Set(), blo
       goal = { x: node.x - dx * BLOCK_BACK + rx * BLOCK_LANE, z: node.z - dz * BLOCK_BACK + rz * BLOCK_LANE };
       if ((goal.x - player.x) * dx + (goal.z - player.z) * dz < BLOCK_AHEAD) continue;
     }
-    if (manhattan(car, goal) / 16 > manhattan(player, goal) / Math.max(speed, 8) + 2) continue;
+    if (manhattan(car, goal) / 16 > manhattan(player, goal) / Math.max(speed, 8) + (block ? -HEAD_START : 2)) continue;
     return { ...goal, node: key(node), dir: d, across: headingOf(d) + Math.PI / 2 };
   }
   return null;
@@ -132,7 +141,9 @@ export function createTactics({ random = Math.random } = {}) {
       const passed = c.role !== 'flank' && heading !== undefined
         && (c.goal.x - player.x) * Math.sin(heading) + (c.goal.z - player.z) * Math.cos(heading) < -4;
       const off = c.role === 'flank' ? running || Math.hypot(c.goal.x - player.x, c.goal.z - player.z) > 70 : !running;
-      return !passed && !(off && c.roleFor >= KEEP) && !(c.role === 'block' && c.roleFor > 14);
+      const late = c.role === 'block' && (c.roleFor > 14 || (!c.across && Math.hypot(c.x - player.x, c.z - player.z) < BLOCK_CLEAR));
+      if (c.role !== 'flank' && !c.across && heading !== undefined && onTail(player, c, axisOf(heading))) return false;
+      return !passed && !(off && c.roleFor >= KEEP) && !late;
     });
     for (const c of busy) { if (c.goal.node) taken.add(c.goal.node); else taken.add(key(c.goal)); if (c.role === 'block') blockers++; }
     for (const c of others) {

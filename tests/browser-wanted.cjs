@@ -69,7 +69,7 @@ const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8123').replace(/\/$/, ''
     await p.waitForFunction(() => __nc.wanted.stars === 0 && __nc.state.money < 1000, null, { timeout: 60000 });
     const out = await p.evaluate(() => ({ money: __nc.state.money, x: __nc.camera.position.x, z: __nc.camera.position.z, screen: document.querySelector('#wanted-screen-title').textContent, cruisers: __nc.police.count }));
     console.log('detained', JSON.stringify(out));
-    assert.equal(out.money, 900, 'fine is 10% of $1000');
+    assert.equal(out.money, 850, 'at three stars the fine is 15% of $1000 (it was 10% at every level)');
     assert.ok(Math.hypot(out.x + 36, out.z - 10) < 3, 'released at the South Precinct door');
     assert.equal(out.screen, 'DETAINED');
     assert.equal(out.cruisers, 0);

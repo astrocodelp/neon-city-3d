@@ -38,8 +38,7 @@ export function createCarRecycler({ vehicles, traffic, spawns = CAR_SPAWNS, deal
     return true;
   }
 
-  function sendHome(vehicle, hidden) {
-    const home = homeOf(vehicle);
+  function sendHome(vehicle, hidden, home = homeOf(vehicle)) {
     if (!home || Math.hypot(vehicle.x - home.x, vehicle.z - home.z) < 0.5) return false;
     if (!hidden(home.x, home.z) || vehicles.some(o => o !== vehicle && Math.hypot(o.x - home.x, o.z - home.z) < 4)) return false;
     // car-N keeps its slot in the list: steal jobs address cars by index.
@@ -79,7 +78,11 @@ export function createCarRecycler({ vehicles, traffic, spawns = CAR_SPAWNS, deal
       if (!traffic?.sim || !refill(vehicle, away)) { vehicles.splice(i, 1); vehicle.holder?.parent?.remove(vehicle.holder); }
       return true;
     }
-    sendHome(vehicle, () => true);
+    // Its own kerb, or another free one when somebody has parked there.
+    const taken = s => vehicles.some(o => o !== vehicle && Math.hypot(o.x - s.x, o.z - s.z) < 4);
+    const kerb = [homeOf(vehicle), ...spawns].find(s => s && !taken(s));
+    if (!kerb) return false;
+    sendHome(vehicle, () => true, kerb);
     return true;
   }
 
