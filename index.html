@@ -350,6 +350,24 @@
 
 
       <!-- region phone -->
+      <section id="phone-messages-app" aria-label="Messages" hidden>
+        <div id="msg-list-view">
+          <header class="phone-bar"><h3>Messages</h3><button type="button" id="msg-new" class="msg-round" aria-label="New message"></button></header>
+          <ul id="msg-list" class="phone-list"></ul>
+          <p id="msg-empty" hidden>No messages yet. People write when they hear about you.</p>
+        </div>
+        <div id="msg-thread" hidden>
+          <header class="msg-head"><div id="msg-head"></div><button type="button" id="msg-route" class="msg-round" aria-label="Route"></button></header>
+          <div class="msg-scroll">
+            <div id="msg-log" role="log" aria-live="polite" tabindex="-1" data-scroll></div>
+            <button type="button" id="msg-more" hidden>New message</button>
+          </div>
+          <div class="msg-foot" id="msg-foot">
+            <div id="msg-quick"></div>
+            <form id="msg-form"><input id="msg-text" maxlength="160" autocomplete="off" enterkeyhint="send" aria-label="Message"><button type="submit" id="msg-send" class="msg-round" aria-label="Send"></button></form>
+          </div>
+        </div>
+      </section>
       <!-- endregion phone -->
 
 

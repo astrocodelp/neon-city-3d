@@ -99,7 +99,7 @@ const HUD = ['stick-move', 'stick-look', 'actions', 'minimap', 'touch-actions', 
       assert.deepEqual(await layout(page), { sideways: 0, small: [] }, name + ' home');
 
       const apps = await page.evaluate(() => [...document.querySelectorAll('.phone-app')].map(b => b.dataset.app));
-      assert.deepEqual(apps.filter(id => id !== 'camera'), ['gps', 'contacts', 'properties', 'profile', 'progress', 'settings']);
+      assert.deepEqual(apps.filter(id => id !== 'camera'), ['gps', 'messages', 'contacts', 'properties', 'profile', 'progress', 'settings']);
       for (const id of apps.filter(id => id !== 'camera')) {
         await press('#phone-' + id);
         assert.equal(await page.locator(`#phone-${id === 'gps' ? 'map' : id}-app`).isVisible(), true, `${name}: ${id} opens`);

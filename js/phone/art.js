@@ -28,6 +28,8 @@ export const FACES = {
   victor: ['#12324f', '#8fb8ff', '#d9b092', '', 'M18 24c-1-9 5-14 14-14s15 5 14 14l-3-7c-6 1-15 1-22 0z'],
   luna: ['#3a1d5c', '#c79bff', '#b9805e', 'M12 34c-4-16 5-26 20-26s24 10 20 26c4 6 0 14-4 14H16c-4 0-8-8-4-14z', 'M17 28c0-11 7-15 15-15s15 4 15 15c-4-5-7-8-9-9-6 5-14 5-21 9z'],
   rook: ['#1d3a2b', '#5fe3a1', '#dcae8d', '', 'M17 27c-3-11 5-18 15-18s18 6 15 18c-1-5-3-8-5-9-6 2-14 2-20 0-2 1-4 4-5 9z'],
+  rin: ['#4a3a10', '#ffd65a', '#e0b290', 'M16 34c-3-18 4-26 16-26s19 8 16 26l-3 6H19z', 'M18 26c0-12 7-14 14-14s14 2 14 14c-9-6-19-6-28 0z'],
+  ada: ['#3d1420', '#ff7a7a', '#8d5f43', 'M20 16c2-10 22-10 24 0 4 2 4 8 2 10H18c-2-2-2-8 2-10z', 'M18 27c0-12 6-15 14-15s14 4 14 14c-7-2-9-6-11-9-4 6-10 9-17 10z'],
   you: ['#38224f', '#ffd65a', '#cfa183', 'M13 32c-2-16 6-23 19-23s21 7 19 23l3 18H10z', 'M18 26c0-9 6-13 14-13s14 4 14 13c-9-4-19-4-28 0z'],
 };
 
@@ -44,13 +46,21 @@ export function icon(id) {
   return svg;
 }
 
+// Senders that are not a person show a sign instead of a face: [back, rim, path].
+const SIGNS = {
+  precinct: ['#12233f', '#6ea8ff', 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z'],
+  credit: ['#0f3330', '#4fe0c0', 'M4 10l8-5 8 5M6 11v7M10 11v7M14 11v7M18 11v7M4 20h16'],
+  unknown: ['#26262f', '#9aa7c5', 'M9 9a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1.2-1.5 2.4M12 18v.5'],
+};
+
 // Every copy gets its own gradient id: two faces sharing one lose it when the first is hidden.
 let uid = 0;
 export function face(id) {
   const wrap = document.createElement('span');
   wrap.className = 'phone-face';
   wrap.setAttribute('aria-hidden', 'true');
-  const [back, rim, skin, hair, front] = FACES[id] ?? FACES.you;
+  const sign = SIGNS[id];
+  const [back, rim, skin, hair, front] = sign ?? FACES[id] ?? FACES.you;
   const gradient = 'phone-face-' + (uid++);
   const svg = make('svg', { viewBox: '0 0 64 64', focusable: 'false' });
   const defs = make('defs');
@@ -59,6 +69,12 @@ export function face(id) {
     make('stop', { offset: '.6', 'stop-color': back }), make('stop', { offset: '1', 'stop-color': '#0a0d18' }));
   defs.append(light);
   svg.append(defs, make('rect', { width: '64', height: '64', fill: `url(#${gradient})` }));
+  if (sign) {
+    // The third value of a sign is its drawing.
+    svg.append(make('path', { d: skin, transform: 'translate(13 13) scale(1.6)', fill: 'none', stroke: '#eef2ff', 'stroke-width': '1.6', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+    wrap.append(svg);
+    return wrap;
+  }
   if (hair) svg.append(make('path', { d: hair, fill: '#0b0d18' }));
   svg.append(
     make('path', { d: 'M27 38h10v9H27z', fill: skin }),

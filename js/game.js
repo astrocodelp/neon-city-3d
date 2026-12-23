@@ -102,6 +102,9 @@ import { randomFor } from './run-options.js';
 // region phone
 import { contactsPhone } from './phone/contacts-page.js';
 import { createPhonePrefs, settingsPhone } from './phone/settings-page.js';
+import { createComms } from './phone/comms.js';
+import { messagesPage } from './phone/messages-page.js';
+import { DEBT_GOAL } from './garage.js';
 import { weatherAt } from './sky.js';
 import { HEISTS } from './heists.js';
 // endregion phone
@@ -774,7 +777,47 @@ const policeStrict = () => ['getaway', 'handover'].includes(heists.stage()?.kind
 // region phone
 // Wallpaper and banners, part 'phone' of the save: they belong to the run, not the device.
 const phonePrefs = createPhonePrefs(() => saveGame());
-slots.register('phone', phonePrefs);
+// Messages: the words come from js/phone, the facts from the game. Nothing comes back but words.
+const phoneRandom = randomFor('phone');
+let phonePlaces = () => null; // set once the doors exist
+const comms = createComms({
+  prefs: phonePrefs, facts: commsFacts, watch: commsWatch, getNano: () => nano, random: phoneRandom,
+  events: { emit: (name, detail) => gameEvents.emit(name, detail) },
+  notify(message, person) {
+    if (phoneMessages?.thread === person.id && !$('phone').hidden) { phoneMessages.update(); return; }
+    phoneUI?.notify({ app: 'messages', title: person.name, text: message.x, face: person.id, detail: person.id });
+  },
+});
+let phoneMessages = null;
+// While the phone is open: what arrived since the last look.
+function phoneStep() { phoneMessages?.update(); phoneUI?.refresh(); }
+slots.register('phone', comms);
+const ownedHomes = () => apartmentDoors.filter(door => apartmentOwned(door.file, homes)).length;
+const doneContracts = () => HEISTS.filter(h => heists.get(h.id).status === 'complete').map(h => h.id);
+const nextContract = () => HEISTS.find(h => heists.get(h.id).status === 'available') ?? null;
+function commsWatch() {
+  return {
+    day: state.day, debt: jobs?.economy.debt ?? DEBT_GOAL, homes: ownedHomes(),
+    bought: Object.values(commerce.bag).reduce((sum, n) => sum + n, 0),
+    stars: wanted.stars, free: !venues?.current && !dialogueOpen,
+    active: heists.active(), available: nextContract(), done: doneContracts().length,
+    knowsLuna: comms.messages.thread('luna').length > 0,
+  };
+}
+// What a person may be told, asked only when a text or an answer is needed.
+function commsFacts(id) {
+  const active = heists.active(), next = nextContract(), spot = id && phonePlaces(id);
+  const done = doneContracts(), memory = {};
+  for (const h of HEISTS) memory[h.fixer] = story?.conversation.memory(h.fixer).memory;
+  const metres = spot ? Math.round(Math.hypot(spot.x - player.x, spot.z - player.z)) : 0;
+  return {
+    day: state.day, minutes: state.minutes, district: districtAt(player.x, player.z)?.name ?? '',
+    place: spot?.label ?? '', metres, debt: jobs?.economy.debt ?? 0, stars: wanted.stars,
+    active: active ? { id: active.id, title: active.title, fixer: active.fixer, text: heists.stage()?.text ?? '' } : null,
+    next: next && !active ? { id: next.id, title: next.title, fixer: next.fixer } : null,
+    done, memory, choice: memory['Mara Chen'] === 'clean-job' ? 'They told Mara nobody gets hurt.' : '',
+  };
+}
 const PHONE_FACES = { 'Mara Chen': 'mara', 'Dex Holloway': 'dex', 'Victor Sato': 'victor', 'Luna Reyes': 'luna', Patch: 'patch' };
 const PHONE_JOBS = { 'Mara Chen': 'Club owner', 'Dex Holloway': 'Information broker', 'Victor Sato': 'Executive', 'Luna Reyes': 'Street artist', Patch: 'Mechanic', Rook: 'Garage and debts' };
 // The picture on the home screen is the minimap's view, larger and always centred on the player:
@@ -2230,6 +2273,7 @@ function frame(now) {
 
 
   // region phone
+  if (started && !paused) comms.tick(dt);
   phoneUI?.tickBanner(dt);
   // endregion phone
 
@@ -2306,8 +2350,8 @@ async function boot() {
       controls, canvas: renderer.domElement, story, heists: heistUI,
       start: $('start'), casino: $('casino'), shop: $('shop'), phone: $('phone'), photo: $('photo'), help: $('keyboard-help'),
       onPhoto: () => photo?.open(), onPhotoClose: () => photo?.close(), photoKey: (...args) => photo?.key(...args),
-      onPhone: () => { updatePropertyRoute(); phoneUI?.open(); },
-      onPhoneClose: () => phoneUI?.close(),
+      onPhone: () => { updatePropertyRoute(); phoneUI?.open(); comms.open(phoneStep); },
+      onPhoneClose: () => { comms.close(); phoneUI?.close(); },
       onPhoneBack: () => phoneUI?.back() ?? false,
       saves: $('saves'), savesBack: () => saveUI?.back() ?? false,
       stats: () => perf.toggle(),
@@ -2609,7 +2653,28 @@ async function boot() {
         return theirs.every(h => heists.get(h.id).status === 'complete') ? 'Paid in full' : 'Has a contract for you';
       },
       route(person) { setWaypoint(person); phoneUI.openAt('gps'); },
+      message: person => phoneUI.openAt('messages', person.name),
     });
+    const market = shopDoors.find(door => /market/i.test(door.file));
+    phonePlaces = id => {
+      if (id === 'rook') return rook ? { x: rook.x, z: rook.z, name: 'Rook', label: 'Torque Works' } : null;
+      if (id === 'rin') return market ? { x: market.x, z: market.z, name: 'Rin', label: 'the market counter' } : null;
+      const npc = NPCS.find(n => PHONE_FACES[n.name] === id);
+      return npc ? { x: npc.x, z: npc.z, name: npc.name, label: districtAt(npc.x, npc.z)?.name ?? 'the city' } : null;
+    };
+    const phoneRoute = id => { const spot = phonePlaces(id); if (spot) { setWaypoint(spot); phoneUI.openAt('gps'); } };
+    phoneMessages = messagesPage($('phone-messages-app'), {
+      messages: comms.messages, today: () => state.day, label: () => nano.status().label,
+      place: id => phonePlaces(id)?.label ?? '', metres: id => commsFacts(id).metres, wanted: () => wanted.stars > 0,
+      routed: id => { const spot = phonePlaces(id); return Boolean(spot && propertyTarget && Math.hypot(propertyTarget.x - spot.x, propertyTarget.z - spot.z) < 1); },
+      status: id => { const label = phonePlaces(id)?.label; return label ? 'At ' + label.replace(/^The /, 'the ') : 'Somewhere in the city'; },
+      onRoute: phoneRoute,
+      onOffer: () => session.swap(openHeists),
+      onContacts: () => phoneUI.openAt('contacts'),
+    });
+    phoneUI.addPage({ id: 'messages', label: 'Messages', order: 2, render: phoneMessages.render, open: phoneMessages.open,
+      back: phoneMessages.back, leave: phoneMessages.leave, unread: () => comms.messages.unread() });
+    gameEvents.on('*', (detail, name) => comms.event(name, detail));
     phoneUI.addPage({ id: 'contacts', label: 'Contacts', order: 6, render: contacts.render });
     const phoneSettings = settingsPhone($('phone-settings-app'), {
       prefs: phonePrefs,
@@ -2824,7 +2889,7 @@ async function boot() {
 
 
     // region phone
-    if (window.__nc) Object.assign(window.__nc, { phoneUI, phonePrefs, setWaypoint, waypoint: () => propertyTarget });
+    if (window.__nc) Object.assign(window.__nc, { phoneUI, phonePrefs, comms, messages: comms.messages, setWaypoint, waypoint: () => propertyTarget });
     // endregion phone
 
 
