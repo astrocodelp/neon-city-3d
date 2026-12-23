@@ -2,6 +2,7 @@
 // the open water. Four draw calls: everything painted, everything lit, the office sign, the water.
 import * as THREE from './three.module.js';
 import { createBoard, createKit } from './prop-kit.js';
+import { shineMaterial } from './ring-dress.js';
 import { QUAY, WATER_Y, PARAPETS, PARAPET, POSTS, CRANES, CRANE_LEGS, CONTAINERS, CONTAINER, HUT, QUAY_LAMPS, harborOpen } from './harbor-plan.js';
 
 const DECK = 0.4;                                         // as high as the pavements
@@ -136,7 +137,7 @@ export function createHarbor(scene) {
   freighter(kit);
   smallCraft(kit);
   // city-shaders.js knows both by name: it lights the one from the quay lamps and makes the other move
-  const group = kit.build('harbor', new THREE.MeshStandardMaterial({ name: 'NC4 Harbor Works', vertexColors: true, roughness: 0.7, metalness: 0.05 }));
+  const group = kit.build('harbor', new THREE.MeshStandardMaterial({ name: 'NC4 Harbor Works', vertexColors: true, roughness: 0.7, metalness: 0.05 }), shineMaterial());
   const board = createBoard(3.6, 0.5, { color: '#ffd98a', back: '#10202c' });
   board.set('HARBOR OFFICE');
   board.mesh.rotation.y = Math.PI / 2;

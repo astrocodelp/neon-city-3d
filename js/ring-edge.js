@@ -2,6 +2,7 @@
 // along the wall, and the far skyline behind it. One mesh per side and material, and a side is
 // drawn only when the player is on that half of the map and looks that way.
 import * as THREE from './three.module.js';
+import { ringDress } from './ring-dress.js';
 import { SIDES, WALLS, STAND_INS, LAMP_COLOR, LAMP_Y, place, edgeLamps, edgeNeon, edgeBollards, edgeTowers } from './ring-edge-plan.js';
 
 const REACH = 45;                // metres from the centre toward a side before it is drawn
@@ -78,6 +79,8 @@ export function createRingEdge(scene) {
     }
     const mats = { towers: tower, windows, roofs: roof, posts: post, heads: lamp, paving, neon: material('NC4 Edge Neon', side.neon, side.neon, 2.2) };
     for (const [name, part] of Object.entries(parts)) { const mesh = part.mesh('edge_' + side.id + '_' + name, mats[name]); if (mesh) group.add(mesh); }
+    group.add(ringDress(side));
+    group.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(group);     // a side is so long that its spheres reach round the player
     group.name = 'ring_edge_' + side.id;
     group.userData.cityTile = true;                        // city-look.js: static, painted like the city

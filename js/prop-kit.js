@@ -42,11 +42,11 @@ export function createKit() {
     /** Any other geometry, which the kit then frees. */
     form: (color, geometry, x, y, z, rotation, bright = false) => add(geometry, color, x, y, z, rotation, bright),
     light: (color, x, y, z, w, h, d, rotation) => kit.box(color, x, y, z, w, h, d, rotation, true),
-    /** One group with at most two meshes. `paint` is another material for the lit one. */
-    build(name = 'prop', paint = lit()) {
+    /** One group with at most two meshes. `paint` and `shine` are other materials for them. */
+    build(name = 'prop', paint = lit(), shine = glow()) {
       const group = new THREE.Group();
       group.name = name;
-      for (const [key, material] of [['lit', paint], ['glow', glow()]]) {
+      for (const [key, material] of [['lit', paint], ['glow', shine]]) {
         if (!layers[key].position.length) continue;
         const mesh = new THREE.Mesh(geometryOf(layers[key]), material);
         mesh.name = name + ' ' + key;

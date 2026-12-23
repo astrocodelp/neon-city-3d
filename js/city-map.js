@@ -48,19 +48,31 @@ export function drawAreas(ctx, T, { color = '#7f94ad', font = '11px system-ui' }
   return drawn;
 }
 
-/** The story districts of the core, spaced capitals in their own colour, so they never read as a place. */
-export function drawDistricts(ctx, T, districts, { font = '700 11px system-ui', ground = [14, 23, 40] } = {}) {
+/**
+ * District names. Those of the core are spaced capitals, so they never read as a place. A name moves
+ * a little to miss marks and other names, and waits until the map is large enough to hold it.
+ * districts: [{ name, x, z, r or box, color }], marks: [{ px, py, r }].
+ */
+export function drawDistricts(ctx, T, districts, marks = []) {
   let drawn = 0;
+  const taken = marks.map(m => [m.px - m.r - 2, m.py - m.r - 2, m.px + m.r + 2, m.py + m.r + 2]);
+  const free = ([a, b, c, d]) => !taken.some(([e, f, g, h]) => a < g && c > e && b < h && d > f);
   ctx.save();
-  ctx.font = font; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-  if ('letterSpacing' in ctx) ctx.letterSpacing = '1.5px';
-  for (const { name, x, z, r, color } of districts) {
-    const p = T(x, z), text = name.toUpperCase(), wide = ctx.measureText(text).width;
-    if (!inView(ctx, p, p, wide / 2) || wide > 2 * r * T.scale) continue;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  for (const { name, x, z, r, box, color } of districts) {
+    ctx.font = box ? '600 12px system-ui' : '700 11px system-ui';
+    if ('letterSpacing' in ctx) ctx.letterSpacing = box ? '0px' : '1.5px';
+    const p = T(x, z), text = box ? name : name.toUpperCase(), half = ctx.measureText(text).width / 2;
+    const wide = (box ? box.x1 - box.x0 : 2 * r) * T.scale;
+    if (!inView(ctx, p, p, half) || 2 * half > wide) continue;
+    const places = [0, -15, 15, -30, 30, -45, 45].flatMap(dy => [0, -24, 24, -48, 48].map(dx => [p[0] + dx, p[1] + dy]));
+    const at = places.find(([px, py]) => free([px - half, py - 8, px + half, py + 8]));
+    if (!at) continue;
+    taken.push([at[0] - half - 4, at[1] - 9, at[0] + half + 4, at[1] + 9]);
     // dark district colours are lifted until they can be read on the map
     const light = [color >> 16, color >> 8 & 255, color & 255].map(c => Math.round(c * 0.45 + 140));
-    ctx.strokeStyle = `rgba(${ground},.85)`; ctx.lineWidth = 4; ctx.strokeText(text, p[0], p[1]);
-    ctx.fillStyle = `rgb(${light})`; ctx.fillText(text, p[0], p[1]);
+    ctx.strokeStyle = 'rgba(14,23,40,.85)'; ctx.lineWidth = 4; ctx.strokeText(text, at[0], at[1]);
+    ctx.fillStyle = `rgb(${light})`; ctx.fillText(text, at[0], at[1]);
     drawn++;
   }
   ctx.restore();

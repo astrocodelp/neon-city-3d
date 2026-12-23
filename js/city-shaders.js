@@ -150,6 +150,8 @@ const WET = /* glsl */`
     totalEmissiveRadiance += ncHaze(vec3(along.x, 0.0, along.y)) * fresnel * shine * 0.20;
   }
 `;
+// Seen from close by, a lit sign fills the picture: it gets darker as you walk up to it.
+const NEAR = '\n  LIGHT *= mix(0.42, 1.0, smoothstep(2.0, 15.0, distance(vNcPos, cameraPosition)));\n';
 const EMISSIVE = {
   // Water shows the sky and, drawn out by the ripples, every lamp over it.
   water: /* glsl */`
@@ -179,7 +181,7 @@ const EMISSIVE = {
   road: '\n  { vec4 t = texture2D(ncLights, ncMapUv(vNcPos.xz)); totalEmissiveRadiance += (diffuseColor.rgb + 0.012) * ncPool(t) * ncAir.w * 1.0; }\n' + WET,
   pavement: '\n  { vec4 t = texture2D(ncLights, ncMapUv(vNcPos.xz)); totalEmissiveRadiance += (diffuseColor.rgb + 0.012) * ncPool(t) * ncAir.w * 0.8; }\n' + WET,
   // Some roofs are one glowing slab in the models; seen from above they would burn out the picture.
-  neon: '\n  totalEmissiveRadiance *= mix(1.0, 0.10, smoothstep(0.7, 0.95, normalize(cross(dFdx(vNcPos), dFdy(vNcPos))).y));\n',
+  neon: '\n  totalEmissiveRadiance *= mix(1.0, 0.10, smoothstep(0.7, 0.95, normalize(cross(dFdx(vNcPos), dFdy(vNcPos))).y));\n' + NEAR.replace('LIGHT', 'totalEmissiveRadiance'),
   // Street-level glass: a dim shop behind it (some are dark), and the signs across the street in it.
   shopglass: /* glsl */`
   {
@@ -258,7 +260,10 @@ export function spliceShader(shader, kind, { lit = true, poolGain = 1, fill = 0 
     fragmentShader = replace(fragmentShader, 'emissivemap_fragment',
       (EMISSIVE[kind] ?? POOL_ON_SOLID).replaceAll('NC_POOL_GAIN', poolGain.toFixed(2)).replaceAll('NC_FILL', fill.toFixed(3)));
   }
-  fragmentShader = fragmentShader.replace('#include <opaque_fragment>', HAZE).replace('#include <fog_fragment>', '');
+  if (kind === 'sign') fragmentShader = fragmentShader.replace('#include <opaque_fragment>', NEAR.replace('LIGHT', 'outgoingLight') + '#include <opaque_fragment>');
+  // past its edge the light map only repeats its last row
+  const haze = kind === 'water' || kind === 'quay' ? HAZE.replace(/  haze \+= .*\n/, '\n') : HAZE;
+  fragmentShader = fragmentShader.replace('#include <opaque_fragment>', haze).replace('#include <fog_fragment>', '');
   return { vertexShader, fragmentShader };
 }
 

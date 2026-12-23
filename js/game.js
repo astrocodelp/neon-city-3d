@@ -141,9 +141,11 @@ import { setPhase } from './city-layout.js';
 import { createCrowdFocus } from './crowd-focus.js';
 import { createRingEdge } from './ring-edge.js';
 import { createHarbor } from './harbor.js';
+import { createClubSign } from './neon-signs.js';
 import { createLapTrial, lapText, lapTime, RING_GATES } from './lap-trial.js';
 import { createRingRun } from './ring-run.js';
 import { DISTRICTS, OUTER_DISTRICTS } from './districts.js';
+import { LANDMARKS } from './city-layout.js';
 import { drawDistricts, drawLandmarks } from './city-map.js';
 import { isHarborWall } from './harbor-plan.js';
 import { edgeColliders } from './ring-edge-plan.js';
@@ -1035,7 +1037,7 @@ function touchDriveNote() {
 
 
 // region world
-let crowdFocus = null, ringEdge = null, harbor = null, ringRun = null, jobProps = null, outerViews = null, carSmoke = null;
+let crowdFocus = null, ringEdge = null, harbor = null, ringRun = null, clubSign = null, jobProps = null, outerViews = null, carSmoke = null;
 const places = createPlaces();
 slots.register('places', places);
 const outerPlace = () => (outdoors() && !vehicleSystem?.driving ? placeNear(player.x, player.z) : null);
@@ -1078,9 +1080,17 @@ mapLayers.add({ id: 'laps', order: 48, legend: { label: 'Ring Run gate', color: 
   return lap.next.length;
 } });
 // The names on the map are the names in the HUD: both come from js/districts.js.
-mapLayers.add({ id: 'areas', order: 35, where: 'city', draw: (g, T) => (T.scale < 1 ? 0
-  : drawAreas(g, T, { color: '#93a8c8', font: '600 12px system-ui' }) + drawDistricts(g, T, DISTRICTS)) });
-mapLayers.add({ id: 'landmarks', order: 49, where: 'city', legend: { label: 'Sights', color: '#ffbc64' }, draw: (g, T) => drawLandmarks(g, T) });
+// Drawn after the marks, because the names make room for them.
+mapLayers.add({ id: 'areas', order: 60, where: 'city', draw(g, T, { marks }) {
+  if (T.scale < 1) return 0;
+  const [px, py] = T(player.x, player.z), sights = LANDMARKS.map(l => { const at = T(l.x, l.z); return { px: at[0], py: at[1], r: 9 }; });
+  return drawDistricts(g, T, [...DISTRICTS, ...OUTER_DISTRICTS], [{ px, py, r: 10 }, ...sights, ...marks]);
+} });
+mapLayers.add({ id: 'landmarks', order: 86, where: 'city', legend: { label: 'Sights', color: '#ffbc64' }, draw(g, T, { full, marks }) {
+  const drawn = drawLandmarks(g, T);
+  if (full && T.scale >= 1.6) drawNames(g, [...marks.map(m => ({ px: m.px, py: m.py, r: m.r })), ...LANDMARKS.map(l => { const [px, py] = T(l.x, l.z); return { px, py, r: 9, name: l.name }; })]);
+  return drawn;
+} });
 function enterDistrict(name) {
   const outer = OUTER_DISTRICTS.find(d => d.name === name);
   if (outer) toasts.push('objective', `${name}. ${outer.line}`);
@@ -1117,6 +1127,8 @@ function clearView() {
     const far = Math.hypot(door.x - x, door.z - z);
     ring.visible = far < 70;
     if (vehicleSystem?.driving && far < 11) tag.visible = false;
+    const size = clamp(far / 12, 0.4, 1); // close by, a full-size tag fills half the screen with light
+    tag.scale.set(3.7 * size, 0.7 * size, 1);
   }
   // Fixers stay in sight far longer than the crowd, whose people go at 45 to 80 m.
   for (const { obj } of npcList) obj.visible = Math.hypot(obj.position.x - x, obj.position.z - z) < 110;
@@ -2630,6 +2642,7 @@ function frame(now) {
   // region world
   ringEdge?.update(camera);
   harbor?.update(camera);
+  clubSign?.update(camera);
   ringRun?.update(lap, player, lapOpen());
   clearView();
   // endregion world
@@ -2767,6 +2780,7 @@ async function boot() {
     ringEdge = createRingEdge(scene);
     harbor = createHarbor(scene);
     ringRun = createRingRun(scene);
+    clubSign = createClubSign(scene);
     for (const n of npcList) characterBounds(n.obj); // so the fixers cost nothing behind the player
     setP(90, 'Almost there...');
     setupGameplaySystems();

@@ -78,3 +78,27 @@ test('a battered car smokes, then limps', () => {
   assert.equal(wearNote(0, 0), null);
   assert.equal(wearNote(30, 20), null);
 });
+
+test('once a day each place has something extra, and a reload does not bring it back', () => {
+  const places = createPlaces(), calm = { stars: 0, heat: 0 }, player = { money: 500, health: 40, day: 3 }, cars = [{ x: 0, z: 0, health: 50 }];
+  const use = (p, id) => p.use(id, { player, wanted: calm, cars });
+  use(places, 'noodles');
+  assert.deepEqual([player.money, player.health], [600, 65]);            // only the tip for the first visit
+  cars[0].health = 50; use(places, 'repair');
+  assert.equal(player.money, 670);
+  use(places, 'scanner');
+  assert.equal(player.money, 810);
+  use(places, 'lookout');
+  assert.deepEqual([player.money, player.health], [910, 80]);
+  const again = createPlaces();
+  again.restore(JSON.parse(JSON.stringify(places.serialize())));
+  use(again, 'noodles');
+  assert.equal(player.money, 898);
+  assert.equal(use(again, 'scanner').ok, false);
+  use(again, 'lookout');
+  assert.equal(player.health, 100);                                       // the bowl, not the view
+  player.day = 4; player.health = 50; use(again, 'noodles');
+  assert.equal(player.money, 898);
+  again.restore({ seen: ['noodles'], daily: { noodles: 'x', nobody: 4, repair: -1 } });
+  assert.deepEqual(again.serialize().daily, {});
+});
