@@ -45,15 +45,17 @@ const sidewalk = [];
 for (const loop of PED_LOOPS) for (let i = 0; i < loop.pts.length; i += 2) sidewalk.push({ x: loop.pts[i], z: loop.pts[i + 1] });
 const starts = Array.from({ length: 200 }, (_, k) => sidewalk[Math.floor(k * sidewalk.length / 200)]);
 
+// Our own processor time, so that a busy machine does not count as a slow route.
+const cpu = since => { const { user, system } = process.cpuUsage(since); return (user + system) / 1000; };
 test('200 sidewalk starts reach all 30 contract stages without touching a building', () => {
   let ms = 0, n = 0;
   const failures = [];
   for (const s of stages) {
     const goal = s.approach || s;
     for (const start of starts) {
-      const t0 = performance.now();
+      const t0 = process.cpuUsage();
       const path = walk(start, goal);
-      ms += performance.now() - t0; n++;
+      ms += cpu(t0); n++;
       const where = `${s.label} from ${start.x},${start.z}`;
       if (path.length < 2 || path.partial) { failures.push(`${where}: no route`); continue; }
       if (dist(path.at(-1), s) > 2) failures.push(`${where}: ends ${dist(path.at(-1), s).toFixed(1)} m away`);
