@@ -77,7 +77,7 @@ const assert = require('node:assert/strict');
       await shop('Ironcomb_Barber','Ironcomb Barbershop');
       await buy('Full Beard');
       await leave();
-      await shop('Ionworks_Armory','Ionworks Armory');
+      await shop('Ionworks_Armory',await page.evaluate(async () => (await import('/js/building-names.js')).buildingName('Ionworks_Armory')));
       await buy('Nova repeater');
       await leave();
       await shop('Meridian_Motors','Meridian Motors');

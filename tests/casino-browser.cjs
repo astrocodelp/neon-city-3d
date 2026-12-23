@@ -40,7 +40,7 @@ const assert = require('node:assert/strict');
         await page.waitForFunction(() => window.__nc?.venues);
         await page.locator('#startBtn')[touch ? 'tap' : 'click']();
         await page.evaluate(() => document.querySelector('.ai-skip')?.click());
-        await page.evaluate(() => __nc.camera.position.set(-22.6, __nc.camera.position.y, 15));
+        await page.evaluate(() => { const spot = __nc.venues.markers.find(m => m.door.file === 'Neon_Casino').door; __nc.camera.position.set(spot.x, __nc.camera.position.y, spot.z); });
         await page.waitForFunction(() => __nc.venues.near?.file === 'Neon_Casino');
         await action('#door', 'e');
         await page.waitForFunction(() => __nc.venues.current?.door.file === 'Neon_Casino');

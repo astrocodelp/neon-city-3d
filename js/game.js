@@ -1,12 +1,12 @@
 import { brief, film, bearing } from './case-file.js';
-import { EQUIPMENT, isShop, readCommerce, SHOPS, transact } from './commerce.js';
+import { ARMORY, EQUIPMENT, isShop, readCommerce, transact } from './commerce.js';
 import { storefront } from './storefront.js';
 import { createTickets, crossedRedSignal, readTickets, SPEED_LIMIT, ticketLabel } from './traffic-tickets.js';
 import { photoMode } from './photo-mode.js';
 import { createProgression } from './progression.js';
 import { pixelArenaControls } from './pixel-arena-controls.js';
 import { createTvAudio } from './tv-audio.js';
-import { APARTMENTS, adjustApartmentTv, apartmentAssetPath, apartmentOwned, isApartment, manageApartmentPieces, readApartments, saveApartmentFurniture, switchApartmentTv, useApartment } from './apartments.js';
+import { adjustApartmentTv, apartmentAssetPath, apartmentOwned, isApartment, manageApartmentPieces, readApartments, saveApartmentFurniture, switchApartmentTv, useApartment } from './apartments.js';
 import { propertyPhone } from './property-phone.js';
 import { CASINO, createCasino } from './casino.js';
 import { casinoPanel } from './casino-ui.js';
@@ -14,6 +14,10 @@ import { readVenueState, checkIn, nearestSpeaker } from './venue-state.js';
 import {dress,pose} from './street-effects.js';
 import { moveActor, onStreet, calmNpcs } from './street-life.js';
 import { simulationPaused, venueOpen, FREE_VENUES } from './world-gates.js';
+import { buildingName } from './building-names.js';
+import { MARKERS } from './places-plan.js';
+import { createServices, GYM, isService, PIT } from './services.js';
+import { createBoutBar } from './bout-bar.js';
 import { createGear } from './arcade-gear.js';
 let gear;
 import { guidance, router } from './heist-route.js';
@@ -474,8 +478,8 @@ function updatePlayer(dt) {
 const apartmentDoors = doors.filter(door => isApartment(door.file));
 let phoneUI, propertyGps, propertyTarget = null, propertyDirections = '';
 const shopDoors = doors.filter(door => isShop(door.file));
-const routeDoors = [...apartmentDoors, ...shopDoors, doors.find(door => door.file === CASINO)];
-const markerFor = file => file === CASINO ? 'C' : (SHOPS[file] ?? APARTMENTS[file]).marker;
+const routeDoors = [...apartmentDoors, ...shopDoors, ...doors.filter(door => !isApartment(door.file) && !isShop(door.file))];
+const markerFor = file => MARKERS[file];
 let mapCtx = null, guide;
 // GPS (js/gps.js): routes, minimap footprint layer and ground chevrons, built after the colliders.
 let gps = null, mapLayer = null, chevrons = null;
@@ -543,7 +547,7 @@ mapLayers.add({ id: 'fixers', order: 50, where: 'mini', draw(g, T) {
   }
   return NPCS.length;
 } });
-mapLayers.add({ id: 'doors', order: 50, legend: { label: 'Homes and shops', color: '#eac18c' }, draw(g, T, { where, w, h, marks: placed }) {
+mapLayers.add({ id: 'doors', order: 50, legend: { label: 'Homes, shops and services', color: '#eac18c' }, draw(g, T, { where, w, h, marks: placed }) {
   if (where === 'city') {
     const seen = placed.filter(m => m.kind === 'door');
     for (const m of seen) drawDoor(g, m.px, m.py, m.r * 2, markerFor(m.door.file), m.door === propertyTarget);
@@ -1047,6 +1051,28 @@ function touchDriveNote() {
 let crowdFocus = null, ringEdge = null, harbor = null, ringRun = null, clubSign = null, jobProps = null, outerViews = null, carSmoke = null;
 const places = createPlaces();
 slots.register('places', places);
+const services = createServices();                         // the gym and The Pit: once a game day each
+slots.register('services', services);
+let boutBar = null;
+function useService(file) {
+  const now = performance.now() / 1000;
+  const result = file === GYM ? services.train(state) : file === PIT ? services.fight(state, now) : null;
+  if (!result) return 'Balance: ' + CUR + state.money + ' · Debt: ' + money(jobs.economy.debt);
+  if (!result.paid) return result.message;
+  if (file === GYM) advanceTime(60);
+  updateHUD();
+  return result.message + (saveGame() ? '' : ' · Not saved');
+}
+function showBout() {
+  let bout = services.view(performance.now() / 1000);
+  if (bout && venues.current?.door.file !== PIT) { services.leave(); bout = null; }
+  if (bout && !venues.station) { services.leave(); bout = null; venues.status.textContent = 'You left the ring. The stake is gone.'; }
+  if (bout) boutBar ??= createBoutBar($('venue'), $('venue-status'));
+  boutBar?.(bout);
+  if (!bout) return;
+  venues.service.textContent = venues.key('E / R · ') + 'Strike';
+  venues.lastServiceLabel = null;                          // the usual words come back after the bout
+}
 const outerPlace = () => (outdoors() && !vehicleSystem?.driving ? placeNear(player.x, player.z) : null);
 function usePlace({ id }) {
   const result = places.use(id, { player: state, wanted, cars: playerVehicles.list, at: player });
@@ -1400,7 +1426,7 @@ function shopPurchase(kind, id) {
 }
 function useInventory(id) {
   if (!EQUIPMENT[id]) return shopPurchase('consume', id);
-  if (!commerce.equipment.includes(id)) return {message: 'Buy this equipment at Ionworks Armory.'};
+  if (!commerce.equipment.includes(id)) return {message: `Buy this equipment at ${buildingName(ARMORY)}.`};
   if (vehicleSystem.driving) return {message: 'Stop and exit the vehicle before changing equipment.'};
   const previous = commerce.selected;
   commerce.selected = id;
@@ -2599,6 +2625,7 @@ function frame(now) {
   secretFrame(dt, paused); // paused too: a talk shows the password, and the menu is time to write clues
   // ?bench drives the camera along a fixed route (js/perf-hud.js); streaming follows it.
   if (perf.driveBench(camera, now, world.pending.size === 0)) { player.x = camera.position.x; player.z = camera.position.z; }
+  if (boutBar && !venues.current) showBout();              // walking out ends a bout
   if (venues.current) {
     // The thing the task is about moves with it, and stays finished until the player leaves.
     const busyIn = heists.isBusy() ? heists.busy : null;
@@ -2607,7 +2634,8 @@ function frame(now) {
     if (propertyTarget) updatePropertyRoute();
     const file = venues.current.door.file;
     if (file === CASINO) venues.refreshCasinoService();
-    if (isShop(file)) venues.refreshApartmentService();
+    if (isShop(file) || isService(file)) venues.refreshApartmentService();
+    if (file === PIT) showBout();
     if (isApartment(file)) {
       venues.refreshApartmentService();
       venues.updateArcadeScreen(now, pixelArena?.tvId ?? undefined, pixelArena?.view);
@@ -3099,6 +3127,7 @@ async function boot() {
           session.openShop();
           return door.name;
         }
+        if (isService(door.file)) return venues.station ? useService(door.file) : 'Walk to the counter first.';
         if (isApartment(door.file)) {
           const station = venues.station;
           const action = station?.id;
@@ -3639,6 +3668,7 @@ async function boot() {
       if (plan?.droppedJob) story.showNarrative('Your street job was dropped. Open Heists to start it again.', 'objective');
       // An older save has no stars in it: a saved getaway must not become a free one.
       if (!plan?.known.wanted) raiseAlarm();
+      if (places.tellMoved() && !blank) toasts.push('objective', 'The shops have moved. Open the map to find them.');
       if (blank) director.pushNews('A newcomer arrived in Neon City with $500 and a small apartment.', { force: true });
       if (slots.run.claim) {
         const id = slots.claim(savePayload());

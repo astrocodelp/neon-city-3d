@@ -14,8 +14,12 @@ export const BUILDING_NAMES = {
   Daybreak_Market: 'Daybreak Market',
   Prism_Strand_Salon: 'Prism Strand Salon',
   Ironcomb_Barber: 'Ironcomb Barbershop',
-  Ionworks_Armory: 'Ionworks Armory',
+  Ionworks_Armory: 'Ammo Nation', // the only place this name is written
   Meridian_Motors: 'Meridian Motors',
+  Sunburst_Market: 'Sunburst Market',
+  Meridian_Bank: 'Meridian Bank',
+  Neon_Gym: 'Neon Gym',
+  Underground_Fight_Club: 'The Pit Underground',
 };
 
 export const buildingName = file => BUILDING_NAMES[file] ?? file.replaceAll('_', ' ');

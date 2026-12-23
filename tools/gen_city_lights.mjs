@@ -10,8 +10,7 @@ import { MeshoptDecoder } from 'meshoptimizer';
 import { replacedSign } from '../js/building-names.js';
 import { signalLayout, LINES, ROAD_HALF } from '../js/traffic-sim.js';
 import { edgeLights } from '../js/ring-edge-plan.js';
-import { APARTMENTS } from '../js/apartments.js';
-import { SHOPS } from '../js/commerce.js';
+import { FILES, spotOf } from '../js/places-plan.js';
 
 const DIR = new URL('../assets/city/', import.meta.url);
 await MeshoptDecoder.ready;
@@ -103,8 +102,7 @@ function cast(ox, oy, oz, dx, dz, max) {
   }
   return best <= max ? best : Infinity;
 }
-const doors = [[0, 22], [10, 22], [10, 35], [-22.6, 10], [-22.6, -10], [-36, 10], [-22.6, 15], [5.5, -92],
-  ...Object.values(APARTMENTS).map(a => [a.x, a.z]), ...Object.values(SHOPS).map(s => [s.x, s.z])];
+const doors = FILES.map(spotOf).map(({ x, z }) => [x, z]);
 const signals = signalLayout().map(s => [s.x, s.z]);
 const near = n => Math.abs(n) < 78;
 // The signs along the ring were up before its signals; there a sign only has to miss the pole.
