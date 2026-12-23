@@ -327,7 +327,8 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
     if (sirenGain > 0 && !siren && !paused) siren = audio.loop('sfx.siren', { bus: 'ambience', gain: sirenGain, fadeIn: 1.5 });
     else if (siren && sirenGain === 0 && heat < 30) { siren.stop(2); siren = null; }
     else siren?.setGain(paused ? 0 : sirenGain);
-    if (heatBand(heat) > heatBand(lastHeat) && heat >= 40) dispatch('pursuit');
+    // These lines describe somebody on the move, so they wait for a player who really is.
+    if (heatBand(heat) > heatBand(lastHeat) && heat >= 40 && st.driving && Math.abs(st.speed || 0) > 3) dispatch('pursuit');
     if (heat >= 40 && nowS() - lastHeatNote > 90) { lastHeatNote = nowS(); notify('heat'); }
     peakHeat = Math.max(peakHeat, heat);
     if (heat === 0 && lastHeat > 0 && peakHeat >= 20) { dispatch('clear', { force: true }); notify('crime:clear'); peakHeat = 0; }
