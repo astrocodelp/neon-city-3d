@@ -2525,7 +2525,7 @@ function startGamepad() {
       equip: () => { if (!(venues?.current && streetGame?.act())) toggleWeapon(); },
       street: () => !!streetGame?.act(), fire: fireWeapon, jump,
       pause: () => session.pause(), phone: () => session.openPhone(), photo: () => session.openPhoto(),
-      heists: openHeists, radio: () => media?.toggleRadio(),
+      heists: openHeists, radio: step => (step ? media?.tuneRadio(step) : media?.toggleRadio()),
       skip() {
         const chip = $('skip-voicemail');
         if (!chip || chip.hidden) return !!calls?.hangUp();
@@ -3225,6 +3225,7 @@ async function boot() {
     }
     const radioButton = $('radio-toggle');
     radioButton.onclick = () => { if (started && !session.blocked && !session.panel) media?.toggleRadio(); };
+    $('radio-next').onclick = () => { if (started && !session.blocked && !session.panel) media?.tuneRadio(1); };
     for(const [name,action] of Object.entries({interact,toggleWeapon,fireWeapon,reload})){
       $(name).onclick=()=>{if(started&&!session.blocked&&!session.panel&&!venues.current)action()};
     }

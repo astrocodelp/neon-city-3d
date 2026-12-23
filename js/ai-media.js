@@ -1,17 +1,17 @@
 // Browser glue for the pre-generated AI media in assets/ai (see docs/AI_PIPELINE.md):
-// ElevenLabs voices, police dispatch, NEON 88.7 radio, sound effects and music, and fal.ai
+// ElevenLabs voices, police dispatch, the car radio, sound effects and music, and fal.ai
 // key art and cinematics. game.js calls attachAiMedia() once and emits a few events
 // (js/game-events.js). Everything else is observed: the dialogue and narrative text the game
 // already renders, and a 4 Hz poll of getState(). If assets/ai is missing, every feature
 // silently falls back to the game as it was.
 //
-// Keys: N toggles the car radio, X skips a voicemail briefing.
+// Keys: N toggles the car radio, [ and ] change its station, X skips a voicemail briefing.
 // Audio starts on the first user gesture (autoplay policy). prefers-reduced-motion swaps every
 // video for its still poster.
 import { createAudio, assetEntry } from './audio.js';
-import { createRadioSchedule, createRadio } from './radio.js';
+import { createRadioDial, LOCAL_TRACKS } from './radio-dial.js';
 import { createVoiceIndex, heatBand } from './voice-lines.js';
-import { STATION, RADIO } from './ai-content.js';
+import { STATION } from './ai-content.js';
 import { isWantedReset } from './wanted-system.js';
 
 // Dialogue, leads and stage calls already show their text on screen; these kinds get subtitles.
@@ -25,6 +25,7 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
   let cast = {};
   const subtitle = makeSubtitle();
   const audio = createAudio({
+    localAssets: LOCAL_TRACKS,
     onLine: (id, item) => {
       const line = index.get(id);
       if (line?.kind === 'brief' && briefing) subtitle.hide(); // the card beside it shows these very words
@@ -159,7 +160,7 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
     }
     const credit = doc.createElement('p');
     credit.className = 'ai-credit';
-    credit.textContent = `Voices, sound and music generated with ElevenLabs. Key art and cinematics generated with fal.ai. ${STATION.name} plays while you drive (N toggles it).`;
+    credit.textContent = `Voices, sound and music generated with ElevenLabs. Key art and cinematics generated with fal.ai. The songs of DRIFT and APEX are computed by this project's own tool. The radio plays while you drive: N switches it on or off, [ and ] change the station.`;
     box.append(credit);
     start.append(box);
   }
@@ -213,18 +214,16 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
   }
 
   // ---------- radio ----------
-  const tracks = () => Object.keys(manifest.assets).filter(id => id.startsWith('music.radio-'));
   let radio = null;
   // Only ids the manifest can actually play reach the schedule; with none (no assets/ai, a bad
   // manifest) there is no station at all rather than one that skips through silence.
   const radioReady = ready.then(() => {
-    const segments = RADIO.map(r => ({ ...r, id: 'radio.' + r.id })).filter(s => has(s.id));
-    const music = tracks().filter(has);
-    if (!segments.length && !music.length) return null;
-    radio = createRadio({
-      audio, schedule: createRadioSchedule({ tracks: music, segments }),
-      onSubtitle: seg => (seg ? subtitle.show(cast[seg.speaker]?.name || STATION.name, seg.text, STATION.name) : subtitle.hide()),
-      onNowPlaying: title => subtitle.flash(`${STATION.name} · ${STATION.show}`, `Now playing: ${title}`),
+    radio = createRadioDial({
+      audio,
+      onSubtitle: (seg, on) => (seg ? subtitle.show(cast[seg.speaker]?.name || on.name, seg.text, on.name) : subtitle.hide()),
+      onNowPlaying: (title, on) => subtitle.flash(`${on.name} · ${on.id === 'neon' ? STATION.show : on.genre}`, `Now playing: ${title}`),
+      onTune: ({ station, on }) => subtitle.flash(on ? `${station.name} · ${station.genre}` : station.name, on ? 'Radio on' : 'Radio off'),
+      onFailure: station => subtitle.flash(station.name, 'No signal'),
     });
     return radio;
   });
@@ -306,7 +305,7 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
       audio.play('sfx.car-door', { gain: 0.6 });
       if (driving) {
         engine = { idle: audio.loop('sfx.engine-idle', { bus: 'sfx', gain: 0.35, fadeIn: 0.5 }), rev: audio.loop('sfx.engine-rev', { bus: 'sfx', gain: 0, fadeIn: 0 }) };
-        radioReady.then(r => { if (r && driving && !radioOff) r.start(); });
+        radioReady.then(r => { if (r && driving) r.start(); });
       } else {
         engine?.idle.stop(0.3); engine?.rev.stop(0.3); engine = null;
         radio?.stop();
@@ -335,16 +334,18 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
     lastHeat = heat;
   }, 250);
 
-  let radioOff = false;
   win.addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '')) return;
     if (e.code === 'KeyN') toggleRadio();
+    // Indoors these two keys belong to the TV; the radio only answers in a car.
+    if (!e.repeat && (e.code === 'BracketRight' || e.code === 'BracketLeft')) tuneRadio(e.code === 'BracketRight' ? 1 : -1);
     if (e.code === 'KeyX' && briefing) briefing.close();
   });
   function toggleRadio() {
-    if (!driving || !radio) return;
-    radioOff = !radio.toggle();
-    subtitle.flash(STATION.name, radioOff ? 'Radio off' : 'Radio on');
+    if (driving) radio?.toggle();
+  }
+  function tuneRadio(step = 1) {
+    if (driving && !getState().paused) radio?.tune(step);
   }
   // Touch hides the briefing card (its Skip button and the X key), so the contract card gets a chip.
   const chip = $('skip-voicemail');
@@ -417,7 +418,7 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
     doc.head.append(link);
   }
 
-  const api = { audio, ready, index, dispatch, bark, playIntro, showBriefing, toggleRadio, get radio() { return radio; } };
+  const api = { audio, ready, index, dispatch, bark, playIntro, showBriefing, toggleRadio, tuneRadio, get radio() { return radio; } };
   if (/[?&]debug\b/.test(win.location?.search || '')) win.__ncAiMedia = api;
   return api;
 }

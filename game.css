@@ -280,7 +280,7 @@ body:not(.inside) #venue-status:not(:empty) { background:#071125; border-radius:
   #actions #save-game { display:none; }
   #walking .street-buttons { position:fixed; left:8px; right:8px; bottom:calc(132px + env(safe-area-inset-bottom, 0px)); margin:0; gap:4px; flex-wrap:nowrap; justify-content:center; pointer-events:none; }
   #walking .street-buttons button { pointer-events:auto; min-height:48px; min-width:52px; padding:5px 6px; font-size:13px; border-radius:8px; }
-  body.driving :is(#toggleWeapon, #fireWeapon, #reload, #crosshair), body:not(.armed) :is(#fireWeapon, #reload), body:not(.driving) #radio-toggle { display:none; }
+  body.driving :is(#toggleWeapon, #fireWeapon, #reload, #crosshair), body:not(.armed) :is(#fireWeapon, #reload), body:not(.driving) :is(#radio-toggle, #radio-next) { display:none; }
   #walking .touch-pad { position:static; display:block; }
   .joystick { position:fixed; bottom:calc(14px + env(safe-area-inset-bottom, 0px)); width:112px; height:112px; z-index:123; pointer-events:auto; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
   .joystick-move { left:12px; }

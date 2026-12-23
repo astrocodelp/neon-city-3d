@@ -73,7 +73,7 @@
   <details class="controls pad-only">
     <summary>All controller buttons</summary>
     <p>Left stick walk · right stick look · RB or L3 sprint · LB jump · A interact or confirm · B back</p>
-    <p>Driving: left stick steers · RT accelerate · LT brake and reverse · LB handbrake · D-pad left or right radio</p>
+    <p>Driving: left stick steers · RT accelerate · LT brake and reverse · LB handbrake · D-pad left radio, right next station</p>
     <p>Y equip · RT fire · X reload or room task · D-pad up contracts · D-pad down skip voicemail · View phone · R3 photo · Start pause</p>
   </details>
   <details class="controls keyboard-only">
@@ -699,6 +699,7 @@
     <button id="fireWeapon" data-tap="down">Fire</button>
     <button id="reload">Reload</button>
     <button type="button" id="radio-toggle">Radio</button>
+    <button type="button" id="radio-next" aria-label="Tune to the next station">Tune</button>
     <button data-walk="Space" id="jump-brake" aria-label="Jump">Jump</button>
   </div>
   <div class="touch-pad">
@@ -716,7 +717,7 @@
     <dl class="pad-only">
       <div><dt>Move</dt><dd>Left stick walks, right stick looks. RB or L3 sprints, LB jumps.</dd></div>
       <div><dt>Use</dt><dd>A talks, enters, does the objective and confirms. B closes or pauses.</dd></div>
-      <div><dt>Drive</dt><dd>Left stick steers, RT accelerates, LT brakes and reverses, LB is the handbrake, D-pad left or right turns the radio on or off.</dd></div>
+      <div><dt>Drive</dt><dd>Left stick steers, RT accelerates, LT brakes and reverses, LB is the handbrake, D-pad left turns the radio on or off, D-pad right picks the next station.</dd></div>
       <div><dt>Sidearm</dt><dd>Y equips or holsters, RT fires, X reloads.</dd></div>
       <div><dt>Menus</dt><dd>D-pad moves, A selects, B goes back, right stick scrolls. D-pad up opens contracts, View opens the phone, R3 opens photo mode.</dd></div>
     </dl>
@@ -729,6 +730,7 @@
       <div><dt>Talk near a doorway</dt><dd><kbd>T</kbd></dd></div>
       <div><dt>Use room service</dt><dd><kbd>R</kbd></dd></div>
       <div><dt>Drive</dt><dd><kbd>W</kbd><kbd>S</kbd> accelerate / reverse · <kbd>A</kbd><kbd>D</kbd> steer · <kbd>Space</kbd> brake</dd></div>
+      <div><dt>Car radio</dt><dd><kbd>N</kbd> on / off · <kbd>[</kbd><kbd>]</kbd> change station</dd></div>
       <div><dt>Pulse sidearm</dt><dd><kbd>Q</kbd> equip / holster · <kbd>F</kbd> or click fire</dd></div>
       <div><dt>Heists</dt><dd><kbd>H</kbd> open / close</dd></div>
       <div><dt>Full map</dt><dd><kbd>L</kbd> open / close · arrows move, <kbd>+</kbd><kbd>−</kbd> zoom, <kbd>Enter</kbd> set route</dd></div>
@@ -742,7 +744,7 @@
     <p class="keyboard-only"><kbd>P</kbd> opens your phone for the map, contacts, homes and furniture.</p>
     <p class="keyboard-only"><kbd>F2</kbd> opens photo mode. Use WASD to move the camera, Q and E to lower or raise it, and the arrows to look.</p>
     <p id="help-note" class="keyboard-only">When a menu opens, the mouse is released. Close it to resume mouse look. If the browser declines, choose Resume; arrow-key camera and WASD still work.</p>
-    <p class="touch-only">The move stick walks and drives; push it fully to run. The other stick looks and steers. You can also drag the view to look. The lit button does the next thing. While driving, Radio turns the car radio on or off.</p>
+    <p class="touch-only">The move stick walks and drives; push it fully to run. The other stick looks and steers. You can also drag the view to look. The lit button does the next thing. While driving, Radio turns the car radio on or off and Tune picks the next station.</p>
     <p class="touch-only">Indoors, use the buttons in the top panel: Exit, Talk, the task or service button, Photo, Phone and Pause. Use a casino table, home furniture, the kitchen, lamp or terminal the same way.</p>
     <p class="touch-only">Phone opens the map, contacts, homes and progress. Photo opens photo mode. Pause stops the city and shows Save, graphics and sound settings.</p>
   </section>
