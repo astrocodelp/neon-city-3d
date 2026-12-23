@@ -405,8 +405,9 @@
 }
 
 :is(#phone-open, #venue-phone)[data-unread] { position: relative; }
-/* The camera leaves the phone, so it stays on the home screen only and the strip has room. */
-#phone:not([data-page="home"]) [data-app="camera"] { display: none; }
+/* The camera leaves the phone and settings are rarely wanted twice: both stay on the home screen
+   only, so seven apps fit the strip of a 320 px phone. */
+#phone:not([data-page="home"]) :is([data-app="camera"], [data-app="settings"]) { display: none; }
 /* A strip that still has apps to the side fades there, so a cut icon reads as "more". */
 .phone-apps.more { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), #0000); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), #0000); }
 /* Seven apps fit the strip of the narrowest phone, and the home icons make room for their names. */
