@@ -230,6 +230,13 @@ body:has(#wanted-screen:not([hidden])) #venue { display: none !important; }
 #venue button, #walking button { min-height:44px; min-width:46px; background:#102741; color:white; border:1px solid #75eaff; border-radius:8px; padding:8px; font:bold 14px system-ui; cursor:pointer; touch-action:none; }
 #venue button:focus-visible, #walking button:focus-visible { outline:3px solid #ffe678; outline-offset:2px; }
 #venue-status:not(:empty) { display:block; margin:6px; color:white; }
+/* At a door the button is the panel: a second frame around it would look like two buttons. */
+body:not(.inside) #venue { background:none; border-color:transparent; }
+body:not(.inside) #venue-status:not(:empty) { background:#071125; border-radius:8px; padding:4px 8px; }
+#venue-stats { display:none; margin:2px 6px; color:#9fe9ff; font:600 12px system-ui; font-variant-numeric:tabular-nums; }
+.inside #venue-stats { display:block; }
+/* A room task before you stand at it. */
+#venue #service[data-far] { border-style:dashed; color:#c3d3df; }
 .inside #venue { top:12px; }
 .inside :is(#hud,#story-panel,#reputation,#minimap,#actions,#interact-prompt,#crosshair), body:has(:is(#start,#keyboard-help):not([hidden])) :is(#walking,#venue) { display:none!important; }
 #walking { display:none; inset:0; z-index:122; width:auto; max-width:none; transform:none; pointer-events:none; }

@@ -45,9 +45,17 @@ const IDS=['after-hours-ledger','harbor-ghost','dead-drop-frequency','heights-ra
     assert.doesNotMatch(await text('#service'),/R · /,'no key names on touch');
     await shows('#venue-task','payout');
    }
+   // The task is at a thing in the room: from the door it only says where to walk.
+   await use('#service');await shows('#venue-status','Walk to ');
+   assert.equal(await p.evaluate(()=>__nc.heists.isBusy()),false,'nothing starts from the door');
+   await p.evaluate(()=>{const v=__nc.venues,{stand}=v.current.job.plan;v.camera.position.x=stand.x;v.camera.position.z=stand.z});
+   await shows('#venue-status','Contract task ready');
+   assert.equal(await p.evaluate(()=>{const v=__nc.venues,{x,z}=v.current.job.plan.stand;return v.blocked(x,z)}),false,'the gold ring is on free floor');
    await use('#service');
    if(touch)await shows('#venue-task','%');
    await stageIs(s.index+1);
+   await p.evaluate(()=>__nc.venues.camera.position.copy(__nc.venues.current.spawn));
+   await p.waitForFunction(()=>__nc.venues.canExit);
    await use('#door');await p.waitForFunction(()=>!__nc.venues.current);
   }
   let parked;
@@ -114,6 +122,8 @@ const IDS=['after-hours-ledger','harbor-ghost','dead-drop-frequency','heights-ra
     if(s.room){await room(s);continue;}
     await teleport(s.x,s.z);
     await shows('#interact-prompt',touch?'Tap Use / Car to ':'Press E to ');
+   // Every street task has its thing standing next to the ring.
+   if(['objective','entry'].includes(s.kind))await p.waitForFunction(()=>__nc.jobProps.ids.length>0);
     if(s.kind==='handover')money=await p.evaluate(()=>__nc.state.money); // after any fine
     await use('#interact');
     if(s.kind==='handover')break;

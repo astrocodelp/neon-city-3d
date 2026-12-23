@@ -31,6 +31,8 @@
 #hint-line { position: fixed; left: 50%; bottom: 66px; transform: translateX(-50%); z-index: 104; max-width: min(620px, 92vw); padding: 5px 14px; text-align: center; font-size: 13px;
   color: #fff; background: rgba(10, 10, 18, 0.72); border: 1px solid rgba(255, 225, 86, 0.5); border-radius: 14px; pointer-events: none; }
 #hint-line[hidden] { display: none; }
+/* The buttons below take two rows on a narrow window. */
+@media (max-width: 1050px) and (pointer: fine) { #hint-line { bottom: 190px; } }
 #hint-line kbd { margin: 0 2px; }
 @media (pointer: coarse) { #fx-speedo { bottom: 270px; right: 10px; } #hint-line { bottom: calc(226px + env(safe-area-inset-bottom, 0px)); } }
 @media (pointer: coarse) and (max-height: 560px) { #hint-line { bottom: calc(190px + env(safe-area-inset-bottom, 0px)); } }

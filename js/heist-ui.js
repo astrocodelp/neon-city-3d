@@ -136,7 +136,6 @@ export function createHeistUI({ root, system, onAccept, onOpen, onClose, extra, 
       clip.scrollIntoView({block:'nearest'});
     });
     intro.appendChild(play);
-    // The board is at the foot of a long list.
     dialog.appendChild(intro);
     // The board is at the foot of a long list.
     if (extra && !pending) dialog.appendChild(button('Street jobs', 'choice', () =>

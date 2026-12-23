@@ -142,6 +142,11 @@ import { createCrowdFocus } from './crowd-focus.js';
 import { createRingEdge } from './ring-edge.js';
 import { edgeColliders } from './ring-edge-plan.js';
 import { runOptions } from './run-options.js';
+import { ROOM_TASKS } from './job-props-plan.js';
+import { CarSmoke, wearNote } from './car-wear.js';
+import { createJobProps } from './job-props.js';
+import { createPlaces, placeNear, PLACES, standOf } from './outer-places.js';
+import { createOuterViews } from './outer-views.js';
 import { characterBounds } from './agents.js';
 // endregion world
 
@@ -397,6 +402,16 @@ function collide(px, pz) {
   }
   return [px, pz];
 }
+// The same push for the few props standing in the street (js/job-props.js, js/outer-views.js).
+function besideProps([x, z]) {
+  for (const c of standing()) {
+    const ox = c.hx + PLAYER_RADIUS - Math.abs(x - c.x), oz = c.hz + PLAYER_RADIUS - Math.abs(z - c.z);
+    if (ox <= 0 || oz <= 0) continue;
+    if (ox < oz) x = c.x + Math.sign(x - c.x || 1) * (c.hx + PLAYER_RADIUS);
+    else z = c.z + Math.sign(z - c.z || 1) * (c.hz + PLAYER_RADIUS);
+  }
+  return [x, z];
+}
 const EYE = 1.7;
 function updatePlayer(dt) {
   if (!started || dialogueOpen || window.__nc?.freeze || vehicleSystem?.driving) return;
@@ -419,7 +434,7 @@ function updatePlayer(dt) {
   vel.x = move.x; vel.z = move.z;
   const p = camera.position;
   let nx = p.x + vel.x * dt, nz = p.z + vel.z * dt;
-  [nx, nz] = collide(nx, nz);
+  [nx, nz] = besideProps(collide(nx, nz));
   p.x = nx; p.z = nz;
   // gravity and jump
   vy -= 22 * dt * (easterEggs?.lowGravity() ? 0.35 : 1);
@@ -875,6 +890,7 @@ function mapMarks(T, w, h) {
     ...(propertyTarget?.waypoint ? [{ kind: 'waypoint', name: propertyTarget.name, x: propertyTarget.x, z: propertyTarget.z, r: 9 }] : []),
     ...(goal ? [{ kind: 'goal', name: 'Your job', x: goal.x, z: goal.z, r: 9 }] : []),
     ...routeDoors.map(door => ({ kind: 'door', name: door.name, x: door.x, z: door.z, r: size / 2, door })),
+    ...PLACES.map(p => ({ kind: 'place', name: p.name, ...standOf(p), r: size / 2, letter: p.letter })),
     ...NPCS.map(n => ({ kind: 'person', name: n.name, x: n.x, z: n.z, r: 7.5, color: '#' + n.color.toString(16).padStart(6, '0') })),
   ];
   const placed = spread(list.map(m => { const [px, py] = T(m.x, m.z); return { ...m, px, py }; }));
@@ -887,6 +903,7 @@ function drawCityMap(ctx, T, { w, h, full }) {
   mapLayers.draw(ctx, T, { where: 'city', full, w, h, marks });
   return marks;
 }
+const PLACE_COLOR = '#8ee6b0';
 mapLayers.add({ id: 'sea', order: 10, legend: { label: 'Water', color: '#12456a' }, draw: (g, T) => drawSea(g, T, { color: '#12456a' }) });
 // Buildings: the small map keeps its bitmap; the city map draws them again at any zoom, so they stay sharp.
 mapLayers.add({ id: 'buildings', order: 15, draw(g, T, { where, w, h }) {
@@ -910,6 +927,11 @@ mapLayers.add({ id: 'streets', order: 20, draw: (g, T, { where }) => drawStreets
   where === 'mini' ? { color: 'rgba(0,212,255,0.25)' } : { color: '#2f3f5e', width: Math.max(3, 12 * T.scale) }) });
 mapLayers.add({ id: 'areas', order: 35, where: 'city', draw: (g, T) =>
   (T.scale < 1 ? 0 : drawAreas(g, T, { color: '#93a8c8', font: '600 12px system-ui' })) });
+mapLayers.add({ id: 'places', order: 50, where: 'city', legend: { label: 'Outer places', color: PLACE_COLOR }, draw(g, T, { marks }) {
+  const seen = marks.filter(m => m.kind === 'place');
+  for (const m of seen) drawDoor(g, m.px, m.py, m.r * 2, m.letter, false, PLACE_COLOR);
+  return seen.length;
+} });
 mapLayers.add({ id: 'people', order: 50, where: 'city', legend: { label: 'People', color: '#ff2d7b' }, draw(g, T, { marks }) {
   const seen = marks.filter(m => m.kind === 'person');
   for (const m of seen) drawPerson(g, m.px, m.py, m.color);
@@ -1007,7 +1029,26 @@ function touchDriveNote() {
 
 
 // region world
-let crowdFocus = null, ringEdge = null;
+let crowdFocus = null, ringEdge = null, jobProps = null, outerViews = null, carSmoke = null;
+const places = createPlaces();
+slots.register('places', places);
+const outerPlace = () => (outdoors() && !vehicleSystem?.driving ? placeNear(player.x, player.z) : null);
+function usePlace({ id }) {
+  const result = places.use(id, { player: state, wanted, cars: playerVehicles.list, at: player });
+  if (result.ok) { sfx.click?.(); updateHUD(); saveGame(); }
+  story.showNarrative(result.message);
+}
+// The city's walls plus the solid props standing now. The list is only rebuilt when a prop comes or goes.
+let wallList = null, wallsFrom = null, wallsAt = -1;
+const standing = () => (jobProps ? [...jobProps.solids, ...outerViews.solids] : []);
+function solidWalls() {
+  const revision = jobProps ? jobProps.revision + outerViews.revision : 0;
+  if (wallsFrom !== colliders || wallsAt !== revision) {
+    wallsFrom = colliders; wallsAt = revision;
+    wallList = standing().length ? colliders.concat(standing()) : colliders;
+  }
+  return wallList;
+}
 // A person somebody still counts on: hurt, writing a ticket, provoked, on duty, or in a scene.
 const busyPerson = v => v.incapacitated || v.ticketing || v.provoked || v.duty || v.intent || v.hostile > 0 || v.engage === true;
 function focusCrowd(dt) {
@@ -1280,6 +1321,11 @@ function onHeistChange() {
     }
   }
 }
+// Indoors the HUD is away, so the venue panel carries cash, health and stars.
+function showVenueStats() {
+  const stars = wanted.stars;
+  setText('venue-stats', `${money(state.money)} · Health ${Math.round(state.health)}` + (stars ? ` · ${'★'.repeat(stars)}` : ''));
+}
 // Touch has no room for the contract card indoors, so the venue panel carries the task and its progress.
 function updateVenueTask() {
   const box = $('venue-progress');
@@ -1450,7 +1496,10 @@ function showUfo() {
 function handleHeistResult(result) {
   if (!result) return;
   gameEvents.emit('heist:' + result.type, result);
-  if (result.type === 'interrupted') { contractNote(interruptedText(say())); return; }
+  if (result.type === 'interrupted') {
+    contractNote(venues?.current ? `You walked off. Go back to ${ROOM_TASKS[venues.current.door.file]?.thing ?? 'the task'} and start again.` : interruptedText(say()));
+    return;
+  }
   if (result.type === 'heist-complete') {
     milestone = true;
     progression.award('contract', result.heist.id, state.day);
@@ -1518,6 +1567,7 @@ function interact() {
   else if (block && vehicleSystem?.driving && heists.stage().kind === 'getaway') contractNote(ringPrompt(block));
   else if (vehicleSystem?.driving) exitVehicle();
   else if (venues?.near) return venues.interact();
+  else if (!block && outerPlace()) usePlace(outerPlace());
   else {
     const {target, reason} = carAccess();
     if (target) enterVehicle(target);
@@ -1634,14 +1684,19 @@ function jobTick(dt) {
     if (guide) { if (gps?.update(player, guide, !!vehicleSystem?.driving, performance.now() / 1000) === 'reroute') sfx.reroute(); }
     else gps?.clear();
   }
-  jobMarker?.update(performance.now() / 1000, jobs.markerTarget());
+  jobMarker?.update(performance.now() / 1000, jobs.markerTarget(), camera.position);
   // A finished job (or the debt ending) opens its screen as soon as the game allows it.
   if (jobs.wantsPanel() && !heistUI?.isOpen() && started && !session?.blocked) openHeists();
 }
 function jobCollision(impact = 0) {
   const v = vehicleSystem?.driving?.vehicle;
   const hit = jobs ? jobs.absorb(Math.max(0, impact - 3)) : 0; // armor soaks part of every crash
-  if (v && hit > 0) v.health = Math.max(0, (v.health ?? 100) - hit);
+  if (v && hit > 0) {
+    const before = v.health ?? 100;
+    v.health = Math.max(0, before - hit);
+    const note = wearNote(before, v.health);
+    if (note) story.showNarrative(note);
+  }
   jobs?.addDamage(hit);
   if (impact > 12 && jobs) state.health = Math.max(1, state.health - jobs.absorb((impact - 12) * 0.5));
 }
@@ -1857,17 +1912,17 @@ function exitVehicle(respawn = false, quiet = false) {
 function updateVehicle(dt) {
   if (!vehicleSystem?.driving || session.blocked || session.panel) return;
   const v = vehicleSystem.driving.vehicle;
-  const before = {x:v.x,z:v.z};
+  const before = {x:v.x,z:v.z}, walls = solidWalls();
   const input=steerHelp(v, {forward:keys.f,back:keys.b,left:keys.l||session.held.has('ArrowLeft'),right:keys.r||session.held.has('ArrowRight'),brake:session.held.has('Space'),
     steer:-(session.axes.move.x+session.axes.look.x)}, dt); // + is left
   for(let time=dt; time>1e-6; time-=1/60){
     const heading=v.heading;
     const parked=playerVehicles.list, trafficCars=traffic.sim?.cars||[];
-    const wasPenalty=collisionPenalty(v,colliders,parked,trafficCars);
+    const wasPenalty=collisionPenalty(v,walls,parked,trafficCars);
     const move=vehicleSystem.step(input,Math.min(time,1/60));
     v.x+=move.dx; v.z+=move.dz;
-    if(blockedPose(v,colliders,parked,trafficCars)){
-      const nowPenalty=collisionPenalty(v,colliders,parked,trafficCars);
+    if(blockedPose(v,walls,parked,trafficCars)){
+      const nowPenalty=collisionPenalty(v,walls,parked,trafficCars);
       // Escaping a spawn overlap is allowed: without this, one bumper touch made
       // every direction "blocked" and the car could not be driven at all.
       if (nowPenalty >= wasPenalty - 1e-6) {
@@ -1876,7 +1931,7 @@ function updateVehicle(dt) {
         const free=(x,z,turned)=>{
           const ox=v.x, oz=v.z, oh=v.heading;
           v.x=x; v.z=z; v.heading=turned;
-          const hit=blockedPose(v,colliders,parked,trafficCars);
+          const hit=blockedPose(v,walls,parked,trafficCars);
           v.x=ox; v.z=oz; v.heading=oh;
           return !hit;
         };
@@ -2111,6 +2166,8 @@ function promptText() {
     return Math.abs(v.speed)>1 ? 'Brake before exiting' : exitPoint(v) ? use+' to exit' : 'Move to a clear spot to exit';
   }
   if (venues.near) return null; // the venue panel speaks at a door
+  const place = !block && outerPlace();
+  if (place) return `${use} to ${place.action}${place.price ? ` · $${place.price}` : ''}`;
   const { target, reason } = carAccess();
   if (target) return use+(target.occupied?' to steal occupied vehicle':' to enter parked vehicle');
   if (block) return ringPrompt(block);
@@ -2263,7 +2320,10 @@ function frame(now) {
   // ?bench drives the camera along a fixed route (js/perf-hud.js); streaming follows it.
   if (perf.driveBench(camera, now, world.pending.size === 0)) { player.x = camera.position.x; player.z = camera.position.z; }
   if (venues.current) {
-    venues.updateEntrance(dt);
+    // The thing the task is about moves with it, and stays finished until the player leaves.
+    const busyIn = heists.isBusy() ? heists.busy : null;
+    venues.updateEntrance(dt, busyIn ? 1 - busyIn.remaining / busyIn.total : venues.task(venues.current.door) ? null : 1);
+    showVenueStats();
     if (propertyTarget) updatePropertyRoute();
     const file = venues.current.door.file;
     if (file === CASINO) venues.refreshCasinoService();
@@ -2281,7 +2341,8 @@ function frame(now) {
       if (police?.count || police?.officers.list.length) police.clear();
       // A street job's clock keeps running; a tail needs moving traffic, which holds still indoors.
       if (jobs?.active && jobs.runner.job?.template !== 'tail') jobs.tick(dt);
-      const result = heists.tick(dt, {x:door.x,z:door.z,playerHealth:state.health});
+      const here = venues.atTask(1) ? door.x : door.x + 99; // walking off breaks the task, as in the street
+      const result = heists.tick(dt, {x:here,z:door.z,playerHealth:state.health});
       if (result) {
         handleHeistResult(result);
         if (result.type === 'stage-complete') {
@@ -2351,7 +2412,10 @@ function frame(now) {
     perf.endFrame(); // graphics
     return;
   }
-  if (heistMarkers) heistMarkers.update(performance.now() / 1000, guide?.target);
+  if (heistMarkers) heistMarkers.update(performance.now() / 1000, guide?.target, camera.position);
+  jobProps?.update(player, performance.now() / 1000);
+  outerViews?.update(player);
+  if (!paused) carSmoke?.update(dt, vehicleSystem?.driving?.vehicle, GROUND);
   const routeGps = propertyTarget ? propertyGps : (heists.active() || jobs?.active) && !guide?.inside ? gps : null;
   chevrons?.update(routeGps?.ahead(player) || [], performance.now() / 1000);
   if (started) {
@@ -2559,6 +2623,9 @@ async function boot() {
     setupScene();
     controls = new PointerLockControls(camera, renderer.domElement);
     heistMarkers = new HeistMarkers(scene, heists, GROUND);
+    jobProps = createJobProps(scene, heists, GROUND);
+    outerViews = createOuterViews(scene, GROUND);
+    carSmoke = new CarSmoke(scene);
     jobMarker = new JobMarker(scene, GROUND); // jobs-economy
     setupJobs();
     chevrons = new RouteChevrons(scene);
@@ -2724,6 +2791,7 @@ async function boot() {
       busy: () => heists.isBusy(),
       use({door,key}) {
         // The stage room comes first: the bank is also a free venue and would answer with its balance.
+        if (door.file === heists.stage()?.room && !venues.atTask()) return 'Walk to ' + ROOM_TASKS[door.file].thing + ' first';
         if (door.file === heists.stage()?.room && heists.begin(door.x,door.z)) return 'Working…';
         if (heists.active() && !FREE_VENUES.includes(door.file)) return 'Task complete · Exit to continue';
         if (isShop(door.file)) {
@@ -3173,7 +3241,7 @@ async function boot() {
 
 
     // region police
-    Object.assign(window.__nc, { incident, wantedGame });
+    Object.assign(window.__nc, { incident, wantedGame, jobProps, places });
     // endregion police
 
 

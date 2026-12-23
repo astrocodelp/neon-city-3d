@@ -1,6 +1,9 @@
 // Three.js markers for the active heist objective.
 import * as THREE from './three.module.js';
 
+/** 0 with the camera in the light column, 1 from seven metres away. */
+export const clearOf = (at, eye) => (eye ? Math.max(0, Math.min(1, (Math.hypot(at.x - eye.x, at.z - eye.z) - 3) / 4)) : 1);
+
 export class HeistMarkers {
   constructor(scene, system, ground = 0.4) {
     this.scene = scene;
@@ -37,14 +40,18 @@ export class HeistMarkers {
     if (visible) this.group.position.set(s.x, 0, s.z);
   }
 
-  update(t,target) {
+  /** eye: the camera. Close to the marker the light column gives way, so the picture is not all gold. */
+  update(t,target,eye) {
     this.sync();
     if (!this.group.visible) return;
     if (target) this.group.position.set(target.x,0,target.z);
     this.core.rotation.y = t * 1.8;
     this.core.position.y = this.ground + 2.2 + Math.sin(t * 2.4) * 0.25;
     this.ring.scale.setScalar(1 + Math.sin(t * 3) * 0.08);
-    this.beam.material.opacity = 0.22 + Math.sin(t * 2) * 0.08;
+    const clear = clearOf(this.group.position, eye);
+    this.beam.material.opacity = (0.22 + Math.sin(t * 2) * 0.08) * clear;
+    this.beam.visible = this.core.visible = clear > 0;
+    this.core.scale.setScalar(clear);
   }
 }
 

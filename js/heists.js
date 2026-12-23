@@ -1,28 +1,29 @@
 import { approachFor } from './route-approach.js';
 import { createWanted, starsForHeat } from './wanted-system.js';
 
+// Each task point is the ring in front of a thing to work on (js/job-props-plan.js); move both together.
 // Five playable contracts. State transitions are deterministic; rendering never grants rewards.
 const plans = [
   ['after-hours-ledger', 'The After-Hours Ledger', 'Mara Chen', 'Neon Strip', 2500, { notoriety: 4, influence: 2 },
     'Mara has sold the same private ledger to three buyers. Lift it before the club closes, then let the city argue over who was robbed.',
     ['Photograph the guest list', 'Plant the camera loop', 'Crack the private ledger'],
-    [[-22.6,10],[-84,-10],[-84,-28]],[-10,35]],
+    [[-22.6,10],[-75.9,-10],[-71.5,-20]],[-10,35]],
   ['harbor-ghost', 'Harbor Ghost', 'Patch', 'The Harbor', 3000, { notoriety: 5, trust: 2 },
     'A ghost container is carrying seized community drives. Patch needs the original hardware returned before the harbor manifest is wiped.',
     ['Copy the manifest', 'Open the ghost container', 'Secure the community drives'],
-    [[66,-37],[84,-48],[77,-72]],[75.4,-62.5]],
+    [[64.5,-35.6],[75,-56.4],[72.4,-76]],[75.4,-62.5]],
   ['dead-drop-frequency', 'Dead Drop Frequency', 'Dex Holloway', 'Downtown Core', 3500, { notoriety: 4, influence: 3 },
     'Dex found a pirate transmitter broadcasting names and debts. Take its core before the next scheduled transmission.',
     ['Tune the relay', 'Clone the access codes', 'Pull the transmitter core'],
-    [[0,22],[14,-38],[-84,-28]],[18,21.6]],
+    [[0,22],[12,-36.2],[-71,-36.1]],[18,21.6]],
   ['heights-ransom', 'The Heights Ransom', 'Victor Sato', 'The Heights', 4200, { prestige: 3, notoriety: 5, influence: 2 },
     'Victor calls it an audit. Someone in The Heights has been buying debts and people. Take the archive before the next payment clears.',
     ['Clone the executive key', 'Blind the mansion grid', 'Copy the blackmail archive'],
-    [[0,22],[-56,-74],[-84,-74]],[-4,21.6]],
+    [[-41,-35.4],[-50,-76.2],[-70.5,-75.9]],[-4,21.6]],
   ['eastside-dawn', 'Eastside Dawn', 'Luna Reyes', 'Eastside', 1600, { community: 6, trust: 3 },
     'Luna’s community fund was stolen and laundered through a market ledger. Steal it back quietly, then restore the neighborhood record.',
     ['Collect the paint and plans', 'Recover the community fund', 'Replace the market ledger'],
-    [[-34,62],[10,35],[65,-22]],[-35,62]],
+    [[-36.2,67.5],[10,35],[65,-20.1]],[-35,62]],
 ];
 const rooms = { 'after-hours-ledger': ['After_Dark_Nightclub'], 'dead-drop-frequency': ['BEK_Studios'], 'eastside-dawn': [null,'Neon_Bank'] };
 // Per contract: the heat the alarm raises, the par time in seconds, the fixer's line on payout,
@@ -54,7 +55,7 @@ export const HEISTS = plans.map(([id,title,fixer,district,reward,rep,brief,actio
   alarmHeat:extras[id].alarmHeat, par:extras[id].par, closing:extras[id].closing,
   stages: [
     { kind:'prepare', title:'Meet the fixer', action:'Review the plan with '+fixer, text:brief, prompt:'go over the plan with '+fixer, doing:'Going over the plan', done:'You know the plan.', plan:extras[id].plan, x:drop[0], z:drop[1], radius:6 },
-    ...actions.map((action,i)=>({ room:rooms[id]?.[i], kind:i===1?'entry':'objective', title:action, action, text:rooms[id]?.[i]?'Go inside the marked venue and start the task there.':'Start the task in the ring, then hold your ground.', prompt:extras[id].tasks[i][0], doing:extras[id].tasks[i][1], done:extras[id].tasks[i][2], x:points[i][0],z:points[i][1],radius:5,duration:1.5+i*.35 })),
+    ...actions.map((action,i)=>({ room:rooms[id]?.[i], kind:i===1?'entry':'objective', title:action, action, text:rooms[id]?.[i]?'Go inside the marked venue and walk to the gold ring.':'Start the task in the ring, then hold your ground.', prompt:extras[id].tasks[i][0], doing:extras[id].tasks[i][1], done:extras[id].tasks[i][2], x:points[i][0],z:points[i][1],radius:5,duration:2.4+i*.4 })),
     { kind:'getaway', title:'Lose the pursuit', action:'Reach the safe route', text:'Take a car to the gold ring. Lose every star, then stop inside it.', prompt:'switch to the clean route', doing:'Switching routes', done:'You are clear.', x:84,z:hi%2===0?66:-16,radius:8 },
     { kind:'handover', title:'Complete the handover', action:'Return to '+fixer, text:'Bring the objective back to the fixer. The contract pays only on handover.', prompt:extras[id].handover, doing:'Handing it over', done:'Handover complete.',x:drop[0],z:drop[1],radius:6 },
   ],

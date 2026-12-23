@@ -89,8 +89,8 @@ export function drawSea(ctx, T, { color = '#0b2a3f', pier = '#49637b' } = {}) {
 // ---------- marks on the full map and the phone ----------
 
 /** A square letter badge for a home or a shop. */
-export function drawDoor(ctx, x, y, size, letter, chosen) {
-  ctx.fillStyle = chosen ? '#8cddff' : '#eac18c';
+export function drawDoor(ctx, x, y, size, letter, chosen, color = '#eac18c') {
+  ctx.fillStyle = chosen ? '#8cddff' : color;
   ctx.strokeStyle = '#0b1120'; ctx.lineWidth = 2;
   ctx.beginPath();
   if (ctx.roundRect) ctx.roundRect(x - size / 2, y - size / 2, size, size, size / 4);
