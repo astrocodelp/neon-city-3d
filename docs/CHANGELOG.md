@@ -3,6 +3,9 @@
 **A bigger city**
 
 - The city is almost twice as big: the outer ring of streets is open, with traffic, people, signals and pavements. Drive all the way round it in either direction; the wall at the old edge is gone.
+- Four places to visit in the outer districts, all on the map: Night Owl Noodles, Westgate Repairs, the Scanner Shack and the Skyline Lookout.
+- Rooms have ceilings, lights and a closed exit door, and show your cash, health and stars.
+- A battered car smokes, and with no health left it only limps until you have it repaired.
 - The ring has its own edge: street lamps, neon along the wall and a far skyline on every side.
 - Streets near you stay busy wherever you go, street jobs can send you out to the ring, and four more parked cars wait there.
 - Traffic drives round a car left standing in the lane instead of waiting behind it for ever.
@@ -16,6 +19,7 @@
 - If a crew is shot, a new one arrives within a minute.
 - You get a moment after a new star, or after getting into a car, before anybody can arrest you, and the time left counts down steadily, also in a stopped car.
 - Standing still at the scene no longer makes a silent alarm go away.
+- Stopping when you are told to gets you a ticket, not a star, and the getaway car the game points you to no longer adds stars.
 
 **The map**
 
@@ -36,6 +40,8 @@
 - Meeting a fixer is now a short talk that says who they are, what you take and why it matters to you. You can skip it.
 - Fixers ask their first question out loud, and your answer can change what the contract pays or says at the end.
 - Results show what each contract proved about your debt, and the city news reports it.
+- Every contract task has a thing to work on, such as a guest list, a ghost container or a power box, and it changes when you finish. Tasks are done on foot.
+- After the last contract the game says where to pay your debt and sets the route.
 - A goal line shows where your case stands, and Continue names the contract and step you return to.
 - Mara, Patch, Dex and Victor now look like the people you hear.
 - Heists lights up only when it is your next step, and the objective marker is gold everywhere. A new game starts facing Mara and the gold route, and a contract's door comes before its neighbour's.
