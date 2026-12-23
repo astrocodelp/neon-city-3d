@@ -1131,7 +1131,7 @@ function facePerson(npc) {
 
 
 // region street
-let street;
+let streetGame;
 // endregion street
 
 
@@ -1857,7 +1857,7 @@ function setupGameplaySystems() {
 
 
   // region street
-  street = createStreetGame({
+  streetGame = createStreetGame({
     state, wanted, wantedGame: () => wantedGame, events: gameEvents, toasts, words, venues: () => venues,
     say: text => story.showNarrative(text, 'objective'), sfx: name => media?.audio?.play('sfx.' + name),
     save: () => saveGame(), awardRep: rep => { awardRep(rep); story.updateRep(); },
@@ -1873,7 +1873,7 @@ function setupGameplaySystems() {
         && !heists.active() && $('hint-line')?.hidden !== false,
     },
   });
-  slots.register('street', street);
+  slots.register('street', streetGame);
   gameEvents.on('clip:posted', detail => comms.event('clip', detail)); // the phone hears it as 'clip'
   // endregion street
 
@@ -2262,8 +2262,8 @@ function startGamepad() {
       view: () => { if (session.panel === 'phone') session.openPhone(); },
       reload: () => (venues?.current ? venues.activate() : reload()),
       // indoors Y is the street action first: the till
-      equip: () => { if (!(venues?.current && street?.act())) toggleWeapon(); },
-      street: () => !!street?.act(), fire: fireWeapon, jump,
+      equip: () => { if (!(venues?.current && streetGame?.act())) toggleWeapon(); },
+      street: () => !!streetGame?.act(), fire: fireWeapon, jump,
       pause: () => session.pause(), phone: () => session.openPhone(), photo: () => session.openPhoto(),
       heists: openHeists, radio: () => media?.toggleRadio(),
       skip() {
@@ -2422,7 +2422,7 @@ function frame(now) {
 
 
       // region street
-      const held = street?.tickIndoors(paused ? 0 : dt);
+      const held = streetGame?.tickIndoors(paused ? 0 : dt);
       if (held?.hold) wanted.update(0, { seenByPolice: true }); // they are outside: no hiding in here
       if (held?.storm) { venues.exit(); detain(); perf.endFrame(); return; }
       // endregion street
@@ -2514,7 +2514,7 @@ function frame(now) {
 
 
       // region street
-      street?.tick(dt);
+      streetGame?.tick(dt);
       // endregion street
 
 
@@ -2622,7 +2622,7 @@ function frame(now) {
 
 
   // region street
-  street?.frame();
+  streetGame?.frame();
   // endregion street
 
 
@@ -2682,7 +2682,7 @@ async function boot() {
       // A code typed on the loading screen would be spent on a game that is not there yet.
       onKey: event => { if (loaded) easterEggs?.key(event.code, event.key); },
       onHardEscape: () => hideGalaxyEnding(true),
-      street: () => street?.act(),
+      street: () => streetGame?.act(),
     });
     director = new StoryDirector({
       nano, getState: () => state, getHeists: () => heists,
@@ -3119,12 +3119,12 @@ async function boot() {
 
 
     // region street
-    if (venues) venues.blockedUse = door => street.useBlocked(door.file);
-    for (const id of ['hold-up', 'street-act']) if ($(id)) $(id).onclick = () => street.act();
+    if (venues) venues.blockedUse = door => streetGame.useBlocked(door.file);
+    for (const id of ['hold-up', 'street-act']) if ($(id)) $(id).onclick = () => streetGame.act();
     if ($('street-act')) attachTaps([$('street-act')]);
     // The caller blinks on the minimap: find them before the call is through.
     mapLayers.add({ id: 'caller', order: 60, where: 'mini', legend: { label: 'Witness calling', color: '#ffe156' }, draw(g, T) {
-      const at = street?.callerPoint();
+      const at = streetGame?.callerPoint();
       if (!at) return 0;
       const [x, y] = T(at.x, at.z);
       if (Math.floor(performance.now() / 350) % 2) { g.fillStyle = '#ffe156'; g.fillRect(x - 5, y - 5, 10, 10); }
@@ -3324,7 +3324,7 @@ async function boot() {
 
 
     // region street
-    if (window.__nc) window.__nc.street = street;
+    if (window.__nc) window.__nc.street = streetGame;
     // endregion street
 
 

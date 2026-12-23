@@ -200,10 +200,10 @@ export function createStreetGame({ state, wanted, wantedGame, events, toasts, sa
     tickIndoors(dt) {
       const file = room();
       caller.tick(dt, { calling: !!wantedGame()?.calling });
-      let storm = false;
+      let storm = false, inside = false;
       if (holdup.state !== 'idle') {
         since += dt;
-        const inside = holdup.file === file;
+        inside = holdup.file === file;
         const list = holdup.tick(dt, { inside, distance: inside ? distanceTo(SHOPS[file].counter) : 0 });
         happened(list);
         storm = list.includes('storm');
@@ -211,7 +211,8 @@ export function createStreetGame({ state, wanted, wantedGame, events, toasts, sa
       }
       paint();
       paintStreet();
-      return { hold: (holdup.state === 'alarm' || holdup.state === 'cornered') && stars() > 0, storm };
+      // They wait at this door only: hiding anywhere else works as it always does.
+      return { hold: inside && (holdup.state === 'alarm' || holdup.state === 'cornered') && stars() > 0, storm };
     },
     /** After the crowd has moved: the phone in the caller's hand. */
     frame() {
