@@ -14,6 +14,8 @@ import { updateSignalLamps } from './render-budget.js';
 import { versioned } from './asset-version.js';
 
 const loader = new GLTFLoader();
+// Which vehicles are in the traffic: car k is DECK[k % DECK.length].
+const DECK = ['Taxi', 'NormalCar1', 'NormalCar2', 'SUV', 'SportsCar', 'SportsCar2', 'Cop'];
 const ROAD_Y = 0.0;       // asphalt top
 const SIDEWALK_Y = 0.4;   // sidewalk top
 const MAX_DT = 1 / 20;    // a slow or paused frame never makes anything jump
@@ -35,9 +37,8 @@ export class Traffic {
   async init() {
     const names = ['Taxi.glb', 'NormalCar1.glb', 'NormalCar2.glb', 'SUV.glb', 'SportsCar.glb', 'SportsCar2.glb', 'Cop.glb'];
     const scenes = await Promise.all(names.map(n => loader.loadAsync(versioned('assets/models/Vehicles/' + n)).then(g => { prepareCharacter(g.scene); return g.scene; })));
-    this.sim = new TrafficSim({ seed: this.seed, count: this.count, near: this.near });
+    this.sim = new TrafficSim({ seed: this.seed, count: this.count, near: this.near, deck: DECK });
     this.sim.cars.forEach((c, i) => {
-      c.model = names[i % names.length].slice(0, -4);
       c.occupied = true;
       const body = scenes[i % scenes.length].clone(true);   // model nose points along +x
       const holder = new THREE.Group();

@@ -1,6 +1,6 @@
 import { signalLayout } from './traffic-sim.js';
 
-export const SPEED_LIMIT = 16;
+export const SPEED_LIMIT = 16;   // m/s, where the caller does not know the street
 export const STOP_SECONDS = 6;
 let signals = null;       // built on first use: the city phase is set after the imports
 const RULES = {speeding: {label: 'Speeding', fine: 45}, signal: {label: 'Running a red light', fine: 65},
@@ -45,7 +45,7 @@ export function createTickets() {
   return {
     clear,
     get pending() { return pending; },
-    update(dt, {speed, driving, heat, violation, officer, player}) {
+    update(dt, {speed, driving, heat, violation, officer, player, limit = SPEED_LIMIT}) {
       cooldown = Math.max(0, cooldown - dt);
       if (heat >= 10) { clear(); return null; }
       if (pending) {
@@ -70,7 +70,7 @@ export function createTickets() {
         return null;
       }
       if (cooldown || !driving) { over = 0; return null; }
-      over = Math.abs(speed) > SPEED_LIMIT ? over + dt : 0;
+      over = Math.abs(speed) > limit ? over + dt : 0;
       const rule = violation ?? (over >= 1.1 ? 'speeding' : null);
       if (!rule || !officer) return null;
       pending = {officer, rule, left: 18, stopped: 0};

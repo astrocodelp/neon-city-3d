@@ -6,19 +6,27 @@
 // Model, slow down for turns, stop at red lights and for the player, and never enter a junction
 // whose exit is full. Only right turns and straight on are allowed where there is cross traffic
 // (so paths through a junction never cross); left turns are made only at corners with no other way
-// out, where nothing crosses. A car that has waited a while behind a standing vehicle drives round
+// out, where nothing crosses.
+//
+// How fast a car goes is up to the street (js/street-type.js), its class and its driver
+// (js/vehicle-classes.js): slow between homes, in crowded streets and in junctions, fast on the
+// ring. A car whose model is not known drives as every car once did.
+//
+// A car that has waited a while behind a standing vehicle drives round
 // it, so one badly parked car cannot stop a street for ever.
 //
 // Pedestrians walk baked loops around each block's sidewalk (js/ped-paths.js), keep a gap to the
 // person ahead and stop for the player.
 
 import { LINES, ROAD_HALF, DIRS, NODES, step } from './city-layout.js';
+import { limitOf, streetType, JUNCTION, RING_THROUGH, STREET } from './street-type.js';
+import { driverOf } from './vehicle-classes.js';
 
 export { LINES, ROAD_HALF };
 export const LANE = 3;           // lane centre from the road centre line
 export const CAR_LEN = 4.8;
 export const CAR_WID = 2.4;
-export const V_MAX = 11;         // about 40 km/h
+export const V_MAX = 11;         // about 40 km/h: the top speed of a car without a known model
 // Stop line: a white bar across each approach lane, STOP_LINE metres from the junction centre
 // (the kerb corner is at ROAD_HALF). Cars stop with their nose STOP_GAP behind its near edge, and
 // the signal pole stands on the right-hand sidewalk level with the line.
@@ -27,7 +35,7 @@ export const STOP_LINE_W = 0.4;
 export const STOP_GAP = 0.3;
 export const POLE_KERB = 0.7;    // pole distance in from the kerb, on the sidewalk
 const V_RIGHT = 4.5, V_LEFT = 6.5;
-const A_MAX = 2.0, B_COMF = 3.0, B_MAX = 8.0, S0 = 2.5, T_HEAD = 1.2;
+const B_COMF = 3.0, B_MAX = 8.0, S0 = 2.5;
 const GREEN = 12, YELLOW = 3, ALL_RED = 3;
 const PATIENCE = 6, PASS_SPEED = 3.5, PASS_SLOPE = 0.55; // seconds behind a standing vehicle, then round it
 const NEAR = 100;                // metres round `near` that fill with cars and people first
@@ -48,7 +56,7 @@ function edgePiece(n, d) {        // from junction n heading d, kerb-of-box to k
   const m = step(n, d), [ox, oz] = laneOff(d), [dx, dz] = DIRS[d];
   const x0 = n.x + dx * ROAD_HALF + ox, z0 = n.z + dz * ROAD_HALF + oz;
   const len = Math.hypot(m.x - n.x, m.z - n.z) - 2 * ROAD_HALF;
-  return { kind: 'edge', id: `${n.i},${n.j},${d}`, from: n, to: m, d, len,
+  return { kind: 'edge', id: `${n.i},${n.j},${d}`, from: n, to: m, d, len, limit: limitOf({ from: n, to: m }),
     at(s) { return { x: x0 + dx * s, z: z0 + dz * s, hx: dx, hz: dz }; } };
 }
 
@@ -59,7 +67,9 @@ function turnPiece(n, dIn, dOut) {
   const id = `T${n.i},${n.j},${dIn},${dOut}`;
   if (dIn === dOut) {
     const len = 2 * ROAD_HALF;
-    return { kind: 'turn', id, node: n, dIn, dOut, len, vmax: V_MAX,
+    const before = { from: step(n, (dIn + 2) % 4) ?? n, to: n }, after = { from: n, to: step(n, dOut) };
+    const limit = streetType(before) === 'ring' && streetType(after) === 'ring' ? RING_THROUGH : Math.min(JUNCTION, limitOf(before), limitOf(after));
+    return { kind: 'turn', id, node: n, dIn, dOut, len, vmax: V_MAX, limit,
       at(s) { return { x: E[0] + ix * s, z: E[1] + iz * s, hx: ix, hz: iz }; } };
   }
   // quarter circle whose centre is the corner that E and X share
@@ -122,6 +132,14 @@ export class Lights {
 }
 
 // ---------- cars ----------
+// How fast this driver wants to go on a piece of road that is free.
+function wanted(car, piece) {
+  if (!car.cls) return piece.kind === 'edge' ? car.vPref : Math.min(car.vPref, piece.vmax);
+  // bends have no limit of their own: vmax is what the curve allows
+  return piece.limit ? Math.min(car.top, piece.limit * car.pace) : piece.vmax * car.turnK;
+}
+// Slow enough now to arrive at the next piece, `left` metres ahead, with speed v.
+const easing = (v, left) => Math.sqrt(v * v + 2 * B_COMF * 0.8 * Math.max(0, left));
 // The same place `lat` metres to the right, its nose turned by the slope of the way there.
 function beside({ x, z, hx, hz }, lat, slope = 0) {
   const k = Math.hypot(1, slope);
@@ -129,7 +147,8 @@ function beside({ x, z, hx, hz }, lat, slope = 0) {
 }
 export class TrafficSim {
   // near: { x, z } to put the first cars round, so a big city does not start with empty streets.
-  constructor({ seed = 1, count = 20, near = null } = {}) {
+  // deck: model names, dealt out in turn. Without one every car drives like a car of no known model.
+  constructor({ seed = 1, count = 20, near = null, deck = null } = {}) {
     this.rand = rng(seed); this.t = 0; this.lights = new Lights(this.rand); this.cars = [];
     let edges = allEdges();
     for (let k = edges.length - 1; k > 0; k--) { const r = Math.floor(this.rand() * (k + 1)); [edges[k], edges[r]] = [edges[r], edges[k]]; }
@@ -140,9 +159,15 @@ export class TrafficSim {
     for (let k = 0; k < Math.min(count, edges.length); k++) {
       const [n, d] = edges[k];
       const car = { id: k, piece: edgePiece(n, d), s: 4 + this.rand() * 30, v: 4 + this.rand() * 5, vPref: V_MAX * (0.85 + 0.15 * this.rand()), a: 0, committed: false };
-      this.plan(car); this.cars.push(car);
+      this.drive(car, deck?.[k % deck.length]); this.plan(car); this.cars.push(car);
     }
     this.place();
+  }
+  // Gives a car its class and its driver. vPref stays the speed in a street of the centre.
+  drive(car, model) {
+    if (model) car.model = model;
+    Object.assign(car, driverOf(car.model, car.id));
+    if (car.cls) car.vPref = Math.min(car.top, STREET.centre * car.pace);
   }
   plan(car) { // choose the turn at the end of the current edge, and the edge after it
     const e = car.piece, ex = allowedExits(e.to, e.d);
@@ -167,7 +192,7 @@ export class TrafficSim {
     const lane = this.freeLane(clear);
     if (!lane) return null;
     const car = { id, model, occupied: true, ...lane, v: 0, vPref: V_MAX * (0.85 + 0.15 * this.rand()), a: 0, committed: false };
-    this.plan(car); this.cars.push(car); this.place();
+    this.drive(car); this.plan(car); this.cars.push(car); this.place();
     return car;
   }
   // Moves a car to another street (js/crowd-focus.js). Not one in a junction: others count on it there.
@@ -272,22 +297,23 @@ export class TrafficSim {
     car.lat = from + Math.max(-step, Math.min(step, to - from));
     car.slope = car.v > 0.05 ? (car.lat - from) / (car.v * dt) : car.slope || 0;
   }
-  idm(v, v0, gap, dv) {
-    const ss = S0 + Math.max(0, v * T_HEAD + v * dv / (2 * Math.sqrt(A_MAX * B_COMF)));
-    return A_MAX * (1 - Math.pow(v / v0, 4) - Math.pow(ss / Math.max(gap, 0.1), 2));
+  idm({ v, acc, headway, gap: near }, v0, gap, dv) {
+    const ss = near + Math.max(0, v * headway + v * dv / (2 * Math.sqrt(acc * B_COMF)));
+    return acc * (1 - Math.pow(v / v0, 4) - Math.pow(ss / Math.max(gap, 0.1), 2));
   }
   update(dt, player = null, vehicles = []) {
     this.t += dt;
     const acc = this.cars.map(car => {
-      let v0 = car.vPref;
-      if (car.piece.kind === 'edge') v0 = Math.min(v0, Math.sqrt(car.turn.vmax ** 2 + 2 * B_COMF * 0.8 * Math.max(0, car.piece.len - car.s)));
-      else v0 = Math.min(v0, car.piece.vmax);
+      const { piece } = car, left = piece.len - car.s;
+      let v0 = wanted(car, piece);
+      if (piece.kind === 'edge') v0 = Math.min(v0, easing(car.cls ? wanted(car, car.turn) : car.turn.vmax, left));
+      else if (car.cls) v0 = Math.min(v0, easing(wanted(car, car.next), left));
       if (car.pass) v0 = Math.min(v0, PASS_SPEED);
       v0 = Math.max(v0, 0.5);
-      let a = A_MAX * (1 - Math.pow(car.v / v0, 4));
-      const L = this.leaderGap(car, player, vehicles); if (L.gap < 80) a = Math.min(a, this.idm(car.v, v0, L.gap, car.v - L.v));
-      const sl = this.stopLineGap(car); if (sl < 80) a = Math.min(a, this.idm(car.v, v0, sl + S0 - STOP_GAP, car.v));
-      return Math.max(-B_MAX, Math.min(A_MAX, a));
+      let a = car.acc * (1 - Math.pow(car.v / v0, 4));
+      const L = this.leaderGap(car, player, vehicles); if (L.gap < 80) a = Math.min(a, this.idm(car, v0, L.gap, car.v - L.v));
+      const sl = this.stopLineGap(car); if (sl < 80) a = Math.min(a, this.idm(car, v0, sl + car.gap - STOP_GAP, car.v));
+      return Math.max(-B_MAX, Math.min(car.acc, a));
     });
     this.cars.forEach((car, k) => {
       car.a = acc[k];
