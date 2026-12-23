@@ -7,6 +7,7 @@ export const DEFAULTS = Object.freeze({
   steerHelp: true, aimHelp: true, buzz: true, large: false,
   look: 1,              // 0.5 .. 2
   steerTold: false,     // the steering help line was shown once
+  slideTold: false,     // so was the line about sliding (every device)
 });
 const CHOICES = { hand: ['right', 'left'], walk: ['two', 'one'], drive: ['sticks', 'pedals'] };
 
@@ -79,10 +80,12 @@ const NOTES = {
   walk: { one: 'One stick walks and turns. Drag the view to look around.', two: 'One stick walks, the other looks.' },
   drive: { pedals: 'The stick steers. Gas and Brake are on the other side.', sticks: 'The stick drives and steers.' },
   steerHelp: { true: 'Follows the gold route when you let go of the wheel.', false: 'The wheel is all yours.' },
+  aimHelp: { true: 'Pulls shots to anyone fighting you and away from bystanders.', false: 'Shots go exactly where you point.' },
+  buzz: { true: 'The phone shakes a little when you shoot, crash or get paid.', false: 'No vibration.' },
   hand: { left: 'Buttons on the left, walking stick on the right.', right: 'Buttons on the right, walking stick on the left.' },
 };
 const SELECTS = { 'touch-hand': 'hand', 'touch-walk': 'walk', 'touch-drive': 'drive' };
-const CHECKS = { 'touch-steer': 'steerHelp', 'touch-large': 'large' };
+const CHECKS = { 'touch-steer': 'steerHelp', 'touch-aim': 'aimHelp', 'touch-buzz': 'buzz', 'touch-large': 'large' };
 
 export function createTouchOptions({ root, storage, body, touch, onChange = () => {} }) {
   const options = readTouchOptions(storage);

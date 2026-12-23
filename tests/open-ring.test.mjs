@@ -5,6 +5,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { streets, NODES, BLOCKS, outsideCity } from '../js/city-layout.js';
+import { harborColliders } from '../js/harbor-plan.js';
 import { gameColliders } from './lib/footprints.mjs';
 import { router, roadRoute, onRoad } from '../js/heist-route.js';
 import { collisionPenalty } from '../js/vehicle-system.js';
@@ -23,8 +24,9 @@ test('a car drives every street of the ring both ways without a wall', () => {
 });
 
 test('the wall round the city is closed, and is the end of the drivable ground', () => {
+  const closed = walls.concat(harborColliders());         // on the quay a parapet and posts stop the cars
   for (let t = -140; t <= 140; t += 0.5) for (const [x, z, heading] of [[t, -151, 0], [t, 151, 0], [-151, t, 1.57], [151, t, 1.57]]) {
-    assert.ok(collisionPenalty({ x, z, heading }, walls, [], []) > 0, `open at ${x}, ${z}`);
+    assert.ok(collisionPenalty({ x, z, heading }, closed, [], []) > 0, `open at ${x}, ${z}`);
   }
 });
 

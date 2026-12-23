@@ -6,9 +6,12 @@
 // the time of day is a handful of writes. On Low (tier 0) the splice returns at once and
 // three.js compiles exactly the shader it had before.
 import { SKY_GLSL } from './sky.js';
+import { QUAY_LAMPS } from './harbor-plan.js';
 
 // What a material is, from its name in the tiles and models. Order matters.
 const KINDS = [
+  ['water', /harbor water/i],
+  ['quay', /harbor works/i],
   ['road', /asphalt/i],
   ['pavement', /pavement|sidewalk/i],
   ['window', /(warm|cool) window/i],
@@ -31,6 +34,12 @@ const VERTEX_BODY = `
   vNcPos = (modelMatrix * ncWorld).xyz;
 `;
 
+// The harbor lies past the edge of the light map, so its few lamps are written into its own shaders.
+const vec3 = list => `vec3(${list.map(n => n.toFixed(3)).join(', ')})`;
+const LAMPS = `
+const vec3 ncLampAt[${QUAY_LAMPS.length}] = vec3[${QUAY_LAMPS.length}](${QUAY_LAMPS.map(l => vec3(l.slice(0, 3))).join(', ')});
+const vec3 ncLampLight[${QUAY_LAMPS.length}] = vec3[${QUAY_LAMPS.length}](${QUAY_LAMPS.map(l => vec3(l.slice(3, 6).map(n => n * l[6]))).join(', ')});
+`;
 const HEAD = /* glsl */`
 varying vec3 vNcPos;
 uniform sampler2D ncLights;          // rgb: neon that falls on this square metre, a: how high it hangs
@@ -49,6 +58,20 @@ float ncAirAmount(vec3 ray, float dist) {
 
 // After the base colour is known.
 const COLOR = {
+  quay: /* glsl */`
+  vec3 ncFlat = normalize(cross(dFdx(vNcPos), dFdy(vNcPos)));
+  vec2 ncWall = abs(ncFlat.x) > abs(ncFlat.z) ? vNcPos.zy : vNcPos.xy;
+  bool ncTop = abs(ncFlat.y) > 0.7;
+  if (ncTop) ncWall = vNcPos.xz;
+  float ncBlotch = texture2D(ncNoise, ncWall * vec2(0.05, 0.04)).r;
+  float ncStreak = texture2D(ncNoise, ncWall * (ncTop ? vec2(0.21) : vec2(0.27, 0.02)) + 0.37).g;
+  diffuseColor.rgb *= (0.55 + 0.6 * ncBlotch) * (0.70 + 0.5 * ncStreak);
+  if (ncTop && vNcPos.y < 0.42) {                      // the deck: slabs, and dark when it is wet
+    vec2 ncCell = ncWall / 5.0, ncWidth = fwidth(ncCell);
+    vec2 ncJoint = smoothstep(ncWidth * 1.5 + 0.008, ncWidth * 0.5 + 0.003, abs(fract(ncCell) - 0.5));
+    diffuseColor.rgb *= (1.0 - 0.4 * max(ncJoint.x, ncJoint.y) * smoothstep(0.3, 0.06, max(ncWidth.x, ncWidth.y))) * mix(1.0, 0.6, ncWeather.x);
+  }
+`,
   road: /* glsl */`
   vec4 ncN1 = texture2D(ncNoise, vNcPos.xz * 0.021);
   vec4 ncN2 = texture2D(ncNoise, vNcPos.xz * 0.17);
@@ -86,6 +109,16 @@ const ROUGHNESS = {
   pavement: '\n  roughnessFactor = mix(roughnessFactor, 0.42, ncWeather.x);\n  roughnessFactor = mix(roughnessFactor, 0.09, ncPuddle);\n',
 };
 const NORMAL = {
+  // Two sets of ripples crossing each other, and a slow swell. Far ones fade, or they would shimmer.
+  water: /* glsl */`
+  vec2 ncAcross = vNcPos.xz;
+  vec2 ncRipple = texture2D(ncNoise, ncAcross * 0.055 + ncWeather.z * vec2(0.010, 0.006)).rg
+    + texture2D(ncNoise, ncAcross.yx * 0.093 - ncWeather.z * vec2(0.008, 0.013)).gr
+    + 0.8 * texture2D(ncNoise, ncAcross * 0.014 + ncWeather.z * 0.003).rg - 1.4;
+  float ncCalm = 1.0 / (1.0 + distance(vNcPos, cameraPosition) * 0.012);
+  vec3 ncWave = normalize(vec3(ncRipple.x * 0.30 * ncCalm, 1.0, ncRipple.y * 0.30 * ncCalm));
+  normal = normalize((viewMatrix * vec4(ncWave, 0.0)).xyz);
+`,
   road: '\n  normal = normalize(mix(normal, nonPerturbedNormal, max(ncPuddle, ncWeather.x * 0.35)));\n',
   pavement: '\n  normal = normalize(mix(normal, nonPerturbedNormal, max(ncPuddle, ncWeather.x * 0.35)));\n',
 };
@@ -117,11 +150,38 @@ const WET = /* glsl */`
     totalEmissiveRadiance += ncHaze(vec3(along.x, 0.0, along.y)) * fresnel * shine * 0.20;
   }
 `;
+// Seen from close by, a lit sign fills the picture: it gets darker as you walk up to it.
+const NEAR = '\n  LIGHT *= mix(0.42, 1.0, smoothstep(2.0, 15.0, distance(vNcPos, cameraPosition)));\n';
 const EMISSIVE = {
+  // Water shows the sky and, drawn out by the ripples, every lamp over it.
+  water: /* glsl */`
+  {
+    vec3 ray = normalize(vNcPos - cameraPosition), bounce = reflect(ray, ncWave);
+    bounce.y = abs(bounce.y);
+    float fresnel = 0.03 + 0.97 * pow(1.0 - max(-dot(ray, ncWave), 0.0), 4.0);
+    vec3 seen = mix(ncHaze(bounce), ncZenith, 1.0 - exp(-bounce.y * 3.4)) * 0.8;
+    for (int i = 0; i < ${QUAY_LAMPS.length}; i++) {
+      float s = max(dot(bounce, normalize(ncLampAt[i] - vNcPos)), 0.0);
+      seen += ncLampLight[i] * (pow(s, 420.0) * 1.8 + pow(s, 60.0) * 0.05) * ncWeather.w;
+    }
+    totalEmissiveRadiance += seen * fresnel;
+  }
+`,
+  quay: /* glsl */`
+  {
+    vec3 ncN = inverseTransformDirection(normal, viewMatrix), pool = vec3(0.0);
+    for (int i = 0; i < ${QUAY_LAMPS.length}; i++) {
+      vec3 to = ncLampAt[i] - vNcPos;
+      float d2 = dot(to, to);
+      pool += ncLampLight[i] * (0.35 + 0.65 * max(dot(ncN, to) / sqrt(d2 + 0.01), 0.0)) / (1.0 + d2 * 0.035);
+    }
+    totalEmissiveRadiance += (diffuseColor.rgb + 0.01) * pool * 1.5 * ncWeather.w;
+  }
+`,
   road: '\n  { vec4 t = texture2D(ncLights, ncMapUv(vNcPos.xz)); totalEmissiveRadiance += (diffuseColor.rgb + 0.012) * ncPool(t) * ncAir.w * 1.0; }\n' + WET,
   pavement: '\n  { vec4 t = texture2D(ncLights, ncMapUv(vNcPos.xz)); totalEmissiveRadiance += (diffuseColor.rgb + 0.012) * ncPool(t) * ncAir.w * 0.8; }\n' + WET,
   // Some roofs are one glowing slab in the models; seen from above they would burn out the picture.
-  neon: '\n  totalEmissiveRadiance *= mix(1.0, 0.10, smoothstep(0.7, 0.95, normalize(cross(dFdx(vNcPos), dFdy(vNcPos))).y));\n',
+  neon: '\n  totalEmissiveRadiance *= mix(1.0, 0.10, smoothstep(0.7, 0.95, normalize(cross(dFdx(vNcPos), dFdy(vNcPos))).y));\n' + NEAR.replace('LIGHT', 'totalEmissiveRadiance'),
   // Street-level glass: a dim shop behind it (some are dark), and the signs across the street in it.
   shopglass: /* glsl */`
   {
@@ -192,7 +252,7 @@ export function spliceShader(shader, kind, { lit = true, poolGain = 1, fill = 0 
   let { vertexShader, fragmentShader } = shader;
   vertexShader = replace(vertexShader, 'common', '\n' + VERTEX_HEAD);
   vertexShader = replace(vertexShader, 'project_vertex', VERTEX_BODY);
-  fragmentShader = replace(fragmentShader, 'common', '\n' + HEAD);
+  fragmentShader = replace(fragmentShader, 'common', '\n' + HEAD + (kind === 'water' || kind === 'quay' ? LAMPS : ''));
   if (lit) {
     if (COLOR[kind]) fragmentShader = replace(fragmentShader, 'color_fragment', COLOR[kind]);
     if (ROUGHNESS[kind]) fragmentShader = replace(fragmentShader, 'roughnessmap_fragment', ROUGHNESS[kind]);
@@ -200,7 +260,10 @@ export function spliceShader(shader, kind, { lit = true, poolGain = 1, fill = 0 
     fragmentShader = replace(fragmentShader, 'emissivemap_fragment',
       (EMISSIVE[kind] ?? POOL_ON_SOLID).replaceAll('NC_POOL_GAIN', poolGain.toFixed(2)).replaceAll('NC_FILL', fill.toFixed(3)));
   }
-  fragmentShader = fragmentShader.replace('#include <opaque_fragment>', HAZE).replace('#include <fog_fragment>', '');
+  if (kind === 'sign') fragmentShader = fragmentShader.replace('#include <opaque_fragment>', NEAR.replace('LIGHT', 'outgoingLight') + '#include <opaque_fragment>');
+  // past its edge the light map only repeats its last row
+  const haze = kind === 'water' || kind === 'quay' ? HAZE.replace(/ {2}haze \+= .*\n/, '\n') : HAZE;
+  fragmentShader = fragmentShader.replace('#include <opaque_fragment>', haze).replace('#include <fog_fragment>', '');
   return { vertexShader, fragmentShader };
 }
 

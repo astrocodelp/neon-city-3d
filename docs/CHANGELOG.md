@@ -1,4 +1,40 @@
-# A bigger city, officers on foot and a phone that answers (unreleased)
+# A story opening, five different contracts and new secrets every game (unreleased)
+
+**Story**
+
+- A new game opens with a short playable prologue, then four small lessons on the way through the first contract. Skip any of it.
+- The Journal in the phone keeps what you learned, a recap greets you after Continue, and people call you between jobs.
+
+**Contracts**
+
+- Each contract has its own kind of task: take a sharp photo, slip past a camera, find the right container, tune a dial, or beat the power grid's clock.
+- Missing costs seconds, never the contract, and it gets easier after two misses.
+- Harbor Ghost now happens at a real quay with water and a crane.
+
+**The city**
+
+- Every outer district has its own look and one special offer a day. District names are the same on the map and on screen.
+- Ring Run: a timed lap round the outer streets, with your best time saved.
+- Mara's club has its VIOLET HOUR sign outside, and signs no longer glare close by.
+
+**Secrets**
+
+- Every new game hides five different secrets. Read the clues in the phone and follow them. An on-device model can write the clues; good fixed ones are used without it.
+
+**Police and trouble**
+
+- Police cars take different roads, block one lane, cut you off and search the last place they saw you. Both maps show them.
+- Fines grow with your stars and never take more than half your cash. A stolen car stays with the police after an arrest.
+- Hold up a shop: leave early with part of the money or stay for all of it. You can stop the witness before the call ends.
+
+**Driving and aiming**
+
+- Brake and steer to slide, with a short boost after a long one. Close calls and slides chain and pay a little.
+- Tyre marks, sparks, vibration, and aim help for thumbs and sticks.
+
+---
+
+# A bigger city, officers on foot and a phone that answers
 
 **A bigger city**
 

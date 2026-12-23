@@ -37,6 +37,7 @@
   <h1>NEON CITY</h1>
   <p class="tag">Seven districts. Five people. Your city. Your decisions. Your story.</p>
   <!-- region story -->
+  <p class="tag" id="premise">You owe $25,000. A stranger bought the debt and signed your name. Five people know where the money went. Find out who, and pay your way out.</p>
   <!-- endregion story -->
   <button id="startBtn" type="button" disabled>Loading the city...</button>
   <!-- region saves -->
@@ -49,9 +50,12 @@
   <button type="button" id="pause-save" class="touch-only" hidden>Save</button>
   <!-- region story -->
   <p id="continue-step" hidden></p>
+  <section id="previously" aria-labelledby="previously-title" hidden><h2 id="previously-title">Previously in Neon City</h2><p id="previously-text"></p><p id="previously-goal"></p></section>
+  <button type="button" id="prologue-toggle" class="link-btn" hidden></button>
   <!-- endregion story -->
   <div class="desktop-actions">
     <button type="button" id="desktop-fullscreen" class="desktop-btn" hidden>Fullscreen</button>
+    <button type="button" id="settings-jump" class="desktop-btn" hidden>Settings</button>
     <button type="button" id="desktop-quit" class="desktop-btn" hidden>Quit to desktop</button>
   </div>
   <section class="case-file" id="prologue" aria-labelledby="case-title">
@@ -138,6 +142,8 @@
     <div class="gfx-row"><label for="touch-look">Look speed</label>
       <input type="range" id="touch-look" min="0.5" max="2" step="0.1"></div>
     <label class="gfx-check"><input type="checkbox" id="touch-steer"> Steering help</label>
+    <label class="gfx-check"><input type="checkbox" id="touch-aim"> Aim help</label>
+    <label class="gfx-check" id="touch-buzz-row"><input type="checkbox" id="touch-buzz"> Vibration</label>
     <label class="gfx-check"><input type="checkbox" id="touch-large"> Larger text</label>
     <p id="touch-note" role="status" aria-live="polite"></p>
   </section>
@@ -181,6 +187,11 @@
 
 
   <!-- region feel -->
+  <section class="gfx-box pad-only" aria-labelledby="pad-aim-title">
+    <h2 id="pad-aim-title">Controller</h2>
+    <label class="gfx-check"><input type="checkbox" id="pad-aim"> Aim help</label>
+    <p>Pulls shots to anyone fighting you and away from bystanders.</p>
+  </section>
   <!-- endregion feel -->
 
 
@@ -444,11 +455,36 @@
 
 
       <!-- region story -->
+      <section id="phone-journal-app" aria-label="Journal" hidden></section>
       <!-- endregion story -->
 
 
 
       <!-- region secrets -->
+      <section id="phone-secrets-app" aria-label="City secrets" hidden>
+        <header class="phone-bar"><h3>Secrets</h3><button type="button" id="secrets-share">Share city code</button></header>
+        <p id="secrets-title" class="secrets-title">0 of 5 secrets found</p>
+        <p class="secrets-code">City code <strong id="secrets-code"></strong></p>
+        <p id="secrets-note" role="status"></p>
+        <p id="secrets-ai" aria-live="polite"></p>
+        <button type="button" id="secrets-enable" hidden>Enable on-device AI</button>
+        <ol id="secrets-list"></ol>
+        <section class="secrets-tool" aria-labelledby="secrets-tuner-title">
+          <h4 id="secrets-tuner-title">Radio tuner</h4>
+          <output id="tuner-value" aria-live="off">98.1</output>
+          <div class="secrets-row"><button type="button" data-tune="-1" aria-label="Down 1">−1</button><button type="button" data-tune="-0.2" aria-label="Down 0.2">−0.2</button><button type="button" data-tune="0.2" aria-label="Up 0.2">+0.2</button><button type="button" data-tune="1" aria-label="Up 1">+1</button></div>
+          <p id="tuner-status" role="status">Static.</p>
+        </section>
+        <section class="secrets-tool" aria-labelledby="secrets-dial-title">
+          <h4 id="secrets-dial-title">Phone line</h4>
+          <output id="dial-value">555-01__</output>
+          <div id="dial-keys" class="secrets-keys"><button type="button" data-digit="1">1</button><button type="button" data-digit="2">2</button><button type="button" data-digit="3">3</button><button type="button" data-digit="4">4</button><button type="button" data-digit="5">5</button><button type="button" data-digit="6">6</button><button type="button" data-digit="7">7</button><button type="button" data-digit="8">8</button><button type="button" data-digit="9">9</button><button type="button" data-digit="0">0</button></div>
+          <div class="secrets-row"><button type="button" id="dial-clear">Clear</button><button type="button" id="dial-call">Call</button></div>
+          <p id="dial-status" role="status"></p>
+        </section>
+        <details class="secrets-tool"><summary id="legends-title">Old legends: 0 of 11</summary><ul id="legends-list"></ul></details>
+        <p id="secrets-lifetime"></p>
+      </section>
       <!-- endregion secrets -->
 
 
@@ -563,6 +599,7 @@
 
 <!-- region story -->
 <p id="goal-line" hidden></p>
+<aside id="story-call" role="status" hidden><p><b id="story-call-name"></b> <span class="story-call-badge">AI VOICE</span></p><p id="story-call-text"></p><button type="button" id="story-call-end">Hang up</button></aside>
 <!-- endregion story -->
 
 
@@ -649,6 +686,8 @@
     <progress id="venue-bar" aria-label="Task progress" max="100" value="0" hidden></progress>
   </div>
   <!-- region street -->
+  <button type="button" id="hold-up" data-tap="down" hidden></button>
+  <div id="till" hidden><label>Nerve <meter id="till-nerve" min="0" max="100" low="30" high="70" optimum="50" value="50"></meter></label><label>Bag <progress id="till-bag" max="100" value="0"></progress></label></div>
   <!-- endregion street -->
   <output id="venue-status" aria-live="polite"></output>
   <p id="venue-stats"></p>
@@ -754,6 +793,7 @@
 
 
 <!-- region street -->
+<button type="button" id="street-act" data-tap="up" hidden></button>
 <!-- endregion street -->
 
 

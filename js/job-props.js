@@ -76,8 +76,8 @@ const LOOKS = {
       k.box(0x24548a, .05, .16, 0, .6, .06, .8);
       for (const x of [-.12, .05, .22]) k.box(DARK, x, .4, 0, .1, .4, .6).light(GREEN, x, .5, .31, .05, .05, .01);
     },
-    moving(k) { k.box(0x2f6a4c, 0, 0, 0, .82, .08, .82).box(PALE, 0, .05, .3, .3, .03, .06); },
-    pose(part, p) { part.position.set(.7, 1.5 - .76 * ease(p), 0); part.rotation.z = .5 * (1 - ease(p)); },
+    moving(k) { k.box(0x2f6a4c, 0, .04, .41, .82, .08, .82).box(PALE, 0, .09, .71, .3, .03, .06); }, // hinged at the back
+    pose(part, p) { part.position.set(.7, .7, -.41); part.rotation.x = -1.9 * (1 - ease(p)); },
     board: [.7, .2, -.7, 1.02, .42, 'COMMUNITY', 'PACKED'],
   },
   'access-codes': {

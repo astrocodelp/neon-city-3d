@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { outsideCity } from '../js/city-layout.js';
 import { HEISTS, createHeistSystem, heistById, alarmStars, rateHeist } from '../js/heists.js';
 import { createWanted } from '../js/wanted-system.js';
 
@@ -10,13 +11,14 @@ function finishStage(h) {
  assert.equal(h.canInteract(c.x,c.z,c),true,s.kind+' must become playable');
  const b=h.begin(c.x,c.z,c); assert.ok(b);
  if(b.type){return b}
+ h.solve(); // a step with an action is played through its own rules; a timed one runs out
  for(let i=0;i<200&&h.isBusy();i++){const r=h.tick(.1,c);if(r?.type==='heist-complete')return r}
  return h.stage();
 }
 
 test('all five contracts have preparation, entry, objectives, driving getaway and handover',()=>{
  assert.equal(HEISTS.length,5);
- for(const h of HEISTS){assert.deepEqual(h.stages.map(s=>s.kind),['prepare','objective','entry','objective','getaway','handover']);assert.ok(h.stages.every(s=>Number.isFinite(s.x)&&Number.isFinite(s.z)&&Math.abs(s.x)<=90&&Math.abs(s.z)<=90));assert.ok(h.reward>0);}
+ for(const h of HEISTS){assert.deepEqual(h.stages.map(s=>s.kind),['prepare','objective','entry','objective','getaway','handover']);assert.ok(h.stages.every(s=>Number.isFinite(s.x)&&Number.isFinite(s.z)&&!outsideCity(s.x,s.z)));assert.ok(h.reward>0);}
 });
 
 test('one active contract and abandonment restores a fresh attempt',()=>{

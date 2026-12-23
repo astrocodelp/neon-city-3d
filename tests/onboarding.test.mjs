@@ -96,3 +96,11 @@ test('the first contract keeps its hints past the window, without control lesson
   assert.equal(hintFor({ ...late, driving: true, speed: 0 }), null);
   assert.equal(hintFor({ ...late, hasContract: false }), null);
 });
+
+test('the long walking line stops once the player has gone a fair way', () => {
+  const on = { started: true, moved: true, hasContract: true, elapsed: 20 };
+  assert.match(hintFor(on), /parked car is faster/);
+  assert.equal(hintFor({ ...on, walked: true }), null);
+  assert.equal(hintFor({ ...on, walked: true, pad: true }), null);
+  assert.match(hintFor({ ...on, walked: true, nearObjective: true }), /marker/);
+});

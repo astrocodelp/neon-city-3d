@@ -22,7 +22,7 @@ export function objectivePrompt({ stage, block = null, touch = false, driving = 
 function nextHelp(next, touch) {
   if (next.kind === 'getaway' || next.kind === 'handover') return next.text;
   if (next.room) return touch === 'pad' ? 'Go inside and press A at the task.' : touch ? 'Go inside and tap Task.' : 'Go inside and press R at the task.';
-  return `${useLabel(touch)} in the ring and hold your ground.`;
+  return next.play ? `${useLabel(touch)} in the ring to start.` : `${useLabel(touch)} in the ring and hold your ground.`;
 }
 export const stageToast = ({ stage, next }, touch = false) => `${stage.done} Next: ${next.title}. ${nextHelp(next, touch)}`;
 

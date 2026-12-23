@@ -3,11 +3,14 @@ import { HEISTS } from './heists.js';
 import { CASE } from './story-content.js';
 import { formatTime, ratingLabel } from './heist-prompts.js';
 import { cycleFocus, focusFirst } from './input.js';
+import { createActionPanel } from './heist-action-ui.js';
 
 // Contract journal. Pointer-lock and gameplay focus are owned by game-session.js.
 // jobs-economy: `extra` ({ top, bottom, opened, closed }) adds the street-jobs sections to the panel.
 export function createHeistUI({ root, system, onAccept, onOpen, onClose, extra, getTouch = () => false, onAbandon }) {
   let open = false;
+  // The card for a task's own action lives with the contracts (the tests' fake page has no window).
+  if (typeof window !== 'undefined') createActionPanel({ system, getTouch });
   let pending = null, shown = false; // the finished contract waiting for its results screen
   let confirming = null;             // contract id whose Abandon button was pressed once
   function button(label, className, handler, index) {

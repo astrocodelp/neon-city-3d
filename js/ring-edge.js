@@ -2,7 +2,8 @@
 // along the wall, and the far skyline behind it. One mesh per side and material, and a side is
 // drawn only when the player is on that half of the map and looks that way.
 import * as THREE from './three.module.js';
-import { SIDES, STAND_INS, LAMP_COLOR, LAMP_Y, place, edgeLamps, edgeNeon, edgeBollards, edgeTowers } from './ring-edge-plan.js';
+import { ringDress } from './ring-dress.js';
+import { SIDES, WALLS, STAND_INS, LAMP_COLOR, LAMP_Y, place, edgeLamps, edgeNeon, edgeBollards, edgeTowers } from './ring-edge-plan.js';
 
 const REACH = 45;                // metres from the centre toward a side before it is drawn
 
@@ -61,9 +62,9 @@ export function createRingEdge(scene) {
         parts.windows.add(side, [a0 + 1 + w * from, y, o0 - 0.06], [a0 + 1 + w * to, y + 0.5, o0 + 0.1]);
       }
     }
+    for (const w of WALLS) parts.paving.add(side, [w - 22, 0.005, 146], [w + 22, 0.03, 150.5]);
     for (const n of mine(neon)) {
       parts.neon.add(side, [n.along - n.half, n.y, n.out - 0.05], [n.along + n.half, n.y + 0.08, n.out + 0.05]);
-      parts.paving.add(side, [n.along - 22, 0.005, 146], [n.along + 22, 0.03, 150.5]);
       // the wall in the model comes with the tile in the middle of its side, too late for a corner
       parts.paving.add(side, [n.along - 21.47, 0, 150.52], [n.along + 21.47, 1.67, 151.48]);
     }
@@ -78,6 +79,8 @@ export function createRingEdge(scene) {
     }
     const mats = { towers: tower, windows, roofs: roof, posts: post, heads: lamp, paving, neon: material('NC4 Edge Neon', side.neon, side.neon, 2.2) };
     for (const [name, part] of Object.entries(parts)) { const mesh = part.mesh('edge_' + side.id + '_' + name, mats[name]); if (mesh) group.add(mesh); }
+    group.add(ringDress(side));
+    group.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(group);     // a side is so long that its spheres reach round the player
     group.name = 'ring_edge_' + side.id;
     group.userData.cityTile = true;                        // city-look.js: static, painted like the city

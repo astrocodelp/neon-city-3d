@@ -47,3 +47,26 @@
   background: #080a13;
   pointer-events: none;
 }
+
+/* The chain of close calls and slides (js/fx/feel.js). touch.css puts it under the speed. */
+#fx-flow { position: fixed; right: 16px; bottom: 222px; z-index: 105; padding: 3px 10px; border-radius: 6px; pointer-events: none; white-space: nowrap;
+  font: 800 calc(16px * var(--t, 1))/1.3 system-ui, sans-serif; color: #fff; background: rgba(10, 10, 18, 0.72); border-left: 3px solid var(--pink, #ff2d7b); }
+#fx-flow.ready { color: #ffe156; border-color: #ffe156; }
+#fx-flow.cash { color: #7dff9c; border-color: #7dff9c; }
+#fx-flow.lost { color: var(--muted, #9aa); border-color: var(--muted, #9aa); }
+#fx-flow.pop { animation: flowPop 0.18s ease-out; }
+@keyframes flowPop { from { transform: scale(1.18); } }
+.inside #fx-flow { display: none; }
+@media (prefers-reduced-motion: reduce) { #fx-flow.pop { animation: none; } }
+
+/* Aim help holds someone: the next shot goes there. */
+#crosshair.locked { border-color: #ff2d7b; box-shadow: 0 0 0 2px #ff2d7b, 0 0 12px #ff2d7b; }
+
+/* In a car the middle of the screen is the car: what to press stands by the speed, the radio line under the wheels. */
+@media not all and (pointer: coarse) {
+  body.driving #interact-prompt { left: auto; right: 150px; bottom: 182px; transform: none; padding: 5px 12px; font-size: 14px; line-height: 22px; }
+  body.driving:not(.inside) #ai-subtitle { bottom: 104px; }
+}
+
+/* On a phone the pause buttons are one column. */
+@media (pointer: coarse) { #settings-jump { width: min(320px, calc(100vw - 48px)); background: transparent; } }

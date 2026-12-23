@@ -72,7 +72,7 @@
    "small_talk": [
     "The rain keeps the cheap customers home and the interesting ones out. Which are you?",
     "I run a club, not a confessional. But go on, I am listening.",
-    "Small talk is a luxury in After Dark. Spend it wisely.",
+    "Small talk is a luxury in the Violet Hour. Spend it wisely.",
     "Hm. Noted. Buy something or tell me something useful.",
     "You talk like someone who wants to ask a question and has not found it yet."
    ],
@@ -136,7 +136,7 @@
    "callbacks": [
     "Earlier you said “{quote}”. I have not forgotten.",
     "“{quote}”. That is what you told me. I keep things like that.",
-    "You said “{quote}” a moment ago. In After Dark, words get collected."
+    "You said “{quote}” a moment ago. In the Violet Hour, words get collected."
    ]
   },
   "Patch": {

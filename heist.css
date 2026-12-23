@@ -1,0 +1,59 @@
+/* The card a contract action is played on (js/heist-action-ui.js) and the Heights clock. */
+#task { position: fixed; z-index: 112; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+  box-sizing: border-box; width: min(380px, calc(100vw - 12px)); max-height: calc(100vh - 24px); overflow: auto; padding: 8px 10px 10px;
+  background: rgba(7,17,37,.95); color: #eef6ff; border: 2px solid var(--yellow, #ffe156); border-radius: 14px;
+  font: 14px/1.3 system-ui, sans-serif; text-align: center; touch-action: none; user-select: none; -webkit-user-select: none; }
+#task[hidden], #task [hidden] { display: none !important; }
+#task header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#task h2 { margin: 0; font-size: 15px; text-align: left; }
+#task p { margin: 6px 0; }
+#task-how { font-size: 13px; color: #cfe3f5; }
+#task button { min-height: 46px; min-width: 56px; background: #102741; color: #fff; border: 2px solid #75eaff; border-radius: 10px;
+  font: 700 15px system-ui, sans-serif; cursor: pointer; touch-action: none; }
+#task button:focus-visible { outline: 3px solid #ffe678; outline-offset: 2px; }
+#task #task-stop { flex: none; padding: 0 12px; min-height: 44px; border-width: 1px; font-size: 13px; }
+#task-view { display: block; width: 100%; height: 150px; border-radius: 8px; cursor: ew-resize; touch-action: none; }
+#task[data-type="gap"] #task-view { cursor: default; }
+#task[data-type="pick"] #task-view { height: 78px; cursor: default; }
+#task-status { min-height: 18px; font-weight: 700; }
+#task-controls { display: flex; gap: 8px; }
+#task-controls button { flex: 1; }
+#task #task-act { flex: 2; }
+#task #task-act.ready { background: #1c6b45; border-color: #4dff9a; border-width: 4px; }
+#task[data-type="tune"] #task-controls button { min-height: 52px; font-size: 18px; }
+#task[data-type="pick"] #task-controls { display: none; }
+#task-boxes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+#task #task-boxes button { display: grid; justify-items: center; gap: 2px; min-height: 76px; padding: 6px 2px;
+  background: repeating-linear-gradient(90deg, #1f6d74 0 9px, #185a60 9px 13px); }
+#task-boxes strong { font-size: 16px; background: #07131f; padding: 1px 5px; border-radius: 4px; }
+#task-boxes span { min-height: 15px; font-size: 12px; }
+#task-boxes kbd { font: 12px system-ui, sans-serif; opacity: .85; }
+#task #task-boxes button.selected { border-color: #ffe156; border-width: 4px; }
+#task #task-boxes button:disabled { opacity: .55; cursor: default; }
+@media (pointer: coarse) { #task-boxes kbd { display: none; } }
+
+#task-clock { position: fixed; z-index: 111; left: 50%; top: 33%; transform: translateX(-50%); margin: 0; width: max-content; max-width: 90vw;
+  padding: 6px 14px; background: rgba(7,17,37,.9); color: #fff; border: 2px solid #75eaff; border-radius: 999px;
+  font: 700 15px system-ui, sans-serif; pointer-events: none; font-variant-numeric: tabular-nums; }
+#task-clock.short { border-color: #ff6a7a; border-width: 4px; }
+@media (pointer: coarse) { #task-clock { top: 46%; font-size: 14px; } }
+
+/* While the card is up it is the one thing to use: nothing under it takes a thumb. */
+body.tasking :is(#interact-prompt, #crosshair, #hint-line, #street-act, #task-clock) { visibility: hidden; }
+body.tasking #venue { visibility: hidden; }
+@media (pointer: coarse) { body.tasking :is(.joystick, #walking, #actions, #narrative, #story-call, #phone-banner) { visibility: hidden; } }
+body.tasking #actions { visibility: hidden; }
+
+/* Sideways there is no height: the picture and the words sit side by side. */
+@media (max-height: 500px) {
+  #task { width: min(620px, calc(100vw - 20px)); bottom: calc(6px + env(safe-area-inset-bottom, 0px)); display: grid;
+    grid-template-columns: 1.15fr 1fr; grid-template-rows: auto auto auto 1fr; column-gap: 10px; grid-template-areas: 'view head' 'view how' 'view status' 'view controls'; }
+  #task header { grid-area: head; }
+  #task-how { grid-area: how; }
+  #task-view { grid-area: view; height: 100%; min-height: 150px; }
+  #task-status { grid-area: status; }
+  #task-controls { grid-area: controls; align-self: end; }
+  #task[data-type="pick"] #task-view { height: 100%; min-height: 70px; }
+  #task-boxes strong { font-size: 13px; padding: 1px 2px; white-space: nowrap; }
+  #task[data-type="pick"] #task-boxes { grid-area: controls; align-self: end; margin: 0; }
+}

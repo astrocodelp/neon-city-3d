@@ -1,6 +1,7 @@
 import * as T from './three.module.js';
 import { prepareCharacter } from './material-fix.js';
 import { SHOPS } from './commerce.js';
+import { TARGETS } from './street/holdup.js';
 import { versioned } from './asset-version.js';
 
 // Name, role, body (number of the character model) and what they say when you walk up to them.
@@ -60,11 +61,13 @@ export async function loadVenueWorker(loader, file) {
 export function placeVenueWorker(door, asset, spawn, blocked) {
   const [name, role, , line] = WORKERS[door.file] ?? ['Lee', 'Attendant'];
   const candidates = [[-1.6, 3.1], [1.9, 3.0], [-2.3, 2.35], [2.1, 1.5], [0, -.5], [-1.8, .1]];
-  const [x, z] = candidates.find(([x,z]) => !blocked(x,z) &&
+  // In a shop that can be held up the clerk stands behind the counter, facing you over it.
+  const behind = TARGETS[door.file]?.clerk;
+  const [x, z] = behind ? [behind.x, behind.z] : candidates.find(([x,z]) => !blocked(x,z) &&
     Math.hypot(x - spawn.x, z - spawn.z) > 1.35 && (!SHOPS[door.file] ||
     Math.hypot(x - SHOPS[door.file].counter.x, z - SHOPS[door.file].counter.z) > .9)) ?? [spawn.x, spawn.z];
   asset.model.position.set(x, 0, z);
-  asset.model.rotation.y = Math.atan2(spawn.x - x, spawn.z - z);
+  asset.model.rotation.y = behind ? 0 : Math.atan2(spawn.x - x, spawn.z - z);
   const mixer = asset.idle ? new T.AnimationMixer(asset.model) : null;
   if (mixer) mixer.clipAction(asset.idle).play();
   const tip = line ?? 'Have a look around. I am at the counter when you are ready.';

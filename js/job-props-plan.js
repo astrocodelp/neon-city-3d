@@ -4,9 +4,9 @@
 export const JOB_PROPS = [
   { id: 'camera-loop', heist: 'after-hours-ledger', task: 1, x: -77.4, z: -10, turn: 1, size: [.7, .6] },
   { id: 'ledger-safe', heist: 'after-hours-ledger', task: 2, x: -71.5, z: -18.25, turn: 2, size: [1.1, .8] },
-  { id: 'manifest', heist: 'harbor-ghost', task: 0, x: 64.5, z: -37.4, turn: 0, size: [1.1, .6] },
-  { id: 'container', heist: 'harbor-ghost', task: 1, x: 70.1, z: -56.4, turn: 1, size: [2.44, 6] },
-  { id: 'drives', heist: 'harbor-ghost', task: 2, x: 72.4, z: -74.1, turn: 2, size: [2.2, 1] },
+  { id: 'manifest', heist: 'harbor-ghost', task: 0, x: 153.6, z: -96.05, turn: 0, size: [1.1, .6] },
+  { id: 'container', heist: 'harbor-ghost', task: 1, x: 161.6, z: -97, turn: 3, size: [2.44, 6] },
+  { id: 'drives', heist: 'harbor-ghost', task: 2, x: 162.5, z: -74, turn: 3, size: [2.2, 1] },
   { id: 'access-codes', heist: 'dead-drop-frequency', task: 1, x: 12, z: -37.95, turn: 0, size: [.9, .5] },
   { id: 'transmitter', heist: 'dead-drop-frequency', task: 2, x: -71, z: -34.5, turn: 2, size: [1.5, .8] },
   { id: 'executive-key', heist: 'heights-ransom', task: 0, x: -41, z: -37.1, turn: 0, size: [1, .3] },

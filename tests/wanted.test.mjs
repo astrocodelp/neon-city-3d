@@ -10,14 +10,19 @@ test('star thresholds map heat to 0-5 stars at the documented boundaries', () =>
   assert.deepEqual([0, 9.9, 10, 39.9, 40, 59.9, 60, 79.9, 80, 94.9, 95, 100].map(at), [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5]);
 });
 
-test('detained fine is 10% of cash, at least $50, never more than the player holds', () => {
+test('detained fine grows with the stars and is never more than half of the cash', () => {
+  // Changed on purpose: it was 10% or $50 at every level, and could take all of $30.
   assert.equal(detainedFine(1000), 100);
   assert.equal(detainedFine(500), 50);
   assert.equal(detainedFine(120), 50);
-  assert.equal(detainedFine(30), 30);
+  assert.equal(detainedFine(30), 15);
   assert.equal(detainedFine(0), 0);
   assert.equal(detainedFine(123456), 12346);
+  assert.deepEqual([2, 3, 4, 5].map(stars => detainedFine(1000, stars)), [100, 150, 200, 250]);
+  assert.deepEqual([2, 3, 4, 5].map(stars => detainedFine(400, stars)), [50, 100, 150, 200], 'the minimum, up to half');
+  assert.equal(detainedFine(1000, 1), 100, 'a one star arrest at an alarm counts as two');
 });
+
 
 test('crimes add heat; unwitnessed crimes add half; unknown crimes are ignored', () => {
   const w = createWanted();
