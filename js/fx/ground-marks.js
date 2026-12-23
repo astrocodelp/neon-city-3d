@@ -2,8 +2,9 @@
 // none while there is nothing to show.
 import * as THREE from '../three.module.js';
 import { onRoad } from '../city-layout.js';
+import { specOf } from '../vehicle-classes.js';
 
-const REAR = 1.35, SIDE = 0.8, SPACING = 0.6;       // the rear wheels, and how often they print
+const SPACING = 0.6;                                // how often the rear wheels print
 const ROAD = 0.06, PAVEMENT = 0.42;                 // a little above each surface
 const STAY = 40, FADE = 4;                          // seconds after the last mark
 const SPARK_LIFE = 0.35;
@@ -29,14 +30,21 @@ export function createGroundMarks(scene, { marks = 160, sparks = 24, random = Ma
   const live = []; // { x, y, z, vx, vy, vz, left }
   let next = 0, age = 0, from = null;
 
+  /** Where the tyres that print are: behind the middle, to each side, and how much wider than a car's. */
+  function tyresOf(car) {
+    const { cls, wb, W, mass } = specOf(car);
+    if (!cls) return { rear: 1.35, sides: [-0.8, 0.8], wide: 1 };
+    return { rear: wb / 2, sides: cls === 'motorcycle' ? [0] : [-(W / 2 - 0.15), W / 2 - 0.15], wide: cls === 'motorcycle' ? 0.8 : mass > 5000 ? 1.6 : 1 };
+  }
+
   // One print under each rear wheel. strength 0..1 widens it.
   function print(car, strength) {
-    const sin = Math.sin(car.heading), cos = Math.cos(car.heading);
+    const sin = Math.sin(car.heading), cos = Math.cos(car.heading), { rear, sides, wide } = car.tyres;
     turn.setFromAxisAngle(UP, car.heading - (car.slip || 0)).multiply(flat); // along the travel, not the nose
-    for (const side of [-SIDE, SIDE]) {
-      const x = car.x - sin * REAR + cos * side, z = car.z - cos * REAR - sin * side;
+    for (const side of sides) {
+      const x = car.x - sin * rear + cos * side, z = car.z - cos * rear - sin * side;
       at.set(x, onRoad(x, z) ? ROAD : PAVEMENT, z);
-      tyres.setMatrixAt(next, matrix.compose(at, turn, size.set(0.7 + 0.5 * strength, 1, 1)));
+      tyres.setMatrixAt(next, matrix.compose(at, turn, size.set((0.7 + 0.5 * strength) * wide, 1, 1)));
       next = (next + 1) % marks;
       tyres.count = Math.min(marks, Math.max(tyres.count, next || marks));
     }
@@ -61,14 +69,19 @@ export function createGroundMarks(scene, { marks = 160, sparks = 24, random = Ma
       const gone = from ? Math.hypot(now.x - from.x, now.z - from.z) : SPACING;
       if (gone < SPACING) return;
       // A slow frame covers more ground: fill it in, or the line breaks into dashes.
+      const tyres = tyresOf(car);
       const steps = from && gone < 6 ? Math.ceil(gone / SPACING - 0.2) : 1;
       for (let i = 1; i <= steps; i++) {
         const k = i / steps, mix = key => (from ? from[key] + (now[key] - from[key]) * k : now[key]);
-        print({ x: mix('x'), z: mix('z'), heading: mix('heading'), slip: mix('slip') }, strength);
+        print({ x: mix('x'), z: mix('z'), heading: mix('heading'), slip: mix('slip'), tyres }, strength);
       }
       from = now;
     },
     lift() { from = null; },
+    /** One spark, for a wreck: the engine throws them, no crash needed. */
+    drip(x, y, z) {
+      if (glow && live.length < sparks) live.push({ x, y, z, vx: (random() - 0.5) * 3, vy: 0.5 + random() * 1.5, vz: (random() - 0.5) * 3, left: SPARK_LIFE * (0.6 + 0.4 * random()) });
+    },
     // (nx, nz) points away from what was hit.
     spark(x, y, z, nx, nz, impact) {
       if (!glow || impact < 4) return;

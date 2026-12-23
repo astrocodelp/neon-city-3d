@@ -2702,7 +2702,7 @@ function frame(now) {
   if (heistMarkers) heistMarkers.update(performance.now() / 1000, guide?.target, camera.position);
   jobProps?.update(player, performance.now() / 1000);
   outerViews?.update(player);
-  if (!paused) carSmoke?.update(dt, vehicleSystem?.driving?.vehicle, GROUND);
+  if (!paused) carSmoke?.update(dt, playerVehicles.list, 0, camera.position);
   const routeGps = propertyTarget ? propertyGps : (heists.active() || jobs?.active) && !guide?.inside ? gps : null;
   chevrons?.mesh.material.color.setHex(propertyTarget ? 0x5cc8ff : 0xffd23f); // blue on the street as on the map; gold is the job
   chevrons?.update(routeGps?.ahead(player) || [], performance.now() / 1000);
@@ -2925,7 +2925,7 @@ async function boot() {
     heistMarkers = new HeistMarkers(scene, heists, GROUND);
     jobProps = createJobProps(scene, heists, GROUND);
     outerViews = createOuterViews(scene, GROUND);
-    carSmoke = new CarSmoke(scene);
+    carSmoke = new CarSmoke(scene, { low: () => isLowEnd(gfx.preset.id) });
     jobMarker = new JobMarker(scene, GROUND); // jobs-economy
     setupJobs();
     chevrons = new RouteChevrons(scene);
