@@ -176,6 +176,13 @@ const SIZES = [
       await shot(page, size.name + '-app');
       await tap('#phone-map-full');
       await page.waitForFunction(() => __nc.mapScreen.isFull);
+      if (!size.touch) { // Enter held down on "Full map" repeats on the map: it must not pick
+        await tap('#map-close');
+        await page.locator('#phone-map-full').focus();
+        for (let i = 0; i < 4; i++) await page.keyboard.down('Enter');
+        await page.keyboard.up('Enter');
+        assert.deepEqual([(await state(page)).full, (await state(page)).waypoint], [true, null], 'one press only opens the map');
+      }
       await tap('#map-close');
       assert.deepEqual(await page.evaluate(() => [__nc.session.panel, __nc.mapScreen.isFull, __nc.phoneUI.page]), ['phone', false, 'gps']);
       await page.locator('#phone-map').scrollIntoViewIfNeeded();

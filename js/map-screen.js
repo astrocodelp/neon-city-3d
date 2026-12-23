@@ -117,7 +117,7 @@ export function createMapScreen({ root, view, draw, onPick, status, hasTarget, h
       const now = pair();
       view.pan(now.x - before.x, now.y - before.y);
       zoom(before.gap > 0 && now.gap > 0 ? now.gap / before.gap : 1, now.x, now.y);
-    }
+    } else fingers.set(event.pointerId, p); // a third finger: no jump when it lifts
   });
   const lift = event => {
     if (!fingers.delete(event.pointerId)) return;
@@ -142,7 +142,8 @@ export function createMapScreen({ root, view, draw, onPick, status, hasTarget, h
     if (arrows) move(arrows[0] * PAN_PX, arrows[1] * PAN_PX);
     else if (event.key === '+' || event.key === '=') zoom(ZOOM);
     else if (event.key === '-') zoom(1 / ZOOM);
-    else if (event.key === 'Enter' && event.target === canvas) choose();
+    // The Enter that pressed "Full map" repeats while it is held: one press, one pick.
+    else if (event.key === 'Enter' && event.target === canvas) { if (!event.repeat) choose(); }
     else return;
     event.preventDefault();
   });

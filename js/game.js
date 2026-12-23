@@ -460,8 +460,9 @@ function dot(g, x, y, r) { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill
 // On the city map the route runs under the doors; on the minimap it is drawn over them, below.
 function propertyRoute(g, T) {
   if (!propertyTarget) return 0;
-  drawRoute(g, T, propertyGps.ahead(player), '#8cddff');
-  return 1;
+  const line = propertyGps.ahead(player); // empty indoors and on arrival
+  drawRoute(g, T, line, '#8cddff');
+  return line.length > 1 ? 1 : 0;
 }
 const routeLegend = { label: 'Your route', color: '#8cddff' };
 mapLayers.add({ id: 'route', order: 40, where: 'city', draw: propertyRoute, legend: routeLegend });
