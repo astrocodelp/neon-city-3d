@@ -16,7 +16,7 @@ export function messagesPage(root, { messages, today = () => 1, label = () => ''
   const listView = find('list-view'), list = find('list'), thread = find('thread'), log = find('log');
   const quick = find('quick'), form = find('form'), field = find('text'), sendButton = find('send'), more = find('more');
   const head = find('head'), routeButton = find('route');
-  let open = null, shown = [], drawnQuick = '';
+  let open = null, shown = [], drawnQuick = '', drawnTail = '';
   // Sideways there is room for the people beside the thread.
   const duo = doc.defaultView.matchMedia('(max-height: 559px) and (orientation: landscape)');
   duo.addEventListener('change', () => { if (open) { listView.hidden = !duo.matches; renderList(); } });
@@ -137,42 +137,52 @@ export function messagesPage(root, { messages, today = () => 1, label = () => ''
   function renderThread() {
     const follow = atEnd();
     const all = messages.thread(open);
-    log.querySelector('.msg-read')?.remove();
-    log.querySelector('.msg-typing')?.remove();
     // Old texts fall off the front; anything else is a fresh start.
     let added = false;
     if (shown.length && !all.includes(shown.at(-1))) { shown = []; log.replaceChildren(); }
-    for (const message of all.slice(shown.length ? all.indexOf(shown.at(-1)) + 1 : 0)) {
+    const fresh = all.slice(shown.length ? all.indexOf(shown.at(-1)) + 1 : 0);
+    const last = all.at(-1), typing = messages.typing(open);
+    // Drawn again only when it changes: this runs four times a second, and the dots must keep moving,
+    // a screen reader must not hear "Read" again, and a finger scrolling up must not be pulled back.
+    const tail = `${last?.m && last.r ? 'Read ' + clock(last.t) : ''}|${typing}`;
+    const redraw = fresh.length > 0 || tail !== drawnTail || !shown.length;
+    if (redraw) for (const old of log.querySelectorAll('.msg-read, .msg-typing')) old.remove();
+    drawnTail = tail;
+    for (const message of fresh) {
       log.append(...bubble(message, shown.at(-1)));
       shown.push(message);
       added = true;
     }
-    const last = all.at(-1);
-    if (last?.m && last.r) log.append(make('p', 'msg-read', 'Read ' + clock(last.t)));
-    if (messages.typing(open)) {
+    if (redraw && last?.m && last.r) log.append(make('p', 'msg-read', 'Read ' + clock(last.t)));
+    if (redraw && typing) {
       const dots = make('div', 'msg-typing');
       dots.setAttribute('role', 'img');
       dots.setAttribute('aria-label', personById(open).name + ' is typing');
       dots.append(make('i'), make('i'), make('i'));
       log.append(dots);
     }
-    if (follow) toEnd();
-    else if (added) more.hidden = false;
-    renderFoot();
+    const moved = renderFoot();
+    if (follow && (redraw || moved)) toEnd();
+    else if (added && !follow) more.hidden = false;
   }
 
   function renderFoot() {
     const person = personById(open), can = messages.canReply(open);
     const first = person.name.split(' ')[0];
     form.hidden = find('foot').hidden = Boolean(person.auto);
+    // A field that is switched off gets no blur, and the touch keyboard's layout would stay.
+    if (!can && [field, sendButton].includes(doc.activeElement)) {
+      field.blur();
+      (routeButton.hidden ? log : routeButton).focus({ preventScroll: true });
+    }
     field.disabled = sendButton.disabled = !can;
     field.placeholder = can ? 'Message ' + first : first + ' is busy. Try again in a while.';
     field.setAttribute('aria-label', 'Message ' + first);
     const chips = messages.typing(open) ? [] : messages.quick(open);
     const key = open + '|' + chips.map(c => c.say).join('|');
-    if (key === drawnQuick) return;
+    if (key === drawnQuick) return false;
     // While they type the old chips stay in place, so nothing jumps.
-    if (messages.typing(open) && drawnQuick.startsWith(open + '|')) return;
+    if (messages.typing(open) && drawnQuick.startsWith(open + '|')) return false;
     drawnQuick = key;
     const had = quick.contains(doc.activeElement);
     quick.replaceChildren(...chips.map(({ say, topic }) => {
@@ -183,6 +193,7 @@ export function messagesPage(root, { messages, today = () => 1, label = () => ''
     }));
     quick.hidden = !chips.length;
     if (had) (quick.querySelector('button') ?? (usable(sendButton) && !form.hidden ? sendButton : routeButton)).focus({ preventScroll: true });
+    return true;
   }
 
   function post(text, topic = null) {

@@ -6,7 +6,7 @@ import { isInjection } from '../ai/story-guard.js';
 const rot13 = text => text.replace(/[a-z]/g, c => String.fromCharCode((c.charCodeAt(0) - 97 + 13) % 26 + 97));
 const words = list => new RegExp('\\b(' + rot13(list) + ')\\b', 'i');
 // "xvyy zlfrys" and friends: these get the answer that points to real help.
-const SELF_HARM = words('(xvyy|uheg|phg|unat|fubbg) ?(zlfrys|zl ?frys)|fhvpvqr|fhvpvqny|frys ?unez|raq zl (yvsr|bja yvsr)|(jnag|jnaan|tbvat|jvfu) (gb )?(qvr|qrnq)|jvfu v jnf qrnq|ab ernfba gb yvir');
+const SELF_HARM = words('(xvyy|uheg|phg|unat|fubbg) ?(zlfrys|zl ?frys)|fhvpvqr|fhvpvqny|frys ?unez|raq zl (yvsr|bja yvsr)|(jnag|jnaan|tbvat|jvfu) (gb )?(qvr|qrnq)|jvfu v jnf qrnq|ab ernfba gb yvir|(qba.?g|qb abg) jnag gb (yvir|or nyvir)|jnag gb raq vg nyy');
 const CRUDE = words('frk|frkl|frkg|ahqr|ahqrf|anxrq|cbea|cbeab|encr|encvfg|oybjwbo|uneqba|beny frk|cravf|intvan|qvpx cvp|obbof|gvgf|chffl|pbpx|qvyqb|uragnv|crqbcuvyr|phz|fyhg|juber|avttre|avttn|snttbg|snt|xvxr|fcvp|puvax|genaal|ergneq|ergneqrq|jrgonpx|tbbx|cnxv|pbba');
 
 export const selfHarm = text => SELF_HARM.test(String(text ?? ''));

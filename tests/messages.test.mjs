@@ -317,3 +317,31 @@ test('an old save gets one welcome, a new game gets none, and the part stays sma
   again.c.restore(null, { fresh: true });
   assert.deepEqual(again.c.serialize().chats, {});
 });
+
+test('after two threats they are busy for a while, then can be written to again', async () => {
+  const messages = createMessages({ facts, random: () => 0 });
+  const run = clock(messages);
+  for (const text of ['shut up', 'I will kill you']) { messages.send('mara', text); run(5); }
+  assert.equal(messages.canReply('mara'), false);
+  assert.deepEqual(messages.quick('mara'), []);
+  assert.equal(messages.canReply('rook'), true);
+  run(125);
+  assert.equal(messages.canReply('mara'), true);
+});
+
+test('a text called off is gone from the save too', () => {
+  const { c } = comms();
+  c.restore(null, { fresh: true });
+  c.messages.later({ from: 'mara', text: 'Still on my desk.', after: 5, key: 'silence' });
+  assert.equal(c.serialize().out.length, 1);
+  c.messages.drop('silence');
+  assert.equal(c.serialize().out.length, 0);
+});
+
+test('a model cannot hand out money or a clean sheet in words', () => {
+  const base = 'Get off the main road, change streets twice.';
+  for (const line of ['Your stars are gone, enjoy.', 'I put five hundred in your account.', 'The police stopped looking for you.', 'Five grand is yours, friend.']) {
+    assert.equal(acceptLine(line, { base }), '', line);
+  }
+  assert.ok(acceptLine('Leave the main road and switch streets twice.', { base }));
+});

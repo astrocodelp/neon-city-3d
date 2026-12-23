@@ -153,7 +153,7 @@ export function createMessages({ random = Math.random, facts = () => ({}), getNa
     reply.waiting = true;
     rewrite(nano, {
       base: scripted, facts: [...known, person.name, person.job], must: reply.must, max: 160, key: 'line', priority: 4,
-      timeout: DEADLINE * 1000, signal: abort.signal, avoid: recent[person.id] ?? [],
+      timeout: DEADLINE * 1000 + 1000, signal: abort.signal, avoid: recent[person.id] ?? [],
       ask: [
         `You are ${person.name}, ${person.job} in the night city Neon City. Voice: ${person.voice}. You are texting on a phone.`,
         'Facts you may use, nothing else:', ...known,
@@ -248,7 +248,7 @@ export function createMessages({ random = Math.random, facts = () => ({}), getNa
 
   return {
     receive, send, later, tick, join,
-    drop(key) { out = out.filter(o => o.key !== key); },
+    drop(key) { out = out.filter(o => o.key !== key); changed(); },
     hold(seconds) { holdUntil = Math.max(holdUntil, t + seconds); },
     /** The player is looking at this thread; null when they look away. */
     open(to) {
@@ -265,7 +265,7 @@ export function createMessages({ random = Math.random, facts = () => ({}), getNa
     typing(to) { const reply = pending.get(personById(to)?.id); return Boolean(reply?.read); },
     canReply(to) {
       const person = personById(to);
-      return Boolean(person) && !person.auto && !busy(person.id);
+      return Boolean(person) && !person.auto && !busy(person.id) && !(resting[person.id] > t);
     },
     threads() {
       const at = m => (m ? m.d * 1440 + m.t : -1);

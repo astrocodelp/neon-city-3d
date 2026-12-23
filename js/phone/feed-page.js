@@ -226,7 +226,10 @@ export function feedPage(root, { feed, post: publish, careless, wary = () => fal
       const nodes = [card(post, true), rows];
       if (!post.r.length) nodes.push(make('p', 'feed-hint', 'No replies yet. People take a minute.'));
       if (post.me) nodes.push(button('feed-delete', 'Delete this post', () => { feed.remove(post.i); back(); }));
+      // A reply can arrive while a button here has the focus: it stays on that button.
+      const had = body.contains(doc.activeElement) ? doc.activeElement.classList[0] : '';
       body.replaceChildren(...nodes);
+      if (had) (body.querySelector('.' + had) ?? find('cancel-post')).focus({ preventScroll: true });
     }
     fill(body.firstElementChild, post);
     // One answer from you to a post.

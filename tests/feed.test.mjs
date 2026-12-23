@@ -252,3 +252,9 @@ test('the whole phone part stays under its limit, and a new game is clean', () =
   assert.equal(comms.feed.posts('mine').length, 0);
   assert.deepEqual(comms.serialize().follow, []);
 });
+
+test('a line with the hour in it is not said again a few minutes later', () => {
+  const { feed } = make();
+  const said = Array.from({ length: 6 }, (_, i) => feed.cityPost({ kind: 'calm', facts: { district: 'Harbor' }, day: 1, minute: 600 + i }).x.replace(/\d\d:\d\d/, ''));
+  assert.equal(new Set(said).size, 6);
+});

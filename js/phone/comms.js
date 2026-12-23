@@ -196,11 +196,12 @@ export function createComms({ prefs, facts, watch, notify, getNano = () => null,
         cachedAt = version;
         cache = { ...prefs.serialize(), ...messages.serialize(), ...feed.serialize(), seen: { once: [...once], silence: { ...silence } } };
         // Over the limit the oldest texts go first, then the oldest posts.
-        while (JSON.stringify(cache).length > SAVE_CHARS - 200) {
+        let size = JSON.stringify(cache).length;
+        while (size > SAVE_CHARS - 200) {
           const longest = Object.values(cache.chats).sort((a, b) => b.length - a.length)[0];
-          if (longest?.length) longest.shift();
-          else if (cache.posts.length) cache.posts.pop();
-          else break;
+          const gone = longest?.length ? longest.shift() : cache.posts.pop();
+          if (!gone) break;
+          size -= JSON.stringify(gone).length; // the comma may stay counted: never too long
         }
       }
       return { ...cache, ...prefs.serialize(), t: Math.round(t * 10) / 10, quiet: Math.round(quiet), next: Math.round(nextSilence) };

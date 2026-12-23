@@ -91,7 +91,11 @@ export function createFeed({ random = Math.random, getNano = () => null, onPost 
     };
     while (posts.filter(p => p.me).length > MINE) drop(p => p.me);
     while (posts.length > KEPT) drop(p => !p.me) ?? posts.pop();
-    while (posts.length > 1 && JSON.stringify(posts).length > POST_CHARS) posts.pop();
+    while (posts.length > 1 && JSON.stringify(posts).length > POST_CHARS) {
+      // One of yours that leaves early still pays what it was going to.
+      const { G, P } = posts.pop();
+      if (G > P) gain(G - P);
+    }
   }
 
   // The model says a scripted line in its own words. It is shown only if it comes back quickly
@@ -129,11 +133,11 @@ export function createFeed({ random = Math.random, getNano = () => null, onPost 
   /** A resident (or the fixer of a contract) posts about something that happened. */
   function cityPost({ kind, facts = {}, day, minute, age = 0 }) {
     const values = { ...facts, hour: `${String(Math.floor((minute ?? 0) / 60) % 24).padStart(2, '0')}:${String(Math.floor((minute ?? 0) % 60)).padStart(2, '0')}` };
-    const lines = (CITY[kind] ?? []).map(l => ({ w: l.w, x: fill(l.x, values) })).filter(l => l.x);
-    const fresh = lines.filter(l => !recent.includes(l.x));
+    const lines = (CITY[kind] ?? []).map(l => ({ w: l.w, x: fill(l.x, values), raw: l.x })).filter(l => l.x);
+    const fresh = lines.filter(l => !recent.includes(l.raw));
     const line = pick(fresh.length ? fresh : lines);
     if (!line) return null;
-    recent = [...recent, line.x].slice(-6);
+    recent = [...recent, line.raw].slice(-6);
     const made = add({ w: line.w, k: kind, x: line.x, d: day, t: minute, c: t - age, L: 3 + Math.floor(random() * 90), g: kind, z: facts.district ?? '', h: facts.contract ?? '' });
     if (!age) {
       unseen++;

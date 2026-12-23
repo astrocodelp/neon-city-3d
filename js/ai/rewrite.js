@@ -12,6 +12,8 @@ const NAMES = ['mara', 'chen', 'rook', 'patch', 'dex', 'holloway', 'victor', 'sa
 
 // Saying something was done for the player, when the script did not say so.
 const DEEDS = /\b(cleared|removed|wiped|erased|paid off|transferred|unlocked|refunded|added|sent you|gave you|got you|i have paid|i paid)\b/i;
+// Money or the police sheet in words, which the script did not bring up.
+const BENEFITS = /\b(hundred|grand|cash|reward|bonus|your account|for free|stars?|forgiven|no longer (wanted|after you|looking)|(stopped|not) looking for you)\b/i;
 
 // The model's line, or '' when it says more than it was given.
 export function acceptLine(raw, { base, facts = [], must = [], max = 140, min = 8, avoid = [] }) {
@@ -23,6 +25,7 @@ export function acceptLine(raw, { base, facts = [], must = [], max = 140, min = 
   // A figure the facts hold (the debt) is allowed; any other talk of money is not.
   const rest = must.reduce((text, word) => text.split(word).join(' '), line);
   if (hasAmount(rest) || (DEEDS.test(line) && !DEEDS.test(base))) return '';
+  if (BENEFITS.test(line) && !BENEFITS.test(base)) return '';
   const known = [base, ...facts].join(' ');
   const given = new Set((lower(known).match(WORDS) ?? []).map(w => w.replace(/['’]s$/, '')));
   const digits = new Set(known.match(/\d+/g) ?? []);

@@ -13,8 +13,8 @@ const SIZES = {
 
 const PAD = ['a', 'b', 'x', 'y', 'lb', 'rb', 'lt', 'rt', 'view', 'start', 'l3', 'r3', 'up', 'down', 'left', 'right'];
 const fakePad = names => {
-  window.__pad = { down: [] };
-  navigator.getGamepads = () => [{ index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0],
+  window.__pad = { down: [], axes: [0, 0, 0, 0] };
+  navigator.getGamepads = () => [{ index: 0, connected: true, mapping: 'standard', axes: window.__pad.axes,
     buttons: names.map(n => ({ pressed: window.__pad.down.includes(n), value: window.__pad.down.includes(n) ? 1 : 0 })) }];
 };
 
@@ -335,6 +335,61 @@ const fakePad = names => {
         passed('a model post is labelled');
       }
 
+      if (name === 'desk' || name === 'tall') {
+        // A model that hangs, breaks or answers rubbish: the scripted answer still comes in time.
+        for (const [kind, id] of [['hangs', 'luna'], ['throws', 'dex'], ['rubbish', 'victor']]) {
+          await page.evaluate(([kind, id]) => {
+            __nc.nano.session = { prompt: { hangs: () => new Promise(() => {}), throws: async () => { throw new Error('broken'); }, rubbish: async () => ({ odd: 1 }) }[kind] };
+            __nc.nano.mode = 'ready';
+            __nc.messages.join(id);
+            if (!__nc.session.panel) __nc.session.openPhone();
+            __nc.phoneUI.openAt('messages', id);
+          }, [kind, id]);
+          const n = await count(page, id), t = Date.now();
+          await page.locator('#msg-text').fill('where are you?');
+          await page.keyboard.press('Enter');
+          await answered(page, id, n);
+          assert.ok(Date.now() - t < 4800, `a model that ${kind}: ${Date.now() - t} ms`);
+          assert.equal(await page.locator('.msg-meta').last().textContent(), 'Scripted', kind);
+        }
+        await page.evaluate(() => { __nc.nano.session = null; __nc.nano.mode = 'scripted'; });
+        passed(name + ': a hanging, broken or rubbish model leaves the scripted answer');
+
+        // Very long words wrap, a small scroll up stays where it is, and the dots keep moving.
+        await thread(page, 'patch');
+        await page.evaluate(() => { for (let i = 0; i < 8; i++) __nc.messages.receive({ from: 'patch', text: 'W'.repeat(190) + i }); });
+        await page.waitForFunction(() => document.querySelectorAll('#msg-log .msg-bubble').length >= 8);
+        await page.waitForTimeout(400);
+        assert.deepEqual(await fits(page), { sideways: 0, small: [], outside: [] }, name + ' very long words');
+        await shot(page, `long-words-${name}`);
+        const drift = await page.evaluate(async () => {
+          const log = document.querySelector('#msg-log');
+          log.scrollTop -= 40;
+          const at = log.scrollTop;
+          await new Promise(done => setTimeout(done, 700));
+          return log.scrollTop - at;
+        });
+        assert.equal(drift, 0, 'reading is not pulled back');
+        await page.locator('#msg-text').fill('W'.repeat(160));
+        await page.keyboard.press('Enter');
+        await page.locator('.msg-typing').waitFor();
+        assert.equal(await page.evaluate(async () => {
+          const dots = document.querySelector('.msg-typing');
+          await new Promise(done => setTimeout(done, 600));
+          return dots.isConnected || !document.querySelector('.msg-typing');
+        }), true, 'the dots are not drawn again');
+
+        // Twenty answers and they are busy: the field goes off and the keyboard's layout with it.
+        await page.locator('#msg-text').focus();
+        await page.evaluate(async () => {
+          for (let i = 0; i < 24 && __nc.messages.canReply('patch'); i++) { __nc.messages.send('patch', 'hello'); __nc.comms.step(2); __nc.comms.step(2); }
+        });
+        await page.waitForFunction(() => document.querySelector('#msg-text').disabled);
+        assert.deepEqual(await page.evaluate(() => ['typing' in document.querySelector('#phone').dataset, document.querySelector('#phone').contains(document.activeElement)]), [false, true]);
+        await page.evaluate(() => __nc.phoneUI.openAt('messages'));
+        passed(name + ': long words, steady scrolling, and a busy person');
+      }
+
       await kerbglow(page, name, size);
       passed(name + ': the feed posts, likes, follows, replies and warns');
 
@@ -413,6 +468,13 @@ const fakePad = names => {
     assert.equal(await focus(), 'msg-chip');
     await tap('a');
     await answered(pad, 'mara', 1);
+    // The right stick reads back through a long thread.
+    await pad.evaluate(() => { for (let i = 0; i < 12; i++) __nc.messages.receive({ from: 'mara', text: 'A longer text to scroll through, number ' + i }); });
+    await pad.waitForFunction(() => document.querySelector('#msg-log').hasAttribute('data-scroll'));
+    const low = await pad.evaluate(() => document.querySelector('#msg-log').scrollTop);
+    await pad.evaluate(() => { window.__pad.axes = [0, 0, 0, -1]; });
+    await pad.waitForFunction(low => document.querySelector('#msg-log').scrollTop < low - 60, low);
+    await pad.evaluate(() => { window.__pad.axes = [0, 0, 0, 0]; });
     await tap('b');
     assert.equal(await pad.locator('#msg-list-view').isVisible(), true);
     await tap('b');
