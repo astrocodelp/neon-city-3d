@@ -119,7 +119,7 @@ import { HEISTS } from './heists.js';
 
 // region map
 import { MAP_BOUNDS, clampToRoad } from './city-layout.js';
-import { drawAreas, drawDoor, drawNames, drawPerson, drawPin, drawSea } from './city-map.js';
+import { drawDoor, drawNames, drawPerson, drawPin, drawSea } from './city-map.js';
 import { createMapView, spread } from './map-view.js';
 import { createMapScreen } from './map-screen.js';
 import { BLOCK } from './gps.js';
@@ -140,6 +140,14 @@ import { createTouchOptions, mountPedals, stickRoute, touchWords } from './touch
 import { setPhase } from './city-layout.js';
 import { createCrowdFocus } from './crowd-focus.js';
 import { createRingEdge } from './ring-edge.js';
+import { createHarbor } from './harbor.js';
+import { createClubSign } from './neon-signs.js';
+import { createLapTrial, lapText, lapTime, RING_GATES } from './lap-trial.js';
+import { createRingRun } from './ring-run.js';
+import { DISTRICTS, OUTER_DISTRICTS } from './districts.js';
+import { LANDMARKS } from './city-layout.js';
+import { drawDistricts, drawLandmarks } from './city-map.js';
+import { isHarborWall } from './harbor-plan.js';
 import { edgeColliders } from './ring-edge-plan.js';
 import { runOptions } from './run-options.js';
 import { ROOM_TASKS } from './job-props-plan.js';
@@ -379,7 +387,7 @@ async function buildColliders(more = []) {
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
     const cells = Array.isArray(data) ? data : data.cells || [];
-    colliders = cells.filter(c => c.top >= 2.5 && c.hx >= 0.4 && c.hz >= 0.4).concat(more);
+    colliders = cells.filter(c => c.top >= 2.5 && c.hx >= 0.4 && c.hz >= 0.4 && !isHarborWall(c)).concat(more);
   } catch (err) {
     console.warn('collision data failed to load; buildings will not block movement', err);
     colliders = [];
@@ -929,8 +937,6 @@ mapLayers.add({ id: 'buildings', order: 15, draw(g, T, { where, w, h }) {
 } });
 mapLayers.add({ id: 'streets', order: 20, draw: (g, T, { where }) => drawStreets(g, T,
   where === 'mini' ? { color: 'rgba(0,212,255,0.25)' } : { color: '#2f3f5e', width: Math.max(3, 12 * T.scale) }) });
-mapLayers.add({ id: 'areas', order: 35, where: 'city', draw: (g, T) =>
-  (T.scale < 1 ? 0 : drawAreas(g, T, { color: '#93a8c8', font: '600 12px system-ui' })) });
 mapLayers.add({ id: 'places', order: 50, where: 'city', legend: { label: 'Outer places', color: PLACE_COLOR }, draw(g, T, { marks }) {
   const seen = marks.filter(m => m.kind === 'place');
   for (const m of seen) drawDoor(g, m.px, m.py, m.r * 2, m.letter, false, PLACE_COLOR);
@@ -966,12 +972,15 @@ mapLayers.add({ id: 'waypoint', order: 65, legend: { label: 'Waypoint', color: '
   return 1;
 } });
 // Names come last, over the streets and routes. The picked place is named at any size.
+let namePlates = [];
+const sights = T => LANDMARKS.map(l => { const [px, py] = T(l.x, l.z); return { px, py, r: 9, name: l.name }; });
 mapLayers.add({ id: 'names', order: 85, where: 'city', draw(g, T, { full, marks }) {
   const chosen = m => m.kind === 'waypoint' || Boolean(m.door && m.door === propertyTarget);
   const all = full && T.scale >= 1.6, [px, py] = T(player.x, player.z);
   // Every mark is kept clear of, so is your arrow; only the named ones get words.
+  namePlates = [];
   return drawNames(g, [{ px, py, r: 9 }, ...marks.map(m => ({ ...m, chosen: chosen(m),
-    name: chosen(m) || (all && m.kind !== 'goal') ? m.name : '' }))]);
+    name: chosen(m) || (all && m.kind !== 'goal') ? m.name : '' })), ...sights(T).map(s => (all ? s : { ...s, name: '' }))], namePlates);
 } });
 // endregion map
 
@@ -1033,7 +1042,7 @@ function touchDriveNote() {
 
 
 // region world
-let crowdFocus = null, ringEdge = null, jobProps = null, outerViews = null, carSmoke = null;
+let crowdFocus = null, ringEdge = null, harbor = null, ringRun = null, clubSign = null, jobProps = null, outerViews = null, carSmoke = null;
 const places = createPlaces();
 slots.register('places', places);
 const outerPlace = () => (outdoors() && !vehicleSystem?.driving ? placeNear(player.x, player.z) : null);
@@ -1041,6 +1050,51 @@ function usePlace({ id }) {
   const result = places.use(id, { player: state, wanted, cars: playerVehicles.list, at: player });
   if (result.ok) { sfx.click?.(); updateHUD(); saveGame(); }
   story.showNarrative(result.message);
+}
+// Ring Run: one lap of the ring road against the clock. A street job has the road to itself.
+const lap = createLapTrial();
+slots.register('laps', lap);
+let lapInvited = false;
+const lapOpen = () => lap.running || (!jobs?.active && outdoors());
+function sayLap(text, kind = 'objective') { toasts.drop('lap'); toasts.push(kind, text, { topic: 'lap' }); }
+function updateLap(dt) {
+  if (!lapOpen()) return;
+  const event = lap.tick(dt, { x: player.x, z: player.z, driving: !!vehicleSystem?.driving, stars: wanted.stars || Number(!!tickets.pending) });
+  if (event) {
+    sayLap(lapText(event), event.pay ? 'money' : 'objective');
+    if (event.type !== 'cancel') sfx.click?.();
+    if (event.pay) state.money += event.pay;
+    if (event.type === 'finish') { lapInvited = true; updateHUD(); saveGame(); }
+    return;
+  }
+  // Named once each time you come up to it, not while you stand there.
+  const away = Math.hypot(RING_GATES[0].x - player.x, RING_GATES[0].z - player.z);
+  if (away > 70) lapInvited = false;
+  else if (away < 32 && !lap.running && !lapInvited) {
+    lapInvited = true;
+    sayLap(`Ring Run. Drive through the gold gate to start.${lap.best === null ? '' : ` Your best is ${lapTime(lap.best)}.`}`);
+  }
+}
+mapLayers.add({ id: 'laps', order: 48, legend: { label: 'Ring Run gate', color: '#ffc93c' }, draw(g, T, { where }) {
+  if (!lapOpen() || (where === 'city' && !lap.running)) return 0;
+  for (const gate of lap.next) {
+    const [x, y] = T(gate.x, gate.z);
+    g.fillStyle = '#0b1120'; g.beginPath(); g.arc(x, y, 6, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#ffc93c'; g.beginPath(); g.arc(x, y, 4, 0, Math.PI * 2); g.fill();
+  }
+  return lap.next.length;
+} });
+// The names on the map are the names in the HUD: both come from js/districts.js.
+// Drawn after the marks and their names, because these names make room for them.
+mapLayers.add({ id: 'areas', order: 90, where: 'city', draw(g, T, { marks }) {
+  if (T.scale < 1) return 0;
+  const [px, py] = T(player.x, player.z);
+  return drawDistricts(g, T, [...DISTRICTS, ...OUTER_DISTRICTS], [{ px, py, r: 10 }, ...sights(T), ...marks], namePlates);
+} });
+mapLayers.add({ id: 'landmarks', order: 80, where: 'city', legend: { label: 'Sights', color: '#ffbc64' }, draw: (g, T) => drawLandmarks(g, T) });
+function enterDistrict(name) {
+  const outer = OUTER_DISTRICTS.find(d => d.name === name);
+  if (outer) toasts.push('objective', `${name}. ${outer.line}`);
 }
 // The city's walls plus the solid props standing now. The list is only rebuilt when a prop comes or goes.
 let wallList = null, wallsFrom = null, wallsAt = -1;
@@ -1074,6 +1128,8 @@ function clearView() {
     const far = Math.hypot(door.x - x, door.z - z);
     ring.visible = far < 70;
     if (vehicleSystem?.driving && far < 11) tag.visible = false;
+    const size = clamp(far / 12, 0.4, 1); // close by, a full-size tag fills half the screen with light
+    tag.scale.set(3.7 * size, 0.7 * size, 1);
   }
   // Fixers stay in sight far longer than the crowd, whose people go at 45 to 80 m.
   for (const { obj } of npcList) obj.visible = Math.hypot(obj.position.x - x, obj.position.z - z) < 110;
@@ -2099,7 +2155,8 @@ function updatePolice(dt) {
   });
 }
 function updateCitations(dt) {
-  const vehicle = vehicleSystem.driving?.vehicle;
+  // Nobody writes tickets on a timed lap; one already asked for keeps the lap from starting.
+  const vehicle = lap.running ? null : vehicleSystem.driving?.vehicle;
   let officer, distance = 26;
   if (vehicle && !tickets.pending && (roadViolation || Math.abs(vehicle.speed) > SPEED_LIMIT)) {
     for (const npc of peds.list) {
@@ -2254,7 +2311,7 @@ function promptText() {
   }
   if (venues.near) return null; // the venue panel speaks at a door
   const place = !block && outerPlace();
-  if (place) return `${use} to ${place.action}${place.price ? ` · $${place.price}` : ''}`;
+  if (place) { const { action, price } = places.offer(place.id, state.day, wanted); return `${use} to ${action}${price ? ` · $${price}` : ''}`; }
   const { target, reason } = carAccess();
   if (target) return use+(target.occupied?' to steal occupied vehicle':' to enter parked vehicle');
   if (block) return ringPrompt(block);
@@ -2516,7 +2573,7 @@ function frame(now) {
     if (easterEggs?.godMode()) state.health = 100;
     if (!paused) { // paused or in a panel: police, wanted, contracts and jobs hold still
       const district = districtAt(player.x, player.z);
-      if (district && progression.award('district', district.name, state.day)) saveGame();
+      if (district && progression.award('district', district.name, state.day)) { enterDistrict(district.name); saveGame(); }
       updateCitations(dt);
       updatePolice(dt); // wanted-police
       handleHeistResult(heists.tick(dt, { x: player.x, z: player.z, inVehicle: !!vehicleSystem?.driving, playerHealth: state.health, incapacitated: state.health <= 0 }));
@@ -2563,6 +2620,7 @@ function frame(now) {
 
       // region world
       focusCrowd(dt);
+      updateLap(dt);
       // endregion world
 
 
@@ -2669,6 +2727,9 @@ function frame(now) {
 
   // region world
   ringEdge?.update(camera);
+  harbor?.update(camera);
+  clubSign?.update(camera);
+  ringRun?.update(lap, player, lapOpen());
   clearView();
   // endregion world
 
@@ -2805,6 +2866,9 @@ async function boot() {
     carRecycler = createCarRecycler({ vehicles: playerVehicles.list, traffic });
     if (!BENCH) crowdFocus = createCrowdFocus();
     ringEdge = createRingEdge(scene);
+    harbor = createHarbor(scene);
+    ringRun = createRingRun(scene);
+    clubSign = createClubSign(scene);
     for (const n of npcList) characterBounds(n.obj); // so the fixers cost nothing behind the player
     setP(90, 'Almost there...');
     setupGameplaySystems();
@@ -3427,6 +3491,7 @@ async function boot() {
 
     // region world
     window.__nc.crowd = () => crowdFocus;
+    window.__nc.lap = lap;
     // endregion world
 
 

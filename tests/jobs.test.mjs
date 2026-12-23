@@ -7,7 +7,7 @@ import {
   rewardFor, createJobRunner, createJobStore, refineJobText, retryJob,
 } from '../js/jobs.js';
 import { starsForHeat, SEARCH_AFTER, CLEAR_AFTER } from '../js/wanted-system.js';
-import { DISTRICTS } from '../js/districts.js';
+import { DISTRICTS, OUTER_DISTRICTS } from '../js/districts.js';
 import { CAR_SPAWNS, carModel } from '../js/car-spawns.js';
 import { router } from '../js/heist-route.js';
 import { rng } from '../js/traffic-sim.js';
@@ -22,7 +22,7 @@ const SEEDS = 1000;
 const jobs = Array.from({ length: SEEDS }, (_, i) => generateJob(i + 1, { origin: originFor(i + 1) }));
 
 test('1,000 seeds produce valid jobs that use every template and district names from the game', () => {
-  const seen = new Set(), districts = new Set(DISTRICTS.map(d => d.name));
+  const seen = new Set(), districts = new Set([...DISTRICTS, ...OUTER_DISTRICTS].map(d => d.name));
   for (const job of jobs) {
     assert.deepEqual(validateJob(job), [], `${job.id}: ${validateJob(job)}`);
     assert.ok(districts.has(job.district), `${job.id}: unknown district ${job.district}`);

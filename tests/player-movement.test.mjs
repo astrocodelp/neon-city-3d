@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { createColliderGrid } from '../js/collider-grid.js';
+import { isHarborWall } from '../js/harbor-plan.js';
 import { loadTruth, coverage } from './lib/footprints.mjs';
 
 const source = readFileSync(new URL('../js/game.js', import.meta.url), 'utf8');
@@ -17,7 +18,7 @@ function movementHarness() {
     fetch: async () => ({ ok: true, json: async () => footprints }),
     console: { warn() {} },
     window: {},
-    createColliderGrid,
+    createColliderGrid, isHarborWall,
   };
   vm.createContext(context);
   vm.runInContext(

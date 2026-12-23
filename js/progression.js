@@ -1,4 +1,4 @@
-import { DISTRICTS } from './districts.js';
+import { DISTRICTS, OUTER_DISTRICTS } from './districts.js';
 
 export const SKILLS = {
   driving: {name: 'Driving', source: 'Finish street jobs that require a vehicle.'},
@@ -15,8 +15,9 @@ export const PERKS = [
   {id: 'shield-buffer', title: 'Shield Buffer', skill: 'technology', training: 45, level: 2, detail: 'Start Pixel Arena with four shields.'},
 ];
 
+const STORY_NAMES = new Set(DISTRICTS.map(district => district.name));
 export const ACHIEVEMENTS = [
-  {id: 'explorer', title: 'City Explorer', description: 'Visit all seven districts.', target: DISTRICTS.length, count: data => data.districts.length},
+  {id: 'explorer', title: 'City Explorer', description: 'Visit all seven districts.', target: DISTRICTS.length, count: data => data.districts.filter(name => STORY_NAMES.has(name)).length},
   {id: 'shift', title: 'Clocked In', description: 'Work a shift at Signal Works.', target: 1, count: data => data.shifts},
   {id: 'homeowner', title: 'Homeowner', description: 'Buy an additional home.', target: 1, count: data => data.properties.length},
   {id: 'contracts', title: 'Contract Closer', description: 'Finish three different story contracts.', target: 3, count: data => data.contracts.length},
@@ -26,7 +27,7 @@ export const ACHIEVEMENTS = [
   {id: 'skill', title: 'Practice Pays', description: 'Unlock your first perk.', target: 1, count: data => data.perks.length},
 ];
 
-const DISTRICT_NAMES = new Set(DISTRICTS.map(district => district.name));
+const DISTRICT_NAMES = new Set([...DISTRICTS, ...OUTER_DISTRICTS].map(district => district.name));
 const SCORE_MARKS = [100, 250, 500, 1000];
 const XP_PER_LEVEL = 60;
 const integer = value => Number.isSafeInteger(value) ? Math.max(0, Math.min(1000000, value)) : 0;

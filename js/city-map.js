@@ -2,6 +2,7 @@
 // T(x, z) -> [px, py] turns metres into pixels, T.scale is pixels per metre. Each function returns
 // how many marks it drew, so a legend can leave out what is not in view.
 import { streets, phase, AREAS, LANDMARKS, SPACING } from './city-layout.js';
+import { QUAY } from './harbor-plan.js';
 
 // Where the water starts on the sea side: the beach wall, then the quay east of x = 77.6, and past
 // x = 258.5 the harbour beside the port, up to where the port ends in the north.
@@ -47,6 +48,38 @@ export function drawAreas(ctx, T, { color = '#7f94ad', font = '11px system-ui' }
   return drawn;
 }
 
+/**
+ * District names. Those of the core are spaced capitals, so they never read as a place. A name moves
+ * a little to miss marks and other names, and waits until the map is large enough to hold it.
+ * districts: [{ name, x, z, r or box, color }], marks: [{ px, py, r }],
+ * plates: boxes [x0, y0, x1, y1] that are written on already.
+ */
+export function drawDistricts(ctx, T, districts, marks = [], plates = []) {
+  let drawn = 0;
+  const taken = marks.map(m => [m.px - m.r - 2, m.py - m.r - 2, m.px + m.r + 2, m.py + m.r + 2]).concat(plates);
+  const free = ([a, b, c, d]) => !taken.some(([e, f, g, h]) => a < g && c > e && b < h && d > f);
+  ctx.save();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  for (const { name, x, z, r, box, color } of districts) {
+    ctx.font = box ? '600 12px system-ui' : '700 11px system-ui';
+    if ('letterSpacing' in ctx) ctx.letterSpacing = box ? '0px' : '1.5px';
+    const p = T(x, z), text = box ? name : name.toUpperCase(), half = ctx.measureText(text).width / 2;
+    const wide = (box ? box.x1 - box.x0 : 2 * r) * T.scale;
+    if (!inView(ctx, p, p, half) || 2 * half > wide) continue;
+    const places = [0, -15, 15, -30, 30, -45, 45].flatMap(dy => [0, -24, 24, -48, 48].map(dx => [p[0] + dx, p[1] + dy]));
+    const at = places.find(([px, py]) => free([px - half, py - 8, px + half, py + 8]));
+    if (!at) continue;
+    taken.push([at[0] - half - 4, at[1] - 9, at[0] + half + 4, at[1] + 9]);
+    // dark district colours are lifted until they can be read on the map
+    const light = [color >> 16, color >> 8 & 255, color & 255].map(c => Math.round(c * 0.45 + 140));
+    ctx.strokeStyle = 'rgba(14,23,40,.85)'; ctx.lineWidth = 4; ctx.strokeText(text, at[0], at[1]);
+    ctx.fillStyle = `rgb(${light})`; ctx.fillText(text, at[0], at[1]);
+    drawn++;
+  }
+  ctx.restore();
+  return drawn;
+}
+
 /** Round letter badges, so they do not look like the square door markers. */
 export function drawLandmarks(ctx, T) {
   let drawn = 0;
@@ -65,8 +98,19 @@ export function drawLandmarks(ctx, T) {
   return drawn;
 }
 
+/** Phase 1 has the sea in the east only, from the edge of the quay out. */
+function drawHarbor(ctx, T, color, deck) {
+  const { width, height } = ctx.canvas, a = T(QUAY.x0, QUAY.z0), b = T(QUAY.x1, QUAY.z1);
+  const x = Math.max(0, a[0]), bottom = Math.min(height, b[1]);
+  if (x >= width || bottom <= 0) return 0;
+  ctx.fillStyle = color; ctx.fillRect(x, 0, width - x, bottom);
+  ctx.fillStyle = deck; ctx.fillRect(a[0], a[1], b[0] - a[0], b[1] - a[1]);
+  return 1;
+}
+
 /** The sea fills everything south of the shore, out to the canvas edge, with the pier on top. */
 export function drawSea(ctx, T, { color = '#0b2a3f', pier = '#49637b' } = {}) {
+  if (phase() === 1) return drawHarbor(ctx, T, color, pier);
   if (phase() < 2) return 0;
   const { width, height } = ctx.canvas, [quayX, shoreY] = T(QUAY_X, SHORE_Z), quayY = T(QUAY_X, QUAY_Z)[1];
   const split = Math.max(0, Math.min(width, Math.round(quayX)));   // a whole pixel, or a seam shows
@@ -124,9 +168,9 @@ export function drawPin(ctx, x, y, color) {
 /**
  * Names under the marks, on a dark plate. A name that would cover another name or a mark is left
  * out; the chosen one is first in line. marks: [{ px, py, r, name, chosen }]; one with no name is
- * only kept clear of.
+ * only kept clear of. The plates it drew are added to `plates`, for whoever draws after it.
  */
-export function drawNames(ctx, marks) {
+export function drawNames(ctx, marks, plates = []) {
   ctx.font = '600 12px system-ui';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const taken = marks.map(m => [m.px - m.r, m.py - m.r, m.px + m.r, m.py + m.r]);
@@ -137,7 +181,7 @@ export function drawNames(ctx, marks) {
     // under the mark, else over it
     const box = [mark.r + 9, -mark.r - 9].map(dy => [mark.px - half, mark.py + dy - 8, mark.px + half, mark.py + dy + 8]).find(free);
     if (!box) continue;
-    taken.push(box);
+    taken.push(box); plates.push(box);
     ctx.fillStyle = 'rgba(9,13,26,0.85)';
     ctx.fillRect(box[0], box[1], half * 2, 16);
     ctx.fillStyle = mark.chosen ? '#8cddff' : '#e8eefc';

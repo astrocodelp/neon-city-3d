@@ -1,7 +1,7 @@
 // The shared map drawing, on a canvas that only records. Run: node --test tests/
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { drawStreets, drawAreas, drawLandmarks, drawSea } from '../js/city-map.js';
+import { drawStreets, drawAreas, drawDistricts, drawLandmarks, drawNames, drawSea } from '../js/city-map.js';
 import { setPhase, PHASE, streets } from '../js/city-layout.js';
 
 afterEach(() => setPhase(PHASE));
@@ -69,4 +69,17 @@ test('the harbour east of the port is water from where the port ends', () => {
   assert.deepEqual([strip[0], strip[1]], T(258.5, 134));
   assert.equal(strip[0] + strip[2], 400, 'out to the canvas edge');
   assert.equal(strip[1] + strip[3], east[1], 'down to the sea south of the quay');
+});
+
+test('a district name makes room for a place that is named already', () => {
+  setPhase(1);
+  const ctx = canvas(400, 400), T = view(ctx, 0, 0, 2), at = [], district = { name: 'Old Town', x: 0, z: 0, r: 50, color: 0x4a4a6a }, plates = [];
+  Object.assign(ctx, { measureText: t => ({ width: t.length * 7 }), fillText: (text, x, y) => at.push([text, x, y]), strokeText() {}, fillRect() {} });
+  assert.equal(drawDistricts(ctx, T, [district]), 1);
+  const [, x, y] = at.pop();
+  assert.equal(drawNames(ctx, [{ px: x, py: y - 15, r: 6, name: 'Glassline Loft' }], plates), 1);
+  assert.equal(plates.length, 1);
+  drawDistricts(ctx, T, [district], [], plates);
+  const [text, nx, ny] = at.pop(), half = text.length * 7 / 2, [a, b, c, d] = plates[0];
+  assert.ok(nx + half <= a || nx - half >= c || ny + 8 <= b || ny - 8 >= d, 'the names do not touch');
 });

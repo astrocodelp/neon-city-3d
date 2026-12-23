@@ -10,6 +10,7 @@ import { furnitureFootprint } from './furniture-layout.js';
 import { readTvChannel, readTvVolume, TV_CHANNELS, tvChannelLabel } from './tv-channels.js';
 import { createPlacedFurniture, setTvDisplay } from './placed-furniture.js';
 import { applyFurniture } from './furniture.js';
+import { turnHomeSign } from './neon-signs.js';
 import { APARTMENTS, apartmentAssetPath, apartmentCool, apartmentOwned, apartmentStation, isApartment } from './apartments.js';
 import { CASINO, casinoStationAt } from './casino.js';
 import * as THREE from './three.module.js';
@@ -156,6 +157,7 @@ export class Interiors {
       key.position.set(-2,2.8,-1);
       const fill = new THREE.PointLight(0xffddbe,21,12); fill.position.set(2,2.6,3);
       const apartment = isApartment(door.file);
+      if (apartment) turnHomeSign(model);
       room.add(model,key,fill,new THREE.HemisphereLight(0xe8edff,0x785880,apartment ? .85 : 2.15));
       model.userData.light?.(room, key, fill);
       if (apartment) {
