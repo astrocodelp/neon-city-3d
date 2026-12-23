@@ -76,6 +76,21 @@ function setBoxes(glb, node, boxes) {
   delete node.scale;
 }
 
+// The asphalt of the ring came with four tiles in the middle of each side, so a corner had none.
+// The square of the centre tile, which is always there, now reaches under the whole ring.
+function growAsphalt(glb) {
+  const { json } = glb, node = json.nodes.find(n => n.name === 'NC14_Asphalt_Surface'), half = 146;
+  assert.deepEqual(node.scale, [90, 90, 90]);
+  node.scale = [half, 90, half];
+  const uv = new Float32Array([-73, 74, 73, 74, 73, -72, -73, -72]);        // 2 m a tile, as before
+  glb.bin = pad4(glb.bin, 0);
+  json.bufferViews.push({ buffer: 0, byteOffset: glb.bin.length, byteLength: uv.byteLength, target: 34962 });
+  glb.bin = Buffer.concat([glb.bin, Buffer.from(uv.buffer)]);
+  json.accessors.push({ bufferView: json.bufferViews.length - 1, type: 'VEC2', componentType: 5126, count: 4 });
+  json.meshes[node.mesh].primitives[0].attributes.TEXCOORD_0 = json.accessors.length - 1;
+  json.buffers[0].byteLength = glb.bin.length;
+}
+
 const files = readdirSync(DIR).filter(f => /^tile_.*\.glb$/.test(f)).sort();
 await MeshoptDecoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
@@ -112,6 +127,7 @@ for (const { file, glb, extras, nodes } of todo) {
   if (file === 'tile_0_0.glb') {
     setBoxes(glb, glb.json.nodes.find(n => n.name === 'Distant Tower'), TOWERS);
     setBoxes(glb, glb.json.nodes.find(n => n.name === 'Distant Neon Roof'), ROOFS);
+    growAsphalt(glb);
   }
   extras.ncSkylineShift = SHIFT;
   writeGlb(file, glb);

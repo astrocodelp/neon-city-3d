@@ -175,7 +175,7 @@ export class TrafficSim {
     const lane = this.freeLane((x, z) => clear(x, z) && this.cars.every(o => o === car || Math.hypot(o.x - x, o.z - z) >= 10));
     if (!lane) return false;
     Object.assign(car, lane, { v: car.vPref * 0.6, a: 0, waited: 0, pass: null, lat: 0, slope: 0 });
-    this.plan(car); this.place();
+    this.plan(car); this.place([car]);
     return true;
   }
   route(car) { return car.piece.kind === 'edge' ? [car.piece, car.turn, car.next] : [car.piece, car.next]; }
@@ -300,7 +300,7 @@ export class TrafficSim {
     });
     this.place();
   }
-  place() { for (const c of this.cars) { const p = c.lat || c.slope ? beside(c.piece.at(c.s), c.lat, c.slope) : c.piece.at(c.s); c.x = p.x; c.z = p.z; c.hx = p.hx; c.hz = p.hz; } }
+  place(cars = this.cars) { for (const c of cars) { const p = c.lat || c.slope ? beside(c.piece.at(c.s), c.lat, c.slope) : c.piece.at(c.s); c.x = p.x; c.z = p.z; c.hx = p.hx; c.hz = p.hz; } }
 }
 
 // ---------- pedestrians ----------
@@ -344,7 +344,7 @@ export class PedSim {
         const p = this.at(L, s);
         if (!clear(p.x, p.z) || this.peds.some(o => o !== ped && o.loop === loop && Math.hypot(o.x - p.x, o.z - p.z) < 3)) continue;
         Object.assign(ped, { loop, s, v: ped.vPref });
-        this.place();
+        this.place([ped]);
         return true;
       }
     }
@@ -364,5 +364,5 @@ export class PedSim {
     }
     this.place();
   }
-  place() { for (const p of this.peds) { const q = this.at(this.loops[p.loop], p.s); p.x = q.x; p.z = q.z; p.hx = q.hx; p.hz = q.hz; } }
+  place(peds = this.peds) { for (const p of peds) { const q = this.at(this.loops[p.loop], p.s); p.x = q.x; p.z = q.z; p.hx = q.hx; p.hz = q.hz; } }
 }

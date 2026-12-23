@@ -125,6 +125,8 @@ import { createTouchOptions, mountPedals, stickRoute, touchWords } from './touch
 // region world
 import { setPhase } from './city-layout.js';
 import { createCrowdFocus } from './crowd-focus.js';
+import { createRingEdge } from './ring-edge.js';
+import { edgeColliders } from './ring-edge-plan.js';
 import { runOptions } from './run-options.js';
 // endregion world
 
@@ -337,7 +339,7 @@ async function buildColliders() {
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
     const cells = Array.isArray(data) ? data : data.cells || [];
-    colliders = cells.filter(c => c.top >= 2.5 && c.hx >= 0.4 && c.hz >= 0.4);
+    colliders = cells.filter(c => c.top >= 2.5 && c.hx >= 0.4 && c.hz >= 0.4).concat(edgeColliders());
   } catch (err) {
     console.warn('collision data failed to load; buildings will not block movement', err);
     colliders = [];
@@ -866,7 +868,7 @@ function touchDriveNote() {
 
 
 // region world
-let crowdFocus = null;
+let crowdFocus = null, ringEdge = null;
 // A person somebody still counts on: hurt, writing a ticket, provoked, on duty, or in a scene.
 const busyPerson = v => v.incapacitated || v.ticketing || v.provoked || v.duty || v.intent || v.hostile > 0 || v.engage === true;
 function focusCrowd(dt) {
@@ -879,6 +881,12 @@ function focusCrowd(dt) {
     keepPed: i => busyPerson(peds.list[i]),
     moved: (kind, i) => (kind === 'car' ? traffic : peds).snap(i),
   });
+}
+// A door sign hangs lower than the camera behind the car: beside the kerb it would cover the road.
+function clearView() {
+  if (!vehicleSystem?.driving) return;
+  const { x, z } = camera.position;
+  for (const { door, tag } of venues?.markers ?? []) if (Math.hypot(door.x - x, door.z - z) < 11) tag.visible = false;
 }
 // endregion world
 
@@ -2264,6 +2272,8 @@ function frame(now) {
 
 
   // region world
+  ringEdge?.update(camera.position);
+  clearView();
   // endregion world
 
 
@@ -2391,6 +2401,7 @@ async function boot() {
     await street;
     carRecycler = createCarRecycler({ vehicles: playerVehicles.list, traffic });
     if (!BENCH) crowdFocus = createCrowdFocus();
+    ringEdge = createRingEdge(scene);
     setP(90, 'Almost there...');
     setupGameplaySystems();
     await police.init().catch(e => console.warn('police', e)); // wanted-police
@@ -2866,6 +2877,7 @@ async function boot() {
 
 
     // region world
+    window.__nc.crowd = () => crowdFocus;
     // endregion world
 
 

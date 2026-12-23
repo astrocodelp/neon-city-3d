@@ -9,6 +9,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
 import { replacedSign } from '../js/building-names.js';
 import { signalLayout, LINES, ROAD_HALF } from '../js/traffic-sim.js';
+import { edgeLights } from '../js/ring-edge-plan.js';
 import { APARTMENTS } from '../js/apartments.js';
 import { SHOPS } from '../js/commerce.js';
 
@@ -64,6 +65,7 @@ const KINDS = ['neon', 'lamp', 'shop'];
 const lights = [...cells.values()].filter(c => c.power > (c.kind === 'lamp' ? 0.2 : c.kind === 'shop' ? 2 : 4))
   .map(c => [...c.at.map(n => r1(n / c.power)), ...c.color.map(r2), r1(Math.min(24, c.power)), KINDS.indexOf(c.kind)])
   .filter(l => l[1] < 18);
+lights.push(...edgeLights());                             // the lamps and neon that js/ring-edge.js adds
 
 // ---- wall probes -------------------------------------------------------------------------
 // Uniform 4 m grid over (x, z), so a short ray only meets nearby triangles.
@@ -104,6 +106,9 @@ function cast(ox, oy, oz, dx, dz, max) {
 const doors = [[0, 22], [10, 22], [10, 35], [-22.6, 10], [-22.6, -10], [-36, 10], [-22.6, 15], [5.5, -92],
   ...Object.values(APARTMENTS).map(a => [a.x, a.z]), ...Object.values(SHOPS).map(s => [s.x, s.z])];
 const signals = signalLayout().map(s => [s.x, s.z]);
+const near = n => Math.abs(n) < 78;
+// The signs along the ring were up before its signals; there a sign only has to miss the pole.
+const inner = signals.filter(([x, z]) => near(x) && near(z)), poles = signals.filter(s => !inner.includes(s));
 const clearOf = (list, x, z, r) => list.every(([a, b]) => Math.hypot(a - x, b - z) > r);
 
 // Every street has two sides; walk each one and look at the walls square on.
@@ -121,7 +126,7 @@ for (const line of LINES) for (const alongX of [true, false]) for (const side of
       for (const o of [-4.2, -2.8, -1.4, 0, 1.4, 2.8, 4.2]) for (const h of [-2.5, -1.2, 0, 1.2, 2.5]) depths.push(probe(o, y + h));
       const near = Math.min(...depths), far = Math.max(...depths);
       const p = at(s, ROAD_HALF + near - 0.18, y);
-      if (far < 9 && far - near < 0.7 && near > 2 && clearOf(signals, p[0], p[2], 9)) {
+      if (far < 9 && far - near < 0.7 && near > 2 && clearOf(inner, p[0], p[2], 9)) {
         screens.push({ x: r2(p[0]), y, z: r2(p[2]), yaw: r2(Math.atan2(-dx, -dz)), flat: r2(far - near) });
         lastScreen = s;
         break;
@@ -136,7 +141,7 @@ for (const line of LINES) for (const alongX of [true, false]) for (const side of
         const q = at(s - 1.5, ROAD_HALF + near - out, y);
         return cast(q[0], q[1], q[2], alongX ? 1 : 0, alongX ? 0 : 1, 3) === Infinity;
       }));
-      if (far < 9 && far - near < 0.6 && near > 1.8 && free && clearOf(signals, p[0], p[2], 6) && clearOf(doors, p[0], p[2], 2.2)) {
+      if (far < 9 && far - near < 0.6 && near > 1.8 && free && clearOf(inner, p[0], p[2], 6) && clearOf(poles, p[0], p[2], 3) && clearOf(doors, p[0], p[2], 2.2)) {
         // How much taller could it be?
         let top = 12;
         while (top < 19 && Math.abs(probe(0, top + 1.5) - near) < 0.6) top += 1.5;
