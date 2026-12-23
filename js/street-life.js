@@ -88,6 +88,12 @@ export function moveActor(actor, home, player, heat, dt, collide, cars = [], nei
   if (actor.hostile > 0 && actor.intent !== 'run' && distance < 40) { actor.intent = 'fight'; actor.remaining = 2; }
   if (!actor.intent && onStreet(pos)) { actor.intent = 'return'; actor.remaining = 0; }
   if (!actor.intent) return false;
+  if (actor.intent === 'film') {            // stands still, faces the player, phone up
+    if ((actor.remaining -= dt) <= 0) actor.intent = 'return';
+    (actor.holder || actor.obj).rotation.y = Math.atan2(dx, dz);
+    setGait(actor, 0, false, dt);
+    return false;
+  }
   if ((actor.remaining -= dt) <= 0) { actor.intent = 'return'; actor.provoked = false; }
   const back = actor.intent === 'return', flee = actor.intent === 'run';
   if (!actor.crossing && back && Math.hypot(home.x-pos.x,home.z-pos.z) < .3) {

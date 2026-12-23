@@ -654,6 +654,8 @@
     <progress id="venue-bar" aria-label="Task progress" max="100" value="0" hidden></progress>
   </div>
   <!-- region street -->
+  <button type="button" id="hold-up" data-tap="down" hidden></button>
+  <div id="till" hidden><label>Nerve <meter id="till-nerve" min="0" max="100" low="30" high="70" optimum="50" value="50"></meter></label><label>Bag <progress id="till-bag" max="100" value="0"></progress></label></div>
   <!-- endregion street -->
   <output id="venue-status" aria-live="polite"></output>
   <p id="venue-stats"></p>
@@ -759,6 +761,7 @@
 
 
 <!-- region street -->
+<button type="button" id="street-act" data-tap="up" hidden></button>
 <!-- endregion street -->
 
 
