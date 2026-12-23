@@ -20,6 +20,11 @@ export const HOW = {
     keys: 'Wait for the camera to look away, then press E or click.',
     pad: 'Wait for the camera to look away, then press A.',
   },
+  lock: {
+    touch: 'Drag the dial until the lock lines up, then hold it there.',
+    keys: 'Turn the dial with ← → or the mouse until the lock lines up, then hold it there.',
+    pad: 'Turn the dial with the D-pad or right stick until the lock lines up, then hold it there.',
+  },
   tune: {
     touch: 'Drag the dial until the static clears, then hold it there.',
     keys: 'Turn the dial with ← → or the mouse until it clears, then hold it there.',
@@ -50,8 +55,9 @@ export function statusOf(a) {
     return pass + (goodInput(a).press ? '✓ Clear. Go now.' : '✕ Coming back. Wait.');
   }
   if (a.type === 'tune') {
-    if (tuned(a)) return `✓ Clear. Hold it · ${Math.round(a.hold / tuneOf(a).need * 100)}%`;
+    if (tuned(a)) return a.case ? '✓ Lined up. Hold it.' : '✓ Clear. Hold it.'; // the bar shows how far
     if (a.hold > 0) return 'It drifted. Follow it.';
+    if (a.case) return signal(a) > .45 ? 'It clicks. Close.' : 'Nothing yet. Keep turning.';
     return signal(a) > .45 ? 'Voices. Close.' : 'Static. Keep turning.';
   }
   if (a.opening !== null) return '✓ That is the one. Cutting the seal…';
@@ -123,6 +129,8 @@ export function createActionPanel({ system, getTouch = () => false }) {
   addEventListener('keydown', e => {
     const a = action();
     if (!a || e.ctrlKey || e.metaKey || e.altKey) return;
+    // A captured mouse cannot reach the Stop button.
+    if (e.code === 'KeyQ') { eat(e); system.cancel(); return; }
     const side = LEFT.has(e.code) ? -1 : RIGHT.has(e.code) ? 1 : 0;
     if (side && a.type !== 'gap') {
       eat(e);
@@ -160,7 +168,7 @@ export function createActionPanel({ system, getTouch = () => false }) {
   function pad(a) {
     const gamepad = [...(navigator.getGamepads?.() || [])].find(p => p && p.mapping === 'standard');
     if (!gamepad || !a) { padHeld = null; padX = 0; return; }
-    const down = new Set([0, 14, 15].filter(i => gamepad.buttons[i]?.pressed));
+    const down = new Set([0, 1, 14, 15].filter(i => gamepad.buttons[i]?.pressed));
     const fresh = i => down.has(i) && padHeld && !padHeld.has(i); // the A that began the task does not count
     const stick = Math.abs(gamepad.axes[2] || 0) > .3 ? gamepad.axes[2] : 0;
     if (a.type === 'pick') {
@@ -168,7 +176,8 @@ export function createActionPanel({ system, getTouch = () => false }) {
       if (fresh(14)) system.input({ dx: -1 });
       if (fresh(15)) system.input({ dx: 1 });
     } else padX = (down.has(15) ? 1 : 0) - (down.has(14) ? 1 : 0) || stick;
-    if (fresh(0)) press(true);
+    if (fresh(1)) system.cancel();
+    else if (fresh(0)) press(true);
     padHeld = down;
     // A highlighted room button would take the same A press.
     if (document.activeElement?.closest?.('#venue')) document.activeElement.blur();
@@ -176,7 +185,9 @@ export function createActionPanel({ system, getTouch = () => false }) {
 
   function open(a) {
     shown = a;
-    keys.clear(); touch = 0; nudge = 0; padHeld = null; sentX = 0;
+    keys.clear(); touch = 0; nudge = 0; padHeld = null;
+    // Put away with a direction held: the rules must not go on turning when it comes back.
+    sentX = 0; system.input({ x: 0 });
     card.dataset.type = a.type;
     title.textContent = system.stage()?.title ?? '';
     view.hidden = false;
@@ -192,7 +203,8 @@ export function createActionPanel({ system, getTouch = () => false }) {
   }
 
   function draw(a, mode) {
-    setText(how, HOW[a.type][mode]);
+    setText(how, HOW[a.case ? 'lock' : a.type][mode]);
+    setText(stop, 'Stop' + ({ keys: ' [Q]', pad: ' [B]' }[mode] || ''));
     setText(status, statusOf(a));
     if (!act.hidden) {
       setText(act, BUTTON[a.type] + (KEYNAME[mode] ? ` [${KEYNAME[mode]}]` : ''));
@@ -236,7 +248,7 @@ export function createActionPanel({ system, getTouch = () => false }) {
     if (clockWas > 0 && !left && p?.stage === CLOCK.stage - 1) lateUntil = now + 6000;
     clockWas = left;
     const late = p && now < lateUntil && !left && p.stage === CLOCK.stage - 1;
-    const text = left > 0 ? `⏱ Grid dark · power back in ${Math.ceil(left)} s` : late ? 'Power is back. Cut the grid again.' : '';
+    const text = left > 0 ? `⏱ Copy the archive · power back in ${Math.ceil(left)} s` : late ? 'Power is back. Cut the grid again.' : '';
     if (clock.hidden === !!(text && live)) clock.hidden = !(text && live);
     if (text) setText(clock, text);
     clock.classList.toggle('short', left > 0 && left < 8);
@@ -313,8 +325,8 @@ const PICTURE = {
     g.strokeStyle = tuned(a) ? GREEN : CYAN; g.lineWidth = 2; g.beginPath();
     for (let x = 0; x <= w; x += 4) g.lineTo(x, wave + Math.sin(x * .07 + t * 4) * h * .18 * (.25 + .75 * s) + jitter(x) * h * .22 * noise);
     g.stroke();
-    label(g, `${(88 + a.value * 20).toFixed(1)} MHz`, 8, 12, INK, 12, 'left');
-    label(g, `SIGNAL ${'▮'.repeat(Math.round(s * 5)).padEnd(5, '▯')}`, w - 8, 12, INK, 12, 'right');
+    label(g, a.case ? `LOCK ${String(Math.round(a.value * 99)).padStart(2, '0')}` : `${(88 + a.value * 20).toFixed(1)} MHz`, 8, 12, INK, 12, 'left');
+    label(g, `${a.case ? 'CLOSE' : 'SIGNAL'} ${'▮'.repeat(Math.round(s * 5)).padEnd(5, '▯')}`, w - 8, 12, INK, 12, 'right');
     // The dial.
     const left = 18, span = w - 36, y = h * .72, knob = left + span * a.value;
     g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 2;

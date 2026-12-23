@@ -10,8 +10,8 @@ export const ACTIONS = {
   'after-hours-ledger': { 1: { type: 'photo' }, 2: { type: 'gap', passes: 2 } },
   'harbor-ghost': { 2: { type: 'pick' } },
   'dead-drop-frequency': { 1: { type: 'tune' } },
-  // The finale: two that came before, a little faster, once each.
-  'eastside-dawn': { 2: { type: 'tune', fast: true }, 3: { type: 'gap', passes: 2, fast: true } },
+  // The finale: two that came before, a little faster, once each. `lock`: the dial is on a case, not a radio.
+  'eastside-dawn': { 2: { type: 'tune', fast: true, lock: true }, 3: { type: 'gap', passes: 2, fast: true } },
 };
 export const actionFor = (id, stage) => ACTIONS[id]?.[stage] ?? null;
 /** Heat a miss costs; a blurred photo and a lost signal cost only the seconds. */
@@ -50,7 +50,7 @@ const TUNE = { slow: { amp: .07, w: 1.1, tol: .08, need: 3.5 }, fast: { amp: .08
 const SWEEP = { slow: { period: 5, from: .2, work: 1.4 }, fast: { period: 4.2, from: .2, work: 1.2 }, easy: { period: 6, from: .45, work: 1.2 } };
 const SHOTS = 2, SHARP = .8;
 
-export function createAction({ type, passes = 1, fast = false }, { seed = 1, misses = 0 } = {}) {
+export function createAction({ type, passes = 1, fast = false, lock = false }, { seed = 1, misses = 0 } = {}) {
   const r = rng(seed);
   const a = { type, fast, seed, misses, t: 0, lock: 0, progress: 0, done: false };
   const side = () => (r() < .5 ? -1 : 1);
@@ -58,7 +58,7 @@ export function createAction({ type, passes = 1, fast = false }, { seed = 1, mis
   else if (type === 'gap') Object.assign(a, { phase: .25 + r() * .1, pass: 0, passes, work: null });
   else if (type === 'tune') {
     const value = .5 + side() * (.3 + r() * .1);
-    Object.assign(a, { value, centre: value > .5 ? .22 + r() * .2 : .58 + r() * .2, phase: r() * 6, hold: 0, peak: 0 });
+    Object.assign(a, { case: lock, value, centre: value > .5 ? .22 + r() * .2 : .58 + r() * .2, phase: r() * 6, hold: 0, peak: 0 });
   } else if (type === 'pick') {
     const code = manifestCode(seed), boxes = [code, ...lookAlikes(code, r)];
     for (let i = boxes.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [boxes[i], boxes[j]] = [boxes[j], boxes[i]]; }

@@ -11,7 +11,7 @@
 #task button { min-height: 46px; min-width: 56px; background: #102741; color: #fff; border: 2px solid #75eaff; border-radius: 10px;
   font: 700 15px system-ui, sans-serif; cursor: pointer; touch-action: none; }
 #task button:focus-visible { outline: 3px solid #ffe678; outline-offset: 2px; }
-#task #task-stop { min-height: 44px; border-width: 1px; font-size: 13px; }
+#task #task-stop { flex: none; padding: 0 12px; min-height: 44px; border-width: 1px; font-size: 13px; }
 #task-view { display: block; width: 100%; height: 150px; border-radius: 8px; cursor: ew-resize; touch-action: none; }
 #task[data-type="gap"] #task-view { cursor: default; }
 #task[data-type="pick"] #task-view { height: 78px; cursor: default; }
@@ -32,7 +32,7 @@
 #task #task-boxes button:disabled { opacity: .55; cursor: default; }
 @media (pointer: coarse) { #task-boxes kbd { display: none; } }
 
-#task-clock { position: fixed; z-index: 111; left: 50%; top: 21%; transform: translateX(-50%); margin: 0; width: max-content; max-width: 90vw;
+#task-clock { position: fixed; z-index: 111; left: 50%; top: 33%; transform: translateX(-50%); margin: 0; width: max-content; max-width: 90vw;
   padding: 6px 14px; background: rgba(7,17,37,.9); color: #fff; border: 2px solid #75eaff; border-radius: 999px;
   font: 700 15px system-ui, sans-serif; pointer-events: none; font-variant-numeric: tabular-nums; }
 #task-clock.short { border-color: #ff6a7a; border-width: 4px; }
@@ -40,7 +40,7 @@
 
 /* While the card is up it is the one thing to use: nothing under it takes a thumb. */
 body.tasking :is(#interact-prompt, #crosshair, #hint-line, #street-act, #task-clock) { visibility: hidden; }
-body.tasking.inside #venue, body.tasking #venue { visibility: hidden; }
+body.tasking #venue { visibility: hidden; }
 @media (pointer: coarse) { body.tasking :is(.joystick, #walking, #actions, #narrative, #story-call, #phone-banner) { visibility: hidden; } }
 body.tasking #actions { visibility: hidden; }
 
@@ -53,8 +53,7 @@ body.tasking #actions { visibility: hidden; }
   #task-view { grid-area: view; height: 100%; min-height: 150px; }
   #task-status { grid-area: status; }
   #task-controls { grid-area: controls; align-self: end; }
-  #task[data-type="pick"] { grid-template-areas: 'view head' 'view how' 'boxes status' 'boxes boxes'; }
   #task[data-type="pick"] #task-view { height: 100%; min-height: 70px; }
+  #task-boxes strong { font-size: 13px; padding: 1px 2px; white-space: nowrap; }
   #task[data-type="pick"] #task-boxes { grid-area: controls; align-self: end; margin: 0; }
-  #task[data-type="pick"] { grid-template-areas: 'view head' 'view how' 'view status' 'view controls'; }
 }

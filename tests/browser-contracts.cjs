@@ -23,6 +23,8 @@ const IDS=['after-hours-ledger','harbor-ghost','dead-drop-frequency','heights-ra
   const use=sel=>touch?p.tap(sel):p.keyboard.press(sel==='#service'?'r':'e');
   const stage=()=>p.evaluate(()=>{const s=__nc.heists.stage();return s&&{kind:s.kind,room:s.room||null,x:s.x,z:s.z,index:__nc.heists.get(__nc.heists.activeId).stage}});
   const stageIs=index=>p.waitForFunction(i=>{const h=__nc.heists.active();return h&&__nc.heists.get(h.id).stage===i&&!__nc.heists.isBusy()},index);
+  // Tasks played by hand end through their own rules here; heist-actions-browser plays them with real input.
+  const solve=()=>p.evaluate(()=>__nc.heists.solve());
   const text=sel=>p.textContent(sel);
   const shows=(sel,part)=>p.waitForFunction(([s,t])=>{const e=document.querySelector(s);return !e.hidden&&e.textContent.includes(t)},[sel,part]);
   const fits=async label=>assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&
@@ -53,6 +55,7 @@ const IDS=['after-hours-ledger','harbor-ghost','dead-drop-frequency','heights-ra
    assert.equal(await p.evaluate(()=>{const v=__nc.venues,{x,z}=v.current.job.plan.stand;return v.blocked(x,z)}),false,'the gold ring is on free floor');
    await use('#service');
    if(touch)await shows('#venue-task','%');
+   await solve();
    await stageIs(s.index+1);
    await p.evaluate(()=>__nc.venues.camera.position.copy(__nc.venues.current.spawn));
    await p.waitForFunction(()=>__nc.venues.canExit);
@@ -129,6 +132,7 @@ const IDS=['after-hours-ledger','harbor-ghost','dead-drop-frequency','heights-ra
     if(s.kind==='handover')break;
     // The plan is now a talk with the fixer; leave it to go on.
     if(s.kind==='prepare'){await p.waitForFunction(()=>__nc.session.panel==='dialogue');await (touch?p.tap('#dialogue-close'):p.keyboard.press('Escape'));await playing();}
+    else await solve();
     await stageIs(s.index+1);
    }
    await p.waitForFunction(()=>__nc.session.panel==='heists'&&document.querySelector('.heist-results'));
