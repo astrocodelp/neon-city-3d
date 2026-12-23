@@ -3,21 +3,25 @@
 // go through the collider boxes, so tests compare colliders and routes against the real city.
 import { readFileSync } from 'node:fs';
 import { harborColliders, isHarborWall } from '../../js/harbor-plan.js';
+import { isParkWall, parkColliders } from '../../js/park-plan.js';
 
 const read = f => JSON.parse(readFileSync(new URL('../../assets/city/' + f, import.meta.url), 'utf8'));
 
 export const colliderFile = () => read('colliders.json');
-// The same filter js/game.js applies when it loads colliders.json, with what stands on the quay.
+// The same filter js/game.js applies when it loads colliders.json, with what stands on the quay and in the park.
 export const gameColliders = () =>
-  colliderFile().cells.filter(c => c.top >= 2.5 && c.hx >= 0.4 && c.hz >= 0.4 && !isHarborWall(c)).concat(harborColliders());
+  colliderFile().cells.filter(c => c.top >= 2.5 && c.hx >= 0.4 && c.hz >= 0.4 && !isHarborWall(c) && !isParkWall(c)).concat(harborColliders(), parkColliders());
 
 export function loadTruth() {
   const t = read('footprints-truth.json');
   const bytes = Buffer.from(t.bits, 'base64');
   const { n, org, res } = t;
   const at = (ix, iz) => ix >= 0 && iz >= 0 && ix < n && iz < n && ((bytes[(iz * n + ix) >> 3] >> (7 - ((iz * n + ix) & 7))) & 1) === 1;
-  // js/harbor-cut.js takes this part of the wall out of the mesh when the tile loads
-  const cut = (ix, iz) => isHarborWall({ x: org + (ix + 0.5) * res, z: org + (iz + 0.5) * res, hx: 0 });
+  // js/harbor-cut.js takes these parts of the wall out of the mesh when the tile loads
+  const cut = (ix, iz) => {
+    const at = { x: org + (ix + 0.5) * res, z: org + (iz + 0.5) * res, hx: 0 };
+    return isHarborWall(at) || isParkWall(at);
+  };
   const cells = [];
   for (let iz = 0; iz < n; iz++) for (let ix = 0; ix < n; ix++) {
     if (at(ix, iz) && !cut(ix, iz)) cells.push([org + ix * res, org + iz * res]);

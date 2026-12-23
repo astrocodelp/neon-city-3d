@@ -16,7 +16,8 @@ const stages = HEISTS.flatMap(h => h.stages.map((s, i) => ({ ...s, label: `${h.i
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 // Colliders grown by 0.4 m, rasterised once at 0.1 m so the 0.25 m segment sampling stays fast.
-const GROW = 0.4, R = 0.1, ORG = -180, GN = 3600;
+// The picture reaches past the river in the west (js/park-plan.js): every wall has to lie inside it.
+const GROW = 0.4, R = 0.1, ORG = -240, GN = 4800;
 const grown = new Uint8Array(GN * GN);
 for (const c of walls) {
   const a = Math.max(0, Math.ceil((c.x - c.hx - GROW - ORG) / R)), b = Math.min(GN - 1, Math.floor((c.x + c.hx + GROW - ORG) / R));
