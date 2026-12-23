@@ -154,7 +154,7 @@ import { characterBounds } from './agents.js';
 
 // region story
 import { createStoryState } from './story-state.js';
-import { CASE, PEOPLE, planScene } from './story-content.js';
+import { CALLS, CASE, PEOPLE, planScene } from './story-content.js';
 import { playPrologue, wantsPrologue } from './prologue.js';
 import { createLessons } from './lessons.js';
 import { nextCall, createCallCard } from './story-calls.js';
@@ -1097,7 +1097,7 @@ const contractsDone = () => heists.HEISTS.filter(h => heists.get(h.id).status ==
 
 // What the lessons look at, four times a second.
 function lessonFacts() {
-  const car = vehicleSystem?.driving, stage = heists.stage(), goal = stage ?? MARA;
+  const car = vehicleSystem?.driving, goal = heists.stage() ?? player; // no job: nowhere is too far to walk
   const metDistance = Math.hypot(player.x - MARA.x, player.z - MARA.z);
   const spot = lastSpot ?? player, moved = Math.hypot(player.x - spot.x, player.z - spot.z);
   if (!car && moved < 10) walkedM += moved;
@@ -1105,11 +1105,11 @@ function lessonFacts() {
   return {
     enabled: started && caseState.data.prologue === 'played' && !contractsDone(),
     inRange: !car && nearby?.def.name === MARA.name, metDistance,
-    answered: metInPerson || !!heists.active() && heists.get(heists.active().id).stage > 0,
+    answered: metInPerson || !!heists.active(), // a job taken from the panel needs no talk
     driving: !!car, speed: car ? car.vehicle.speed : 0, stars: wanted.stars, searching: wanted.state === 'search',
     targetDistance: Math.hypot(player.x - goal.x, player.z - goal.z),
     panelOpen: !!(session?.blocked || session?.panel || dialogueOpen || heistUI?.isOpen()),
-    indoor: !!venues?.current, touch: COARSE.matches, pad: !!pad?.active,
+    indoor: !!venues?.current, touch: COARSE.matches, pad: !!pad?.active, locked: controls.isLocked,
   };
 }
 // One call at a time, and never on top of a panel, a chase, a card or a fast wheel.
@@ -1119,6 +1119,7 @@ function tickCalls(dt, paused) {
   else { if (callFacts.peak >= 3) callFacts.escaped = true; callFacts.peak = 0; }
   const busy = paused || session?.blocked || session?.panel || heistUI?.isOpen() || venues?.current || venues?.loading;
   callFacts.since += dt;
+  if (session?.panel === 'dialogue') calls.hangUp(); // one voice at a time
   if (busy) return;
   if (callFacts.results !== null) callFacts.results += dt;
   const car = vehicleSystem?.driving;
@@ -1152,7 +1153,7 @@ function heardMessages() {
       ...(done || p.attempt > 0 ? [{ label: `${h.fixer} · voicemail: ${h.title}`, clip: 'voicemail.' + h.id }] : []),
       ...(done ? [{ label: `City radio · after ${h.title}`, clip: 'radio.news-' + (i + 1) }] : []),
     ];
-  });
+  }).concat(caseState.data.calls.map(id => ({ label: `${CALLS[id].from} · call`, clip: CALLS[id].clip, text: CALLS[id].text })));
 }
 function faceMara() {
   camera.rotation.set(0, Math.atan2(PLAYER_SPAWN.x - MARA.x, PLAYER_SPAWN.z - MARA.z), 0, 'YXZ');
@@ -1168,7 +1169,7 @@ function updateCase() {
   const { long, short } = caseState.goal();
   const allDone = heists.HEISTS.every(h => heists.get(h.id).status === 'complete');
   const open = !heists.active() && !jobs?.active && !allDone;
-  $('heist-open').toggleAttribute('data-next', open);
+  $('heist-open').toggleAttribute('data-next', open && lessons.current !== 'walk' && lessons.current !== 'talk'); // Mara comes first
   setText('goal-line', allDone && !jobs?.economy.cleared ? long + ' Pay it at Torque Works.' : long);
   $('goal-line').hidden = !!venues?.current;
   // A phone has no room for a standing line: it says it when the case moves, not on each payment.
@@ -1444,6 +1445,7 @@ function showHeistBrief(h) {
 }
 // Every accept path (PLAY, journal, conversation) ends here; a resumed checkpoint brings the chase back.
 function contractAccepted(h, text = 'Contract accepted: ' + h.title + '. Follow the gold marker.') {
+  if (caseState.data.prologue === 'played' && propertyTarget?.name === MARA.name) setWaypoint(null); // the gold route takes over
   gameEvents.emit('heist:accept', h);
   director?.remember('contract', 'Accepted ' + h.title);
   toasts.drop('contract');
@@ -1591,7 +1593,7 @@ function handleHeistResult(result) {
     awardRep(result.heist.rep);
     awardRep(after?.rep);
     toasts.drop('contract');
-    story.showNarrative('HEIST COMPLETE: ' + result.heist.title + ' +' + money(result.reward) + ' · ' + brief(heists), 'money');
+    story.showNarrative('HEIST COMPLETE: ' + result.heist.title + ' +' + money(result.reward), 'money'); // the next lead calls by itself
     sfx.money();
     heistUI.showResult(result, { rep: result.heist.rep, moneyTotal: state.money, found: after }); // the frame loop opens it
     showDebtStep();
@@ -2502,6 +2504,7 @@ function frame(now) {
   outerViews?.update(player);
   if (!paused) carSmoke?.update(dt, vehicleSystem?.driving?.vehicle, GROUND);
   const routeGps = propertyTarget ? propertyGps : (heists.active() || jobs?.active) && !guide?.inside ? gps : null;
+  chevrons?.mesh.material.color.setHex(propertyTarget ? 0x5cc8ff : 0xffd23f); // blue on the street as on the map; gold is the job
   chevrons?.update(routeGps?.ahead(player) || [], performance.now() / 1000);
   if (started) {
     player.x = vehicleSystem?.driving ? vehicleSystem.driving.vehicle.x : camera.position.x;
@@ -2545,8 +2548,9 @@ function frame(now) {
 
       // region map
       if (propertyTarget?.waypoint && Math.hypot(propertyTarget.x - player.x, propertyTarget.z - player.z) < (vehicleSystem.driving ? 9 : 4)) {
+        const person = propertyTarget.name === MARA.name && lessons.current; // the talk prompt says it
         setWaypoint(null);
-        story.showNarrative('You are here.');
+        if (!person) story.showNarrative('You are here.');
       }
       // endregion map
 
@@ -3307,17 +3311,19 @@ async function boot() {
   $('story-start').disabled = false;
   $('story-start').onclick = () => enter(true);
   btn.addEventListener('click', () => enter(false));
-  function enter(journal, { prologue: wanted_ } = {}) {
+  function enter(journal, { prologue: play } = {}) {
     if (cine) return;
     prologue.pause();
     try { sfx.unlock(); } catch (e) { /* sound is optional */ }
     const fresh = !started && isFresh();
-    if (!journal && fresh && (wanted_ ?? wantsNow())) return openPrologue(fresh);
+    if (!journal && fresh && (play ?? wantsNow())) return openPrologue(fresh);
     begin(journal, null, fresh);
   }
-  function isFresh() { return !hasProgress({ ...savePayload(), playtime: slots.playtime }); }
+  // A run that has had its opening is not new, even before anything counts as progress.
+  function isFresh() { return !caseState.data.prologue && !hasProgress({ ...savePayload(), playtime: slots.playtime }); }
   function wantsNow() {
-    return wantsPrologue({ fresh: true, seen: prologueSeen(), force: /[?&]prologue=1\b/.test(location.search), debug: DEBUG, nogl: NOGL,
+    return wantsPrologue({ fresh: true, seen: prologueSeen() && !slots.run.claim, // New game always opens with it
+       force: /[?&]prologue=1\b/.test(location.search), debug: DEBUG, nogl: NOGL,
       bench: BENCH, skip: false });
   }
   function prologueSeen() { try { return localStorage.getItem(PROLOGUE_SEEN) === '1'; } catch { return false; } }
@@ -3336,7 +3342,7 @@ async function boot() {
         begin(false, reason, fresh);
       } });
   }
-  function begin(journal, reason, fresh) {
+  function begin(journal, reason, fresh) { // reason: how the prologue ended
     if (reason) caseState.data.prologue = reason === 'done' ? 'played' : 'skipped';
     else if (fresh && !DEBUG && !NOGL && !BENCH) caseState.data.prologue = 'skipped';
     const first = !started;
@@ -3348,7 +3354,7 @@ async function boot() {
     $('pause-save').hidden = false;
     for (const id of ['hud', 'reputation', 'story-panel', 'actions', 'minimap', 'crosshair']) $(id).hidden = false;
     onHeistChange();
-    session.resume(!journal);
+    session.resume(!journal, !!reason); // Esc, or a film that ends alone, is no gesture for the mouse
     if (journal) session.openHeists();
     if (first) {
       playStart = performance.now(); // core-feel

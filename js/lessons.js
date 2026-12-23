@@ -11,6 +11,7 @@ const TEXT = {
   drive: ['Too far to walk · stand by a parked car and press [E]',
     'Too far to walk · stand by a parked car and tap Use',
     'Too far to walk · stand by a parked car and press [A]'],
+  unlocked: 'Click the city to look around · [W][A][S][D] walk · follow the blue line to Mara',
   seen: 'They can see you · turn corners until they lose you',
   searching: 'They lost you · stay out of sight until the stars are gone',
 };
@@ -21,7 +22,7 @@ export function createLessons({ state }) {
   const known = id => state.data.lessons.includes(id);
 
   // ctx: { enabled, inRange, answered, driving, speed, stars, searching, targetDistance,
-  //        metDistance, panelOpen, indoor, touch, pad }
+  //        metDistance, panelOpen, indoor, touch, pad, locked (the mouse looks) }
   function update(ctx) {
     current = null;
     if (!ctx.enabled) { hot = false; return null; }
@@ -41,6 +42,7 @@ export function createLessons({ state }) {
   function text(ctx) {
     if (!current || ctx.panelOpen || ctx.indoor) return null;
     if (current === 'hide') return ctx.searching ? TEXT.searching : TEXT.seen;
+    if (current === 'walk' && !ctx.pad && !ctx.touch && ctx.locked === false) return TEXT.unlocked;
     return TEXT[current][ctx.pad ? 2 : ctx.touch ? 1 : 0];
   }
 

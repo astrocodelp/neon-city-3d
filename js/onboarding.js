@@ -54,7 +54,7 @@ export function hintFor(ctx = {}) {
     ? 'Left stick moves, push fully to run · right stick looks · follow the gold route'
     : '[W][A][S][D] walk · mouse or arrow keys look · follow the gold route';
   // Whoever has walked a while or driven knows how: the long walking line has had its say.
-  if (ctx.walked && !driving) return null;
+  if (ctx.walked && hasContract && !nearObjective) return null;
   if (hasContract && !nearObjective) return elapsed < 60
     ? (touch
       ? 'Follow the gold route to the marker · a parked car is faster: walk up and tap Use / Car'
@@ -83,7 +83,7 @@ function padHint({ driving, speed = 0, moved, walked, hasContract, nearObjective
     return late ? null : '[RT] accelerate · [LT] reverse · left stick steers · [LB] brake · [A] exit';
   }
   if (!moved) return 'Left stick walks · right stick looks · follow the gold route';
-  if (walked && !driving) return null;
+  if (walked && hasContract && !nearObjective) return null;
   if (hasContract && !nearObjective) return elapsed < 60
     ? 'Follow the gold route to the marker · a parked car is faster: walk up and press [A]'
     : 'Follow the gold route · [D-pad up] Heists · [Start] pause';

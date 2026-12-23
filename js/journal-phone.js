@@ -39,8 +39,8 @@ export function journalPhone(root, { journal, people, play, route, onOpen = () =
     ])));
     if (data.choices.length) parts.push(section('Your choices', data.choices));
     const heard = data.messages.map(m => {
-      const b = button(m.label, () => { if (play(m.clip) === false) b.hidden = true; });
-      return b;
+      const b = m.clip ? button(m.label, () => { if (play(m.clip) === false) b.hidden = true; }) : make('b', m.label);
+      return m.text ? [b, make('p', m.text)] : b;
     });
     if (heard.length) parts.push(section('Listen again', heard));
     root.replaceChildren(...parts);

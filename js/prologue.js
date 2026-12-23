@@ -8,10 +8,10 @@ export const CALL_LINE = 'Mara: “I am outside the club. Come and talk.”';
 
 // cam: [from, to] positions; look: what they point at, or 'mara' for the turn at the spawn.
 export const BEATS = [
-  { id: 'radio', clip: 'radio.dj-10', caption: lineOf(RADIO, 'dj-10'), min: 8.6, max: 11, cam: [[0, 26, 58], [0, 14, 42]], look: [0, 8, 0] },
+  { id: 'radio', clip: 'radio.dj-10', caption: lineOf(RADIO, 'dj-10'), min: 8.6, max: 11, cam: [[2, 42, 62], [0, 18, 44]], look: [0, 8, 0] },
   { id: 'city', clip: 'intro.1', caption: lineOf(INTRO, 'intro-1'), min: 4.7, max: 7, cam: [[26, 20, 30], [10, 9, 28]], look: [-10, 6, 10] },
   { id: 'debt', clip: 'intro.2', caption: lineOf(INTRO, 'intro-2'), card: 'Debt: $25,000 · Owner: unknown · Signed: you',
-    min: 6.2, max: 8.5, cam: [[0, 14, 42], [0, 2.1, 26]], look: [-10, 1.6, 35] },
+    min: 6.2, max: 8.5, cam: [[7, 7, 20], [0, 2.1, 26]], look: [-10, 1.6, 35] },
   { id: 'call', clip: 'lead.0', caption: LEADS[0], then: CALL_LINE, art: 'assets/ai/art/card-after-hours-ledger.webp',
     ring: true, min: 9.5, max: 20, cam: null, look: 'mara' },
 ];
