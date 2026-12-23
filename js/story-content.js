@@ -37,7 +37,7 @@ export const PLANS = {
   'after-hours-ledger': {
     who: 'Mara Chen. I run Violet Hour. I sold one ledger to three buyers, and you are going to lift it before they collect.',
     why: 'Somebody bought your debt and signed your name. My guest list has the names of the people buying. Get it and you learn who owns you.',
-    how: 'Photograph the guest list inside the club, loop the street cameras, crack the ledger. The alarm will go off. Take a car, lose every star, then bring it to me.',
+    how: 'Photograph the guest list inside the club, loop the cameras, crack the ledger. The alarm will go off. Take a car, lose every star, then bring it to me.',
   },
   'harbor-ghost': {
     who: 'Patch. I fix engines down here. A ghost container holds drives seized from the community centers, and they get wiped soon.',

@@ -1,3 +1,11 @@
+# Small fixes (unreleased)
+
+- After Continue, a car you took and parked is still yours to take. It no longer counts as a second theft.
+- The contract box shows no keyboard key on a phone.
+- The camera task in the first contract has the same name everywhere, and a shop no longer sends you to a counter you stand at.
+
+---
+
 # A story opening, five different contracts and new secrets every game (unreleased)
 
 **Story**
