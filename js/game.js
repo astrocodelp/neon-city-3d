@@ -95,7 +95,8 @@ import { createIncident } from './police-incident.js';
 import { createPoliceUI } from './police-ui.js';
 import { createOfficers, MAX_OFFICERS } from './police-officers.js';
 import { createOfficerViews } from './officer-views.js';
-import { FINE } from './police-rules.js';
+import { spotFine } from './police-rules.js';
+import { drawPolice, POLICE_RED } from './police-ui.js';
 import { isLowEnd } from './settings.js';
 import { skyAt, createSkyState } from './sky.js';
 import { randomFor } from './run-options.js';
@@ -524,16 +525,9 @@ function propertyRoute(g, T) {
 }
 const routeLegend = { label: 'Your route', color: '#8cddff' };
 mapLayers.add({ id: 'route', order: 40, where: 'city', draw: propertyRoute, legend: routeLegend });
-// Patrol squares sit under the other marks until the police lane replaces this layer.
-mapLayers.add({ id: 'police', order: 45, where: 'mini', draw(g, T) {
-  let marks = 0;
-  g.fillStyle = '#69d9ff';
-  for (const a of peds.list) if (a.police && !a.incapacitated) {
-    const [x, y] = T(a.holder.position.x, a.holder.position.z);
-    g.fillRect(x - 3, y - 3, 6, 6); marks++;
-  }
-  return marks;
-} });
+// Officers, police cars and the place they are searching (js/police-ui.js).
+mapLayers.add({ id: 'police', order: 80, legend: { label: 'Police', color: POLICE_RED }, draw: (g, T, { full }) =>
+  drawPolice(g, T, police, peds, { player, stars: wanted.stars, full }) });
 mapLayers.add({ id: 'fixers', order: 50, where: 'mini', draw(g, T) {
   for (const n of NPCS) {
     g.fillStyle = '#' + n.color.toString(16).padStart(6, '0');
@@ -1954,6 +1948,13 @@ function setupGameplaySystems() {
   // region police
   // Released or patched up with the weapon away, or the next officer warns at once.
   for (const name of ['police:fined', 'police:detained', 'police:flatlined']) gameEvents.on(name, () => { combat.equip(false); $('crosshair').classList.remove('combat-hit'); });
+  // Arrested at the wheel of a stolen car: the police keep it. busted is told before the player is moved.
+  let seized = null;
+  gameEvents.on('police:busted', () => { seized = vehicleSystem.driving?.stolen ? vehicleSystem.driving.vehicle : null; });
+  gameEvents.on('police:detained', () => {
+    if (seized && carRecycler?.impound(seized, player)) story.showNarrative('The police kept the stolen car.');
+    seized = null;
+  });
   // endregion police
 
 
@@ -2191,7 +2192,7 @@ function updateCitations(dt) {
   }
 }
 function detain() {
-  const fine = detainedFine(state.money); state.money -= fine;
+  const fine = detainedFine(state.money, wanted.stars); state.money -= fine;
   if (heists.activeId) handleHeistResult(heists.fail('Detained by police'));
   jobs?.fail('detained'); // a running street job ends as a failure before the sheet is wiped
   wanted.reset('detained'); police.clear(); calmNpcs(npcList);
@@ -2205,7 +2206,7 @@ function detain() {
 }
 // One star: a fine on the spot, and play goes on where it is. The officer walks off by himself.
 function fined() {
-  const amount = Math.min(FINE, Math.max(0, Math.floor(state.money))); state.money -= amount;
+  const amount = spotFine(state.money, wantedGame?.hurt); state.money -= amount;
   wanted.reset('reset');
   story.showNarrative(amount ? 'Fined $' + amount + '. You are free to go.' : 'Let off with a warning. You are free to go.', 'objective');
   gameEvents.emit('police:fined', { amount }); updateHUD();
