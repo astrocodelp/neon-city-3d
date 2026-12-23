@@ -37,6 +37,7 @@
   <h1>NEON CITY</h1>
   <p class="tag">Seven districts. Five people. Your city. Your decisions. Your story.</p>
   <!-- region story -->
+  <p class="tag" id="premise">You owe $25,000. A stranger bought the debt and signed your name. Five people know where the money went. Find out who, and pay your way out.</p>
   <!-- endregion story -->
   <button id="startBtn" type="button" disabled>Loading the city...</button>
   <!-- region saves -->
@@ -49,6 +50,8 @@
   <button type="button" id="pause-save" class="touch-only" hidden>Save</button>
   <!-- region story -->
   <p id="continue-step" hidden></p>
+  <section id="previously" aria-labelledby="previously-title" hidden><h2 id="previously-title">Previously in Neon City</h2><p id="previously-text"></p><p id="previously-goal"></p></section>
+  <button type="button" id="prologue-toggle" class="link-btn" hidden></button>
   <!-- endregion story -->
   <div class="desktop-actions">
     <button type="button" id="desktop-fullscreen" class="desktop-btn" hidden>Fullscreen</button>
@@ -444,6 +447,7 @@
 
 
       <!-- region story -->
+      <section id="phone-journal-app" aria-label="Journal" hidden></section>
       <!-- endregion story -->
 
 
@@ -563,6 +567,7 @@
 
 <!-- region story -->
 <p id="goal-line" hidden></p>
+<aside id="story-call" role="status" hidden><p><b id="story-call-name"></b> <span class="story-call-badge">AI VOICE</span></p><p id="story-call-text"></p><button type="button" id="story-call-end">Hang up</button></aside>
 <!-- endregion story -->
 
 

@@ -129,7 +129,7 @@ test('a saved story round-trips, and junk restores to a clean one', () => {
   assert.equal(next.settle(result('after-hours-ledger')), null, 'a reload cannot pay the bonus again');
   for (const junk of [null, 7, 'x', [], { choices: 'x', results: [1] }, { choices: { 'after-hours-ledger': '__proto__', nope: 'clean-job' }, results: { 'harbor-ghost': { rating: 'best' } } }]) {
     next.restore(junk);
-    assert.deepEqual(next.serialize(), { v: 1, choices: {}, results: {} });
+    assert.deepEqual(next.serialize(), { v: 1, choices: {}, results: {}, prologue: null, lessons: [], calls: [], read: 0 });
   }
 });
 
@@ -141,4 +141,39 @@ test('a fixer reads their question on the first visit only, and the voiced hello
     assert.equal(first.question, script.nodes.trust.text);
     assert.equal(talk.open(name).question, null);
   }
+});
+
+test('the recap and the journal say only what has been done', () => {
+  const done = new Set();
+  const heists = { get: id => ({ status: done.has(id) ? 'complete' : 'available', stage: 0, checkpoint: 0 }) };
+  let money = { left: 25000, total: 25000 };
+  const story = createStoryState({ heists, debt: () => money, where: () => 'Neon Strip' });
+  assert.deepEqual(story.recap(), ['You owe $25,000 to someone who signed your name.', 'You have not finished a contract yet.', 'Next: talk to Mara Chen in Neon Strip.']);
+  assert.deepEqual(story.journal().known, []);
+  assert.equal(story.unread(), 0);
+  story.choose('after-hours-ledger', 'clean-job');
+  done.add('after-hours-ledger');
+  story.settle(result('after-hours-ledger'));
+  money = { left: 21000, total: 25000 };
+  const lines = story.recap();
+  assert.equal(lines.length, 4);
+  assert.match(lines[0], /\$4,000 of \$25,000/);
+  assert.equal(lines[1], CASE['after-hours-ledger'].answer);
+  assert.equal(lines[2], 'You told Mara nobody gets hurt.');
+  assert.doesNotMatch(JSON.stringify(story.journal()), /Quarto/);
+  assert.equal(story.unread(), 1);
+  story.seen();
+  assert.equal(story.unread(), 0);
+});
+
+test('lessons, calls and the prologue survive a reload; strange values do not', () => {
+  const story = createStoryState({ heists: fake() });
+  story.data.prologue = 'played';
+  story.learn('walk'); story.learn('walk'); story.learn('fly');
+  story.mark('rook-car'); story.mark('__proto__');
+  const next = createStoryState({ heists: fake() });
+  next.restore(JSON.parse(JSON.stringify(story.serialize())));
+  assert.deepEqual([next.data.prologue, next.data.lessons, next.data.calls], ['played', ['walk'], ['rook-car']]);
+  next.restore({ prologue: 'yes', lessons: Array(500).fill('walk'), calls: {}, read: -3 });
+  assert.deepEqual([next.data.prologue, next.data.lessons, next.data.calls, next.data.read], [null, ['walk'], [], 0]);
 });

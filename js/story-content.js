@@ -1,6 +1,8 @@
 // The case in words: what each contract means to you, what it proves, and what your answers change.
 // All of it is unvoiced. Recorded lines stay where they are (conversation-system, heists, case-file);
 // nothing here may be added to them, because every one of those has a clip.
+import { LEADS, FINAL_LEAD } from './case-file.js';
+import { createConversationSystem } from './conversation-system.js';
 
 export const CASE = {
   'after-hours-ledger': {
@@ -77,21 +79,21 @@ export function planScene(id) {
 // contract pays. `cash` and `rep` are fixed here; no model sees or sets them. `if` says when it counts.
 export const CHOICES = {
   'after-hours-ledger': {
-    'clean-job': { if: 'quiet', cash: 250, line: 'You kept it quiet. Mara added $250.', missed: 'You promised quiet. Mara noticed.' },
-    'payout-first': { if: 'fast', cash: 250, line: 'Fast, as promised. Mara added $250.', missed: 'Mara paid what she owed, and nothing more.' },
+    'clean-job': { told: 'You told Mara nobody gets hurt.', if: 'quiet', cash: 250, line: 'You kept it quiet. Mara added $250.', missed: 'You promised quiet. Mara noticed.' },
+    'payout-first': { told: 'You told Mara the payout comes first.', if: 'fast', cash: 250, line: 'Fast, as promised. Mara added $250.', missed: 'Mara paid what she owed, and nothing more.' },
   },
   'harbor-ghost': {
-    'harbor-contract': { rep: { trust: 1 }, line: 'Patch says you kept your word.' },
-    'driving-advice': { rep: { trust: 1 }, line: 'Patch says you kept your word.' },
+    'harbor-contract': { told: 'You asked Patch for the container job.', rep: { trust: 1 }, line: 'Patch says you kept your word.' },
+    'driving-advice': { told: 'You asked Patch how to handle a stolen car.', rep: { trust: 1 }, line: 'Patch says you kept your word.' },
   },
   'dead-drop-frequency': {
-    'protect-sources': { if: 'quiet', cash: 250, line: 'No name went on air. Dex added $250.', missed: 'Dex kept the names off the air. The noise was yours.' },
+    'protect-sources': { told: 'You told Dex the names stay private.', if: 'quiet', cash: 250, line: 'No name went on air. Dex added $250.', missed: 'Dex kept the names off the air. The noise was yours.' },
   },
   'heights-ransom': {
-    'asked-about-debt': { rep: { influence: 1 }, line: 'You asked who owns the debts. Victor sent you the company file.' },
+    'asked-about-debt': { told: 'You asked Victor who owns the debts.', rep: { influence: 1 }, line: 'You asked who owns the debts. Victor sent you the company file.' },
   },
   'eastside-dawn': {
-    'fund-for-community': { rep: { community: 3 }, line: 'You brought the whole fund home.' },
+    'fund-for-community': { told: 'You told Luna the fund goes back to the neighborhood.', rep: { community: 3 }, line: 'You brought the whole fund home.' },
   },
 };
 
@@ -104,3 +106,27 @@ export const NEWS = {
   'eastside-dawn': ['Lights back on in Eastside', 'The community fund is home. The market opens tonight under a new mural.'],
 };
 export const NEWS_PROTECTED = 'A frequency that read out private debts is off the air. No names were published.';
+
+// Who is who, for the journal. Places come from where they stand, never from here.
+export const PEOPLE = {
+  'Mara Chen': ['club owner', 'Sold one ledger three times. Your name turned up on it.'],
+  'Patch': ['mechanic', 'Fixes engines and knows what comes through the harbor.'],
+  'Dex Holloway': ['pirate broadcaster', 'Puts on air what others will not.'],
+  'Victor Sato': ['executive fixer', 'Advises the people who own things.'],
+  'Luna Reyes': ['community organizer', 'Fights for the Eastside fund.'],
+};
+
+const spoken = line => line.slice(line.indexOf('“') + 1, line.lastIndexOf('”'));
+const fromLead = (from, line, i) => ({ from, text: spoken(line), clip: 'lead.' + i });
+const ROOK = createConversationSystem().scripts.Rook.opening;
+
+// The phone calls, each made once. `clip` is a recorded line; a call without one is only read.
+export const CALLS = {
+  'rook-car': { from: 'Rook', text: ROOK + ' Parked cars are free. Take one with a driver in it and the police will care.', clip: 'conv.rook.opening' },
+  'lead-1': fromLead('Patch', LEADS[1], 1),
+  'lead-2': fromLead('Dex Holloway', LEADS[2], 2),
+  'lead-3': fromLead('Victor Sato', LEADS[3], 3),
+  'lead-4': fromLead('Luna Reyes', LEADS[4], 4),
+  'dex-first-star': { from: 'Dex Holloway', text: 'They lost you. Do not go back to where they saw you last.' },
+  'luna-final': fromLead('Luna Reyes', FINAL_LEAD, LEADS.length),
+};

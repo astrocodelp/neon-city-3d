@@ -19,7 +19,7 @@ const FAST = 8;                      // m/s
 
 // One short line for the player's current situation, or null. Text uses [X] for a key cap.
 // ctx: { started, panelOpen, indoor, driving, speed, moved, looked, hasContract, nearObjective,
-//        elapsed (seconds since PLAY), weapon, touch, pad,
+//        elapsed (seconds since PLAY), weapon, touch, pad, walked (has gone a fair way, or driven),
 //        busy, stageKind, atDoor, barred (police refuse the door), block (heists.block), wantedState, firstContract }
 export function hintFor(ctx = {}) {
   const { started, panelOpen, indoor, driving, speed = 0, moved, hasContract, nearObjective, elapsed = 0, touch = false } = ctx;
@@ -53,6 +53,8 @@ export function hintFor(ctx = {}) {
   if (!moved) return touch
     ? 'Left stick moves, push fully to run · right stick looks · follow the gold route'
     : '[W][A][S][D] walk · mouse or arrow keys look · follow the gold route';
+  // Whoever has walked a while or driven knows how: the long walking line has had its say.
+  if (ctx.walked && hasContract && !nearObjective) return null;
   if (hasContract && !nearObjective) return elapsed < 60
     ? (touch
       ? 'Follow the gold route to the marker · a parked car is faster: walk up and tap Use / Car'
@@ -64,7 +66,7 @@ export function hintFor(ctx = {}) {
 }
 
 // The same situations for a controller (js/gamepad.js).
-function padHint({ driving, speed = 0, moved, hasContract, nearObjective, elapsed = 0, busy, stageKind, atDoor, block, wantedState }, late) {
+function padHint({ driving, speed = 0, moved, walked, hasContract, nearObjective, elapsed = 0, busy, stageKind, atDoor, block, wantedState }, late) {
   if (busy) return 'Stay in the ring until the bar fills';
   if (atDoor) return driving ? 'Park, press [A] to get out, then go inside' : 'Press [A] to go inside, then [A] at the task';
   if (block === 'need-car') return 'The getaway needs a car · follow the gold route to one';
@@ -81,6 +83,7 @@ function padHint({ driving, speed = 0, moved, hasContract, nearObjective, elapse
     return late ? null : '[RT] accelerate · [LT] reverse · left stick steers · [LB] brake · [A] exit';
   }
   if (!moved) return 'Left stick walks · right stick looks · follow the gold route';
+  if (walked && hasContract && !nearObjective) return null;
   if (hasContract && !nearObjective) return elapsed < 60
     ? 'Follow the gold route to the marker · a parked car is faster: walk up and press [A]'
     : 'Follow the gold route · [D-pad up] Heists · [Start] pause';
