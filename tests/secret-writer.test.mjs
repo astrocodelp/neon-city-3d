@@ -17,6 +17,8 @@ test('each check catches its own bad reply', () => {
   assert.deepEqual(with_({}), []);
   assert.ok(with_({ name: 'x' }).includes('length'));
   assert.ok(with_({ clue: 'As an AI language model I say jump by the vault.' }).includes('in-world'));
+  for (const rude of ['stupid', 'damn', 'bullshit']) assert.ok(with_({ clue: `Hop by the ${rude} vault and see what falls.` }).includes('polite'));
+  assert.ok(with_({ line: 'Kill the lights on your way out.' }).includes('polite'));
   assert.ok(with_({ clue: 'Hop by the vault 3 times and see.' }).includes('no-numbers'));
   assert.ok(with_({ clue: 'Hop by the vault and win a prize.' }).includes('no-reward'));
   assert.ok(with_({ clue: 'Hop by the vault of Meridian Trust tonight.' }).includes('no-names'));

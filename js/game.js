@@ -1193,7 +1193,7 @@ function secretFrame(dt, paused) {
 // The password, one press away, for whoever cannot or will not type it.
 function secretButton() {
   if (!secretPassword) return;
-  const pick = dialogueOpen && secrets.picks.find(p => p.kind === 'say' && p.shown && !p.found && p.npc === secretTalk);
+  const pick = dialogueOpen && !$('dialogue-say').hidden && secrets.picks.find(p => p.kind === 'say' && p.shown && !p.found && p.npc === secretTalk);
   secretPassword.hidden = !pick;
   if (pick) setText(secretPassword, `Say “${pick.code}”`);
 }
@@ -1690,6 +1690,7 @@ function jump() {
   if (!started || session?.blocked || vehicleSystem?.driving || camera.position.y > GROUND + EYE + 0.05) return;
   vy = 7;
   easterEggs?.jump();
+  secrets.jump({ outdoors: true, x: player.x, z: player.z, day: state.day, minutes: state.minutes });
 }
 function syncPlayerInput(dt) {
   const held = session?.held || new Set();
@@ -2394,6 +2395,7 @@ function frame(now) {
     pixelScore: pixelArena?.view?.run?.score || 0,
   });
   jobs?.syncVenue(venues.current?.door.file ?? null); // jobs-economy: garage and bank menus
+  secretFrame(dt, paused); // paused too: a talk shows the password, and the menu is time to write clues
   // ?bench drives the camera along a fixed route (js/perf-hud.js); streaming follows it.
   if (perf.driveBench(camera, now, world.pending.size === 0)) { player.x = camera.position.x; player.z = camera.position.z; }
   if (venues.current) {
@@ -2472,7 +2474,6 @@ function frame(now) {
 
 
       // region secrets
-      secretFrame(dt, paused);
       // endregion secrets
 
 
@@ -2562,7 +2563,6 @@ function frame(now) {
 
 
       // region secrets
-      secretFrame(dt, paused);
       // endregion secrets
 
 
@@ -3190,8 +3190,9 @@ async function boot() {
     secretPassword = document.createElement('button');
     secretPassword.type = 'button';
     secretPassword.id = 'dialogue-password';
+    secretPassword.className = 'choice';
     secretPassword.hidden = true;
-    secretPassword.onclick = () => { secretPassword.hidden = true; sfx.click(); secrets.say(secretTalk, secretPassword.textContent); };
+    secretPassword.onclick = () => { secretPassword.hidden = true; sfx.click(); secrets.say(secretTalk, secretPassword.textContent); $('dialogue-choices').querySelector('button')?.focus(); };
     $('dialogue-say').before(secretPassword);
     // Capture: read the words before the conversation takes them out of the field.
     $('dialogue-say').addEventListener('submit', () => { if (secretTalk) secrets.say(secretTalk, $('dialogue-say-input').value); }, true);

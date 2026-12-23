@@ -39,11 +39,12 @@ export function secretsPhone(root, { secrets, writer, words = k => k, ai = () =>
     const box = el('details'), log = writer.log(p.id);
     box.open = opened.has(p.id);
     box.ontoggle = () => { box.open ? opened.add(p.id) : opened.delete(p.id); };
-    box.append(el('summary', 'How this was written'), el('p', 'The game chose the secret, the trigger and the pay. The model wrote the words.'));
+    box.append(el('summary', 'How this was written'), el('p', 'The game chose the secret, the trigger and the pay. ' + (p.by === 'device' ? 'The model wrote the words.' : 'The model was only asked for the words.')));
     const facts = el('ul');
     for (const fact of factsFor(p)) facts.append(el('li', fact));
     box.append(facts);
-    if (log?.raw) box.append(el('pre', log.raw));
+    // An answer that was rude or out of the story is not repeated here.
+    if (log?.raw && !log.failed.some(f => f === 'polite' || f === 'in-world')) box.append(el('pre', log.raw));
     const passed = log && (log.ok && !log.late ? `Passed every check in ${(log.ms / 1000).toFixed(1)} s.`
       : log.late ? 'Arrived too late, kept the scripted clue.'
         : `The model tried and the game kept the scripted clue: ${log.failed.map(f => REASONS[f]).join(', ')}.`);

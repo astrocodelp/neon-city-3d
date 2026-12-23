@@ -49,6 +49,9 @@ const NAMES = [...DISTRICTS.map(d => d.name), ...Object.values(BUILDING_NAMES), 
 export const REWARD_RE = /\b(prizes?|rewards?|bonus(es)?|treasure|jackpot|achievements?|unlock(s|ed)?|points|free (money|cash|car)|win|wins|won)\b/i;
 // What a clue must not give away: the thing that happens on the find.
 const SPOIL = { disco: /disco|mirror ball/i, cat: /\bcat\b/i, confetti: /confetti/i, vending: /talks?\b/i, lanterns: /lantern/i, drones: /drones?\b/i, snow: /\bsnow/i, ghostcar: /ghost/i, cards: /cards/i, bubbles: /bubble/i, fireflies: /firefl/i, phone: /$^/ };
+// Swearing, insults and killing, kept in rot13 so the source does not spell them out.
+const rot13 = text => text.replace(/[a-z]/g, c => String.fromCharCode((c.charCodeAt(0) - 97 + 13) % 26 + 97));
+const RUDE = new RegExp(`\\b(?:(?:${rot13('shpx|fuvg|ohyyfuvg|ovgpu|onfgneq|phag|cvff|zheqre|fhvpvq|fgno')})[a-z]*|${rot13('nffubyr|nffubyrf|nefrubyr|nefrubyrf|xvyy|xvyyf|xvyyrq|xvyyre|xvyyvat|qvpx|qvpxf|jnaxre|qnza|qnzarq|tbqqnza|fghcvq|vqvbg|vqvbgf|zbeba|zbebaf|pbecfr|pbecfrf')})\\b`, 'i');
 const has = (t, words) => new RegExp(`\\b(?:${words.join('|')})\\b`, 'i').test(t);
 const ALLOW = new Set(['Neon', 'City', 'I']);
 /** A capital inside a sentence is a name we did not give. */
@@ -63,6 +66,7 @@ export function checksFor(t, f) {
   return [
     ['length', f.name.length >= 3 && f.name.length <= 36 && f.clue.length >= 20 && f.clue.length <= 170 && f.line.length >= 6 && f.line.length <= 130],
     ['in-world', isInWorldText(all) && !isInjection(all) && !isUnsafe(all) && !/https?:|www\.|[<>{}@#]/i.test(all)],
+    ['polite', !RUDE.test(all)],
     ['no-numbers', !/\d/.test(all) && !/o[’']clock/i.test(f.clue)],
     ['no-reward', !hasAmount(all) && !REWARD_RE.test(f.clue)],
     ['no-names', !banned.some(n => new RegExp(`\\b${n}\\b`).test(all)) && !strayName(f.clue, npc) && !strayName(f.line, npc)],
@@ -75,7 +79,7 @@ export function checksFor(t, f) {
   ];
 }
 export const REASONS = {
-  length: 'it was the wrong length', 'in-world': 'it broke the story', 'no-numbers': 'it used a number', 'no-reward': 'it promised a prize',
+  length: 'it was the wrong length', 'in-world': 'it broke the story', polite: 'it was rude or violent', 'no-numbers': 'it used a number', 'no-reward': 'it promised a prize',
   'no-names': 'it used a real name', place: 'it forgot the place', 'place-2': 'it forgot the second place', action: 'it forgot what to do',
   time: 'it forgot the time of day', 'no-spoiler': 'it gave the surprise away', person: 'it did not say who to talk to',
   json: 'the answer could not be read', copy: 'it repeated the example',
@@ -124,7 +128,7 @@ export function createSecretWriter({ getNano, secrets, isBusy = () => false, pla
     const stopped = mine.controller.signal.aborted || reply?.error?.message === 'request dropped';
     if (forRun !== secrets.run || stopped) return 'stopped';
     const result = reply?.ok ? readSecret(pick, reply.text) : { ok: false, fields: null, failed: ['json'] };
-    const log = { prompt, raw: String(reply?.text ?? ''), ok: result.ok, failed: result.failed, late: false, ms: Math.round(now() - started) };
+    const log = { prompt, raw: String(reply?.text ?? '').slice(0, 800), ok: result.ok, failed: result.failed, late: false, ms: Math.round(now() - started) };
     logs.set(pick.id, log);
     if (!result.ok) { tries.set(pick.id, (tries.get(pick.id) || 0) + 1); return 'refused'; }
     const fields = { ...result.fields, label: model.label };
