@@ -185,6 +185,8 @@ test('lamps: the indicator from 25 m before a turn to its end, brake lamps when 
   sim.lights.state = () => 'G';
   while (car.turn.dOut !== 1) sim.plan(car);   // right, heading east
   assert.equal(signalsOf(car, out), out);
+  assert.deepEqual(sim.signalsOf(car), out);
+  assert.equal(sim.signalsOf(car), sim.signalsOf(car));
   assert.equal(out.right, false);
   let first = 0, braked = false;
   while (car.piece.kind === 'edge') { sim.update(DT); signalsOf(car, out); if (out.right && !first) first = car.piece.len - car.s; braked ||= out.brake; assert.equal(out.left, false); }

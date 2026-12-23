@@ -382,6 +382,8 @@ export class TrafficSim {
     car.slope = creep && car.v < 1 ? 0 : car.v > 0.05 ? (car.lat - from) / (car.v * dt) : car.slope || 0;
     if (car.wb) car.latRear = (car.latRear || 0) + (car.lat - (car.latRear || 0)) * Math.min(1, car.v * dt / car.wb);
   }
+  /** The lamps of one car (js/vehicle-fleet.js). The same object is filled again each time. */
+  signalsOf(car) { return signalsOf(car, car.lamps ||= {}); }
   // Somebody drove into the car: `along` and `across` (to its right) are the speed that gives it. It
   // stays on its lane, so it rolls no further than the road ahead is free, slides aside a little and
   // stands for a while. False when it cannot move: then it is a wall to whoever hit it.
