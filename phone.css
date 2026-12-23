@@ -393,11 +393,12 @@
 #phone-banner :is(b, small) { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
 #phone-banner small { color: #d5def2; }
 #phone-banner kbd { padding: 3px 7px; border: 1px solid #8d9abb; border-radius: 6px; font: 700 12px var(--font); }
-/* A low window has the wire panel where the banner would go. */
-@media (max-height: 700px) and (pointer: fine) { #phone-banner { left: 14px; right: auto; top: 118px; bottom: auto; } }
+/* A low window has the wire panel where the banner would go; the goal line can take two rows above it. */
+@media (max-height: 700px) and (pointer: fine) { #phone-banner { left: 14px; right: auto; top: 142px; bottom: auto; } }
 @media (pointer: coarse) {
   #phone-banner { top: calc(env(safe-area-inset-top, 0px) + 248px); bottom: auto; left: 8px; right: 8px; width: auto; }
   #phone-banner kbd { display: none; }
+  body:has(#phone-banner:not([hidden])) #hint-line { display: none !important; }
 }
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 559px) {
   #phone-banner { top: calc(env(safe-area-inset-top, 0px) + 72px); left: 50%; right: auto; width: min(36vw, 300px); transform: translateX(-50%); }

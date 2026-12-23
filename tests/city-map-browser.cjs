@@ -157,7 +157,9 @@ const SIZES = [
           await page.mouse.up();
         }
       }
-      assert(Math.abs((await state(page)).centre.x + 112) < 0.5, 'panning stops at the west edge');
+      const west = await page.evaluate(async () => (await import('/js/city-layout.js')).MAP_BOUNDS.x0);
+      assert(west < -112, 'the map reaches past the old city: ' + west);
+      assert(Math.abs((await state(page)).centre.x - west) < 0.5, 'panning stops at the west edge');
       assert.equal((await state(page)).waypoint, null, 'a drag or a pinch picks nothing');
       await tap('#map-you');
       await page.waitForTimeout(600); // a tap straight after a swipe is taken as stopping it

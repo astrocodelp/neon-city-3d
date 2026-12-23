@@ -24,13 +24,14 @@ export const ICONS = {
   warn: 'M12 4l9 16H3zM12 10v4.5M12 17.2h.01',
 };
 
-// Busts: hair behind, hair in front, skin; each person has one rim light colour.
+// Busts: back, rim light, skin, hair behind, hair in front, and the hair's colour where it is not black.
+// The fixers match the bodies they have in the city (NPCS in js/game.js).
 export const FACES = {
-  mara: ['#5a1238', '#ff4f9a', '#e9b79a', 'M14 30c-3-17 6-22 18-22s21 5 18 22c-1 8 2 12 4 18H10c2-6 5-10 4-18z', 'M18 27c1-11 7-14 14-14s14 4 14 13c-6-1-11-4-14-8-3 4-8 8-14 9z'],
-  patch: ['#4a2412', '#ff9a62', '#9c6a4a', '', 'M17 24c0-10 6-15 15-15s15 5 15 15l3 1c-10-4-26-4-36 0z'],
-  dex: ['#0f3a4a', '#4fd8ff', '#c99a7c', '', 'M16 26c-2-6 2-16 9-16 3-3 10-2 13 1 6 0 9 8 9 15l-4-5c-8 1-16-2-20 0z'],
-  victor: ['#12324f', '#8fb8ff', '#d9b092', '', 'M18 24c-1-9 5-14 14-14s15 5 14 14l-3-7c-6 1-15 1-22 0z'],
-  luna: ['#3a1d5c', '#c79bff', '#b9805e', 'M12 34c-4-16 5-26 20-26s24 10 20 26c4 6 0 14-4 14H16c-4 0-8-8-4-14z', 'M17 28c0-11 7-15 15-15s15 4 15 15c-4-5-7-8-9-9-6 5-14 5-21 9z'],
+  mara: ['#5a1238', '#ff4f9a', '#e9b79a', 'M14 30c-3-17 6-22 18-22s21 5 18 22c-1 8 2 12 4 18H10c2-6 5-10 4-18z', 'M18 27c1-11 7-14 14-14s14 4 14 13c-6-1-11-4-14-8-3 4-8 8-14 9z', '#b98a3c'],
+  patch: ['#4a2412', '#ff9a62', '#dcae8d', '', 'M17 24c0-10 6-15 15-15s15 5 15 15l3 1c-10-4-26-4-36 0z', '#b08a44'],
+  dex: ['#0f3a4a', '#4fd8ff', '#e0b290', '', 'M16 26c-2-6 2-16 9-16 3-3 10-2 13 1 6 0 9 8 9 15l-4-5c-8 1-16-2-20 0z', '#b23a74'],
+  victor: ['#12324f', '#8fb8ff', '#9c6a4a', '', 'M18 24c-1-9 5-14 14-14s15 5 14 14l-3-7c-6 1-15 1-22 0z', '#b9bfcc'],
+  luna: ['#3a1d5c', '#c79bff', '#b9805e', 'M12 34c-4-16 5-26 20-26s24 10 20 26c4 6 0 14-4 14H16c-4 0-8-8-4-14z', 'M17 28c0-11 7-15 15-15s15 4 15 15c-4-5-7-8-9-9-6 5-14 5-21 9z', '#4a2a1c'],
   rook: ['#1d3a2b', '#5fe3a1', '#dcae8d', '', 'M17 27c-3-11 5-18 15-18s18 6 15 18c-1-5-3-8-5-9-6 2-14 2-20 0-2 1-4 4-5 9z'],
   rin: ['#4a3a10', '#ffd65a', '#e0b290', 'M16 34c-3-18 4-26 16-26s19 8 16 26l-3 6H19z', 'M18 26c0-12 7-14 14-14s14 2 14 14c-9-6-19-6-28 0z'],
   ada: ['#3d1420', '#ff7a7a', '#8d5f43', 'M20 16c2-10 22-10 24 0 4 2 4 8 2 10H18c-2-2-2-8 2-10z', 'M18 27c0-12 6-15 14-15s14 4 14 14c-7-2-9-6-11-9-4 6-10 9-17 10z'],
@@ -72,7 +73,7 @@ export function face(id) {
   wrap.className = 'phone-face';
   wrap.setAttribute('aria-hidden', 'true');
   const sign = SIGNS[id];
-  const [back, rim, skin, hair, front] = sign ?? FACES[id] ?? FACES.you;
+  const [back, rim, skin, hair, front, tint = '#0b0d18'] = sign ?? FACES[id] ?? FACES.you;
   const gradient = 'phone-face-' + (uid++);
   const svg = make('svg', { viewBox: '0 0 64 64', focusable: 'false' });
   const defs = make('defs');
@@ -87,14 +88,14 @@ export function face(id) {
     wrap.append(svg);
     return wrap;
   }
-  if (hair) svg.append(make('path', { d: hair, fill: '#0b0d18' }));
+  if (hair) svg.append(make('path', { d: hair, fill: tint }));
   svg.append(
     make('path', { d: 'M27 38h10v9H27z', fill: skin }),
     make('path', { d: 'M27 38h10v9H27z', fill: '#000', 'fill-opacity': '.3' }),
     make('ellipse', { cx: '32', cy: '29', rx: '11.5', ry: '14', fill: skin }),
     make('path', { d: 'M32 15c6.5 0 11.5 6 11.5 14S38.5 43 32 43c5-3 7-8 7-14s-2-11-7-14z', fill: '#000', 'fill-opacity': '.45' }),
     make('path', { d: 'M8 66c1-13 9-20 19-21 3 3 7 3 10 0 10 1 18 8 19 21z', fill: '#0b0f1d', stroke: rim, 'stroke-width': '1.6' }),
-    make('path', { d: front, fill: '#0b0d18', stroke: rim, 'stroke-width': '1', 'stroke-opacity': '.8' }));
+    make('path', { d: front, fill: tint, stroke: rim, 'stroke-width': '1', 'stroke-opacity': '.8' }));
   wrap.append(svg);
   return wrap;
 }

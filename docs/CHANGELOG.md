@@ -29,6 +29,7 @@
 - New Kerbglow feed: the city posts about what happens, and you can post, light up, follow and reply. Followers unlock new wallpapers.
 - Posting your district while wanted starts the police search again, unless you take the post down in time.
 - Chats and the feed work with keyboard, touch and controller, and stay in your save.
+- A new text shows on screen during your first contract too, and the faces in the phone match the people in the street.
 
 **Story**
 
