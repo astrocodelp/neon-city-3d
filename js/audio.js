@@ -1,4 +1,4 @@
-// Web Audio mixer for Neon City's AI-generated audio (assets/ai/manifest.json).
+// Web Audio mixer for Neon City's AI-generated audio (assets/ai/manifest.json) and the songs in assets/radio.
 //
 //   master ─┬─ sfx
 //           ├─ voice ◄── radio FX (bandpass + grit) for dispatch calls
@@ -107,14 +107,18 @@ export function createAudio({
   fetchImpl = globalThis.fetch?.bind(globalThis),
   onLine = () => {}, onIdle = () => {},
   isHidden = () => !!globalThis.document?.hidden,
+  localAssets = {},   // clips that are not in the generated manifest, same shape
 } = {}) {
   const volumes = readVolumes(storage);
   const levels = {};   // temporary per-bus factors (pause screen); never saved
   const level = name => volumes[name] * (levels[name] ?? 1);
   const buffers = new Map();
+  const songs = new Set(); // decoded music, oldest first: a song is some 30 MB, so only two are kept
   let ctx = null, manifestPromise = null, manifest = null;
   const bus = {};
   let duck = null, radioFx = null;
+
+  const entry = id => localAssets[id] || assetEntry(manifest, id);
 
   function graph() {
     if (ctx || !Ctx) return ctx;
@@ -146,14 +150,21 @@ export function createAudio({
   }
 
   function buffer(id) {
+    if (entry(id)?.type === 'music') {
+      songs.delete(id); songs.add(id);
+      if (songs.size > 2) {
+        const [oldest] = songs;
+        songs.delete(oldest); buffers.delete(oldest); // one that still plays keeps its own copy until it ends
+      }
+    }
     if (!buffers.has(id)) {
-      const p = loadManifest().then(m => {
-        const a = m.assets[id];
+      const p = loadManifest().then(() => {
+        const a = entry(id);
         if (!a) throw new Error('No audio asset ' + id);
         return fetchImpl(a.file);
       }).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
         .then(data => new Promise((resolve, reject) => ctx.decodeAudioData(data, resolve, reject)));
-      p.catch(() => buffers.delete(id));
+      p.catch(() => { if (buffers.get(id) === p) buffers.delete(id); });
       buffers.set(id, p);
     }
     return buffers.get(id);
@@ -178,13 +189,13 @@ export function createAudio({
       source.onended = () => { gain.disconnect(); resolveDone(true); };
       if (opts.fadeIn) gain.gain.setTargetAtTime(target, ctx.currentTime, opts.fadeIn / 3);
       source.start(0, Math.max(0, (opts.offset || 0) % Math.max(0.01, buf.duration)));
-    }).catch(() => resolveDone(false));
+    }).catch(() => { gain.disconnect(); resolveDone(false); });
     return {
       done,
       get duration() { return source?.buffer?.duration || 0; },
       stop(fade = 0.08) {
         if (stopped) return; stopped = true;
-        if (!source) return resolveDone(false);
+        if (!source) { gain.disconnect(); return resolveDone(false); }
         const t = ctx.currentTime;
         gain.gain.cancelScheduledValues(t);
         gain.gain.setValueAtTime(gain.gain.value, t);
@@ -199,7 +210,7 @@ export function createAudio({
   const voices = createVoiceQueue({
     play: (id, item) => play(id, { bus: 'voice', fx: item.radio ? 'radio' : null, gain: item.gain ?? 1 }),
     onDuck: on => { if (duck && ctx) duck.gain.setTargetAtTime(on ? DUCK_LEVEL : 1, ctx.currentTime, on ? 0.08 : 0.4); },
-    onLine: (id, item) => onLine(id, item, manifest?.assets?.[id]),
+    onLine: (id, item) => onLine(id, item, entry(id)),
     onIdle: () => onIdle(),
   });
 
@@ -227,8 +238,8 @@ export function createAudio({
     },
     loadManifest,
     get manifest() { return manifest; },
-    has: id => !!manifest?.assets?.[id],
-    entry: id => assetEntry(manifest, id),
+    has: id => !!entry(id),
+    entry,
     preload(ids) { if (ctx) for (const id of ids) buffer(id).catch(() => {}); },
     play,
     loop: (id, opts = {}) => play(id, { ...opts, loop: true }),
