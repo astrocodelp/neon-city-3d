@@ -32,7 +32,18 @@ export function createPacer() {
 export function halvesTo60(gapMs) {
   if (!gapMs) return false;
   const times = 1000 / gapMs / 60;
-  return Math.round(times) >= 2 && Math.abs(times - Math.round(times)) < 0.08;
+  return Math.round(times) >= 2 && Math.abs(times - Math.round(times)) < 0.1;   // some browsers round to whole ms
+}
+
+/**
+ * The longest gap between frames that are all in time. A 40 Hz screen shows none sooner than 25 ms,
+ * and a limit it does not divide comes unevenly: 30 on a 75 Hz screen is 27 and 40 ms in turn.
+ * @param paced whether the frames are held at `fps`; without that every picture of the screen gets one
+ */
+export function longestGap(fps, gapMs, paced) {
+  const step = 1000 / fps;
+  if (!gapMs) return step;
+  return Math.max(step, paced ? Math.ceil(step / gapMs - 0.2) * gapMs : gapMs);
 }
 
 /**
@@ -70,17 +81,17 @@ const HOLD_OFF_MS = 60000, MAX_HOLD_OFF_MS = 300000, RETRY_60_MS = 300000;
 export function createGovernor({ dyn, dynamic = () => true, onChange = () => {} }) {
   const late = new Uint8Array(WINDOW), cpu = new Float32Array(CPU_WINDOW), sorted = new Float32Array(CPU_WINDOW);
   let count = 0, lateCount = 0, cpuCount = 0, cpuBound = false;
-  let auto = false, lowEnd = false, mayHalve = false, base = 60, target = 60, high = 18;
+  let auto = false, lowEnd = false, mayHalve = false, paced = false, screenMs = null, base = 60, target = 60, high = 18;
   let trims = [], wantsTier = 0;
   let heldUntil = -Infinity, slowSince = null, fineSince = null;
   let undone = null, undoneAt = -Infinity, noUndoUntil = -Infinity, holdOff = HOLD_OFF_MS, halvedAt = -Infinity;
 
   function forget() { count = lateCount = 0; slowSince = fineSince = null; }
   function setTarget(fps) {
-    const step = 1000 / fps;
+    const step = 1000 / fps, longest = longestGap(fps, screenMs, paced || fps === 30);
     target = fps;
-    high = step * 1.08;
-    dyn.setLimits({ high, low: step * 0.72, slowMs: Math.max(33, step * 1.2) });
+    high = longest * 1.08;
+    dyn.setLimits({ high, low: longest > step * 1.08 ? longest * 1.04 : step * 0.72, slowMs: Math.max(33, longest * 1.2) });
     forget();
   }
   // More than 0.7 of the frame on the processor: fewer pixels would not help.
@@ -104,9 +115,9 @@ export function createGovernor({ dyn, dynamic = () => true, onChange = () => {} 
     get cpuBound() { return cpuBound; },
     /** -1: this preset is too heavy even with everything trimmed. */
     get wantsTier() { return wantsTier; },
-    /** A preset was applied, or the player chose something. Without `auto` only the resolution moves. */
+    /** A preset was applied, or the player chose something. Without `auto` only the resolution moves. paced: the player asked for 60. */
     begin(options) {
-      ({ auto, lowEnd, mayHalve, fps: base } = options);
+      ({ auto, lowEnd, mayHalve, paced = false, fps: base } = options);
       wantsTier = 0; undone = null; noUndoUntil = -Infinity; holdOff = HOLD_OFF_MS;
       const had = trims.length;
       trims = [];
@@ -115,8 +126,9 @@ export function createGovernor({ dyn, dynamic = () => true, onChange = () => {} 
     },
     /** Frames after a door, a pause or a hidden page say nothing about the city. */
     hold(ms, now) { heldUntil = Math.max(heldUntil, now + ms); forget(); },
-    /** After a pause a phone that went down to 30 may try 60 again, now and then. */
-    resume(now) {
+    /** Back in play. gapMs: the screen's own rate, read behind the menu. A phone that went down to 30 may try 60 again, now and then. */
+    resume(now, gapMs = screenMs) {
+      if (gapMs !== screenMs) { screenMs = gapMs; setTarget(target); }
       if (target < base && now - halvedAt > RETRY_60_MS) { halvedAt = now; setTarget(base); onChange('target'); }
     },
     /** One frame in play. False while the numbers do not count; then leave the resolution alone too. */

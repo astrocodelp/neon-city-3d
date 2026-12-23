@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPacer, createCoverGate, createGovernor, halvesTo60 } from '../js/frame-governor.js';
+import { createPacer, createCoverGate, createGovernor, halvesTo60, longestGap } from '../js/frame-governor.js';
 import { createDynamicResolution } from '../js/settings.js';
 
 const count = (pacer, hz, seconds) => {
@@ -59,19 +59,21 @@ test('60 is a limit only for screens it divides', () => {
 
 // Play on a screen of `hz`: a frame is shown at the first refresh after its work is done.
 // work(scale, trims, seconds) -> { cpu, gpu } in ms.
-function play({ hz = 60, mobile = false, seconds, work, options = {}, dynamic = () => true, lowEnd = false }) {
+function play({ hz = 60, limit = 0, mobile = false, seconds, work, options = {}, dynamic = () => true, lowEnd = false }) {
   const dyn = createDynamicResolution(mobile ? { min: 0.8, floor: 0.6 } : {});
   const log = [];
   const governor = createGovernor({ dyn, dynamic, onChange: kind => log.push([Math.round(now / 1000), kind, governor.trims.join('+'), governor.target]) });
   const pacer = createPacer(), refresh = 1000 / hz;
   let now = 0, last = 0;
   governor.begin({ auto: true, lowEnd, mayHalve: mobile, fps: 60, ...options });
+  for (let i = -80; i < 0; i++) { pacer.setLimit(30); pacer.ready(i * refresh, true); }   // the menu comes first
+  governor.resume(0, pacer.gapMs);
   governor.hold(2000, 0);
   const recent = [];
   while (now < seconds * 1000) {
     const { cpu, gpu } = work(dyn.scale, governor.trims, now / 1000);
     let next = now + Math.max(1, Math.ceil(Math.max(cpu, gpu) / refresh - 1e-6)) * refresh;
-    pacer.setLimit(governor.target === 30 ? 30 : 0);
+    pacer.setLimit(governor.target === 30 ? 30 : limit);
     while (!pacer.ready(next)) next += refresh;
     now = next;
     const ms = now - last;
@@ -123,6 +125,29 @@ test('a computer that cannot keep up asks for a lower preset, and so does a phon
 test('a screen limited to 30 keeps the full resolution', () => {
   const r = play({ hz: 30, mobile: true, seconds: 60, options: { fps: 30 }, work: () => ({ cpu: 5, gpu: 10 }) });
   assert.deepEqual([r.dyn.scale, r.log], [1, []]);
+});
+
+test('a screen of another rate is not a slow device, with or without a limit', () => {
+  const easy = () => ({ cpu: 3, gpu: 4 });
+  for (const hz of [40, 48, 50, 60, 75, 90, 100, 120, 144, 165, 240]) for (const own of [0, 30, 60]) for (const dynamic of [true, false]) {
+    if (own === 60 && hz < 67) continue;                   // graphics.js does not limit these
+    const r = play({ hz, seconds: 60, limit: own, dynamic: () => dynamic, work: easy, options: own ? { fps: own, paced: own === 60 } : {} });
+    assert.deepEqual([r.dyn.scale, r.log], [1, []], `${hz} Hz, limit ${own}`);
+  }
+  const slow = play({ hz: 40, seconds: 60, work: () => ({ cpu: 5, gpu: 40 }) });
+  assert.equal(slow.governor.wantsTier, -1, 'a slow device is still found on a 40 Hz screen');
+  const busy = play({ hz: 40, seconds: 90, work: (s, trims, t) => ({ cpu: 3, gpu: t > 10 && t < 25 ? 45 * s * s : 6 }) });
+  assert.deepEqual([busy.dyn.scale, busy.governor.trims], [1, []], 'and what a busy moment took comes back');
+});
+
+test('the longest gap that is still in time', () => {
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 0.1, `${a} is not ${b}`);
+  near(longestGap(60, null, true), 16.7);
+  near(longestGap(60, 1000 / 144, false), 16.7);
+  near(longestGap(60, 25, false), 25);
+  near(longestGap(30, 1000 / 60, true), 33.3);
+  near(longestGap(30, 1000 / 75, true), 40);
+  near(longestGap(60, 1000 / 90, true), 22.2);
 });
 
 test('with a fixed quality only the resolution moves', () => {

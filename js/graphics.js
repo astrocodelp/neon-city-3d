@@ -94,7 +94,7 @@ export function createGraphics({ search = location.search, storage = safeStorage
   let aimed = 60;
   function startGovernor() {
     aimed = aim();
-    governor.begin({ auto: isAuto(), lowEnd: isLowEnd(base.id), mayHalve: mobile && !own.fps, fps: aimed });
+    governor.begin({ auto: isAuto(), lowEnd: isLowEnd(base.id), mayHalve: mobile && !own.fps, paced: own.fps === '60', fps: aimed });
     dyn.enabled = dynamic();
   }
   function use(id) {
@@ -168,7 +168,7 @@ export function createGraphics({ search = location.search, storage = safeStorage
     get gpu() { return gpu; },
     // Antialiasing is fixed when the context is made, so it follows the saved or chosen preset.
     // With the glow pass the scene is smoothed in its own target, so the screen buffer need not be.
-    get antialias() { return base.antialias && !base.look.bloom; },
+    get antialias() { return base.antialias && !applyOverrides(base, own).look.bloom; },
     // Call once the renderer exists: the GPU string settles the boot preset.
     attach(r, cam, sc) {
       renderer = r; camera = cam; scene = sc; look = sc.userData.look ?? null;
@@ -214,7 +214,8 @@ export function createGraphics({ search = location.search, storage = safeStorage
     pace(now = performance.now(), menuCovers = false) {
       if (covered && !menuCovers) {        // back in play
         endProbe();
-        if (aim() !== aimed) startGovernor(); else governor.resume(now);
+        if (aim() !== aimed) startGovernor();
+        governor.resume(now, pacer?.gapMs ?? undefined);
       }
       if (covered !== menuCovers) governor.hold(SETTLE_MS, now);
       covered = menuCovers;
@@ -251,13 +252,14 @@ export function createGraphics({ search = location.search, storage = safeStorage
         if (warm?.frames) warm = { frames: 0, start: 0, ms: [] };   // a pause cut the measurement short: take a whole one later
         return;
       }
-      if (warm) {
+      if (warm && aimed === 60) {          // a limit of 30 says nothing about the device
         if (++warm.frames > WARMUP_SKIP) {
           if (!warm.start) warm.start = now;
           warm.ms.push(frameMs);
           if (now - warm.start >= WARMUP_MS) {
             const guess = guessPreset(gpu, { mobile });
-            const median = percentile(warm.ms, 50), choice = lowerPreset(pickFromWarmup(base.id, median), maxTier(chip, hints));
+            const median = percentile(warm.ms, 50), onTime = median > 20 && median < pacer?.gapMs * 1.08;   // a 40 Hz screen, not a slow device
+            const choice = lowerPreset(onTime ? base.id : pickFromWarmup(base.id, median), maxTier(chip, hints));
             warm = null;
             settings.autoPreset = choice;
             saveSettings(storage, settings);

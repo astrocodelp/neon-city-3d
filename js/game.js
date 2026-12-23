@@ -269,7 +269,7 @@ function setupScene() {
       contextLost = true;
       session?.pause();
       $('graphics-reload').hidden = true;
-      setText('start-hint', started ? 'Graphics paused by the device. ' + resumeWords() : 'Graphics paused by the device. One moment.');
+      setText('start-hint', 'Graphics paused by the device. One moment.');
       kept = started && saveGame();
     },
     onRestored({ heavy, lighter }) {
@@ -280,6 +280,7 @@ function setupScene() {
           : 'Graphics are back. ' + resumeWords());
     },
     onGiveUp() {
+      if ($('start').hidden) session?.pause(); // resumed too early: the message and the button are on the menu
       setText('start-hint', 'The device did not give the graphics back.' + (kept ? ' Your progress is saved.' : ''));
       $('graphics-reload').hidden = false;
     },

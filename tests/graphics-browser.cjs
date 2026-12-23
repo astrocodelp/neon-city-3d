@@ -112,6 +112,10 @@ const AUTO = 'neon-city-graphics-auto-v1';
     await page.evaluate(() => { localStorage.removeItem('neon-city-save-v1'); window.__lose = __nc.renderer.getContext().getExtension('WEBGL_lose_context'); __lose.loseContext(); });
     await page.waitForFunction(() => /Graphics paused by the device/.test(document.querySelector('#start-hint').textContent));
     assert.ok(await page.evaluate(() => localStorage.getItem('neon-city-save-v1')), 'the game was saved');
+    // Resumed too early: no frozen city, but back to the menu with the message and a way out.
+    await page.locator('#startBtn').click();
+    await page.waitForFunction(() => /did not give the graphics back\. Your progress is saved/.test(document.querySelector('#start-hint').textContent));
+    assert.ok(await page.locator('#startBtn').isVisible() && await page.locator('#graphics-reload').isVisible());
     await page.evaluate(() => __lose.restoreContext());
     await page.waitForFunction(() => /Graphics are back/.test(document.querySelector('#start-hint').textContent));
     const back = await status(page);

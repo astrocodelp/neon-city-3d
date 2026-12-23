@@ -213,7 +213,7 @@ export function createDynamicResolution({
     /** Estimated display refresh interval (ms): a low percentile of the long window. */
     get refreshMs() { return long.length ? quantile(long, 0.1) : null; },
     /** Median frame time below which the scale may step up. */
-    get upThreshold() { const r = ctl.refreshMs; return r == null ? low : Math.max(low, Math.min(high - 1, r * 1.1)); },
+    get upThreshold() { const r = ctl.refreshMs; return r == null ? low : Math.max(low, Math.min(high - 0.5, r * 1.1)); },
     // Returns the new scale when it changed, otherwise null.
     update(frameMs, now) {
       if (!Number.isFinite(frameMs) || frameMs <= 0) return null;
