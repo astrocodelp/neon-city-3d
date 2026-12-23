@@ -154,7 +154,11 @@ import { characterBounds } from './agents.js';
 
 // region story
 import { createStoryState } from './story-state.js';
-import { CASE, planScene } from './story-content.js';
+import { CASE, PEOPLE, planScene } from './story-content.js';
+import { playPrologue, wantsPrologue } from './prologue.js';
+import { createLessons } from './lessons.js';
+import { nextCall, createCallCard } from './story-calls.js';
+import { journalPhone } from './journal-phone.js';
 // endregion story
 
 
@@ -1079,8 +1083,80 @@ function clearView() {
 
 
 // region story
-const caseState = createStoryState({ heists, debt: () => ({ left: jobs?.economy.debt ?? DEBT_GOAL, cleared: !!jobs?.economy.cleared }) });
+const caseState = createStoryState({ heists,
+  debt: () => ({ left: jobs?.economy.debt ?? DEBT_GOAL, total: DEBT_GOAL, cleared: !!jobs?.economy.cleared }),
+  where: fixer => { const npc = NPCS.find(n => n.name === fixer); return npc && districtAt(npc.x, npc.z)?.name; } });
 slots.register('story', { serialize: caseState.serialize, restore: caseState.restore });
+const lessons = createLessons({ state: caseState });
+const MARA = NPCS[0];
+const PROLOGUE_SEEN = 'neon-city-prologue-seen';
+// The prologue while it runs; the calls; what the lessons and calls have to remember between ticks.
+let cine = null, calls = null, walkedM = 0, lastSpot = null;
+const callFacts = { since: Infinity, results: null, peak: 0, escaped: false };
+const contractsDone = () => heists.HEISTS.filter(h => heists.get(h.id).status === 'complete').length;
+
+// What the lessons look at, four times a second.
+function lessonFacts() {
+  const car = vehicleSystem?.driving, stage = heists.stage(), goal = stage ?? MARA;
+  const metDistance = Math.hypot(player.x - MARA.x, player.z - MARA.z);
+  const spot = lastSpot ?? player, moved = Math.hypot(player.x - spot.x, player.z - spot.z);
+  if (!car && moved < 10) walkedM += moved;
+  lastSpot = { x: player.x, z: player.z };
+  return {
+    enabled: started && caseState.data.prologue === 'played' && !contractsDone(),
+    inRange: !car && nearby?.def.name === MARA.name, metDistance,
+    answered: metInPerson || !!heists.active() && heists.get(heists.active().id).stage > 0,
+    driving: !!car, speed: car ? car.vehicle.speed : 0, stars: wanted.stars, searching: wanted.state === 'search',
+    targetDistance: Math.hypot(player.x - goal.x, player.z - goal.z),
+    panelOpen: !!(session?.blocked || session?.panel || dialogueOpen || heistUI?.isOpen()),
+    indoor: !!venues?.current, touch: COARSE.matches, pad: !!pad?.active,
+  };
+}
+// One call at a time, and never on top of a panel, a chase, a card or a fast wheel.
+function tickCalls(dt, paused) {
+  if (!calls || !started) return;
+  if (wanted.stars > 0) callFacts.peak = Math.max(callFacts.peak, wanted.stars);
+  else { if (callFacts.peak >= 3) callFacts.escaped = true; callFacts.peak = 0; }
+  const busy = paused || session?.blocked || session?.panel || heistUI?.isOpen() || venues?.current || venues?.loading;
+  callFacts.since += dt;
+  if (busy) return;
+  if (callFacts.results !== null) callFacts.results += dt;
+  const car = vehicleSystem?.driving;
+  const index = heists.HEISTS.findIndex(h => heists.get(h.id).status !== 'complete');
+  const id = !calls.active && nextCall({
+    called: caseState.data.calls, sinceLast: callFacts.since, driveLesson: lessons.current === 'drive',
+    escaped: callFacts.escaped, resultsFor: callFacts.results, contract: !!heists.active(), next: index,
+    blocked: wanted.stars > 0 || !$('skip-voicemail').hidden || !$('narrative').hidden || $('notice')?.hidden === false
+      || (car && Math.abs(car.vehicle.speed) > 15) || lessons.current === 'walk' || lessons.current === 'talk',
+  });
+  if (!id || !calls.ring(id)) return;
+  caseState.mark(id);
+  callFacts.since = 0;
+  if (id === 'dex-first-star') callFacts.escaped = false;
+  if (id.startsWith('lead-') || id === 'luna-final') callFacts.results = null;
+  gameEvents.emit('story:call', { id });
+}
+// Where the case goes next, in words that have no recording.
+function nextStep() {
+  const h = heists.HEISTS.find(x => heists.get(x.id).status !== 'complete');
+  if (!h) return caseState.goal().long;
+  const npc = NPCS.find(n => n.name === h.fixer);
+  return `Next: talk to ${h.fixer} in ${districtAt(npc.x, npc.z)?.name ?? npc.district}.`;
+}
+// Only what has already been heard: the voicemail of a job taken, the report of a job done.
+function heardMessages() {
+  return heists.HEISTS.flatMap((h, i) => {
+    const p = heists.get(h.id);
+    const done = p.status === 'complete';
+    return [
+      ...(done || p.attempt > 0 ? [{ label: `${h.fixer} · voicemail: ${h.title}`, clip: 'voicemail.' + h.id }] : []),
+      ...(done ? [{ label: `City radio · after ${h.title}`, clip: 'radio.news-' + (i + 1) }] : []),
+    ];
+  });
+}
+function faceMara() {
+  camera.rotation.set(0, Math.atan2(PLAYER_SPAWN.x - MARA.x, PLAYER_SPAWN.z - MARA.z), 0, 'YXZ');
+}
 let metInPerson = false, goalShort = null; // goalShort: the goal as last announced
 // The step of the running contract, for Continue and the start screen.
 function contractLine() {
@@ -1284,8 +1360,10 @@ function updateNanoStatus() {
   updateNanoInstall(s);
   for (const help of document.querySelectorAll('.nano-help')) help.hidden = s.local;
   const source = $('news-source');
-  if (source) source.textContent = s.ready ? (s.local ? 'LOCAL AI' : 'GEMINI NANO') : 'SCRIPTED';
+  if (source) source.textContent = wireSource(s.ready);
 }
+// Where the wire's words come from, said plainly.
+const wireSource = ai => (ai ? (nano.status().local ? 'AI ON THIS DEVICE' : 'AI BY CHROME') : 'FROM THE GAME');
 function onNanoClick() {
   // create() must run inside the click, so enable() is called straight away.
   const run = nano.mode === 'unavailable' ? nano.init() : nano.enable();
@@ -1343,7 +1421,9 @@ function updateVenueTask() {
 function raiseAlarm() {
   const h = heists.active();
   if (!h || heists.stage()?.kind !== 'getaway') return;
-  wanted.addHeat(Math.max(0, h.alarmHeat - wanted.heat), 'heist-alarm');
+  // The very first chase is a lesson: one star, until the player has lost the police once.
+  const first = caseState.data.prologue && !contractsDone() && !caseState.data.lessons.includes('hide');
+  wanted.addHeat(Math.max(0, (first ? Math.min(h.alarmHeat, 25) : h.alarmHeat) - wanted.heat), 'heist-alarm');
   contractNote(alarmText(wanted.stars)); // the real count: heat may already be higher
 }
 // What a toast says about the contract stops being true when the contract changes (js/ui/toasts.js).
@@ -1395,8 +1475,11 @@ function updateHint(dt) {
   updateHint.t = 0;
   const v = vehicleSystem?.driving;
   if (!moved && (v || Math.hypot(player.x - PLAYER_SPAWN.x, player.z - PLAYER_SPAWN.z) > 2)) moved = true;
-  renderHint($('hint-line'), fingerWords(hintFor({
-    started, panelOpen: !!(session?.blocked || session?.panel || dialogueOpen || heistUI?.isOpen()), indoor: !!venues?.current,
+  const facts = lessonFacts();
+  lessons.update(facts);
+  const lesson = lessons.text(facts);
+  renderHint($('hint-line'), lesson ? fingerWords(lesson) : fingerWords(hintFor({
+    walked: walkedM > 35 || !!v, started, panelOpen: !!(session?.blocked || session?.panel || dialogueOpen || heistUI?.isOpen()), indoor: !!venues?.current,
     driving: !!v, speed: v ? v.vehicle.speed : 0, moved, hasContract: !!heists.active(), nearObjective: streetTask(),
     elapsed: playStart ? (performance.now() - playStart) / 1000 : Infinity, touch: COARSE.matches, pad: !!pad?.active,
     busy: heists.isBusy(), stageKind: heists.stage()?.kind, atDoor: atTaskDoor(), barred: policeAtDoor(), block: ringBlock(), wantedState: wanted.state,
@@ -2117,6 +2200,7 @@ const story = createStory({
     const h = heistById(id);
     if (!h) return;
     metInPerson = true;
+    if (propertyTarget?.name === h.fixer) setWaypoint(null); // you are standing with them
     contractAccepted(h);
     $('skip-voicemail')?.click(); // you just heard it from them
   },
@@ -2134,6 +2218,7 @@ const story = createStory({
   },
   onChoice(npc, text, memory) {
     media?.audio?.stopVoice('dialogue'); // an answer cuts off the question still being read
+    if (npc === MARA.name) { caseState.learn('walk'); caseState.learn('talk'); }
     const job = HEISTS.find(h => h.fixer === npc);
     if (job && memory && caseState.choose(job.id, memory)) gameEvents.emit('story:choice', { heist: job.id, memory });
     director?.remember('dialogue', npc + ': ' + text);
@@ -2246,7 +2331,7 @@ function startGamepad() {
       heists: openHeists, radio: () => media?.toggleRadio(),
       skip() {
         const chip = $('skip-voicemail');
-        if (!chip || chip.hidden) return false;
+        if (!chip || chip.hidden) return !!calls?.hangUp();
         chip.click();
         return true;
       },
@@ -2501,14 +2586,14 @@ function frame(now) {
   // cruisers were invisible to the traffic sim and AI cars could drive through them.
   // Behind the start screen the street is ambience; once playing, a pause holds it too.
   if (!(started && paused)) {
-    traffic.update(dt, vehicleSystem.driving ? null : camera.position,
+    traffic.update(dt, vehicleSystem.driving || cine ? null : camera.position,
       [...playerVehicles.list, ...(police?.cruisers || [])]);
     pedestrianAccumulator += dt;
     if (pedestrianAccumulator >= 1/20) { peds.update(pedestrianAccumulator, camera.position); pedestrianAccumulator = 0; }
   }
   const previousSpeaker = nearby;
   nearby = nearestSpeaker(npcList, camera.position);
-  if (nearby && nearby !== previousSpeaker && started && !session.blocked && !session.panel && !vehicleSystem.driving && !venues.near) {
+  if (nearby && nearby !== previousSpeaker && started && !session.blocked && !session.panel && !vehicleSystem.driving && !venues.near && !lessons.current) {
     const contact = heists.HEISTS.find(h => h.fixer === nearby.def.name);
     if (contact && heists.get(contact.id).status === 'available' && !heists.active()) {
       story.showNarrative(nearby.def.name + ': “I have a lead on your signature. Check Heists for ' + contact.title + '.”', 'dialogue', { topic: 'contract' });
@@ -2544,7 +2629,7 @@ function frame(now) {
         driving: Boolean(vehicleSystem?.driving), stars: wanted.stars,
       }));
     }
-    if (director && started && !paused && Math.random() < dt / 35) director.pushNews('ambient city update');
+    if (director && started && !paused && !lessons.current && Math.random() < dt / 35) director.pushNews('ambient city update');
   }
   // region saves
   // endregion saves
@@ -2586,6 +2671,8 @@ function frame(now) {
 
 
   // region story
+  cine?.tick(dt);
+  tickCalls(dt, paused);
   // endregion story
 
 
@@ -2661,7 +2748,7 @@ async function boot() {
       onNews: item => {
         $('news-headline').textContent = item.headline;
         $('news-body').textContent = item.body;
-        $('news-source').textContent = (item.source === 'nano' ? (nano.status().local ? 'LOCAL AI' : 'GEMINI NANO') : 'SCRIPTED') + (item.tag ? ' · ' + item.tag : '');
+        $('news-source').textContent = wireSource(item.source === 'nano') + (item.tag ? ' · ' + item.tag : '');
         toasts.push('news', item.headline); // core-feel: news never goes through showNarrative
       },
     });
@@ -3081,6 +3168,39 @@ async function boot() {
 
 
     // region story
+    const startStory = () => {
+      const fresh = !started && isFresh();
+      const show = (id, on) => { if ($(id).hidden === on) $(id).hidden = !on; };
+      show('premise', fresh);
+      show('prologue-toggle', fresh);
+      show('previously', !fresh);
+      if (fresh) setText('prologue-toggle', wantsNow() ? 'Skip the prologue' : 'Play the prologue · 30 s');
+      else {
+        setText('previously-title', started ? 'Your case so far' : 'Previously in Neon City');
+        const lines = caseState.recap();
+        setText('previously-text', lines.slice(0, -1).join(' '));
+        setText('previously-goal', lines.at(-1));
+      }
+    };
+    $('prologue-toggle').onclick = () => enter(false, { prologue: !wantsNow() });
+    // save-ui.js writes this line every time it redraws the menu.
+    new MutationObserver(startStory).observe($('continue-line'), { attributes: true, childList: true });
+    startStory();
+    calls = createCallCard({ doc: document, audio: () => media?.audio });
+    for (const name of ['crime', 'heist:accept', 'police:detained', 'police:flatlined']) gameEvents.on(name, () => calls.hangUp());
+    for (const name of ['police:detained', 'police:flatlined']) gameEvents.on(name, () => { lessons.caught(); callFacts.peak = 0; });
+    gameEvents.on('heist:heist-complete', () => { callFacts.results = 0; });
+    const journal = journalPhone($('phone-journal-app'), {
+      journal: () => ({ ...caseState.journal(), messages: heardMessages() }),
+      people: () => NPCS.map(n => ({ name: n.name, role: PEOPLE[n.name][0], line: PEOPLE[n.name][1],
+        district: districtAt(n.x, n.z)?.name ?? n.district,
+        met: heists.HEISTS.some(h => h.fixer === n.name && (heists.get(h.id).attempt > 0 || heists.get(h.id).status === 'complete')) })),
+      play(clip) { media?.audio?.stopVoice('brief'); return !!media?.audio?.say([clip], { priority: 'brief' }); },
+      route(name) { const n = NPCS.find(p => p.name === name); setWaypoint({ name, x: n.x, z: n.z }); phoneUI.openAt('gps'); },
+      onOpen: () => caseState.seen(), // the shell repaints the badges after render
+    });
+    phoneUI.addPage({ id: 'journal', label: 'Journal', order: 4, render: journal.render,
+      unread: () => caseState.unread(), leave: () => media?.audio?.stopVoice('brief') });
     // endregion story
 
 
@@ -3187,9 +3307,38 @@ async function boot() {
   $('story-start').disabled = false;
   $('story-start').onclick = () => enter(true);
   btn.addEventListener('click', () => enter(false));
-  function enter(journal) {
+  function enter(journal, { prologue: wanted_ } = {}) {
+    if (cine) return;
     prologue.pause();
     try { sfx.unlock(); } catch (e) { /* sound is optional */ }
+    const fresh = !started && isFresh();
+    if (!journal && fresh && (wanted_ ?? wantsNow())) return openPrologue(fresh);
+    begin(journal, null, fresh);
+  }
+  function isFresh() { return !hasProgress({ ...savePayload(), playtime: slots.playtime }); }
+  function wantsNow() {
+    return wantsPrologue({ fresh: true, seen: prologueSeen(), force: /[?&]prologue=1\b/.test(location.search), debug: DEBUG, nogl: NOGL,
+      bench: BENCH, skip: false });
+  }
+  function prologueSeen() { try { return localStorage.getItem(PROLOGUE_SEEN) === '1'; } catch { return false; } }
+  function openPrologue(fresh) {
+    $('start').hidden = true;
+    document.body.classList.add('in-prologue');
+    cine = playPrologue({ doc: document, win: window, audio: media?.audio, camera,
+      spawn: { x: PLAYER_SPAWN.x, y: GROUND + EYE, z: PLAYER_SPAWN.z }, mara: MARA,
+      reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+      onEnd(reason) {
+        cine = null;
+        document.body.classList.remove('in-prologue');
+        try { localStorage.setItem(PROLOGUE_SEEN, '1'); } catch { /* storage is optional */ }
+        camera.position.set(PLAYER_SPAWN.x, GROUND + EYE, PLAYER_SPAWN.z);
+        faceMara();
+        begin(false, reason, fresh);
+      } });
+  }
+  function begin(journal, reason, fresh) {
+    if (reason) caseState.data.prologue = reason === 'done' ? 'played' : 'skipped';
+    else if (fresh && !DEBUG && !NOGL && !BENCH) caseState.data.prologue = 'skipped';
     const first = !started;
     started = true;
     gameEvents.emit('game:start');
@@ -3208,12 +3357,17 @@ async function boot() {
       if (plan) resumeSeat(plan);
       resume = null; // from here the city is what gets saved
       if (plan?.heat) wanted.addHeat(plan.heat, 'resume'); // loading wiped the sheet
-      const auto = journal ? null : autoAcceptTarget({ get: heists.get, activeId: heists.active()?.id });
+      const open = journal ? null : autoAcceptTarget({ get: heists.get, activeId: heists.active()?.id });
+      // After the prologue the job is taken from Mara herself: a route to her, not a contract.
+      const meet = !!open && caseState.data.prologue === 'played';
+      if (meet) setWaypoint({ name: MARA.name, x: MARA.x, z: MARA.z });
+      const auto = meet ? null : open;
       const chased = wanted.stars > 0 && plan?.heat >= 10;
       if (auto && heists.accept(auto.id)) contractAccepted(auto, 'Contract accepted: ' + auto.title + '. Follow the gold route to the marker.');
       // In a contract, the first thing said after Continue is that contract and its step.
       else if (!journal && contractLine()) contractNote(contractLine());
-      else if (!journal && !chased && !plan?.droppedJob) story.showNarrative(brief(heists) + words(' · H / Heists', ' · Open Heists', ' · D-pad up / Heists'));
+      // Said in unvoiced words: a recorded lead played again on every Continue.
+      else if (!journal && !meet && !chased && !plan?.droppedJob) story.showNarrative(nextStep() + words(' · H / Heists', ' · Open Heists', ' · D-pad up / Heists'));
       if (chased) story.showNarrative('The police are still after you. Break line of sight.', 'objective');
       if (plan?.droppedJob) story.showNarrative('Your street job was dropped. Open Heists to start it again.', 'objective');
       // An older save has no stars in it: a saved getaway must not become a free one.
@@ -3232,9 +3386,6 @@ async function boot() {
     // region saves
     Object.assign(window.__nc, { slots, saveUI, applySave });
     // endregion saves
-
-
-
     // region graphics
     // endregion graphics
 
@@ -3275,6 +3426,7 @@ async function boot() {
 
 
     // region story
+    Object.assign(window.__nc, { caseState, lessons, calls: () => calls, cine: () => cine });
     // endregion story
 
 

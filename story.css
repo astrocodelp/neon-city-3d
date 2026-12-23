@@ -32,3 +32,60 @@ body.inside #goal-line, body.photo-clean #goal-line { display: none; }
   body #hud .hud-stat.debt.paid::before { content: ""; }
   #hud .debt-total { display: none; }
 }
+
+/* Start screen: a new player reads the premise, a returning one where they left off. */
+#start:has(#premise:not([hidden]), #previously:not([hidden])) .tag:not(#premise) { display: none; }
+#premise { max-width: 520px; }
+#previously { box-sizing: border-box; width: min(520px, 100%); margin: 14px auto 0; padding: 10px 14px; border-left: 3px solid var(--pink); border-radius: 6px; background: rgba(7,7,26,0.82); text-align: left; font-size: 14px; line-height: 1.5; }
+#previously h2 { margin: 0 0 4px; color: var(--pink); font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; }
+#previously p { margin: 0; }
+#previously-goal { margin-top: 6px; color: #ffe9a3; }
+#prologue-toggle { margin-top: 8px; min-height: 44px; }
+
+/* The prologue plays over the city: two dark bars and one caption. */
+.prologue-play.ai-cine-full { inset: 0; display: flex; flex-direction: column; justify-content: flex-end; background: transparent; cursor: pointer; }
+.prologue-play::before { content: ""; position: absolute; inset: 0 0 auto; height: max(7vh, env(safe-area-inset-top, 0px)); background: #000; }
+.prologue-text { padding: 36px max(16px, env(safe-area-inset-right, 0px)) max(14px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); background: linear-gradient(transparent, rgba(0,0,0,0.85) 40px, #000); text-align: center; }
+.prologue-caption { max-width: 640px; margin: 0 auto 14px; font-size: clamp(16px, 2.6vw, 21px); line-height: 1.45; color: #fff; }
+.prologue-card { display: inline-block; margin: 0 0 10px; padding: 6px 12px; border: 1px solid var(--yellow); border-radius: 6px; color: var(--yellow); font-size: 14px; font-weight: 700; }
+.prologue-art { display: block; width: min(240px, 60vw); max-height: 24vh; margin: 0 auto 10px; border-radius: 8px; object-fit: cover; }
+.prologue-card[hidden], .prologue-art[hidden] { display: none; }
+.prologue-bar { display: flex; justify-content: center; gap: 12px; }
+.prologue-play .prologue-bar button { position: static; min-width: 120px; min-height: 44px; padding: 8px 18px; border-radius: 8px; font-size: 15px; font-weight: 700; }
+.prologue-next { border: 0; background: var(--blue); color: #04121a; }
+.prologue-next:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .prologue-art { display: none; }
+  .prologue-text { padding-top: 24px; }
+  .prologue-caption { margin-bottom: 8px; }
+}
+body.in-prologue :is(#walking, #venue, #hint-line, #narrative, #news-ticker, #ai-subtitle, #notice, #phone-banner) { display: none !important; }
+
+/* A call: who it is, what they say, and a way to hang up. */
+#story-call { position: fixed; left: 14px; top: 128px; z-index: 120; box-sizing: border-box; width: min(320px, calc(100vw - 28px)); padding: 10px 12px; border: 1px solid var(--line); border-left: 3px solid var(--yellow); border-radius: 8px; background: rgba(7,7,26,0.94); font-size: 13px; line-height: 1.4; }
+#story-call p { margin: 0 0 6px; }
+.story-call-badge { margin-left: 6px; color: var(--blue); font-size: 10px; letter-spacing: 0.08em; }
+#story-call-end { min-height: 30px; padding: 4px 12px; border: 1px solid var(--pink); border-radius: 6px; background: transparent; font-size: 12px; font-weight: 700; }
+@media (pointer: coarse) {
+  #story-call { overflow-y: auto; }
+  #story-call p { margin-bottom: 4px; }
+  #story-call-end { min-height: 44px; }
+}
+
+/* One big card at a time: whatever is talking has the floor, and the hint waits. */
+body:has(.ai-brief:not(.leaving), #story-call:not([hidden]), #dialogue:not([hidden])) :is(#hint-line, #ai-subtitle) { display: none !important; }
+body:has(#narrative:not([hidden])) #hint-line { visibility: hidden; }
+body:has(.ai-brief:not(.leaving)) #narrative { visibility: hidden; }
+
+/* Where you are, readable over a bright street. */
+.hud-location { padding: 3px 8px; border-radius: 6px; background: rgba(5,5,16,0.72); color: #9fe9ff; }
+/* The wire card keeps to the news: the on-device AI has its own box on the menu. */
+#story-panel .nano-row { display: none; }
+
+#phone-journal-app section { margin: 0 0 16px; }
+#phone-journal-app h3 { margin: 0 0 6px; color: var(--pink); font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; }
+#phone-journal-app ul { margin: 0; padding: 0; list-style: none; }
+#phone-journal-app li { margin: 0 0 10px; font-size: 14px; line-height: 1.45; }
+#phone-journal-app li b { display: block; }
+#phone-journal-app li p { margin: 2px 0 0; color: var(--muted); }
+#phone-journal-app button { min-height: 44px; margin-top: 4px; padding: 6px 14px; border: 1px solid var(--blue); border-radius: 6px; background: rgba(0,212,255,0.12); font-size: 13px; font-weight: 600; text-align: left; }
