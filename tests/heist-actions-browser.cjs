@@ -301,7 +301,7 @@ const fakePad = names => {
       await page.waitForTimeout(200);
       await page.keyboard.press('e');
       await stageIs(page, 'heights-ransom', 4);
-      assert.equal(await page.locator('#task-clock').isVisible(), false);
+      await page.locator('#task-clock').waitFor({ state: 'hidden' }); // the card is drawn a frame after the rules
       console.log('PASS the Heights clock: late means a new cut, in time goes on');
       await page.context().close();
     }

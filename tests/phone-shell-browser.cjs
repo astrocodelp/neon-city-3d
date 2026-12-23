@@ -99,7 +99,7 @@ const HUD = ['stick-move', 'stick-look', 'actions', 'minimap', 'touch-actions', 
       assert.deepEqual(await layout(page), { sideways: 0, small: [] }, name + ' home');
 
       const apps = await page.evaluate(() => [...document.querySelectorAll('.phone-app')].map(b => b.dataset.app));
-      assert.deepEqual(apps.filter(id => id !== 'camera'), ['gps', 'messages', 'feed', 'contacts', 'properties', 'profile', 'progress', 'settings']);
+      assert.deepEqual(apps.filter(id => id !== 'camera'), ['gps', 'messages', 'feed', 'journal', 'secrets', 'contacts', 'properties', 'profile', 'progress', 'settings']);
       for (const id of apps.filter(id => id !== 'camera')) {
         await press('#phone-' + id);
         assert.equal(await page.locator(`#phone-${id === 'gps' ? 'map' : id}-app`).isVisible(), true, `${name}: ${id} opens`);
@@ -222,12 +222,12 @@ const HUD = ['stick-move', 'stick-look', 'actions', 'minimap', 'touch-actions', 
     for (let i = 0; i < 40; i++) { reached.add(await pad.evaluate(() => document.activeElement.dataset.app || '')); await tap('right'); }
     const all = await pad.evaluate(() => [...document.querySelectorAll('.phone-app')].map(b => b.dataset.app));
     assert.deepEqual(all.filter(id => !reached.has(id)), [], 'the D-pad reaches every icon');
-    // Up and down go by rows: with Messages and Kerbglow added, Homes is right under Map, then Settings, then Back.
+    // Up and down go by rows: with Journal and Secrets added, Secrets is right under Map, then Progress, then Back.
     for (let i = 0; i < 40 && await pad.evaluate(() => document.activeElement.id) !== 'phone-gps'; i++) await tap('right');
     await tap('down');
-    assert.equal(await pad.evaluate(() => document.activeElement.id), 'phone-properties');
+    assert.equal(await pad.evaluate(() => document.activeElement.id), 'phone-secrets');
     await tap('down');
-    assert.equal(await pad.evaluate(() => document.activeElement.id), 'phone-settings');
+    assert.equal(await pad.evaluate(() => document.activeElement.id), 'phone-progress');
     await tap('down');
     assert.equal(await pad.evaluate(() => document.activeElement.id), 'phone-back');
     await pad.evaluate(() => document.querySelector('#phone-progress').focus());
