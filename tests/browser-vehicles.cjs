@@ -21,6 +21,7 @@ const assert = require('node:assert/strict');
         const {camera,traffic,npcs,playerVehicles}=__nc;
         // Control traffic phases deterministically without disabling the game loop.
         for(const c of traffic.sim.cars) Object.assign(c,{x:95,z:95}); window.advance=traffic.update.bind(traffic); traffic.update=()=>{};
+        __nc.crowd().update=()=>{}; // or it may move a car to the very place this test jumps to
         const c=playerVehicles.list[4]; camera.position.set(c.x,2.1,c.z-2);
         window.oldNPC={...npcs[0].def}; Object.assign(npcs[0].def,{x:c.x,z:c.z-2});
       });
@@ -72,7 +73,7 @@ const assert = require('node:assert/strict');
           advance(.05,null,playerVehicles.list); for(const c of traffic.sim.cars) Object.assign(c,{x:95,z:95});
           return v.holder===holder && holder.position.x===v.x && !traffic.sim.cars.includes(car) &&
             !traffic.cars.some(c=>c.holder===holder) && scene.children.filter(o=>o===holder).length===1 &&
-            playerVehicles.list.length+traffic.cars.length===29;
+            playerVehicles.list.length+traffic.cars.length===33; // 13 parked cars (four of them on the ring) and 20 in traffic
         }));
         await hint('to exit');await use();assert.equal(await driving(),null);
         await hint('enter parked');await use();assert.equal(await driving(),"traffic-"+id);await hint("to exit");await use();assert.equal(await driving(),null);

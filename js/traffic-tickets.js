@@ -1,14 +1,16 @@
 import { signalLayout } from './traffic-sim.js';
 
 export const SPEED_LIMIT = 16;
-const SIGNALS = signalLayout();
+let signals = null;       // built on first use: the city phase is set after the imports
 const RULES = {speeding: {label: 'Speeding', fine: 45}, signal: {label: 'Running a red light', fine: 65},
   collision: {label: 'Reckless collision', fine: 75}};
 
 export function crossedRedSignal(before, after, sim) {
   if (!before || !sim?.lights) return false;
-  for (const signal of SIGNALS) {
+  signals ??= signalLayout();
+  for (const signal of signals) {
     const {line} = signal;
+    if (Math.abs(after.x - line.x) > 12 || Math.abs(after.z - line.z) > 12) continue;
     const [ax, az] = line.along;
     const nx = az, nz = -ax;
     const oldOffset = (before.x - line.x) * nx + (before.z - line.z) * nz;

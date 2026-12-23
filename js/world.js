@@ -6,6 +6,7 @@ import { GLTFLoader } from './GLTFLoader.js';
 const loader = new GLTFLoader();
 import { createWorldRegistry, registerWorldTile } from './render-budget.js';
 import { createCityLook } from './city-look.js';
+import { versioned } from './asset-version.js';
 let manifest = null;
 
 
@@ -102,7 +103,7 @@ export class World {
   async load(key) {
     let owner;
     try {
-      const {scene: group} = await new Promise((res, rej) => loader.load('assets/city/tile_' + key + '.glb', res,
+      const {scene: group} = await new Promise((res, rej) => loader.load(versioned('assets/city/tile_' + key + '.glb'), res,
         e => this.bytes.set(key, {loaded: e.loaded, total: e.total || 0}), rej)); // asset-pipeline: byte progress
       owner = registerWorldTile(this.registry,key,group);
       owner.releaseOwned();

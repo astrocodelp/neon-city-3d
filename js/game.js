@@ -123,6 +123,12 @@ import { createTouchOptions, mountPedals, stickRoute, touchWords } from './touch
 
 
 // region world
+import { setPhase } from './city-layout.js';
+import { createCrowdFocus } from './crowd-focus.js';
+import { createRingEdge } from './ring-edge.js';
+import { edgeColliders } from './ring-edge-plan.js';
+import { runOptions } from './run-options.js';
+import { characterBounds } from './agents.js';
 // endregion world
 
 
@@ -341,14 +347,14 @@ const START_YAW = Math.atan2(0.6, -0.8); // toward the first stretch of the gold
 const PLAYER_RADIUS = 0.45;
 let colliders = []; // { x, z, hx, hz, top }
 let colliderGrid = null; // 16 m buckets of colliders (js/collider-grid.js)
-async function buildColliders() {
+async function buildColliders(more = []) {
   colliders = [];
   try {
     const res = await fetch('assets/city/colliders.json');
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
     const cells = Array.isArray(data) ? data : data.cells || [];
-    colliders = cells.filter(c => c.top >= 2.5 && c.hx >= 0.4 && c.hz >= 0.4);
+    colliders = cells.filter(c => c.top >= 2.5 && c.hx >= 0.4 && c.hz >= 0.4).concat(more);
   } catch (err) {
     console.warn('collision data failed to load; buildings will not block movement', err);
     colliders = [];
@@ -877,6 +883,32 @@ function touchDriveNote() {
 
 
 // region world
+let crowdFocus = null, ringEdge = null;
+// A person somebody still counts on: hurt, writing a ticket, provoked, on duty, or in a scene.
+const busyPerson = v => v.incapacitated || v.ticketing || v.provoked || v.duty || v.intent || v.hostile > 0 || v.engage === true;
+function focusCrowd(dt) {
+  const tailed = jobs?.active && jobs.runner.stage?.kind === 'tail' ? jobs.markerTarget() : null;
+  crowdFocus?.update(dt, {
+    player, traffic, peds, vehicles: playerVehicles.list, hide: peds.hideDistance,
+    // the wall check last: it walks the whole line
+    hidden: (x, z) => !inView(x, z) || !lineOfSight(camera.position, { x, z }, 3),
+    keepCar: car => !!tailed && car.x === tailed.x && car.z === tailed.z,
+    keepPed: i => busyPerson(peds.list[i]),
+    moved: (kind, i) => (kind === 'car' ? traffic : peds).snap(i),
+  });
+}
+// A door sign hangs lower than the camera behind the car: beside the kerb it would cover the road.
+// The ring on the ground before a far door is a line of one pixel, and costs a draw call like any other.
+function clearView() {
+  const { x, z } = camera.position;
+  for (const { door, tag, ring } of venues?.markers ?? []) {
+    const far = Math.hypot(door.x - x, door.z - z);
+    ring.visible = far < 70;
+    if (vehicleSystem?.driving && far < 11) tag.visible = false;
+  }
+  // Fixers stay in sight far longer than the crowd, whose people go at 45 to 80 m.
+  for (const { obj } of npcList) obj.visible = Math.hypot(obj.position.x - x, obj.position.z - z) < 110;
+}
 // endregion world
 
 
@@ -2157,6 +2189,7 @@ function frame(now) {
 
 
       // region world
+      focusCrowd(dt);
       // endregion world
 
 
@@ -2261,6 +2294,8 @@ function frame(now) {
 
 
   // region world
+  ringEdge?.update(camera);
+  clearView();
   // endregion world
 
 
@@ -2358,9 +2393,10 @@ async function boot() {
     document.addEventListener('gesturestart', e => e.preventDefault()); // iOS pinch ignores the viewport
     found = slots.boot();
     setP(10, 'Reading the city map...');
+    setPhase(runOptions.phase); // before anything asks where the streets are
     const manifest = await loadManifest();
     manifest.tileSet = new Set(manifest.tiles.map(t => t.k));
-    await buildColliders();
+    await buildColliders(edgeColliders());
     const walk = router(colliders), drive = router(colliders, true);
     gps = createGps({walk, drive});
     propertyGps = createGps({walk, drive});
@@ -2368,6 +2404,7 @@ async function boot() {
     setP(25, 'Building the streets...');
     const early = resumePlan(parseSave(found.text).data, { spawn: PLAYER_SPAWN });
     if (!BENCH && edgePenalty(early.x, early.z) === 0) { player.x = early.x; player.z = early.z; }
+    if (!BENCH) traffic.near = peds.near = { x: player.x, z: player.z };
     world.update(player.x, player.z);
     // Characters and cars do not depend on the tiles, so they load beside them.
     playerVehicles = new PlayerVehicles(scene, loader);
@@ -2386,6 +2423,9 @@ async function boot() {
     setP(80, 'Starting the traffic...');
     await street;
     carRecycler = createCarRecycler({ vehicles: playerVehicles.list, traffic });
+    if (!BENCH) crowdFocus = createCrowdFocus();
+    ringEdge = createRingEdge(scene);
+    for (const n of npcList) characterBounds(n.obj); // so the fixers cost nothing behind the player
     setP(90, 'Almost there...');
     setupGameplaySystems();
     await police.init().catch(e => console.warn('police', e)); // wanted-police
@@ -2865,6 +2905,7 @@ async function boot() {
 
 
     // region world
+    window.__nc.crowd = () => crowdFocus;
     // endregion world
 
 

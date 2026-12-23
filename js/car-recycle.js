@@ -2,17 +2,17 @@
 // so a few stolen cars freeze the streets for the rest of the session. Once a second this moves
 // abandoned ones away, only where the player cannot see it happen. No three.js: game.js wires it
 // to PlayerVehicles.list and the Traffic object; node tests drive it with plain objects.
-import { LINES, LANE, ROAD_HALF, CAR_WID } from './traffic-sim.js';
+import { LANE, CAR_WID } from './traffic-sim.js';
+import { verticalAt, horizontalAt } from './city-layout.js';
 import { CAR_SPAWNS } from './car-spawns.js';
 import { DEALERSHIP } from './commerce.js';
 
-const EDGE = LINES[LINES.length - 1] + ROAD_HALF;
 const GAP = 10; // free space a returning traffic car needs around it
 
 // True where a parked car's centre is close enough to a lane to stop traffic.
 export function onTrafficLane(x, z) {
-  return LINES.some(line => [line - LANE, line + LANE].some(lane =>
-    (Math.abs(x - lane) < CAR_WID && Math.abs(z) <= EDGE) || (Math.abs(z - lane) < CAR_WID && Math.abs(x) <= EDGE)));
+  const onLane = off => Math.abs(Math.abs(off) - LANE) < CAR_WID; // undefined line: NaN, so false
+  return onLane(x - verticalAt(x, z)) || onLane(z - horizontalAt(x, z));
 }
 
 // vehicles: the live PlayerVehicles.list (mutated in place). traffic: { sim, cars } as in agents.js.

@@ -5,7 +5,6 @@ import assert from 'node:assert/strict';
 import * as city from '../js/city-layout.js';
 import { TrafficSim, signalLayout, LINES, ROAD_HALF, rng } from '../js/traffic-sim.js';
 import { roadPoint, spawnCandidates } from '../js/police-system.js';
-import { onRoad as routeOnRoad } from '../js/heist-route.js';
 import { collisionPenalty } from '../js/vehicle-system.js';
 
 const { setPhase, streets, NODES, DIRS, step, hasEdge, nodeAt } = city;
@@ -22,9 +21,10 @@ function points(count, seed, lo = -190, hi = 320) {
   return out;
 }
 
-test('the shipped map is the core, with the old lines and junction ids', () => {
-  assert.equal(city.PHASE, 0);
-  assert.equal(city.phase(), 0);
+test('the shipped map has the ring, and the core keeps the old lines and junction ids', () => {
+  assert.equal(city.PHASE, 1);
+  assert.equal(city.phase(), 1);
+  setPhase(0);
   assert.deepEqual(LINES, [-84, -28, 28, 84]);
   assert.equal(ROAD_HALF, 6);
   const old = []; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) old.push(`${i},${j}`);
@@ -123,11 +123,15 @@ test('phase 2 is one network: a car can get from any lane to any other', () => {
   assert.equal(reach(e => back.get(id(...e)) || []), 170);
 });
 
-test('today\'s map gives the answers of the code it will replace', () => {
+// What the GPS used while the city was the core only.
+const coreRoad = (x, z) => LINES.some(L => (Math.abs(x - L) < ROAD_HALF && Math.abs(z) <= 90) || (Math.abs(z - L) < ROAD_HALF && Math.abs(x) <= 90));
+
+test('the core gives the answers of the code it replaced', () => {
+  setPhase(0);
   for (const [x, z] of points(6000, 5, -130, 130)) {
     const p = { x, z }, old = roadPoint(p), at = `${x}, ${z}`;
     assert.deepEqual(city.clampToRoad(p), { x: old.x, z: old.z }, `clampToRoad ${at}`);
-    assert.equal(city.onRoad(x, z), routeOnRoad(x, z), `onRoad ${at}`);
+    assert.equal(city.onRoad(x, z), coreRoad(x, z), `onRoad ${at}`);
     assert.equal(city.edgePenalty(x, z), Math.max(0, Math.max(Math.abs(x), Math.abs(z)) - 109), `edgePenalty ${at}`);
   }
   const place = s => [s.x, s.z, s.heading, s.distance].map(v => (Math.round(v * 1e6) / 1e6 || 0)).join();
@@ -176,7 +180,9 @@ test('a car crosses every seam of the drivable area, and is stopped at its edge'
       assert.equal(collisionPenalty(v, [], [], []), 0, `stopped at ${v.x}, ${v.z}`);
     }
   };
-  assert.ok(collisionPenalty({ x: 84, z: 112, heading: 0 }, [], [], []) > 0, 'the shipped map still ends at 109 m');
+  assert.equal(collisionPenalty({ x: 84, z: 112, heading: 0 }, [], [], []), 0, 'no wall at 109 m on the shipped map');
+  setPhase(0);
+  assert.ok(collisionPenalty({ x: 84, z: 112, heading: 0 }, [], [], []) > 0);
   setPhase(1);
   drive(84, 84, 84, 140); drive(-140, -140, 140, -140);
   assert.ok(collisionPenalty({ x: 84, z: 150, heading: 0 }, [], [], []) > 0);
@@ -193,7 +199,7 @@ test('setPhase refills the shared values in place and refuses unknown phases', (
   assert.deepEqual([NODES, city.BLOCKS, city.PLAY, city.AREAS, city.LANDMARKS].map(v => v.size ?? v.length), [54, 32, 6, 7, 2]);
   assert.deepEqual(city.MAP_BOUNDS, { x0: -156, x1: 264, z0: -156, z1: 288 });
   for (const bad of [3, -1, NaN, null, '7', '1', 'length']) { setPhase(2); setPhase(bad); assert.equal(city.phase(), city.PHASE); }
-  assert.equal(NODES.size, 16);
+  assert.equal(NODES.size, 36);
   assert.deepEqual(kept, [NODES, city.BLOCKS, city.PLAY, city.AREAS, city.LANDMARKS, city.MAP_BOUNDS]);
-  assert.equal(city.AREAS.length, 0);
+  assert.equal(city.AREAS.length, 4);
 });
