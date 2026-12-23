@@ -48,10 +48,30 @@ function mark(scene,door) {
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
   const tag = new THREE.Sprite(new THREE.SpriteMaterial({map,toneMapped:false}));
   tag.scale.set(3.7,0.7,1); tag.position.set(door.x,3,door.z);
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.69,0.8,32),new THREE.MeshBasicMaterial({color:door.color,side:THREE.DoubleSide}));
-  ring.rotation.x = -Math.PI/2; ring.position.set(door.x,0.44,door.z);
-  scene.add(tag,ring);
-  return {tag,ring};
+  scene.add(tag);
+  return tag;
+}
+/** The rings before all doors, drawn in one call. A hidden one has no size; `visible` works as on a mesh. */
+export function doorRings(scene, list) {
+  const flat = new THREE.RingGeometry(0.69,0.8,32).rotateX(-Math.PI/2);
+  const mesh = new THREE.InstancedMesh(flat,new THREE.MeshBasicMaterial({side:THREE.DoubleSide}),list.length);
+  mesh.name = 'door rings'; mesh.frustumCulled = false;
+  const at = new THREE.Matrix4(), color = new THREE.Color();
+  let shown = list.length;
+  const rings = list.map((door,i) => {
+    let on = true;
+    const put = () => { mesh.setMatrixAt(i,on ? at.makeTranslation(door.x,0.44,door.z) : at.makeScale(0,0,0)); mesh.instanceMatrix.needsUpdate = true; };
+    put(); mesh.setColorAt(i,color.setHex(door.color));
+    return {
+      get visible() { return on; },
+      set visible(v) {
+        if (v === on) return;
+        on = v; shown += v ? 1 : -1; mesh.visible = shown > 0; put();
+      },
+    };
+  });
+  scene.add(mesh);
+  return rings;
 }
 
 // A single bounding box would block whole rooms in the batched HQ.
@@ -97,7 +117,8 @@ export class Interiors {
     this.speak.onclick = talk;
     this.toggle.onclick = () => this.interact();
     this.service.onclick = () => this.activate();
-    this.markers = doors.map(door => ({door, ...mark(city,door)}));
+    const rings = doorRings(city,doors);
+    this.markers = doors.map((door,i) => ({door, tag: mark(city,door), ring: rings[i]}));
   }
   // Key names are for keyboards; a touch button already is the control.
   key(prefix) {

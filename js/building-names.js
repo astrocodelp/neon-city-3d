@@ -24,4 +24,5 @@ export const BUILDING_NAMES = {
 
 export const buildingName = file => BUILDING_NAMES[file] ?? file.replaceAll('_', ' ');
 
-export const replacedSign = name => /^(?:(?:AFTER[ _]DARK|BEK[ _]STUDIOS|NEON[ _]MOTORS)(?:[._0-9]|$)|NC21[ _]Astrocode[ _](?:Entrance[ _](?:Logo|Text|Subtitle)|Roof[ _]Logo|Official[ _]Logo))/i.test(name);
+// Letters in the city tiles that are not shown: the place has a new name, or there never was a door under them.
+export const replacedSign = name => /^(?:(?:AFTER[ _]DARK|BEK[ _]STUDIOS|NEON[ _]MOTORS|NEON[ _]BANK|NEON[ _]MARKET|NIGHT[ _]CLUB|CITY[ _]MOTORS|NEON[ _]GARAGE)(?:[._0-9]|$)|NC21[ _]Astrocode[ _](?:Entrance[ _](?:Logo|Text|Subtitle)|Roof[ _]Logo|Official[ _]Logo))/i.test(name);

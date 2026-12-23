@@ -4,11 +4,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DELIVERY, FILES, FRONT_WIDTH, FRONTS, MARKERS, signPose, spotOf } from '../js/places-plan.js';
-import { BOUT, createServices, GYM, isBank, isService, PIT, SERVICES, serviceStation, TRAINING } from '../js/services.js';
+import { BOUT, createServices, isBank, isService, SERVICES, serviceStation, TRAINING } from '../js/services.js';
 import { DEALERSHIP, SHOPS } from '../js/commerce.js';
 import { APARTMENTS } from '../js/apartments.js';
 import { buildingName } from '../js/building-names.js';
-import { doors } from '../js/interiors.js';
+import { doorRings, doors } from '../js/interiors.js';
+import { Matrix4, Scene } from '../js/three.module.js';
 import { districtAt } from '../js/districts.js';
 import { blockAt, LANDMARKS, MAP_BOUNDS, NODES, onRoad, streets } from '../js/city-layout.js';
 import { CAR_SPAWNS } from '../js/car-spawns.js';
@@ -21,7 +22,6 @@ import { faceGap, gameColliders, insideBox, loadTruth } from './lib/footprints.m
 const walls = gameColliders(), truth = loadTruth(), walk = router(walls), drive = router(walls, true);
 const SPAWN = { x: 0, z: 26 }, REACH = 2.4;
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-const doorOf = file => doors.find(d => d.file === file);
 /** A point `along` the front and `off` metres before its wall. */
 const before = ({ wall, axis, out }, along, off) => (axis === 'x' ? [wall + out * off, along] : [along, wall + out * off]);
 
@@ -133,6 +133,19 @@ test('the sign hangs at the door, faces the street and says the name', () => {
     // null: the name is written in js/building-names.js and nowhere else
     assert.equal(f.sign ?? buildingName(file).toUpperCase(), short[file] ?? buildingName(file).toUpperCase());
   }
+});
+
+test('the rings before the doors are one draw call, and each still goes out alone', () => {
+  const scene = new Scene(), rings = doorRings(scene, doors), at = new Matrix4();
+  const [mesh] = scene.children, size = i => { mesh.getMatrixAt(i, at); return at.elements[0]; };
+  assert.equal(scene.children.length, 1);
+  assert.equal(mesh.count, doors.length);
+  rings[3].visible = false;
+  assert.deepEqual([rings[3].visible, size(3), size(4), mesh.visible], [false, 0, 1, true]);
+  rings[3].visible = true;
+  assert.deepEqual([size(3), at.elements[12], at.elements[14]], [1, doors[3].x, doors[3].z].map(Math.fround));
+  for (const ring of rings) ring.visible = false;
+  assert.equal(mesh.visible, false, 'nothing near, nothing drawn');
 });
 
 test('bays, the delivery kerb and the loading spots are free', () => {
