@@ -332,14 +332,14 @@ const START_YAW = Math.atan2(0.6, -0.8); // toward the first stretch of the gold
 const PLAYER_RADIUS = 0.45;
 let colliders = []; // { x, z, hx, hz, top }
 let colliderGrid = null; // 16 m buckets of colliders (js/collider-grid.js)
-async function buildColliders() {
+async function buildColliders(more = []) {
   colliders = [];
   try {
     const res = await fetch('assets/city/colliders.json');
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
     const cells = Array.isArray(data) ? data : data.cells || [];
-    colliders = cells.filter(c => c.top >= 2.5 && c.hx >= 0.4 && c.hz >= 0.4).concat(edgeColliders());
+    colliders = cells.filter(c => c.top >= 2.5 && c.hx >= 0.4 && c.hz >= 0.4).concat(more);
   } catch (err) {
     console.warn('collision data failed to load; buildings will not block movement', err);
     colliders = [];
@@ -2373,7 +2373,7 @@ async function boot() {
     setPhase(runOptions.phase); // before anything asks where the streets are
     const manifest = await loadManifest();
     manifest.tileSet = new Set(manifest.tiles.map(t => t.k));
-    await buildColliders();
+    await buildColliders(edgeColliders());
     const walk = router(colliders), drive = router(colliders, true);
     gps = createGps({walk, drive});
     propertyGps = createGps({walk, drive});
