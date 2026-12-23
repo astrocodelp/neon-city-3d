@@ -160,6 +160,10 @@ import { CASE, planScene } from './story-content.js';
 
 
 // region secrets
+import { createCitySecrets, REWARD, SET_BONUS } from './city-secrets.js';
+import { createSecretWriter } from './ai/secret-writer.js';
+import { secretsPhone, noteFor, drawSecretMark } from './secrets-phone.js';
+import { createSecretFx } from './secret-fx.js';
 // endregion secrets
 
 
@@ -1125,6 +1129,74 @@ function facePerson(npc) {
 
 
 // region secrets
+// Five hidden things a run, different every game. js/city-secrets.js holds every rule; here they
+// are paid, told and drawn.
+let secretStore = null;
+try { secretStore = localStorage; } catch { /* storage is optional */ }
+const secrets = createCitySecrets({ storage: secretStore, random: randomFor('secrets'), urlCode: runOptions.city,
+  onClue: secretClue, onFound: secretFound });
+slots.register('secrets', secrets);
+const secretWriter = createSecretWriter({ getNano: () => nano, secrets, isBusy: () => dialogueOpen, playing: () => started && $('start').hidden });
+let secretFx = null, secretPage = null, secretRun = null, secretTalk = '', secretNews = 0, secretTick = 0, secretTalking = false;
+let lastParked = null, secretPassword = null;
+const CLUE_FROM = { text: 'Unknown number', chalk: 'Chalk on the ground', radio: 'Caller on the radio' };
+function secretClue(pick, channel, { first }) {
+  const from = channel === 'fixer' ? 'Overheard near ' + secretTalk : CLUE_FROM[channel];
+  secretNews++;
+  sfx.reroute();
+  toasts.push('dialogue', [`${from}: ${pick.clue}`, noteFor(pick, words), first ? 'It is saved in Phone, Secrets.' : ''].filter(Boolean).join(' '), { ttl: 12000 });
+}
+function secretFound(pick, { count, total, all }) {
+  const pay = REWARD + (all ? SET_BONUS : 0);
+  state.money += pay;
+  sfx.money();
+  toasts.push('objective', `Secret found: ${pick.name}. +$${pay} (${count} of ${total})${all ? ' That was the last one.' : ''}`);
+  toasts.push('dialogue', `${pick.npc || pick.who}: “${pick.line}”`, { ttl: 9000 });
+  gameEvents.emit('secret:found', { id: pick.id, n: count, total });
+  director?.remember('secret', 'someone found a hidden thing people call ' + pick.name);
+  director?.pushNews('city rumour', { force: true });
+  updateHUD();
+  saveGame();
+}
+/** The mark or machine the act key would use, on foot in the street. */
+function secretHere() {
+  if (!secretFx || vehicleSystem.driving || venues.current) return null;
+  return secretFx.near(player, secrets.chalkOpen);
+}
+function useSecret(here) {
+  if (here.type === 'chalk') secrets.chalk(here.index);
+  else if (secrets.use(here.id) === 'again') story.showNarrative('Nothing more. It has said its piece.');
+}
+function secretFrame(dt, paused) {
+  if (secretRun !== secrets.run) { // a new game or a load
+    secretRun = secrets.run;
+    secretFx?.setRun(secrets.picks);
+    secretPage?.newRun();
+    secretNews = 0; secretTalk = ''; lastParked = null;
+  }
+  if (!secretRun) return;
+  const car = vehicleSystem?.driving?.vehicle;
+  secrets.tick(dt, {
+    active: started && !paused, hold: wanted.stars > 0 || heists.isBusy() || !!jobs?.active,
+    onFoot: !car, outdoors: !venues.current && !venues.loading, x: player.x, z: player.z,
+    day: state.day, minutes: state.minutes, vehicle: car, parked: lastParked, radioOn: !!media?.radio?.on,
+  });
+  if (!venues.current) secretFx?.update(player, secrets.chalkOpen);
+  // A fixer may let something slip as you turn to go.
+  if (secretTalking && !dialogueOpen && secretTalk) secrets.fixer(secretTalk);
+  if (dialogueOpen && !secretTalking) secretWriter.cancel(); // the conversation gets the model
+  secretTalking = dialogueOpen;
+  if (!dialogueOpen) secretTalk = '';
+  secretButton();
+  if ((secretTick += dt) >= 1) { secretTick = 0; secretWriter.tick(); }
+}
+// The password, one press away, for whoever cannot or will not type it.
+function secretButton() {
+  if (!secretPassword) return;
+  const pick = dialogueOpen && secrets.picks.find(p => p.kind === 'say' && p.shown && !p.found && p.npc === secretTalk);
+  secretPassword.hidden = !pick;
+  if (pick) setText(secretPassword, `Say “${pick.code}”`);
+}
 // endregion secrets
 
 
@@ -1551,7 +1623,7 @@ function talk() {
   if (!started || session.blocked || session.panel || vehicleSystem.driving || venues.loading || heists.isBusy()) return;
   if (venues.current) return venues.talkStaff();
   const target = nearestSpeaker(npcList, camera.position);
-  if (target) story.openDialogue(target);
+  if (target) { secretTalk = target.def.name; story.openDialogue(target); }
 }
 function carAccess() {
   return vehicleAt(camera.position, playerVehicles.list, traffic.sim?.cars || []);
@@ -1568,6 +1640,7 @@ function interact() {
   else if (vehicleSystem?.driving) exitVehicle();
   else if (venues?.near) return venues.interact();
   else if (!block && outerPlace()) usePlace(outerPlace());
+  else if (!block && secretHere()) useSecret(secretHere());
   else {
     const {target, reason} = carAccess();
     if (target) enterVehicle(target);
@@ -1850,6 +1923,8 @@ function setupGameplaySystems() {
 
 
   // region secrets
+  secretFx = createSecretFx({ scene, ground: GROUND, spawn: PLAYER_SPAWN });
+  secretRun = null; // the next frame hands it this run's picks
   // endregion secrets
 
 
@@ -2168,6 +2243,8 @@ function promptText() {
   if (venues.near) return null; // the venue panel speaks at a door
   const place = !block && outerPlace();
   if (place) return `${use} to ${place.action}${place.price ? ` · $${place.price}` : ''}`;
+  const hidden = !block && secretHere();
+  if (hidden) return use + (hidden.type === 'chalk' ? ' to read the chalk' : ' to press the button');
   const { target, reason } = carAccess();
   if (target) return use+(target.occupied?' to steal occupied vehicle':' to enter parked vehicle');
   if (block) return ringPrompt(block);
@@ -2395,6 +2472,7 @@ function frame(now) {
 
 
       // region secrets
+      secretFrame(dt, paused);
       // endregion secrets
 
 
@@ -2484,6 +2562,7 @@ function frame(now) {
 
 
       // region secrets
+      secretFrame(dt, paused);
       // endregion secrets
 
 
@@ -3086,6 +3165,36 @@ async function boot() {
 
 
     // region secrets
+    secretPage = secretsPhone($('phone-secrets-app'), {
+      secrets, writer: secretWriter, words, ai: () => nano, enableAI: onNanoClick, click: () => sfx.click(),
+      legends: () => easterEggs.definitions.map(d => ({ ...d, found: easterEggs.has(d.id) })),
+      shareUrl: () => (location.protocol === 'https:' && location.hostname !== 'localhost' ? location.origin : ''),
+      onFound: () => setText($('secrets-note'), 'Secret found. Close the phone and carry on.'),
+    });
+    secretRun = null;
+    phoneUI.addPage({ id: 'secrets', label: 'Secrets', order: 5, unread: () => secretNews,
+      render: () => { secretNews = 0; secretPage.render(); }, leave: () => secretPage.pause() });
+    mapLayers.add({ id: 'secrets', order: 70, legend: { label: 'Secret hint', color: '#5fe3a1' }, draw(g, T) {
+      const marks = secrets.run ? secrets.marks() : [];
+      for (const m of marks) drawSecretMark(g, ...T(m.x, m.z));
+      return marks.length;
+    } });
+    photo.onCapture = ({ camera: view }) => (secretFx && secrets.photo(place => secretFx.framed(view, place)) ? 'Something was in that picture. Secret found.' : '');
+    gameEvents.on('vehicle:enter', () => { lastParked = null; });
+    gameEvents.on('vehicle:exit', ({ vehicle }) => { lastParked = vehicle; });
+    gameEvents.on('game:start', () => {
+      secretWriter.cancel();
+      // ?city= has done its work: a reload must not roll the same set over a later game.
+      if (secrets.begin()) { const url = new URL(location.href); url.searchParams.delete('city'); history.replaceState(null, '', url); }
+    });
+    secretPassword = document.createElement('button');
+    secretPassword.type = 'button';
+    secretPassword.id = 'dialogue-password';
+    secretPassword.hidden = true;
+    secretPassword.onclick = () => { secretPassword.hidden = true; sfx.click(); secrets.say(secretTalk, secretPassword.textContent); };
+    $('dialogue-say').before(secretPassword);
+    // Capture: read the words before the conversation takes them out of the field.
+    $('dialogue-say').addEventListener('submit', () => { if (secretTalk) secrets.say(secretTalk, $('dialogue-say-input').value); }, true);
     // endregion secrets
 
 
@@ -3280,6 +3389,9 @@ async function boot() {
 
 
     // region secrets
+    window.__nc.secrets = secrets;
+    window.__nc.secretWriter = secretWriter;
+    window.__nc.secretFx = () => secretFx;
     // endregion secrets
 
 
