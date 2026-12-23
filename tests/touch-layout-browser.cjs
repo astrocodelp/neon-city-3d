@@ -27,6 +27,8 @@ function measure([state, line]) {
   $('toggleWeapon').hidden = driving;
   $('radio-toggle').hidden = !driving;
   if ($('fx-speedo')) $('fx-speedo').hidden = !driving;
+  $('fx-flow').hidden = !driving;
+  $('fx-flow').textContent = 'Close call · x4';
   $('interact-prompt').textContent = driving ? 'Tap Use / Car to exit' : 'Tap Use / Car to enter parked vehicle';
   $('interact-prompt').hidden = false;
   $('narrative').textContent = 'Mara Chen: Lift the ledger before the club closes, then let the city argue over who was robbed.';
@@ -44,7 +46,7 @@ function measure([state, line]) {
     return r.width > 1 && r.height > 1;
   };
   const name = el => el.id || el.textContent.trim().slice(0, 20) || el.className;
-  const parts = ['#hud', '#heist-hud', '#job-hud', '#minimap', '#fx-speedo', '#walking .street-buttons button', '#walking .joystick',
+  const parts = ['#hud', '#heist-hud', '#job-hud', '#minimap', '#fx-speedo', '#fx-flow', '#walking .street-buttons button', '#walking .joystick',
     '#actions button', '#interact-prompt', '#narrative', '#hint-line'].flatMap(q => [...document.querySelectorAll(q)]).filter(shown);
   const boxes = parts.map(el => ({ name: name(el), el, r: el.getBoundingClientRect() }));
   const problems = shown($(line)) ? [] : [`${line} is not shown`];

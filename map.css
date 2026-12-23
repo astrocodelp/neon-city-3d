@@ -45,9 +45,13 @@ body.pad #phone.map-full .map-cross, #phone.map-full #phone-map:focus-visible ~ 
 /* Sideways: the map on the left, its words on the right. */
 @media (max-height: 559px) and (orientation: landscape) {
   #phone-map-app { grid-template-columns: minmax(0, 1fr) 250px; }
-  #phone.map-full #phone-map { grid-area: 1 / 1 / 3 / 2; }
-  #phone.map-full .map-tools { grid-area: 1 / 1 / 3 / 2; grid-auto-flow: column; align-items: end; }
-  #phone.map-full .map-cross { grid-area: 1 / 1 / 3 / 2; }
+  #phone.map-full #phone-map-app { grid-template-rows: auto minmax(0, 1fr) auto; }
+  #phone.map-full #phone-map { grid-area: 1 / 1 / 4 / 2; }
+  /* The buttons stand under the words: on the map they hid a whole district. */
+  #phone.map-full .map-tools { grid-area: 3 / 2; grid-template-columns: repeat(3, 1fr); justify-self: stretch; justify-items: stretch;
+    margin: 0 12px calc(10px + env(safe-area-inset-bottom, 0px)); }
+  #phone.map-full #map-close { grid-column: 1 / -1; }
+  #phone.map-full .map-cross { grid-area: 1 / 1 / 4 / 2; }
   #phone.map-full #phone-map-app > header { grid-area: 1 / 2; }
   #phone.map-full .phone-sheet { grid-area: 2 / 2; max-height: none; }
 }

@@ -55,6 +55,7 @@
   <!-- endregion story -->
   <div class="desktop-actions">
     <button type="button" id="desktop-fullscreen" class="desktop-btn" hidden>Fullscreen</button>
+    <button type="button" id="settings-jump" class="desktop-btn" hidden>Settings</button>
     <button type="button" id="desktop-quit" class="desktop-btn" hidden>Quit to desktop</button>
   </div>
   <section class="case-file" id="prologue" aria-labelledby="case-title">
@@ -141,6 +142,8 @@
     <div class="gfx-row"><label for="touch-look">Look speed</label>
       <input type="range" id="touch-look" min="0.5" max="2" step="0.1"></div>
     <label class="gfx-check"><input type="checkbox" id="touch-steer"> Steering help</label>
+    <label class="gfx-check"><input type="checkbox" id="touch-aim"> Aim help</label>
+    <label class="gfx-check" id="touch-buzz-row"><input type="checkbox" id="touch-buzz"> Vibration</label>
     <label class="gfx-check"><input type="checkbox" id="touch-large"> Larger text</label>
     <p id="touch-note" role="status" aria-live="polite"></p>
   </section>
@@ -184,6 +187,11 @@
 
 
   <!-- region feel -->
+  <section class="gfx-box pad-only" aria-labelledby="pad-aim-title">
+    <h2 id="pad-aim-title">Controller</h2>
+    <label class="gfx-check"><input type="checkbox" id="pad-aim"> Aim help</label>
+    <p>Pulls shots to anyone fighting you and away from bystanders.</p>
+  </section>
   <!-- endregion feel -->
 
 
