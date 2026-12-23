@@ -3,6 +3,7 @@
 // own). js/ring-edge.js builds it, tools/gen_city_lights.mjs lights the road with it.
 import { phase } from './city-layout.js';
 import { harborColliders, harborOpen, QUAY_LAMPS } from './harbor-plan.js';
+import { PARK_LAMPS, parkColliders, parkOpen } from './park-plan.js';
 
 const WALL = 151, TOP = 2.68;                              // the wall round the ring, see colliders.json
 export const LAMP_COLOR = [0.02, 0.7, 1], LAMP_Y = 6;      // the same as the lamps in the model
@@ -18,13 +19,15 @@ export const place = ({ turn }, along, out) => [[along, out], [out, -along], [-a
 export const WALLS = [-112, -56, 0, 56, 112];
 /** On the quay (js/harbor.js) there is no wall and nothing between the road and the sea. */
 const isQuay = (side, along) => side.id === 'east' && along > 30 && harborOpen();
+/** Riverside Park (js/park.js) is open too. `half` is half the width of the thing that would stand there. */
+const isPark = (side, along, half = 0) => side.id === 'west' && along + half > 33 && along - half < 135 && parkOpen();
 export function edgeLamps() {
   return SIDES.flatMap(side => WALLS.flatMap(w => [w - 14, w + 14]).map(along => {
     const [x, z] = place(side, along, WALL - 2.4);         // the arm reaches over the wall
     return { side, along, x, z };
   }));
 }
-export function edgeNeon() { return SIDES.flatMap(side => WALLS.filter(along => !isQuay(side, along)).map(along => ({ side, along, half: 21.6, out: WALL - 0.8, y: TOP - 0.12 }))); }
+export function edgeNeon() { return SIDES.flatMap(side => WALLS.filter(along => !isQuay(side, along) && !isPark(side, along)).map(along => ({ side, along, half: 21.6, out: WALL - 0.8, y: TOP - 0.12 }))); }
 
 /** Bollards across the gaps between the walls: they stop cars, and people walk through. */
 export function edgeBollards() {
@@ -42,6 +45,7 @@ export function edgeLights() {
     ...edgeLamps().map(l => [round(l.x), LAMP_Y, round(l.z), ...LAMP_COLOR, 8.6, 1]),
     ...edgeNeon().flatMap(n => [-16, -8, 0, 8, 16].map(d => { const [x, z] = place(n.side, n.along + d, n.out); return [round(x), 2.6, round(z), ...n.side.neon, 5, 0]; })),
     ...(harborOpen() ? QUAY_LAMPS.filter(l => l[1] < 7).map(([x, y, z, r, g, b]) => [x, y, z, r, g, b, 6, 1]) : []),
+    ...(parkOpen() ? PARK_LAMPS.map(([x, y, z, r, g, b]) => [x, y, z, r, g, b, 6, 1]) : []),
   ];
 }
 
@@ -66,11 +70,11 @@ export function edgeTowers() {
       half: 7 + wave(n + 0.1) * 3, deep: 7 + wave(n + 0.2) * 3, top: Math.round((near ? 20 + wave(n + 0.4) * 34 : 36 + wave(n + 0.4) * 40) * 10) / 10,
       roof: wave(n + 0.5) > 0.6,
     };
-  }))).filter(t => !isQuay(t.side, t.along + t.half));
+  }))).filter(t => !isQuay(t.side, t.along + t.half) && !isPark(t.side, t.along, t.half));
 }
-/** The towers and the quay as walls in the form of colliders.json, for whoever walks out past the bollards. */
+/** The towers, the quay and the park as walls in the form of colliders.json, for whoever walks out past the bollards. */
 export function edgeColliders() {
-  return harborColliders().concat(edgeTowers().map(({ side, along, out, half, deep, top }) => {
+  return harborColliders().concat(parkColliders(), edgeTowers().map(({ side, along, out, half, deep, top }) => {
     const [x, z] = place(side, along, out), turned = side.turn % 2;
     return { x, z, hx: turned ? deep : half, hz: turned ? half : deep, top };
   }));

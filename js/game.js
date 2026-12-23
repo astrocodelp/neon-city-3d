@@ -120,7 +120,7 @@ import { HEISTS } from './heists.js';
 
 // region map
 import { MAP_BOUNDS, clampToRoad } from './city-layout.js';
-import { drawDoor, drawNames, drawPerson, drawPin, drawSea } from './city-map.js';
+import { drawDoor, drawNames, drawPark, drawPerson, drawPin, drawSea } from './city-map.js';
 import { createMapView, spread } from './map-view.js';
 import { createMapScreen } from './map-screen.js';
 import { BLOCK } from './gps.js';
@@ -142,6 +142,7 @@ import { setPhase } from './city-layout.js';
 import { createCrowdFocus } from './crowd-focus.js';
 import { createRingEdge } from './ring-edge.js';
 import { createHarbor } from './harbor.js';
+import { createPark } from './park.js';
 import { createClubSign } from './neon-signs.js';
 import { createLapTrial, lapText, lapTime, RING_GATES } from './lap-trial.js';
 import { createRingRun } from './ring-run.js';
@@ -149,6 +150,7 @@ import { DISTRICTS, OUTER_DISTRICTS } from './districts.js';
 import { LANDMARKS } from './city-layout.js';
 import { drawDistricts, drawLandmarks } from './city-map.js';
 import { isHarborWall } from './harbor-plan.js';
+import { isParkWall } from './park-plan.js';
 import { edgeColliders } from './ring-edge-plan.js';
 import { runOptions } from './run-options.js';
 import { ROOM_TASKS } from './job-props-plan.js';
@@ -396,7 +398,7 @@ async function buildColliders(more = []) {
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
     const cells = Array.isArray(data) ? data : data.cells || [];
-    colliders = cells.filter(c => c.top >= 2.5 && c.hx >= 0.4 && c.hz >= 0.4 && !isHarborWall(c)).concat(more);
+    colliders = cells.filter(c => c.top >= 2.5 && c.hx >= 0.4 && c.hz >= 0.4 && !isHarborWall(c) && !isParkWall(c)).concat(more);
   } catch (err) {
     console.warn('collision data failed to load; buildings will not block movement', err);
     colliders = [];
@@ -937,6 +939,7 @@ mapLayers.add({ id: 'buildings', order: 15, draw(g, T, { where, w, h }) {
   g.fillStyle = '#1b2a47'; g.fill();
   return 1;
 } });
+mapLayers.add({ id: 'park', order: 18, legend: { label: 'Park', color: '#1f5a3c' }, draw: (g, T) => drawPark(g, T) });
 mapLayers.add({ id: 'streets', order: 20, draw: (g, T, { where }) => drawStreets(g, T,
   where === 'mini' ? { color: 'rgba(0,212,255,0.25)' } : { color: '#2f3f5e', width: Math.max(3, 12 * T.scale) }) });
 mapLayers.add({ id: 'places', order: 50, where: 'city', legend: { label: 'Outer places', color: PLACE_COLOR }, draw(g, T, { marks }) {
@@ -1044,7 +1047,7 @@ function touchDriveNote() {
 
 
 // region world
-let crowdFocus = null, ringEdge = null, harbor = null, ringRun = null, clubSign = null, jobProps = null, outerViews = null, carSmoke = null;
+let crowdFocus = null, ringEdge = null, harbor = null, park = null, ringRun = null, clubSign = null, jobProps = null, outerViews = null, carSmoke = null;
 const places = createPlaces();
 slots.register('places', places);
 const outerPlace = () => (outdoors() && !vehicleSystem?.driving ? placeNear(player.x, player.z) : null);
@@ -2870,6 +2873,7 @@ function frame(now) {
   // region world
   ringEdge?.update(camera);
   harbor?.update(camera);
+  park?.update(camera);
   clubSign?.update(camera);
   ringRun?.update(lap, player, lapOpen());
   clearView();
@@ -3011,6 +3015,7 @@ async function boot() {
     if (!BENCH) crowdFocus = createCrowdFocus();
     ringEdge = createRingEdge(scene);
     harbor = createHarbor(scene);
+    park = createPark(scene);
     ringRun = createRingRun(scene);
     clubSign = createClubSign(scene);
     for (const n of npcList) characterBounds(n.obj); // so the fixers cost nothing behind the player
