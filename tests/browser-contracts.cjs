@@ -65,11 +65,11 @@ const IDS=['after-hours-ledger','harbor-ghost','dead-drop-frequency','heights-ra
   async function driveToRing(s){
    // The getaway: the alarm is up, a door is no hiding place and the ring refuses a wanted driver.
    assert.ok(await p.evaluate(()=>__nc.wanted.stars)>=2,'the alarm raised stars');
-   const car=await p.evaluate(()=>{const c=__nc.playerVehicles.list.find(c=>!c.occupied&&!c.playerDriving&&c.x<-85&&c.z<-40)||__nc.playerVehicles.list.find(c=>!c.occupied);return {x:c.x,z:c.z,id:c.id}});
+   const car=await p.evaluate(()=>{const c=__nc.playerVehicles.list.find(c=>!c.occupied&&!c.playerDriving&&c.x<-85&&c.z<-40)||__nc.playerVehicles.list.find(c=>!c.occupied);return {x:c.x,z:c.z,id:c.id,noun:{NormalCar1:'sedan',SUV:'SUV',SportsCar:'sports car'}[c.model]}});
    parked=car;
    await shows('#heist-stage','marked car');
    await teleport(car.x,car.z-2);
-   await shows('#interact-prompt','enter parked vehicle');
+   await shows('#interact-prompt','enter parked '+car.noun);
    await use('#interact');await p.waitForFunction(id=>__nc.vehicleSystem.driving?.vehicle.id===id,car.id);
    await shows('#heist-stage','Lose the police first');
    await p.evaluate(([x,z])=>Object.assign(__nc.vehicleSystem.driving.vehicle,{x,z,speed:0}),[s.x,s.z]);

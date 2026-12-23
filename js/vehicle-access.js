@@ -1,11 +1,12 @@
 import { edgePenalty } from './city-layout.js';
+import { interactionRadius, nounOf, specOf } from './vehicle-classes.js';
 
 // The same decision is used after the simulation tick and again on E / tap.
 export const STOP_SPEED = 0.5; // m/s; traffic often creeps rather than reaching zero
 export function restriction(car) {
   if (car.destroyed || car.playerDriving) return 'Vehicle unavailable';
   if (car.model === 'Cop') return 'Police vehicle locked';
-  if (Math.abs(car.v ?? car.speed ?? 0) > STOP_SPEED) return 'Wait for the car to stop';
+  if (Math.abs(car.v ?? car.speed ?? 0) > STOP_SPEED) return `Wait for the ${nounOf(car)} to stop`;
   return '';
 }
 
@@ -13,7 +14,7 @@ export function vehicleAt(position, parked, traffic) {
   let target = null, reason = '', best = Infinity, nearestBlocked = Infinity;
   for (const group of [parked, traffic]) for (const car of group) {
     const distance = Math.hypot(car.x-position.x, car.z-position.z);
-    if (distance > (car.interactionRadius ?? 4)) continue;
+    if (distance > (car.interactionRadius ?? interactionRadius(car))) continue;
     const why = restriction(car);
     if (why) {
       if (distance < nearestBlocked) { nearestBlocked = distance; reason = why; }
@@ -33,7 +34,7 @@ export function takeTraffic(traffic, car, parked) {
   const vehicle = {
     id: `traffic-${car.id}`, model: car.model, holder: view.holder,
     x: car.x, z: car.z, heading: Math.atan2(car.hx, car.hz), speed: 0,
-    occupied: true, health: 100, interactionRadius: 4, playerDriving: false,
+    occupied: true, health: 100, interactionRadius: interactionRadius(car), playerDriving: false,
   };
   parked.push(vehicle);
   return vehicle;
@@ -41,8 +42,8 @@ export function takeTraffic(traffic, car, parked) {
 
 function insideCar(x, z, c) {
   const hx = c.hx ?? Math.sin(c.heading), hz = c.hz ?? Math.cos(c.heading);
-  const dx = x-c.x, dz = z-c.z;
-  return Math.abs(dx*hx+dz*hz) < 3 && Math.abs(dx*hz-dz*hx) < 1.75;
+  const dx = x-c.x, dz = z-c.z, { cls, L, W } = specOf(c);
+  return Math.abs(dx*hx+dz*hz) < (cls ? L/2+.65 : 3) && Math.abs(dx*hz-dz*hx) < (cls ? W/2+.83 : 1.75);
 }
 
 export function safeExit(vehicle, offsets, walls, parked, traffic, people) {

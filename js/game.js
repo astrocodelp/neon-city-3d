@@ -195,6 +195,7 @@ import { createHaptics, canBuzz } from './fx/haptics.js';
 
 
 // region vehicles
+import { nounOf } from './vehicle-classes.js';
 import { crashDamage, dent, driveStep, roomFor, stepShoves } from './vehicle-contact.js';
 // endregion vehicles
 const BENCH = benchSeconds(location.search) != null;
@@ -2164,7 +2165,7 @@ function enterVehicle(vehicle) {
   player.x = vehicle.x; player.z = vehicle.z;
   vehicle.occupied = false; // The original driver is gone, including on re-entry.
   updateHUD();
-  story.showNarrative((result.stolen ? 'Vehicle stolen. ' : 'Driver seat. ') +
+  story.showNarrative((result.stolen ? `You stole the ${nounOf(vehicle)}. ` : 'Driver seat. ') +
     words('W/S accelerate/reverse · A/D steer · Space brake · E exit.',
       'Left stick drives · right stick steers · Jump / Brake brakes · Use / Car to exit.',
       'RT accelerates · LT brakes and reverses · left stick steers · LB handbrake · A exits.'));
@@ -2432,7 +2433,7 @@ function promptText() {
   const hidden = !block && secretHere();
   if (hidden) return use + (hidden.type === 'chalk' ? ' to read the chalk' : ' to press the button');
   const { target, reason } = carAccess();
-  if (target) return use+(target.occupied?' to steal occupied vehicle':' to enter parked vehicle');
+  if (target) return use+(target.occupied?' to steal occupied ':' to enter parked ')+nounOf(target);
   if (block) return ringPrompt(block);
   if (nearby) return use+' to talk to ' + nearby.def.name;
   return reason || null;

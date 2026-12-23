@@ -130,7 +130,7 @@ const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8123').replace(/\/$/, ''
       __nc.camera.position.set(car.x, 2.1, car.z - 2);
       __nc.player.x = car.x; __nc.player.z = car.z - 2;
     });
-    await page.waitForFunction(() => /enter parked vehicle/.test(document.querySelector('#interact-prompt').textContent));
+    await page.waitForFunction(() => /enter parked sedan/.test(document.querySelector('#interact-prompt').textContent));
     await tap('#interact');
     await page.waitForFunction(() => __nc.vehicleSystem.driving?.vehicle.id === 'car-0');
     await dragStick('#stick-move', 0, -34, 650);
