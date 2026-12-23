@@ -39,12 +39,14 @@ export function createKit() {
     box: (color, x, y, z, w, h, d, rotation, bright = false) => add(new THREE.BoxGeometry(w, h, d), color, x, y, z, rotation, bright),
     tube: (color, x, y, z, radius, h, rotation, { top = radius, sides = 12, bright = false } = {}) =>
       add(new THREE.CylinderGeometry(top, radius, h, sides), color, x, y, z, rotation, bright),
+    /** Any other geometry, which the kit then frees. */
+    form: (color, geometry, x, y, z, rotation, bright = false) => add(geometry, color, x, y, z, rotation, bright),
     light: (color, x, y, z, w, h, d, rotation) => kit.box(color, x, y, z, w, h, d, rotation, true),
-    /** One group with at most two meshes. */
-    build(name = 'prop') {
+    /** One group with at most two meshes. `paint` is another material for the lit one. */
+    build(name = 'prop', paint = lit()) {
       const group = new THREE.Group();
       group.name = name;
-      for (const [key, material] of [['lit', lit()], ['glow', glow()]]) {
+      for (const [key, material] of [['lit', paint], ['glow', glow()]]) {
         if (!layers[key].position.length) continue;
         const mesh = new THREE.Mesh(geometryOf(layers[key]), material);
         mesh.name = name + ' ' + key;

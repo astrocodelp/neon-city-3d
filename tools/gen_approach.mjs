@@ -7,12 +7,13 @@
 // target and the HUD draws the last metre from there to the door or ring.
 // Usage: node tools/gen_approach.mjs > js/route-approach.js   (rerun after gen_colliders.py)
 import { readFileSync } from 'node:fs';
+import { isHarborWall } from '../js/harbor-plan.js';
 import { router } from '../js/heist-route.js';
 import { HEISTS } from '../js/heists.js';
 import { doors } from '../js/interiors.js';
 
 const file = JSON.parse(readFileSync(new URL('../assets/city/colliders.json', import.meta.url), 'utf8'));
-const walls = (file.cells || []).filter(c => c.top >= 2.5 && c.hx >= 0.4 && c.hz >= 0.4);
+const walls = (file.cells || []).filter(c => c.top >= 2.5 && c.hx >= 0.4 && c.hz >= 0.4 && !isHarborWall(c));
 const walk = router(walls);
 const { x0, z0, NX, comp, main } = walk.grid;
 const out = {};

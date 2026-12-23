@@ -44,7 +44,8 @@ const ALL_BLOCKS = [CORE_BLOCKS, [...CORE_BLOCKS, ...RING_BLOCKS], [...CORE_BLOC
 // Rectangles a car may use. They touch or overlap, so a car can cross from one to the next.
 const box = (x0, x1, z0, z1) => ({ x0, x1, z0, z1 });
 const RING_PLAY = box(-149, 149, -149, 149);              // wall face 150.25 less the car's 1.1 m
-const ALL_PLAY = [[box(-109, 109, -109, 109)], [RING_PLAY], [
+const QUAY_PLAY = box(147, 165.6, -133.6, -34.4);         // js/harbor-plan.js; its posts keep cars on the road
+const ALL_PLAY = [[box(-109, 109, -109, 109)], [RING_PLAY, QUAY_PLAY], [
   RING_PLAY, box(-149, 149, 140, 202),                    // ring, south strip
   box(-149, 78, 200, 219), box(78, 258, 134, 257),        // beach, port
   box(140, 257, -149, -22), box(-59, -53, 218, 280),      // fairground, pier
@@ -63,11 +64,14 @@ const OUTER_AREAS = [
   { name: 'Orbit Fairground', ...box(146, 258, -146, -22), danger: 2, theme: 'Rides, booths', line: 'The wheel never stops.' },
 ];
 const ALL_AREAS = [[], RING_AREAS, [...RING_AREAS, ...OUTER_AREAS]];
-const ALL_LANDMARKS = [[], [], [
+const ALL_LANDMARKS = [[], [
+  { id: 'quay', name: 'Harbor quay', x: 158, z: -84, height: 26, letter: 'Q' },
+  { id: 'ring-run', name: 'Ring Run start', x: 140, z: 0, height: 7, letter: 'G' },
+], [
   { id: 'wheel', name: 'Orbit Wheel', x: 196, z: -84, height: 51, letter: 'W' },
   { id: 'pier', name: 'Glass Shore pier', x: -56, z: 276, height: 22, letter: 'P' },
 ]];
-const ALL_BOUNDS = [box(-112, 112, -112, 112), box(-156, 156, -156, 156), box(-156, 264, -156, 288)];
+const ALL_BOUNDS = [box(-112, 112, -112, 112), box(-156, 176, -156, 156), box(-156, 264, -156, 288)];
 
 // ---------- the current phase ----------
 export const NODES = new Map();      // 'i,j' -> { i, j, x, z, degree }, ordered by i, then j

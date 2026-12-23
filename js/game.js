@@ -140,6 +140,12 @@ import { createTouchOptions, mountPedals, stickRoute, touchWords } from './touch
 import { setPhase } from './city-layout.js';
 import { createCrowdFocus } from './crowd-focus.js';
 import { createRingEdge } from './ring-edge.js';
+import { createHarbor } from './harbor.js';
+import { createLapTrial, lapText, lapTime, RING_GATES } from './lap-trial.js';
+import { createRingRun } from './ring-run.js';
+import { DISTRICTS, OUTER_DISTRICTS } from './districts.js';
+import { drawDistricts, drawLandmarks } from './city-map.js';
+import { isHarborWall } from './harbor-plan.js';
 import { edgeColliders } from './ring-edge-plan.js';
 import { runOptions } from './run-options.js';
 import { ROOM_TASKS } from './job-props-plan.js';
@@ -375,7 +381,7 @@ async function buildColliders(more = []) {
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
     const cells = Array.isArray(data) ? data : data.cells || [];
-    colliders = cells.filter(c => c.top >= 2.5 && c.hx >= 0.4 && c.hz >= 0.4).concat(more);
+    colliders = cells.filter(c => c.top >= 2.5 && c.hx >= 0.4 && c.hz >= 0.4 && !isHarborWall(c)).concat(more);
   } catch (err) {
     console.warn('collision data failed to load; buildings will not block movement', err);
     colliders = [];
@@ -1029,7 +1035,7 @@ function touchDriveNote() {
 
 
 // region world
-let crowdFocus = null, ringEdge = null, jobProps = null, outerViews = null, carSmoke = null;
+let crowdFocus = null, ringEdge = null, harbor = null, ringRun = null, jobProps = null, outerViews = null, carSmoke = null;
 const places = createPlaces();
 slots.register('places', places);
 const outerPlace = () => (outdoors() && !vehicleSystem?.driving ? placeNear(player.x, player.z) : null);
@@ -1037,6 +1043,47 @@ function usePlace({ id }) {
   const result = places.use(id, { player: state, wanted, cars: playerVehicles.list, at: player });
   if (result.ok) { sfx.click?.(); updateHUD(); saveGame(); }
   story.showNarrative(result.message);
+}
+// Ring Run: one lap of the ring road against the clock. A street job has the road to itself.
+const lap = createLapTrial();
+slots.register('laps', lap);
+let lapInvited = false;
+const lapOpen = () => lap.running || (!jobs?.active && outdoors());
+function sayLap(text, kind = 'objective') { toasts.drop('lap'); toasts.push(kind, text, { topic: 'lap' }); }
+function updateLap(dt) {
+  if (!lapOpen()) return;
+  const event = lap.tick(dt, { x: player.x, z: player.z, driving: !!vehicleSystem?.driving, stars: wanted.stars });
+  if (event) {
+    sayLap(lapText(event), event.pay ? 'money' : 'objective');
+    if (event.type !== 'cancel') sfx.click?.();
+    if (event.pay) state.money += event.pay;
+    if (event.type === 'finish') { lapInvited = true; updateHUD(); saveGame(); }
+    return;
+  }
+  // Named once each time you come up to it, not while you stand there.
+  const away = Math.hypot(RING_GATES[0].x - player.x, RING_GATES[0].z - player.z);
+  if (away > 70) lapInvited = false;
+  else if (away < 32 && !lap.running && !lapInvited) {
+    lapInvited = true;
+    sayLap(`Ring Run. Drive through the gold gate to start.${lap.best === null ? '' : ` Your best is ${lapTime(lap.best)}.`}`);
+  }
+}
+mapLayers.add({ id: 'laps', order: 48, legend: { label: 'Ring Run gate', color: '#ffc93c' }, draw(g, T, { where }) {
+  if (!lapOpen() || (where === 'city' && !lap.running)) return 0;
+  for (const gate of lap.next) {
+    const [x, y] = T(gate.x, gate.z);
+    g.fillStyle = '#0b1120'; g.beginPath(); g.arc(x, y, 6, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#ffc93c'; g.beginPath(); g.arc(x, y, 4, 0, Math.PI * 2); g.fill();
+  }
+  return lap.next.length;
+} });
+// The names on the map are the names in the HUD: both come from js/districts.js.
+mapLayers.add({ id: 'areas', order: 35, where: 'city', draw: (g, T) => (T.scale < 1 ? 0
+  : drawAreas(g, T, { color: '#93a8c8', font: '600 12px system-ui' }) + drawDistricts(g, T, DISTRICTS)) });
+mapLayers.add({ id: 'landmarks', order: 49, where: 'city', legend: { label: 'Sights', color: '#ffbc64' }, draw: (g, T) => drawLandmarks(g, T) });
+function enterDistrict(name) {
+  const outer = OUTER_DISTRICTS.find(d => d.name === name);
+  if (outer) toasts.push('objective', `${name}. ${outer.line}`);
 }
 // The city's walls plus the solid props standing now. The list is only rebuilt when a prop comes or goes.
 let wallList = null, wallsFrom = null, wallsAt = -1;
@@ -2014,7 +2061,8 @@ function updatePolice(dt) {
   });
 }
 function updateCitations(dt) {
-  const vehicle = vehicleSystem.driving?.vehicle;
+  if (lap.running) tickets.clear(); // nobody writes tickets on a timed lap
+  const vehicle = lap.running ? null : vehicleSystem.driving?.vehicle;
   let officer, distance = 26;
   if (vehicle && !tickets.pending && (roadViolation || Math.abs(vehicle.speed) > SPEED_LIMIT)) {
     for (const npc of peds.list) {
@@ -2428,7 +2476,7 @@ function frame(now) {
     if (easterEggs?.godMode()) state.health = 100;
     if (!paused) { // paused or in a panel: police, wanted, contracts and jobs hold still
       const district = districtAt(player.x, player.z);
-      if (district && progression.award('district', district.name, state.day)) saveGame();
+      if (district && progression.award('district', district.name, state.day)) { enterDistrict(district.name); saveGame(); }
       updateCitations(dt);
       updatePolice(dt); // wanted-police
       handleHeistResult(heists.tick(dt, { x: player.x, z: player.z, inVehicle: !!vehicleSystem?.driving, playerHealth: state.health, incapacitated: state.health <= 0 }));
@@ -2474,6 +2522,7 @@ function frame(now) {
 
       // region world
       focusCrowd(dt);
+      updateLap(dt);
       // endregion world
 
 
@@ -2580,6 +2629,8 @@ function frame(now) {
 
   // region world
   ringEdge?.update(camera);
+  harbor?.update(camera);
+  ringRun?.update(lap, player, lapOpen());
   clearView();
   // endregion world
 
@@ -2714,6 +2765,8 @@ async function boot() {
     carRecycler = createCarRecycler({ vehicles: playerVehicles.list, traffic });
     if (!BENCH) crowdFocus = createCrowdFocus();
     ringEdge = createRingEdge(scene);
+    harbor = createHarbor(scene);
+    ringRun = createRingRun(scene);
     for (const n of npcList) characterBounds(n.obj); // so the fixers cost nothing behind the player
     setP(90, 'Almost there...');
     setupGameplaySystems();
@@ -3270,6 +3323,7 @@ async function boot() {
 
     // region world
     window.__nc.crowd = () => crowdFocus;
+    window.__nc.lap = lap;
     // endregion world
 
 

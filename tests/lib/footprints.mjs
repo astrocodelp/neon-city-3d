@@ -2,13 +2,14 @@
 // wall bitmap rasterised straight from the tile geometry by tools/gen_colliders.py; it does not
 // go through the collider boxes, so tests compare colliders and routes against the real city.
 import { readFileSync } from 'node:fs';
+import { isHarborWall } from '../../js/harbor-plan.js';
 
 const read = f => JSON.parse(readFileSync(new URL('../../assets/city/' + f, import.meta.url), 'utf8'));
 
 export const colliderFile = () => read('colliders.json');
 // The same filter js/game.js applies when it loads colliders.json.
 export const gameColliders = () =>
-  colliderFile().cells.filter(c => c.top >= 2.5 && c.hx >= 0.4 && c.hz >= 0.4);
+  colliderFile().cells.filter(c => c.top >= 2.5 && c.hx >= 0.4 && c.hz >= 0.4 && !isHarborWall(c));
 
 export function loadTruth() {
   const t = read('footprints-truth.json');
@@ -16,7 +17,11 @@ export function loadTruth() {
   const { n, org, res } = t;
   const at = (ix, iz) => ix >= 0 && iz >= 0 && ix < n && iz < n && ((bytes[(iz * n + ix) >> 3] >> (7 - ((iz * n + ix) & 7))) & 1) === 1;
   const cells = [];
-  for (let iz = 0; iz < n; iz++) for (let ix = 0; ix < n; ix++) if (at(ix, iz)) cells.push([org + ix * res, org + iz * res]);
+  for (let iz = 0; iz < n; iz++) for (let ix = 0; ix < n; ix++) {
+    // js/harbor-cut.js takes this part of the wall out of the mesh when the tile loads
+    const x = org + ix * res, z = org + iz * res;
+    if (at(ix, iz) && !isHarborWall({ x: x + res / 2, z: z + res / 2, hx: 0 })) cells.push([x, z]);
+  }
   return {
     ...t, cells,
     /** true if the point lies in a truth (building wall) cell */

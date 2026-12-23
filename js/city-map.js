@@ -2,6 +2,7 @@
 // T(x, z) -> [px, py] turns metres into pixels, T.scale is pixels per metre. Each function returns
 // how many marks it drew, so a legend can leave out what is not in view.
 import { streets, phase, AREAS, LANDMARKS, SPACING } from './city-layout.js';
+import { QUAY } from './harbor-plan.js';
 
 // Where the water starts on the sea side: the beach wall, then the quay east of x = 77.6, and past
 // x = 258.5 the harbour beside the port, up to where the port ends in the north.
@@ -47,6 +48,25 @@ export function drawAreas(ctx, T, { color = '#7f94ad', font = '11px system-ui' }
   return drawn;
 }
 
+/** The story districts of the core, spaced capitals in their own colour, so they never read as a place. */
+export function drawDistricts(ctx, T, districts, { font = '700 11px system-ui', ground = [14, 23, 40] } = {}) {
+  let drawn = 0;
+  ctx.save();
+  ctx.font = font; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  if ('letterSpacing' in ctx) ctx.letterSpacing = '1.5px';
+  for (const { name, x, z, r, color } of districts) {
+    const p = T(x, z), text = name.toUpperCase(), wide = ctx.measureText(text).width;
+    if (!inView(ctx, p, p, wide / 2) || wide > 2 * r * T.scale) continue;
+    // dark district colours are lifted until they can be read on the map
+    const light = [color >> 16, color >> 8 & 255, color & 255].map(c => Math.round(c * 0.45 + 140));
+    ctx.strokeStyle = `rgba(${ground},.85)`; ctx.lineWidth = 4; ctx.strokeText(text, p[0], p[1]);
+    ctx.fillStyle = `rgb(${light})`; ctx.fillText(text, p[0], p[1]);
+    drawn++;
+  }
+  ctx.restore();
+  return drawn;
+}
+
 /** Round letter badges, so they do not look like the square door markers. */
 export function drawLandmarks(ctx, T) {
   let drawn = 0;
@@ -65,8 +85,19 @@ export function drawLandmarks(ctx, T) {
   return drawn;
 }
 
+/** Phase 1 has the sea in the east only, from the edge of the quay out. */
+function drawHarbor(ctx, T, color, deck) {
+  const { width, height } = ctx.canvas, a = T(QUAY.x0, QUAY.z0), b = T(QUAY.x1, QUAY.z1);
+  const x = Math.max(0, a[0]), bottom = Math.min(height, b[1]);
+  if (x >= width || bottom <= 0) return 0;
+  ctx.fillStyle = color; ctx.fillRect(x, 0, width - x, bottom);
+  ctx.fillStyle = deck; ctx.fillRect(a[0], a[1], b[0] - a[0], b[1] - a[1]);
+  return 1;
+}
+
 /** The sea fills everything south of the shore, out to the canvas edge, with the pier on top. */
 export function drawSea(ctx, T, { color = '#0b2a3f', pier = '#49637b' } = {}) {
+  if (phase() === 1) return drawHarbor(ctx, T, color, pier);
   if (phase() < 2) return 0;
   const { width, height } = ctx.canvas, [quayX, shoreY] = T(QUAY_X, SHORE_Z), quayY = T(QUAY_X, QUAY_Z)[1];
   const split = Math.max(0, Math.min(width, Math.round(quayX)));   // a whole pixel, or a seam shows

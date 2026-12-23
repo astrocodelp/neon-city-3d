@@ -4,6 +4,7 @@ import * as THREE from './three.module.js';
 import { GLTFLoader } from './GLTFLoader.js';
 
 const loader = new GLTFLoader();
+import { cutHarborWall } from './harbor-cut.js';
 import { createWorldRegistry, registerWorldTile } from './render-budget.js';
 import { createCityLook } from './city-look.js';
 import { versioned } from './asset-version.js';
@@ -113,6 +114,7 @@ export class World {
         if (!o.isMesh) return;
         if (isBakedSignal(o.name) || replacedSign(o.name)) { o.visible = false; return; }
         o.updateMatrix(); o.matrixAutoUpdate = false;
+        cutHarborWall(o);
         for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
           if (seen.has(m)) continue;
           seen.add(m);
