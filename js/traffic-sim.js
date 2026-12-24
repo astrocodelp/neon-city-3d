@@ -505,7 +505,7 @@ export class PedSim {
     this.loops = loops.map(l => {
       const P = []; for (let i = 0; i < l.pts.length; i += 2) P.push([l.pts[i], l.pts[i + 1]]);
       const cum = [0]; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; cum.push(cum[i] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
-      return { P, cum, len: cum[P.length], dir: l.dir };
+      return { P, cum, len: cum[P.length], dir: l.dir, max: l.max ?? Infinity };
     });
     this.peds = [];
     let order = this.loops.map((_, i) => i);
@@ -531,6 +531,7 @@ export class PedSim {
     const n = this.loops.length, first = Math.floor(this.rand() * n), shift = this.rand() * 6;
     for (let k = 0; k < n; k++) {
       const loop = (first + k) % n, L = this.loops[loop];
+      if (this.peds.filter(o => o !== ped && o.loop === loop).length >= L.max) continue;
       for (let s = shift; s < L.len; s += 6) {
         const p = this.at(L, s);
         if (!clear(p.x, p.z) || this.peds.some(o => o !== ped && o.loop === loop && Math.hypot(o.x - p.x, o.z - p.z) < 3)) continue;

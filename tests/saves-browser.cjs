@@ -258,6 +258,23 @@ const OLD = { version: 1, savedAt: '2026-11-02T10:00:00.000Z',
     assert.deepEqual(await page.evaluate(() => [!!__nc.vehicleSystem.driving, __nc.vehicleSystem.driving?.stolen, __nc.wanted.stars]), [true, true, 0]);
     passed('a stolen car that no longer exists is replaced, and no new theft is reported');
 
+    // A car you took and parked is not stolen a second time after a reload.
+    page = await open();
+    await play(page);
+    const parked = await page.evaluate(() => {
+      const nc = window.__nc, car = nc.playerVehicles.list.find(c => c.occupied && !c.playerOwned);
+      nc.camera.position.set(car.x, 2.1, car.z);
+      window.__ncGameplay.enterVehicle(car);
+      return car.id;
+    });
+    await page.keyboard.press('e');
+    await page.waitForFunction(() => !__nc.vehicleSystem.driving);
+    await page.evaluate(() => __nc.saveGame());
+    await page.reload(); await ready(page);
+    await play(page);
+    assert.equal(await page.evaluate(id => __nc.playerVehicles.list.find(c => c.id === id).occupied, parked), false);
+    passed('a car you parked is still yours to take after a reload');
+
     // ---- autosave ----
     page = await open();
     await play(page);

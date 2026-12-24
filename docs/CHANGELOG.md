@@ -1,3 +1,19 @@
+# Riverside Park (unreleased)
+
+- A new park on the west side of the city: a lake with ducks and a wooden deck, a full basketball court, trees, flowers, lamps and a river walk.
+- A parking lot with six bays beside the court. Drive in from the ring road.
+- People stroll through it by day and night. The park, lake, court and lot are on both maps, and routes lead there.
+
+---
+
+# Small fixes (unreleased)
+
+- After Continue, a car you took and parked is still yours to take. It no longer counts as a second theft.
+- The contract box shows no keyboard key on a phone.
+- The camera task in the first contract has the same name everywhere, and a shop no longer sends you to a counter you stand at.
+
+---
+
 # A story opening, five different contracts and new secrets every game (unreleased)
 
 **Story**
