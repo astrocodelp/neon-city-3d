@@ -63,7 +63,10 @@ const fakePad = names => {
       await page.evaluate(async () => {
         document.querySelector('.ai-skip')?.click();
         __nc.heists.abandon();
-        window.__seen = [];
+        window.__seen = []; window.__said = [];
+        // An officer passing by may talk over a message at once, so every line is kept.
+        const line = document.querySelector('#narrative');
+        new MutationObserver(() => window.__said.push(line.textContent)).observe(line, { childList: true, characterData: true, subtree: true });
         for (const type of ['weapon:swing', 'weapon:fire']) __nc.gameEvents.on(type, r => window.__seen.push([type, r.ok]));
         const { x, z } = (await import('/js/interiors.js')).doors.find(d => d.file === 'Ionworks_Armory');
         __nc.camera.position.set(x, __nc.camera.position.y, z);
@@ -101,10 +104,11 @@ const fakePad = names => {
         assert.equal(await page.evaluate(() => __nc.combat.active), id);
         await act('p', '#phone-close', 'view');
         await page.waitForFunction(() => !__nc.session.panel);
+        await page.evaluate(() => { window.__said = []; });
         await act('q', '#toggleWeapon', 'y');
-        await page.waitForFunction(text => document.querySelector('#narrative').textContent.startsWith(text + ' equipped.'), label, { timeout: 10000 })
+        await page.waitForFunction(text => window.__said.some(s => s.startsWith(text + ' equipped.')), label, { timeout: 10000 })
           .catch(async () => assert.fail(way + ' ' + label + ': ' + await page.evaluate(() => [document.querySelector('#narrative').textContent, __nc.combat.equipped, __nc.session.panel, !!__nc.vehicleSystem.driving, document.querySelector('#interact-prompt').textContent].join(' | '))));
-        const said = await page.locator('#narrative').textContent();
+        const said = await page.evaluate(text => window.__said.find(s => s.startsWith(text + ' equipped.')), label);
         assert.match(said, melee ? { keys: /click swings/, touch: /tap Swing/, pad: /RT swings/ }[way] : { keys: /R reloads/, touch: /Reload to reload/, pad: /X reloads/ }[way]);
         await page.evaluate(() => { window.__seen = []; });
         await act('f', '#fireWeapon', 'rt');

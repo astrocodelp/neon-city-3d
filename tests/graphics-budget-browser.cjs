@@ -39,8 +39,10 @@ const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8123').replace(/\/$/, ''
     assert.equal(loops.drew, 0, `${label}: ${loops.drew} frames drawn behind the menu`);
     assert.ok(loops.n > 3, `${label}: the page itself keeps running`);
   }
-  const draws = async page => {
+  // Counts from before the action: a resize draws only a few frames, and they may be over at once.
+  const draws = async (page, action) => {
     const before = await drawn(page);
+    await action();
     await page.waitForFunction(n => __nc.renderer.info.render.frame > n + 2, before);
   };
 
@@ -51,19 +53,18 @@ const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8123').replace(/\/$/, ''
     assert.ok(await page.evaluate(() => getComputedStyle(document.querySelector('#start')).backgroundImage !== 'none'), 'the menu is opaque');
     passed('the start screen draws a few frames, trees included, and then none');
 
-    await page.setViewportSize({ width: 500, height: 280 });
-    await draws(page);
+    await draws(page, () => page.setViewportSize({ width: 500, height: 280 }));
     await still(page, 'after a resize');
-    await page.locator('#startBtn').click();
-    await draws(page);
+    await draws(page, () => page.locator('#startBtn').click());
     passed('a resize and PLAY draw again');
 
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => !document.querySelector('#start').hidden);
     await still(page, 'pause');
-    await page.keyboard.press('Escape');
-    await page.waitForFunction(() => document.querySelector('#start').hidden);
-    await draws(page);
+    await draws(page, async () => {
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => document.querySelector('#start').hidden);
+    });
     passed('pause stops the drawing, going on starts it');
 
     // The fleet draws every car: a holder has no mesh of its own, and cars of one kind share a draw.
