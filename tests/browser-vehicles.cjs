@@ -73,7 +73,7 @@ const assert = require('node:assert/strict');
           advance(.05,null,playerVehicles.list); for(const c of traffic.sim.cars) Object.assign(c,{x:95,z:95});
           return v.holder===holder && holder.position.x===v.x && !traffic.sim.cars.includes(car) &&
             !traffic.cars.some(c=>c.holder===holder) && scene.children.filter(o=>o===holder).length===1 &&
-            playerVehicles.list.length+traffic.cars.length===33; // 13 parked cars (four of them on the ring) and 20 in traffic
+            playerVehicles.list.length+traffic.cars.length===38; // 18 parked (four of them on the ring) and 20 in traffic
         }));
         await hint('to exit');await use();assert.equal(await driving(),null);
         await hint('enter parked');await use();assert.equal(await driving(),"traffic-"+id);await hint("to exit");await use();assert.equal(await driving(),null);

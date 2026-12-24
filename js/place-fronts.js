@@ -180,7 +180,7 @@ export function createPlaceFronts(scene) {
     sheet.push({ ...signPose(file, .15) });
     places.push({ x: pose.x, z: pose.z, nx: Math.sin(pose.turn), nz: Math.cos(pose.turn) });
   }
-  for (const id of ['city', 'ridge', 'vector']) bay(kit, DELIVERY[id].x, DELIVERY[id].z, 'z', 1);
+  for (const id of ['volt', 'dart', 'city', 'ridge', 'vector']) bay(kit, DELIVERY[id].x, DELIVERY[id].z, 'z', 1);
   for (const { x, z, hx } of crateSolids()) {
     kit.box(WOOD, x, PAVEMENT + .6, z, hx * 2, 1.2, hx * 2);
     for (const y of [.08, .6, 1.12]) kit.box(0x54381f, x, PAVEMENT + y, z, hx * 2 + .06, .1, hx * 2 + .06);
