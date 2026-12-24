@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ALARM, ARRIVE, HOT, NERVE, PLAY_GAP, STORM, TARGETS, createHoldup, createStreetRecords, lockFor, pickAction, planFor } from '../js/street/holdup.js';
+import { ALARM, ARRIVE, CITY_GAP, HOT, NERVE, PLAY_GAP, STORM, TARGETS, createHoldup, createStreetRecords, lockFor, pickAction, planFor } from '../js/street/holdup.js';
 import { createWanted } from '../js/wanted-system.js';
 
-const FILES = Object.keys(TARGETS), TEMPERS = ['calm', 'jumpy', 'stubborn'];
+const ALL = Object.keys(TARGETS), FILES = ['Daybreak_Market', 'Meridian_Motors', 'Ionworks_Armory'], TEMPERS = ['calm', 'jumpy', 'stubborn'];
 function rng(seed) {
   return () => {
     seed = (seed + 0x6d2b79f5) | 0;
@@ -54,6 +54,17 @@ test('an attentive player empties the till clean, the Armory less surely', () =>
   FILES.forEach((file, i) => TEMPERS.forEach((temper, j) => near(score(file, temper, 'attentive').clean, want[i][j], `${file} ${temper}`)));
 });
 
+test('the new tills: a market like the other, two small ones that forgive, a teller you leave in time', () => {
+  for (const temper of TEMPERS) {
+    assert.deepEqual(score('Sunburst_Market', temper, 'average'), score('Daybreak_Market', temper, 'average'));
+    for (const file of ['Prism_Strand_Salon', 'Ironcomb_Barber']) assert.ok(score(file, temper, 'average').clean > 95, file);
+    const all = score('Neon_Bank', temper, 'average'), tell = score('Neon_Bank', temper, 'average', true);
+    assert.ok(all.clean < 10, 'the whole teller drawer trips the alarm ' + all.clean);
+    assert.ok(tell.clean > 99 && tell.share > 45 && tell.share < 75, JSON.stringify(tell));
+  }
+  assert.ok(score('Ironcomb_Barber', 'jumpy', 'careless').clean < 80, 'but not everything');
+});
+
 test('leaving at the tell is always clean and keeps most of the till', () => {
   const range = [[84, 93], [75, 85], [68, 78]];
   FILES.forEach((file, i) => TEMPERS.forEach(temper => {
@@ -73,7 +84,7 @@ test('staying for the whole till is a gamble, worst with a jumpy clerk and a car
 });
 
 test('doing nothing trips the alarm after about ten seconds, mashing within one', () => {
-  for (const file of FILES) for (const temper of TEMPERS) for (const mash of [false, true]) {
+  for (const file of ALL) for (const temper of TEMPERS) for (const mash of [false, true]) {
     const holdup = createHoldup({ random: rng(3) });
     holdup.start(file, { temper, till: 200 });
     let t = 0;
@@ -183,19 +194,101 @@ test('a recent robbery halves the till and starts the alarm higher', () => {
   assert.equal(later.head, ALARM.most);
 });
 
-test('a player who sleeps as often as they can earns under $100 a minute', () => {
+// The greedy farm: always the richest open till, no travel, no arrest, and enough sleep for every till to be full.
+function farm(value) {
   const records = createStreetRecords();
   let money = 0, day = 1, playtime = 0;
-  for (; playtime < 36000; playtime += 30) {
-    day += 4; // long enough for every till to be full again
-    for (const file of FILES) {
-      if (lockFor(records.get(file), { day, playtime })) continue;
-      money += planFor(file, records.get(file), { day }).till;
-      records.mark(file, { day, playtime });
+  for (; playtime < 72000; playtime += 5) {
+    day += 4;
+    const open = ALL.filter(file => !records.lock(file, { day, playtime }))
+      .map(file => [value(file, records.get(file), day), file]).sort((a, b) => b[0] - a[0])[0];
+    if (!open) continue;
+    money += open[0];
+    records.mark(open[1], { day, playtime });
+  }
+  return money / (playtime / 60);
+}
+test('a player who sleeps as often as they can earns under $100 a minute', () => {
+  const real = farm((file, record, day) => planFor(file, record, { day }).till);
+  const average = farm(file => (TARGETS[file].till[0] + TARGETS[file].till[1]) / 2);
+  assert.ok(real > 40 && real < 100, String(real));
+  assert.ok(Math.abs(average - 77) < 2, String(average));
+});
+
+test('one hold-up puts the whole city on guard for five minutes of play', () => {
+  const records = createStreetRecords();
+  assert.equal(records.lock('Neon_Bank', { day: 2, playtime: 0 }), null, 'a new game is open at once');
+  records.mark('Daybreak_Market', { day: 2, playtime: 0 });
+  assert.equal(records.lock('Neon_Bank', { day: 2, playtime: CITY_GAP - 1 }), 'city');
+  assert.equal(records.lock('Neon_Bank', { day: 9, playtime: CITY_GAP - 1 }), 'city', 'sleeping does not help');
+  assert.equal(records.lock('Daybreak_Market', { day: 2, playtime: 50 }), 'day', 'the shop itself says so first');
+  assert.equal(records.lock('Neon_Bank', { day: 2, playtime: CITY_GAP + 1 }), null);
+  records.mark('Neon_Bank', { day: 2, playtime: 1000 });
+  assert.equal(records.lock('Neon_Bank', { day: 9, playtime: 1000 + 2399 }), 'wait', 'a bank needs forty minutes');
+  assert.equal(records.lock('Neon_Bank', { day: 9, playtime: 1000 + 2400 }), null);
+});
+
+test('saves of before the city was on guard load, also in the middle of a wait', () => {
+  const records = createStreetRecords();
+  records.restore({ v: 1, robbed: { Ionworks_Armory: { day: 4, times: 2, played: 900 } }, hint: true });
+  assert.equal(records.lock('Ionworks_Armory', { day: 5, playtime: 1000 }), 'wait');
+  assert.equal(records.lock('Ionworks_Armory', { day: 5, playtime: 900 + PLAY_GAP }), null);
+  assert.equal(records.lock('Daybreak_Market', { day: 5, playtime: 1000 }), null);
+  // A time from the future counts from now on, so it can never lock for hours.
+  records.restore({ v: 1, robbed: {}, hint: true, last: 9e9 });
+  assert.equal(records.lock('Daybreak_Market', { day: 5, playtime: 1000 }), 'city');
+  assert.equal(records.lock('Daybreak_Market', { day: 5, playtime: 1000 + CITY_GAP }), null);
+  for (const last of ['x', -4, null, NaN]) { records.restore({ last }); assert.equal(records.serialize().last, 0); }
+});
+
+const BANK = 'Meridian_Bank';
+/** Walks the four places in this order, keeps the clerk calm, and leaves after the last. */
+function vault(order, { till = 700, head = 0 } = {}) {
+  const holdup = createHoldup({ random: () => 0.5 }), seen = [];
+  holdup.start(BANK, { temper: 'calm', till, head });
+  let t = 0, at = null;
+  for (const id of order) {
+    at = id;
+    for (let n = 0; n < 60 / 0.05 && holdup.done[id] < 1; n++) {
+      if (holdup.nerve < 45) holdup.press(t);
+      t += 0.05;
+      seen.push(...holdup.tick(0.05, { inside: true, distance: 2, reach: spot => spot === at }));
     }
   }
-  const perMinute = money / (playtime / 60);
-  assert.ok(perMinute > 40 && perMinute < 100, String(perMinute));
+  return { holdup, seen, t };
+}
+test('the bank: the screen, the door, then cash or gold in any order', () => {
+  const { till, seconds, spots } = TARGETS[BANK];
+  assert.equal(spots.cash.share + spots.gold.share, 1);
+  assert.deepEqual(till, [620, 820]);
+  const all = vault(['terminal', 'vault', 'gold', 'cash']);
+  assert.ok(Math.abs(all.t - seconds) < 1, 'thirty seconds of work: ' + all.t);
+  assert.deepEqual(all.seen.filter(e => e.startsWith('done:')), ['done:terminal', 'done:vault', 'done:gold', 'done:cash']);
+  assert.ok(all.holdup.full && all.seen.includes('full'));
+  assert.equal(all.holdup.exit().amount, 700);
+  for (const [id, share] of [['cash', 420], ['gold', 280]]) {
+    const one = vault(['terminal', 'vault', id]);
+    assert.equal(one.holdup.packing, true);
+    assert.deepEqual([one.holdup.spot, one.holdup.bag], [id === 'cash' ? 'gold' : 'cash', share], 'you may leave after either');
+  }
+});
+
+test('the bank: nothing opens out of turn or from afar, the nerve runs on the way, and the head start is real', () => {
+  const holdup = createHoldup({ random: () => 0.5 });
+  holdup.start(BANK, { temper: 'calm', till: 700 });
+  assert.equal(holdup.spot, 'terminal');
+  for (let i = 0; i < 20; i++) holdup.tick(0.1, { inside: true, distance: 4.9, reach: id => id === 'gold' || id === 'vault' });
+  assert.deepEqual(holdup.done, { terminal: 0, vault: 0, cash: 0, gold: 0 });
+  assert.ok(holdup.nerve < NERVE.start - 10 && holdup.packing, 'four metres from the middle is still the bank');
+  holdup.tick(0.1, { inside: true, distance: 5.1 });
+  assert.equal(holdup.packing, false);
+  assert.equal(holdup.spot, null);
+  assert.equal(holdup.exit().amount, 0);
+  assert.equal(planFor(BANK, null, { day: 3 }).head, 20);
+  assert.equal(planFor(BANK, { day: 1, times: 1 }, { day: 9 }).head, 20 + ALARM.again);
+  const shop = createHoldup({ random: () => 0.5 });
+  shop.start('Daybreak_Market', { temper: 'calm', till: 200 });
+  assert.deepEqual([shop.spot, shop.done, shop.atSpot], [null, null, false]);
 });
 
 test('a damaged save gives a clean street', () => {
@@ -203,15 +296,16 @@ test('a damaged save gives a clean street', () => {
   for (const junk of [null, 5, 'x', {}, { robbed: [] }, { robbed: { Daybreak_Market: { day: -1, times: 1 } } },
     { robbed: { Daybreak_Market: { day: 2, times: 'many' }, Nowhere: { day: 2, times: 1 } }, hint: 'yes' }]) {
     records.restore(junk);
-    assert.deepEqual(records.serialize(), { v: 1, robbed: {}, hint: false }, JSON.stringify(junk));
+    assert.deepEqual(records.serialize(), { v: 1, robbed: {}, hint: false, last: 0 }, JSON.stringify(junk));
   }
   records.restore({ robbed: { Daybreak_Market: { day: 3, times: 500, played: 'x' } }, hint: true });
-  assert.deepEqual(records.serialize(), { v: 1, robbed: { Daybreak_Market: { day: 3, times: 99, played: 0 } }, hint: true });
+  assert.deepEqual(records.serialize(), { v: 1, robbed: { Daybreak_Market: { day: 3, times: 99, played: 0 } }, hint: true, last: 0 });
 });
 
 test('the street action: the till indoors, a caller within reach outdoors', () => {
   assert.equal(pickAction({}), null);
   assert.equal(pickAction({ indoor: true, counter: 'offer' }).id, 'holdup');
+  assert.equal(pickAction({ indoor: true, counter: 'offer', vault: true }).label[1], 'Rob the bank');
   assert.equal(pickAction({ indoor: true, counter: 'running' }).id, 'push');
   assert.equal(pickAction({ indoor: true, counter: 'offer', hidden: true }), null);
   assert.equal(pickAction({ counter: 'offer' }), null);

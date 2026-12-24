@@ -18,7 +18,7 @@ import { simulationPaused, venueOpen, FREE_VENUES } from './world-gates.js';
 import { buildingName } from './building-names.js';
 import { MARKERS } from './places-plan.js';
 import { createPlaceFronts } from './place-fronts.js';
-import { createServices, GYM, isService, PIT } from './services.js';
+import { createServices, GYM, isService, PIT, RING } from './services.js';
 import { createBoutBar } from './bout-bar.js';
 import { createGear } from './arcade-gear.js';
 let gear;
@@ -1075,24 +1075,42 @@ const places = createPlaces();
 slots.register('places', places);
 const services = createServices();                         // the gym and The Pit: once a game day each
 slots.register('services', services);
-let boutBar = null;
+let boutBar = null, boutClock = 0, boutRest = 0;            // the clock stands still while the game is paused
+const roomAct = act => venues.current?.model.userData.react?.(act);
+function leaveRing() { if (venues.seated) venues.stand(); roomAct('out'); boutRest = 0; }
 function useService(file) {
-  const now = performance.now() / 1000;
-  const result = file === GYM ? services.train(state) : file === PIT ? services.fight(state, now) : null;
+  if (boutRest) { leaveRing(); return 'Good fight. Get some rest.'; }
+  return serviceResult(file, file === GYM ? services.train(state) : file === PIT ? services.fight(state, boutClock) : null);
+}
+function serviceResult(file, result) {
   if (!result) return 'Balance: ' + CUR + state.money + ' · Debt: ' + money(jobs.economy.debt);
+  if (result.act === 'start') venues.climb({ ...RING.you, y: RING.deck + EYE });
+  if (result.act) { roomAct(result.act); sfx.click(); }
+  if (result.over) boutRest = boutClock + 2.6;               // long enough to see how it ended
   if (!result.paid) return result.message;
-  if (file === GYM) advanceTime(60);
+  if (file === GYM) { advanceTime(60); roomAct('train'); hourPasses(); }
   updateHUD();
   return result.message + (saveGame() ? '' : ' · Not saved');
 }
-function showBout() {
-  let bout = services.view(performance.now() / 1000);
-  if (bout && venues.current?.door.file !== PIT) { services.leave(); bout = null; }
-  if (bout && !venues.station) { services.leave(); bout = null; venues.status.textContent = 'You left the ring. The stake is gone.'; }
+/** The picture goes dark and comes back: time went by. */
+function hourPasses() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const fade = $('sleep-fade');
+  for (const animation of fade.getAnimations()) animation.cancel();
+  fade.animate([{opacity: 0}, {opacity: 1, offset: .25}, {opacity: 1, offset: .60}, {opacity: 0}], 650);
+}
+function showBout(dt = 0) {
+  boutClock += dt;
+  const late = venues.current && services.tick(state, boutClock);
+  if (late) venues.status.textContent = serviceResult(PIT, late);
+  let bout = services.view(boutClock);
+  if (bout && !venues.seated) { services.leave(); bout = null; } // arrested or sent out: the stake is gone
+  if (!venues.current) boutRest = 0;
+  if (boutRest && boutClock > boutRest) leaveRing();
   if (bout) boutBar ??= createBoutBar($('venue'), $('venue-status'));
   boutBar?.(bout);
-  if (!bout) return;
-  venues.service.textContent = venues.key('E / R · ') + 'Strike';
+  if (!bout && !boutRest) return;
+  venues.service.textContent = venues.key('E / R · ') + (bout ? 'Strike' : 'Step out');
   venues.lastServiceLabel = null;                          // the usual words come back after the bout
 }
 const outerPlace = () => (outdoors() && !vehicleSystem?.driving ? placeNear(player.x, player.z) : null);
@@ -2153,7 +2171,7 @@ function setupGameplaySystems() {
     view: {
       scene, pos: () => camera.position, peds: () => peds?.list ?? [], lineOfSight, onStreet,
       onFoot: () => !vehicleSystem?.driving, armed: () => !!combat?.equipped,
-      stageRoom: () => heists.stage()?.room, playtime: () => slots.playtime,
+      stageRoom: () => heists.stage()?.room, contractRooms: () => (heists.active()?.stages ?? []).map(stage => stage.room), playtime: () => slots.playtime,
       // Nothing is offered over a panel, a conversation, the arrest meter or the wheel.
       hidden: () => !started || session.blocked || !!session.panel || story.active()
         || !!vehicleSystem?.driving || $('arrest')?.hidden === false,
@@ -2658,7 +2676,7 @@ function frame(now) {
     harborDistance: Math.hypot(camera.position.x - 75.4, camera.position.z + 62.5),
     pixelScore: pixelArena?.view?.run?.score || 0,
   });
-  jobs?.syncVenue(venues.current?.door.file ?? null); // jobs-economy: garage and bank menus
+  jobs?.syncVenue(streetGame?.robbing ? null : venues.current?.door.file ?? null); // jobs-economy: garage and bank menus
   secretFrame(dt, paused); // paused too: a talk shows the password, and the menu is time to write clues
   // ?bench drives the camera along a fixed route (js/perf-hud.js); streaming follows it.
   if (perf.driveBench(camera, now, world.pending.size === 0)) { player.x = camera.position.x; player.z = camera.position.z; }
@@ -2672,7 +2690,7 @@ function frame(now) {
     const file = venues.current.door.file;
     if (file === CASINO) venues.refreshCasinoService();
     if (isShop(file) || isService(file)) venues.refreshApartmentService();
-    if (file === PIT) showBout();
+    if (file === PIT) showBout(paused ? 0 : dt);
     if (isApartment(file)) {
       venues.refreshApartmentService();
       venues.updateArcadeScreen(now, pixelArena?.tvId ?? undefined, pixelArena?.view);
@@ -3180,11 +3198,7 @@ async function boot() {
           const message = useHome(door.file, action);
           if (action === 'lights') venues.lightApartment();
           if (action === 'rest' || action === 'meal') lightCity?.(state.minutes);
-          if (action === 'rest' && state.minutes !== beforeRest && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            const fade = $('sleep-fade');
-            for (const animation of fade.getAnimations()) animation.cancel();
-            fade.animate([{opacity: 0}, {opacity: 1, offset: .25}, {opacity: 1, offset: .60}, {opacity: 0}], 650);
-          }
+          if (action === 'rest' && state.minutes !== beforeRest) hourPasses();
           updateHUD();
           return message;
         }

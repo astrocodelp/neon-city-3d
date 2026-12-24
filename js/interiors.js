@@ -6,6 +6,7 @@ import { buildingName } from './building-names.js';
 import { isShop, SHOPS, shopStation } from './commerce.js';
 import { createArmPose } from './street/pose.js';
 import { createShopRoom } from './shop-room.js';
+import { createServiceRoom, hasServiceRoom } from './service-rooms.js';
 import { FRONTS, spotOf } from './places-plan.js';
 import { isService, SERVICES, serviceStation } from './services.js';
 import { createApartmentBroadcast } from './apartment-broadcast.js';
@@ -94,7 +95,17 @@ function obstacles(root) {
 const standStation = {id: 'stand', label: 'Stand up'};
 const tvLabel = powered => powered ? 'Turn TV off' : 'Turn TV on';
 
-const TO_COUNTER = 'Walk to the counter to shop.';
+// Hands go up over whatever the body was doing, and come down the same way.
+function raise(person, dt) {
+  person.after?.();
+  person.arms ??= createArmPose(person.model, 'hands');
+  person.arms.restore();
+  person.mixer?.update(dt);
+  person.raised = Math.max(0, Math.min(1, (person.raised ?? 0) + (person.handsUp ? dt : -dt) / 0.35));
+  person.arms.apply(person.raised);
+}
+
+const TO_COUNTER = 'Walk to the counter to shop.', TO_DESK = 'Walk to the counter.';
 export class Interiors {
   constructor({quality,city,loader,camera,session,canvas,use,allowed,talk,venueState,homes,commerce,permitted,task,busy,touch=()=>false,refused=()=>false}) {
     Object.assign(this,{quality,city,loader,camera,session,canvas,use,allowed,talk,venueState,homes,commerce,permitted,task,busy,touch,refused});
@@ -168,7 +179,8 @@ export class Interiors {
     try {
       const model = door.file === CASINO
         ? (await import('./casino-room.js')).createCasinoRoom({quality: this.quality?.()})
-        : isShop(door.file) || isService(door.file) ? await createShopRoom(door.file, this.loader)
+        : hasServiceRoom(door.file) ? createServiceRoom(door.file, {quality: this.quality?.()})
+        : isShop(door.file) ? await createShopRoom(door.file, this.loader)
         : (await this.loader.loadAsync(isApartment(door.file) ? apartmentAssetPath(door.file) : versioned(`assets/models/Interiors/${door.file}.glb`))).scene;
       this.owner = registerWorldTile(this.registry,door.file,model);
       this.owner.releaseOwned();
@@ -196,6 +208,7 @@ export class Interiors {
       const hq = door.file === 'Astrocode_HQ';
       this.width = hq ? 6.56 : 5.56; this.depth = hq ? 6.56 : 4.56;
       this.boxes = obstacles(model.userData.solids ?? model); // detailed rooms bring plain boxes
+      this.shut = model.userData.blocks ?? null; // the vault door, until it is open
       // A contract task in here has its own thing to work on, with a gold ring in front of it.
       const plan = this.task(door) ? ROOM_TASKS[door.file] : null;
       const job = plan ? {plan, prop: buildProp(plan), at: false, progress: null} : null;
@@ -209,6 +222,7 @@ export class Interiors {
       }
       this.saved = {position:this.camera.position.clone(),rotation:this.camera.rotation.clone(),focus:document.activeElement};
       this.camera.position.copy(spawn); this.camera.rotation.set(0,0,0,'YXZ');
+      this.camera.updateMatrixWorld(); // the camera hangs in the city scene: the first picture in here must not use the place outside
       const worker = placeVenueWorker(door,asset,spawn,(x,z)=>this.blocked(x,z));
       const extras = new THREE.Group();
       extras.add(worker.model, ...guests.map(guest => guest.model));
@@ -228,6 +242,7 @@ export class Interiors {
       this.extrasOwner = registerWorldTile(this.registry,'extras:'+door.file,extras);
       this.extrasOwner.releaseOwned();
       room.add(extras);
+      model.userData.cast?.(guests);
       this.current = {door,room,key,fill,spawn,model,worker,guests,job};
       model.userData.showAppearance?.(this.commerce);
       if (apartment) {
@@ -283,13 +298,8 @@ export class Interiors {
   }
   updateEntrance(dt, progress = null) {
     const worker = this.current.worker;
-    // Hands go up over whatever the body was doing, and come down the same way.
-    worker.arms ??= createArmPose(worker.model, 'hands');
-    worker.arms.restore();
-    worker.mixer?.update(dt);
-    worker.raised = Math.max(0, Math.min(1, (worker.raised ?? 0) + (worker.handsUp ? dt : -dt) / 0.35));
-    worker.arms.apply(worker.raised);
-    for (const guest of this.current.guests) guest.mixer.update(dt);
+    raise(worker, dt);
+    for (const guest of this.current.guests) raise(guest, dt);
     this.updateTask(progress);
     this.current.model.userData.stage?.update(dt, this.camera);
     if (!this.canExit && document.activeElement === this.toggle) this.canvas.focus({preventScroll:true});
@@ -302,7 +312,7 @@ export class Interiors {
     }
   }
   blocked(x,z,ignorePiece) {
-    return Math.abs(x)>this.width || Math.abs(z)>this.depth || this.boxes.some(b => x>=b.min.x && x<=b.max.x && z>=b.min.z && z<=b.max.z) ||
+    return Math.abs(x)>this.width || Math.abs(z)>this.depth || this.shut?.(x,z) || this.boxes.some(b => x>=b.min.x && x<=b.max.x && z>=b.min.z && z<=b.max.z) ||
       this.pieceBoxes.some(b => b.id !== ignorePiece && x>=b.minX && x<=b.maxX && z>=b.minZ && z<=b.maxZ);
   }
   // If a saved furniture layout or a collision edit left the player inside a solid, ordinary
@@ -333,7 +343,7 @@ export class Interiors {
     const file = this.current?.door.file;
     if (file === CASINO) return casinoStationAt(this.camera.position);
     if (isShop(file)) return shopStation(file, this.camera.position);
-    if (isService(file)) return serviceStation(file, this.camera.position);
+    if (isService(file)) return this.seated ? SERVICES[file].station : serviceStation(file, this.camera.position);
     if (this.seated) return standStation;
     return this.nearPlacedFurniture() ?? apartmentStation(file, this.homes, this.camera.position);
   }
@@ -375,9 +385,17 @@ export class Interiors {
   }
   stand() {
     this.camera.position.copy(this.seated.standing);
+    if (this.seated.looked) this.camera.rotation.copy(this.seated.looked);
     this.seated = null;
     this.session.held.clear();
     return 'Stood up';
+  }
+  /** Into the ring for a bout: you stand there until it is over, then stand() puts you back. */
+  climb({x, y, z}) {
+    this.seated = {id: 'ring', standing: this.camera.position.clone(), looked: this.camera.rotation.clone()};
+    this.camera.position.set(x, y, z);
+    this.camera.rotation.set(-.06, 0, 0, 'YXZ');
+    this.session.held.clear();
   }
   closestTvForSofa() {
     const {x, z} = this.camera.position;
@@ -511,11 +529,11 @@ export class Interiors {
     this.service.hidden = !station;
     this.toggle.textContent = this.key('E · ') + 'Exit ' + this.current.door.name;
     if (station) this.service.textContent = this.key('E / R · ') + station.label;
-    if (station && this.status.textContent === TO_COUNTER) this.status.textContent = 'You are at the counter.';
+    if (station && [TO_COUNTER, TO_DESK].includes(this.status.textContent)) this.status.textContent = 'You are at the counter.';
     if (!station || previousRoom !== this.current) {
       this.status.textContent = apartmentOwned(this.current.door.file, this.homes)
         ? 'Walk up to furniture or a home station to use it.'
-        : isShop(this.current.door.file) ? TO_COUNTER : isService(this.current.door.file) ? 'Walk to the counter.' : 'Viewing · Purchase at the entry desk';
+        : isShop(this.current.door.file) ? TO_COUNTER : isService(this.current.door.file) ? TO_DESK : 'Viewing · Purchase at the entry desk';
     }
   }
   refreshCasinoService() {
@@ -534,7 +552,7 @@ export class Interiors {
   exit() {
     this.seated = null;
     this.camera.position.copy(this.saved.position); this.camera.rotation.copy(this.saved.rotation);
-    this.session.held.clear(); this.removePlacedFurniture(); this.extrasOwner?.release(); this.extrasOwner = null; this.current.model.userData.dispose?.(); this.owner.release(); this.owner = this.current = this.boxes = null;
+    this.session.held.clear(); this.removePlacedFurniture(); this.extrasOwner?.release(); this.extrasOwner = null; this.current.model.userData.dispose?.(); this.owner.release(); this.owner = this.current = this.boxes = this.shut = null;
     document.body.classList.remove('inside');
     this.service.hidden = this.remote.hidden = true; this.status.textContent = '';
     this.service.removeAttribute('data-far');
