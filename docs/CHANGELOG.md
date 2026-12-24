@@ -1,3 +1,11 @@
+# Riverside Park (unreleased)
+
+- A new park on the west side of the city: a lake with ducks and a wooden deck, a full basketball court, trees, flowers, lamps and a river walk.
+- A parking lot with six bays beside the court. Drive in from the ring road.
+- People stroll through it by day and night. The park, lake, court and lot are on both maps, and routes lead there.
+
+---
+
 # Small fixes (unreleased)
 
 - After Continue, a car you took and parked is still yours to take. It no longer counts as a second theft.
