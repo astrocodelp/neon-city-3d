@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { DELIVERY, FILES, FRONT_WIDTH, FRONTS, MARKERS, signPose, spotOf } from '../js/places-plan.js';
+import { BOARDS, DELIVERY, FILES, FRONT_WIDTH, FRONTS, MARKERS, signPose, spotOf } from '../js/places-plan.js';
 import { BOUT, createServices, isBank, isService, SERVICES, serviceStation, TRAINING } from '../js/services.js';
 import { DEALERSHIP, SHOPS } from '../js/commerce.js';
 import { APARTMENTS } from '../js/apartments.js';
@@ -206,7 +206,9 @@ test('all fronts are three meshes, drawn only for a player who can see one', () 
   const drawn = (x, z, tx, tz) => { camera.position.set(x, 2, z); camera.lookAt(tx, 2, tz); camera.updateMatrixWorld(); fronts.update(camera, 720); return fronts.stats().drawn; };
   assert.equal(meshes, 3);
   assert.ok(triangles < 30000, String(triangles));
-  assert.deepEqual(boards, [...Object.entries(FRONTS).map(([file, f]) => f.sign ?? buildingName(file).toUpperCase()), 'MERIDIAN TRUST']);
+  assert.deepEqual(boards, [...Object.entries(FRONTS).map(([file, f]) => f.sign ?? buildingName(file).toUpperCase()), ...Object.keys(BOARDS).map(file => buildingName(file).toUpperCase())]);
+  // Every door has its own name on its wall; the club has neon tubes (js/neon-signs.js).
+  assert.deepEqual([...Object.keys(FRONTS), ...Object.keys(BOARDS), 'After_Dark_Nightclub'].sort(), [...FILES].sort());
   for (const [file, f] of Object.entries(FRONTS)) assert.equal(drawn(f.x + (f.axis === 'x' ? f.out * 8 : 0), f.z + (f.axis === 'z' ? f.out * 8 : 0), f.x, f.z), 3, file);
   assert.equal(drawn(400, 400, 500, 500), 0);
   fronts.dispose();

@@ -3,8 +3,10 @@
 // over the door, the prompt, the letter and name on the map, the entry in the phone and the district in the HUD have to
 // agree. Then in, over to the counter or the person who works there, back to the entrance, out, and at the same door again.
 // The whole map: every district, sight, place and door has its tiles, ground without a gap, and its right name on the map.
-// Walking runs faster than real time (tests/lib/fast-clock.cjs). SHOTS=/some/folder also takes a picture of every place and
-// district by day and by night, on Medium. PLACES=a,b takes only those. Usage: npm run test:e2e -- places-tour-browser
+// Walking runs faster than real time (tests/lib/fast-clock.cjs), so all of it takes about a minute and a half.
+// Usage: npm run test:e2e -- places-tour-browser      PLACES=Neon_Gym,quay tests or draws only those.
+// SHOTS=/some/folder takes pictures INSTEAD of the test: every place and district on Medium, by day and by night. That is
+// slow without a graphics card, so do it in parts: WHEN=day or night, and PART=1/4 to 4/4.
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const { fastClock } = require('./lib/fast-clock.cjs');
@@ -79,20 +81,21 @@ async function open(browser, query, viewport = { width: 1280, height: 720 }) {
   await page.evaluate(() => { __nc.wanted.reset('load'); __nc.crowd().update = () => {}; });
   return page;
 }
-const tilesIn = page => page.waitForFunction(() => __nc.world.want.size && [...__nc.world.want].every(k => __nc.world.tiles.has(k)));
+// The game asks for the tiles of a new place a little later; here at once, so nothing is judged before it is there.
+const tilesIn = page => page.waitForFunction(() => { const { world, camera } = __nc; world.update(camera.position.x, camera.position.z); return [...world.want].every(k => world.tiles.has(k)); });
 
 (async () => {
   const { doors } = await import('../js/interiors.js'), { FRONTS, MARKERS } = await import('../js/places-plan.js'), { buildingName } = await import('../js/building-names.js');
   const { DISTRICTS, OUTER_DISTRICTS, nearestDistrict } = await import('../js/districts.js'), { LANDMARKS } = await import('../js/city-layout.js');
   const { PLACES, standOf } = await import('../js/outer-places.js'), { COURT, LAKE, LOTS } = await import('../js/park-plan.js');
-  const { SERVICES } = await import('../js/services.js'), { SHOPS } = await import('../js/commerce.js');
+  const { SERVICES } = await import('../js/services.js'), { SHOPS } = await import('../js/commerce.js'), { APARTMENTS } = await import('../js/apartments.js');
   const browser = await chromium.launch({
     executablePath: process.env.CHROME_PATH || undefined,
     args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader'],
   });
   const wanted = id => !ONLY || ONLY.includes(id);
   try {
-    if (process.env.ONLY !== 'pictures') {
+    if (!SHOTS) {
       const page = await open(browser, '&nogl', { width: 1280, height: 720 });
       await page.evaluate(walker);
 
@@ -216,7 +219,7 @@ const tilesIn = page => page.waitForFunction(() => __nc.world.want.size && [..._
         }
         check(came.tagShown && came.tag.includes(g.name), `${g.name}: the tag over the door is ${came.tagShown ? came.tag : 'hidden'}`);
         check(came.prompt === `E · Enter ${g.name}` && g.name === buildingName(g.id), `${g.name}: the prompt is ${came.prompt}`);
-        if (FRONTS[g.id]) check(await page.evaluate(sign => __nc.fronts.stats().boards.includes(sign), FRONTS[g.id].sign ?? g.name.toUpperCase()), `${g.name}: no sign`);
+        check(await page.evaluate(([sign, club]) => (club ? !!__nc.scene.getObjectByName('club sign') : __nc.fronts.stats().boards.includes(sign)), [FRONTS[g.id]?.sign ?? g.name.toUpperCase(), g.id === 'After_Dark_Nightclub']), `${g.name}: no sign`);
         if (!came.prompt) continue;
 
         // ---- in, to the counter, and out ----
@@ -224,7 +227,7 @@ const tilesIn = page => page.waitForFunction(() => __nc.world.want.size && [..._
         const inside = await page.waitForFunction(() => !__nc.venues.loading && (__nc.venues.current || /unavailable/.test(__nc.venues.status.textContent)), null, { timeout: 60000 })
           .then(() => page.evaluate(() => __nc.venues.current?.door.file));
         if (!check(inside === g.id, `${g.name}: the door opens into ${inside}`)) continue;
-        const room = await page.evaluate(async counter => {
+        const room = await page.evaluate(async ([counter, home]) => {
           const v = __nc.venues, { worker, model } = v.current;
           let meshes = 0, broken = 0;
           v.current.room.traverse(o => { if (o.isMesh) { meshes++; if (!o.geometry?.attributes.position?.count || !o.material) broken++; } });
@@ -232,24 +235,31 @@ const tilesIn = page => page.waitForFunction(() => __nc.world.want.size && [..._
           await __fast.on();
           const eye = __nc.camera.position, clear = (x, z) => Math.hypot(worker.x - x, worker.z - z) < 1.95;
           const way = counter ? __walk.inside((x, z) => Math.hypot(counter.x - x, counter.z - z) < .35) : __walk.inside(clear);
-          const walked = way ? __walk.along(way.slice(1)) : { stuck: true, x: eye.x, z: eye.z };
+          let walked = way ? __walk.along(way.slice(1)) : { stuck: true, x: eye.x, z: eye.z };
           for (let i = 0; i < 8; i++) __fast.frame();
-          const at = { worker: worker.name, speak: document.querySelector('#speak').hidden ? null : document.querySelector('#speak').textContent,
+          const speak = document.querySelector('#speak').hidden ? null : document.querySelector('#speak').textContent;
+          if (home && !walked.stuck) {                      // at home the things to use are the furniture: on to the nearest
+            const here = eye.clone(), on = __walk.inside((x, z) => { const found = [[0, 0], [.2, 0], [-.2, 0], [0, .2], [0, -.2]].every(([a, b]) => { eye.set(x + a, here.y, z + b); return v.station; }); eye.copy(here); return found; });
+            walked = on ? __walk.along(on.slice(1)) : { stuck: true };
+            for (let i = 0; i < 8; i++) __fast.frame();
+          }
+          const at = { worker: worker.name, speak,
             service: document.querySelector('#service').hidden ? null : document.querySelector('#service').textContent, station: v.station?.label ?? null };
           const back = __walk.inside((x, z) => Math.hypot(v.current.spawn.x - x, v.current.spawn.z - z) < .5);
-          const home = back ? __walk.along(back.slice(1), () => v.canExit && Math.hypot(v.current.spawn.x - eye.x, v.current.spawn.z - eye.z) < .8) : { stuck: true };
+          const returned = back ? __walk.along(back.slice(1), () => v.canExit && Math.hypot(v.current.spawn.x - eye.x, v.current.spawn.z - eye.z) < .8) : { stuck: true };
           for (let i = 0; i < 4; i++) __fast.frame();
-          const out = { ...at, meshes, broken, there: !walked.stuck, back: !home.stuck, exit: document.querySelector('#door').hidden ? null : document.querySelector('#door').textContent };
+          const out = { ...at, meshes, broken, there: !walked.stuck, back: !returned.stuck, exit: document.querySelector('#door').hidden ? null : document.querySelector('#door').textContent };
           __walk.press('KeyE');
           for (let i = 0; i < 6; i++) __fast.frame();
           __fast.off();
           return { ...out, outside: !v.current, at: [eye.x, eye.z] };
-        }, SERVICES[g.id]?.counter ?? null);
+        }, [(SERVICES[g.id] ?? SHOPS[g.id])?.counter ?? null, g.id in APARTMENTS]);
         check(room.meshes > 3 && !room.broken, `${g.name}: ${room.meshes} meshes in the room, ${room.broken} broken`);
         check(room.there, `${g.name}: the counter cannot be reached`);
         check(room.speak === 'T · Talk to ' + room.worker || room.station, `${g.name}: nobody at the counter, ${room.speak}`);
         check(room.service?.startsWith('R · ') || room.service?.startsWith('E / R · '), `${g.name}: the button says ${room.service}`);
-        if (SHOPS[g.id] || SERVICES[g.id]) check(room.station || room.speak, `${g.name}: no counter prompt`);
+        const { action } = SERVICES[g.id] ?? SHOPS[g.id] ?? {};
+        if (action) check(room.station === action, `${g.name}: at the counter it says ${room.station}, not ${action}`);
         check(room.back && room.exit === `E · Exit ${g.name}`, `${g.name}: the way out says ${room.exit}`);
         check(room.outside, `${g.name}: the door does not let him out`);
         check(Math.hypot(room.at[0] - came.at[0], room.at[1] - came.at[1]) < .8, `${g.name}: he comes out at ${room.at}, he went in at ${came.at}`);
@@ -262,7 +272,6 @@ const tilesIn = page => page.waitForFunction(() => __nc.world.want.size && [..._
     if (SHOTS) {
       const page = await open(browser, '&quality=medium');
       await page.evaluate(() => __nc.look.loadTrees());
-      await page.addStyleTag({ content: '.ai-cine, #toasts, #narrative { display: none !important; }' });
       const views = [];
       for (const d of doors) {
         const f = FRONTS[d.file];
@@ -275,7 +284,11 @@ const tilesIn = page => page.waitForFunction(() => __nc.world.want.size && [..._
       const nodes = { 'Old Town': [-28, 28, -84, 84], 'Neon Strip': [-28, 28, 28, 56], 'The Harbor': [28, -28, 84, -84], 'Downtown Core': [28, 28, -28, -28], 'The Heights': [-28, -28, -84, -84],
         Eastside: [28, -28, 84, 28], 'The Void': [-84, -28, -140, -140], 'Skyline Row': [28, -84, 0, -140], 'Foundry Row': [-28, 84, 28, 140], Westgate: [-84, 28, -140, -28], Eastgate: [84, 28, 140, 84] };
       for (const [name, [x, z, tx, tz]] of Object.entries(nodes)) views.push(['district ' + name, [x, z], 9, [tx, tz], 3]);
-      for (const [when, minutes] of [['day', 780], ['night', 1380]]) for (const [name, from, height, to, look] of views.filter(v => wanted(v[0]))) {
+      const [part, parts] = (process.env.PART ?? '1/1').split('/').map(Number), mine = views.filter(v => wanted(v[0])).filter((_, i) => i % parts === part - 1);
+      const times = [['day', 780], ['night', 1380]].filter(([when]) => !process.env.WHEN || when === process.env.WHEN);
+      // The next frames ask for the tiles of the new place, on a slow computer much later.
+      const frames = () => page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done)))));
+      for (const [when, minutes] of times) for (const [name, from, height, to, look] of mine) {
         await page.evaluate(async ([from, height, to, high, minutes]) => {
           const { camera, look, state, colliders } = __nc;
           __nc.freeze = true; state.minutes = minutes; look.setLight(minutes, 1); look.forceRain(0);
@@ -292,12 +305,13 @@ const tilesIn = page => page.waitForFunction(() => __nc.world.want.size && [..._
           }
           camera.position.set(from[0], height, from[1]); camera.lookAt(to[0], high, to[1]); camera.rotation.reorder('YXZ'); camera.updateMatrixWorld(true);
         }, [from, height, to, look, minutes]);
-        await page.waitForTimeout(700);
+        await frames();
         await tilesIn(page);
-        await page.waitForTimeout(900);
+        await frames();
+        await page.evaluate(() => { for (const el of document.querySelectorAll('.ai-cine, #toasts, #narrative, #door')) el.style.display = 'none'; });
         await page.screenshot({ path: `${SHOTS}/${name.replaceAll(' ', '-')}-${when}.png` });
       }
-      console.log(`pictures: ${views.length} views by day and by night in ${SHOTS}`);
+      console.log(`pictures: ${mine.length} views, ${times.map(t => t[0]).join(' and ')}, in ${SHOTS}`);
     }
     assert.deepEqual([...new Set(errors)], [], 'page errors: ' + errors.join('; '));
     assert.deepEqual(faults, [], `${faults.length} faults`);

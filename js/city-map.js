@@ -208,9 +208,9 @@ export function drawNames(ctx, marks, plates = []) {
   let drawn = 0;
   for (const mark of marks.filter(m => m.name).sort((a, b) => Boolean(b.chosen) - Boolean(a.chosen))) {
     const half = ctx.measureText(mark.name).width / 2 + 4;
-    // under the mark, else over it, else beside it
+    // under the mark, else over it, else beside it, else one line further off
     const side = mark.r + half + 2;
-    const box = [[0, mark.r + 9], [0, -mark.r - 9], [side, 0], [-side, 0]]
+    const box = [[0, mark.r + 9], [0, -mark.r - 9], [side, 0], [-side, 0], [0, mark.r + 26], [0, -mark.r - 26]]
       .map(([dx, dy]) => [mark.px + dx - half, mark.py + dy - 8, mark.px + dx + half, mark.py + dy + 8]).find(free);
     if (!box) continue;
     taken.push(box); plates.push(box);
