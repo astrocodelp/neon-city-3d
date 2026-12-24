@@ -55,6 +55,8 @@ test('active building labels are unique and obsolete baked logos are filtered', 
   assert.equal(replacedSign('AFTER_DARK016'), true);
   assert.equal(replacedSign('BEK STUDIOS.006_ExportMesh'), true);
   assert.equal(replacedSign('NC21_Astrocode_Entrance_Text'), true);
+  for (const name of ['NEON BANK.001_ExportMesh', 'NEON_MARKET002_ExportMesh', 'NIGHT CLUB_ExportMesh', 'CITY_MOTORS003_ExportMesh', 'NEON GARAGE_ExportMesh']) assert.equal(replacedSign(name), true);
+  for (const name of ['HOTEL_ExportMesh', 'ARCADE.001', 'CYBER CAFE', 'CYBER TECH', 'MIDNIGHT', 'DRINKS']) assert.equal(replacedSign(name), false);
   assert.equal(replacedSign('Window frame'), false);
 });
 

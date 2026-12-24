@@ -1,6 +1,7 @@
 import { SHOPS } from './commerce.js';
 import { APARTMENTS } from './apartments.js';
 import { CASINO } from './casino.js';
+import { SERVICES } from './services.js';
 
 // Tiny pure gates for game.js, node-tested (tests/world-gates.test.mjs).
 
@@ -12,7 +13,7 @@ export const simulationPaused = ({ blocked = false, panel = null, dialogueOpen =
   Boolean(blocked || panel || dialogueOpen || startVisible);
 
 // Economy and service venues stay open whatever contract is running.
-export const FREE_VENUES = ['Neon_Motors_Garage', 'Neon_Bank', 'Nexus_Cafe', ...Object.keys(APARTMENTS), ...Object.keys(SHOPS), CASINO];
+export const FREE_VENUES = ['Neon_Motors_Garage', 'Neon_Bank', 'Nexus_Cafe', ...Object.keys(APARTMENTS), ...Object.keys(SHOPS), ...Object.keys(SERVICES), CASINO];
 
 /**
  * Can the player enter this venue? With no active contract every venue opens. With one, only the
