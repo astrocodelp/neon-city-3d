@@ -8,11 +8,14 @@ import { BOUT, createServices, isBank, isService, SERVICES, serviceStation, TRAI
 import { DEALERSHIP, SHOPS } from '../js/commerce.js';
 import { APARTMENTS } from '../js/apartments.js';
 import { buildingName } from '../js/building-names.js';
+import { createPlaceFronts, crateSolids } from '../js/place-fronts.js';
 import { doorRings, doors } from '../js/interiors.js';
-import { Matrix4, Scene } from '../js/three.module.js';
+import { Matrix4, PerspectiveCamera, Scene } from '../js/three.module.js';
 import { districtAt } from '../js/districts.js';
 import { blockAt, LANDMARKS, MAP_BOUNDS, NODES, onRoad, streets } from '../js/city-layout.js';
 import { CAR_SPAWNS } from '../js/car-spawns.js';
+import { PED_LOOPS } from '../js/ped-paths.js';
+import { OUTER_PED_LOOPS } from '../js/ped-paths-outer.js';
 import { createGps } from '../js/gps.js';
 import { routeLength, router } from '../js/heist-route.js';
 import { createPlaces, PLACES, standOf } from '../js/outer-places.js';
@@ -146,6 +149,54 @@ test('the rings before the doors are one draw call, and each still goes out alon
   assert.deepEqual([size(3), at.elements[12], at.elements[14]], [1, doors[3].x, doors[3].z].map(Math.fround));
   for (const ring of rings) ring.visible = false;
   assert.equal(mesh.visible, false, 'nothing near, nothing drawn');
+});
+
+// The boards are drawn on a canvas; here any call to it is accepted.
+const blank = new Proxy(function () {}, { get: (_, key) => (key === Symbol.toPrimitive ? () => 0 : blank), apply: () => blank, set: () => true });
+function buildFronts() {
+  const before = globalThis.document;
+  globalThis.document = { createElement: () => ({ getContext: () => blank }) };
+  try { return createPlaceFronts(new Scene()); } finally { if (before) globalThis.document = before; else delete globalThis.document; }
+}
+
+test('nothing of a front stands where people walk', () => {
+  const at = buildFronts().group.children[0].geometry, p = at.attributes.position, index = at.index;
+  const boxes = [];
+  for (let i = 0; i < (index?.count ?? p.count); i += 3) {
+    const of = [0, 1, 2].map(k => (index ? index.getX(i + k) : i + k)), [xs, ys, zs] = ['getX', 'getY', 'getZ'].map(get => of.map(v => p[get](v)));
+    if (Math.max(...ys) < .5 || Math.min(...ys) > 2.2) continue;         // paint on the ground, and what hangs over a head
+    boxes.push([Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]);
+  }
+  assert.ok(boxes.length > 1000);
+  for (const { pts } of [...PED_LOOPS, ...OUTER_PED_LOOPS]) for (let i = 0; i < pts.length; i += 2) {
+    const [x, z, u, v] = [pts[i], pts[i + 1], pts[(i + 2) % pts.length], pts[(i + 3) % pts.length]], steps = Math.ceil(Math.hypot(u - x, v - z) / .2) || 1;
+    for (let n = 0; n <= steps; n++) {
+      const a = x + (u - x) * n / steps, b = z + (v - z) * n / steps;
+      if (!Object.values(FRONTS).some(f => Math.hypot(a - f.x, b - f.z) < 9)) continue;
+      for (const [x0, x1, z0, z1] of boxes) if (a > x0 - .2 && a < x1 + .2 && b > z0 - .2 && b < z1 + .2) assert.fail(`a walk goes through a front at ${a.toFixed(1)}, ${b.toFixed(1)}`);
+    }
+  }
+});
+
+test('all fronts are three meshes, drawn only for a player who can see one', () => {
+  const fronts = buildFronts(), camera = new PerspectiveCamera(), { meshes, triangles, boards } = fronts.stats();
+  const drawn = (x, z, tx, tz) => { camera.position.set(x, 2, z); camera.lookAt(tx, 2, tz); camera.updateMatrixWorld(); fronts.update(camera, 720); return fronts.stats().drawn; };
+  assert.equal(meshes, 3);
+  assert.ok(triangles < 30000, String(triangles));
+  assert.deepEqual(boards, [...Object.entries(FRONTS).map(([file, f]) => f.sign ?? buildingName(file).toUpperCase()), 'MERIDIAN TRUST']);
+  for (const [file, f] of Object.entries(FRONTS)) assert.equal(drawn(f.x + (f.axis === 'x' ? f.out * 8 : 0), f.z + (f.axis === 'z' ? f.out * 8 : 0), f.x, f.z), 3, file);
+  assert.equal(drawn(400, 400, 500, 500), 0);
+  fronts.dispose();
+});
+
+test('the crates stop cars and stand off every walk', () => {
+  for (const { x, z, hx, hz } of crateSolids()) {
+    assert.ok(!onRoad(x, z), `${x}, ${z}`);
+    for (const { pts } of [...PED_LOOPS, ...OUTER_PED_LOOPS]) for (let i = 0; i < pts.length; i += 2) {
+      const [a, b, u, v] = [pts[i], pts[i + 1], pts[(i + 2) % pts.length], pts[(i + 3) % pts.length]];
+      for (let t = 0; t <= 1; t += .01) assert.ok(Math.abs(a + (u - a) * t - x) > hx + .25 || Math.abs(b + (v - b) * t - z) > hz + .25, `${x}, ${z}`);
+    }
+  }
 });
 
 test('bays, the delivery kerb and the loading spots are free', () => {

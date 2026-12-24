@@ -5,16 +5,17 @@
 /**
  * A front is 8 m of an existing facade. wall: the facade line; axis: the direction that crosses it; out: the way from
  * the wall to the street (-1 or 1); along: the middle of the front on the other axis. The door is 2 m before the wall.
+ * high: the height of the board where old letters of the city model have to be behind it, else 4.6 m.
  * bays: two painted places at the kerb; loading: the spot for goods in the alley of the block; old: the door before the move.
  */
 export const FRONTS = {
-  Neon_Casino: { x: -20.5, z: 61, wall: -18.5, axis: 'x', out: -1, along: 64, area: 'Neon Strip', sign: 'PRISM CASINO', color: 0xffbc64,
+  Neon_Casino: { x: -20.5, z: 61, wall: -18.5, axis: 'x', out: -1, along: 64.2, area: 'Neon Strip', sign: 'PRISM CASINO', high: 4.8, color: 0xffbc64,
     bays: [[-22.5, 57.5], [-22.5, 64.5]], loading: [-16, 57], old: [-22.6, 15] },
-  Daybreak_Market: { x: 76.9, z: -12, wall: 74.9, axis: 'x', out: 1, along: -12, area: 'Eastside', sign: 'DAYBREAK MARKET', color: 0xf8c875,
+  Daybreak_Market: { x: 76.9, z: -12, wall: 74.9, axis: 'x', out: 1, along: -12, area: 'Eastside', sign: 'DAYBREAK MARKET', high: 4.8, color: 0xf8c875,
     bays: [[78.5, -15.5], [78.5, -8.5]], loading: [73, 0], old: [21.1, 36] },
   Sunburst_Market: { x: 46, z: 92, wall: 94, axis: 'z', out: -1, along: 46, area: 'Foundry Row', sign: 'SUNBURST MARKET', color: 0xffa04d,
     bays: [[42.5, 89.5], [49.5, 89.5]], loading: [55, 95] },
-  Ionworks_Armory: { x: 75.5, z: -46, wall: 73.5, axis: 'x', out: 1, along: -46, area: 'The Harbor', sign: null, color: 0xf99572,
+  Ionworks_Armory: { x: 75.5, z: -46, wall: 73.5, axis: 'x', out: 1, along: -46, area: 'The Harbor', sign: null, high: 4.8, color: 0xf99572,
     bays: [[78.5, -49.5], [78.5, -42.5]], loading: [73, -55], old: [-20.1, -20] },
   Ironcomb_Barber: { x: -76.5, z: 44, wall: -74.5, axis: 'x', out: -1, along: 44, area: 'Old Town', sign: 'IRONCOMB BARBER', color: 0x95e4be,
     bays: [[-78.5, 40.5], [-78.5, 47.5]], loading: [-73, 56], old: [22.6, 10] },
@@ -26,7 +27,7 @@ export const FRONTS = {
     bays: [[-134.5, 42.5], [-134.5, 49.5]], loading: [-129, 55] },
   Underground_Fight_Club: { x: -92.5, z: -104, wall: -94.5, axis: 'x', out: 1, along: -104, area: 'The Void', sign: 'THE PIT', color: 0xff5a5a,
     bays: [[-89.5, -107.5], [-89.5, -100.5]], loading: [-95, -111] },
-  Meridian_Bank: { x: 46, z: -131.5, wall: -129.5, axis: 'z', out: -1, along: 46, area: 'Skyline Row', sign: 'MERIDIAN BANK', color: 0x76ffcd,
+  Meridian_Bank: { x: 47.2, z: -131.5, wall: -129.5, axis: 'z', out: -1, along: 47.2, area: 'Skyline Row', sign: 'MERIDIAN BANK', color: 0x76ffcd,
     bays: [[42.5, -134.5], [49.5, -134.5]], loading: [55, -129] },
 };
 export const FRONT_WIDTH = 8;
@@ -52,6 +53,29 @@ export const DELIVERY = {
   dart: { x: 89.5, z: 50, heading: 0 }, volt: { x: 89.5, z: 45, heading: 0 }, hauler: { x: 102, z: 78.3, heading: -Math.PI / 2 },
 };
 
+// Light lines that shared a mesh with a false sign (replacedSign in js/building-names.js). The letters are gone,
+// the lines stay: [middle x, z, the way they face, half length], with a line over the shop and one at each side of its door.
+export const STRIPS = [
+  { x: -46, z: 36.26, face: [0, -1], half: 7.2, jambs: [-47.15, -44.85], jambZ: 37.61 },
+  { x: -36.82, z: 46, face: [1, 0], half: 6.86, jambs: [] },
+  { x: -10, z: 74.93, face: [0, 1], half: 7.28, jambs: [-11.15, -8.85], jambZ: 73.58 },
+  { x: -10, z: 35.85, face: [0, -1], half: 6.96, jambs: [-11.15, -8.85], jambZ: 37.2 },
+  { x: 10, z: 36.73, face: [0, -1], half: 7.55, jambs: [8.85, 11.15], jambZ: 38.08 },
+  { x: 46, z: 36.57, face: [0, -1], half: 7.6, jambs: [44.85, 47.15], jambZ: 37.92 },
+  { x: 66, z: 75.84, face: [0, 1], half: 7.18, jambs: [64.85, 67.15], jambZ: 74.49 },
+];
+/** What the fronts and those lines add to assets/city/city-lights.json: [x, y, z, r, g, b, power, 0]. */
+export function frontLights() {
+  const round = n => Math.round(n * 10) / 10 + 0, soft = c => Math.round((c / 255) ** 2.2 * 100) / 100;
+  return [
+    ...STRIPS.flatMap(({ x, z, face, half }) => [-.5, .5].map(s => [round(x + s * half * Math.abs(face[1])), 4.1, round(z + s * half * Math.abs(face[0])), 1, .02, .4, 6, 0])),
+    ...Object.values(FRONTS).flatMap(({ wall, axis, out, along, color }) => [-2.4, 2.4].map(s => {
+      const off = round(wall + out * .6), on = round(along + s);
+      return [axis === 'x' ? off : on, 3, axis === 'x' ? on : off, soft(color >> 16), soft(color >> 8 & 255), soft(color & 255), 7, 0];
+    })),
+  ];
+}
+
 /** Every door file, homes included. */
 export const FILES = [...Object.keys(STAYS), ...Object.keys(FRONTS)];
 
@@ -65,7 +89,7 @@ export function spotOf(file) {
 
 /** Where the sign board of a front hangs: `gap` metres before the wall, turned to the street. */
 export function signPose(file, gap = 0.12) {
-  const { wall, axis, out, along } = FRONTS[file];
+  const { wall, axis, out, along, high: y = 4.6 } = FRONTS[file];
   const at = wall + out * gap;
-  return axis === 'x' ? { x: at, y: 4.6, z: along, turn: out * Math.PI / 2 } : { x: along, y: 4.6, z: at, turn: out > 0 ? 0 : Math.PI };
+  return axis === 'x' ? { x: at, y, z: along, turn: out * Math.PI / 2 } : { x: along, y, z: at, turn: out > 0 ? 0 : Math.PI };
 }

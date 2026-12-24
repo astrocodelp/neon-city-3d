@@ -16,6 +16,7 @@ import { moveActor, onStreet, calmNpcs } from './street-life.js';
 import { simulationPaused, venueOpen, FREE_VENUES } from './world-gates.js';
 import { buildingName } from './building-names.js';
 import { MARKERS } from './places-plan.js';
+import { createPlaceFronts } from './place-fronts.js';
 import { createServices, GYM, isService, PIT } from './services.js';
 import { createBoutBar } from './bout-bar.js';
 import { createGear } from './arcade-gear.js';
@@ -1048,7 +1049,7 @@ function touchDriveNote() {
 
 
 // region world
-let crowdFocus = null, ringEdge = null, harbor = null, ringRun = null, clubSign = null, jobProps = null, outerViews = null, carSmoke = null;
+let crowdFocus = null, ringEdge = null, harbor = null, ringRun = null, clubSign = null, fronts = null, jobProps = null, outerViews = null, carSmoke = null;
 const places = createPlaces();
 slots.register('places', places);
 const services = createServices();                         // the gym and The Pit: once a game day each
@@ -1126,7 +1127,7 @@ function enterDistrict(name) {
 }
 // The city's walls plus the solid props standing now. The list is only rebuilt when a prop comes or goes.
 let wallList = null, wallsFrom = null, wallsAt = -1;
-const standing = () => (jobProps ? [...jobProps.solids, ...outerViews.solids] : []);
+const standing = () => (jobProps ? [...jobProps.solids, ...outerViews.solids, ...(fronts?.solids ?? [])] : []);
 function solidWalls() {
   const revision = jobProps ? jobProps.revision + outerViews.revision : 0;
   if (wallsFrom !== colliders || wallsAt !== revision) {
@@ -2899,6 +2900,7 @@ function frame(now) {
   ringEdge?.update(camera);
   harbor?.update(camera);
   clubSign?.update(camera);
+  fronts?.update(camera, state.minutes, { dt, still: REDUCED.matches });
   ringRun?.update(lap, player, lapOpen());
   clearView();
   // endregion world
@@ -3041,6 +3043,7 @@ async function boot() {
     harbor = createHarbor(scene);
     ringRun = createRingRun(scene);
     clubSign = createClubSign(scene);
+    fronts = createPlaceFronts(scene);
     for (const n of npcList) characterBounds(n.obj); // so the fixers cost nothing behind the player
     setP(90, 'Almost there...');
     setupGameplaySystems();
@@ -3689,7 +3692,7 @@ async function boot() {
 
 
     // region police
-    Object.assign(window.__nc, { incident, wantedGame, jobProps, places });
+    Object.assign(window.__nc, { incident, wantedGame, jobProps, places, fronts });
     // endregion police
 
 
