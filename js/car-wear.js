@@ -45,7 +45,7 @@ export class CarSmoke {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(this.spots, 3));
     geometry.setAttribute('color', new THREE.BufferAttribute(this.shades, 4));
-    this.material = new THREE.PointsMaterial({ map: new THREE.CanvasTexture(canvas), size: 1.9, transparent: true, depthWrite: false, vertexColors: true });
+    this.material = new THREE.PointsMaterial({ map: new THREE.CanvasTexture(canvas), size: 2.3, transparent: true, depthWrite: false, vertexColors: true });
     this.points = new THREE.Points(geometry, this.material);
     this.points.frustumCulled = false; this.points.visible = false; this.points.name = 'Car smoke';
     scene.add(this.points);
@@ -67,11 +67,11 @@ export class CarSmoke {
         this.spots.set([car.x + s * nose + this.drift[i][0] * .5, ground + Math.min(.95, H * .6), car.z + c * nose + this.drift[i][1] * .5], i * 3);
         if (fresh) this.spots[i * 3 + 1] += this.age[i] * 1.2;
       }
-      const amount = Math.max(0, this.dark[i]), age = this.age[i], tone = amount >= 1 ? .035 : .30 - .24 * amount;
+      const amount = Math.max(0, this.dark[i]), age = this.age[i], tone = amount >= 1 ? .008 : .12 - .10 * amount;
       this.spots[i * 3] += this.drift[i][0] * dt * (1 + age);
       this.spots[i * 3 + 1] += dt * (1 + 1.3 * amount);
       this.spots[i * 3 + 2] += this.drift[i][1] * dt * (1 + age);
-      this.shades.set([tone, tone, tone * 1.05, this.dark[i] < 0 ? 0 : Math.min(1, age * 8) * (1 - age) * (.45 + .45 * amount)], i * 4);
+      this.shades.set([tone, tone, tone * 1.05, this.dark[i] < 0 ? 0 : Math.min(1, age * 8) * (1 - age) * (.6 + .4 * amount)], i * 4);
     }
     this.points.geometry.attributes.position.needsUpdate = this.points.geometry.attributes.color.needsUpdate = true;
   }
