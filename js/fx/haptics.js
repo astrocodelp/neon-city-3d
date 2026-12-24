@@ -22,10 +22,12 @@ export function createHaptics({ events, win = globalThis, enabled = () => true, 
   }
   const buzz = name => play(PATTERNS[name]);
   events?.on('weapon:fire', shot => { if (shot?.ok) buzz(shot.hit ? 'hit' : 'fire'); });
+  events?.on('weapon:swing', swing => { if (swing?.ok) buzz(swing.hit ? 'hit' : 'tap'); });
   events?.on('vehicle:collision', info => {
     if (info?.type === 'vehicle-scrape') buzz('scrape');
     else play(Number.isFinite(info?.impact) ? Math.min(80, Math.round(20 + info.impact * 3)) : PATTERNS.crash);
   });
+  events?.on('vehicle:person', () => buzz('hit'));
   events?.on('flow:near', () => buzz('near'));
   events?.on('flow:bank', () => buzz('cash'));
   events?.on('heist:heist-complete', () => buzz('cash'));

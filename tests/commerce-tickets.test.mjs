@@ -10,7 +10,7 @@ test('shops charge once, validate bag and equipment, and roll back failed saves'
   const commerce = readCommerce({order: ['nova', 'nova', 'bogus'], bag: {water: 2}});
   const player = {money: 500, health: 45};
   const run = (kind, id, save = () => true) => transact({kind,id,commerce,player,save});
-  assert.equal(commerce.order.length, 7);
+  assert.equal(commerce.order.length, 13);
   assert.deepEqual(new Set(commerce.order), new Set(INVENTORY_SLOTS));
   assert.equal(commerce.order[0], 'nova');
   assert.equal(run('supply','meal').ok, true);

@@ -1,4 +1,4 @@
-import { WEAPONS } from './arcade-weapons.js';
+import { SWING, WEAPONS } from './arcade-weapons.js';
 import { react } from './street-life.js';
 // Non-graphic arcade combat: range, cooldown, incapacitation and consequences.
 // `wanted` (js/wanted-system.js) makes police heat shared: combat then reads it, never adds or decays
@@ -10,7 +10,7 @@ export function createCombatSystem({ onCrime = () => {}, onDefeated = () => {}, 
   let cooldown = 0, remaining = 0, shots=0;
   const charge=Object.fromEntries(Object.keys(WEAPONS).map(id => [id,8]));
   function reload(){
-    if(!equipped || remaining || charge[active]===8) return false;
+    if(!equipped || weapons[active].melee || remaining || charge[active]===8) return false;
     remaining=1; return true;
   }
   let localHeat = 0;
@@ -37,11 +37,13 @@ export function createCombatSystem({ onCrime = () => {}, onDefeated = () => {}, 
     return reactions;
   }
   function fire({ x, z, yaw, targets, blocked = false, losBlocked = () => false }) {
-    if (!equipped) return { ok: false, reason: 'Press Q to equip the pulse sidearm' };
+    if (!equipped) return { ok: false, reason: 'Press Q to equip the ' + weapons[active].label.toLowerCase() };
     if (blocked) return { ok: false, reason: 'Holstered while a menu is open' };
+    const { melee = false } = weapons[active];
     if (cooldown > 0) return { ok: false, reason: 'Recharging' };
-    if(remaining || !charge[active]) return {ok:false,reason:remaining?'Reloading…':'R · Reload'};
-    charge[active]--; shots++;
+    if(!melee && (remaining || !charge[active])) return {ok:false,reason:remaining?'Reloading…':'R · Reload'};
+    if (!melee) charge[active]--;
+    shots++;
     cooldown = weapons[active].cooldown;
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
     let hit = null, nearest = Infinity;
@@ -53,11 +55,11 @@ export function createCombatSystem({ onCrime = () => {}, onDefeated = () => {}, 
       const dot = (dx * fx + dz * fz) / distance;
       const angle = Math.acos(Math.max(-1, Math.min(1, dot)));
       // The wall test is the costly one, so it runs only for a target that would otherwise be hit.
-      if (angle <= 0.16 && distance < nearest && !losBlocked(target)) { hit = target; nearest = distance; }
+      if (angle <= (melee ? SWING : 0.16) && distance < nearest && !losBlocked(target)) { hit = target; nearest = distance; }
     }
-    if (!hit) return { ok: true, hit: false };
+    if (!hit) return { ok: true, hit: false, melee };
     const result = damage(hit.id, weapons[active].damage, { x, z, witnessed: true });
-    return { ok: true, hit: true, ...result };
+    return { ok: true, hit: true, melee, ...result };
   }
   function damage(id, amount, source = {}) {
     const npc = npcs.get(id);
@@ -75,7 +77,7 @@ export function createCombatSystem({ onCrime = () => {}, onDefeated = () => {}, 
     }
     return { ok: true, id, health: npc.health, incapacitated: npc.incapacitated, ...(npc.nonLethal ? { nonLethal: true, hostile: true } : {}) };
   }
-  return { reload, get remaining(){return remaining},get shots(){return shots},get ammo(){return charge[active]}, get active() { return active; }, select(id) { if (Object.hasOwn(weapons,id)) { remaining=0; active=id; } }, collect(id) { if (Object.hasOwn(weapons,id)) { remaining=0; active=id; equipped=true; } }, register, equip, tick, fire, damage, weapons,
+  return { reload, get remaining(){return remaining},get shots(){return shots},get ammo(){return weapons[active].melee ? null : charge[active]}, get melee(){return !!weapons[active].melee}, get active() { return active; }, select(id) { if (Object.hasOwn(weapons,id)) { remaining=0; active=id; } }, collect(id) { if (Object.hasOwn(weapons,id)) { remaining=0; active=id; equipped=true; } }, register, equip, tick, fire, damage, weapons,
     get equipped() { return equipped; }, get heat() { return getHeat(); }, get cooldown() { return cooldown; },
     setHeat(value) { if (wanted) wanted.set(value); else localHeat = Math.max(0, Math.min(100, value)); alertTimer = getHeat() >= 15 ? 35 : alertTimer; } };
 }

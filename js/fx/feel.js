@@ -36,6 +36,7 @@ export function createFeel({ events, scene, getCar, getCars = () => [], getCruis
   events.on('flow:bank', ({ pay }) => show('+$' + pay, 'cash', 1.8));
   events.on('flow:lost', () => show('Chain lost', 'lost'));
   events.on('police:pit', () => flow.touch());
+  events.on('vehicle:person', () => flow.crash()); // no chain pays for driving into people
   events.on('vehicle:collision', info => {
     if (info.impact >= 6) flow.crash(); else flow.touch();
     const car = getCar();

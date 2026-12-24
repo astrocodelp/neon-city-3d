@@ -86,7 +86,7 @@ const assert = require('node:assert/strict');
 
       await action('#phone-open','p');
       await press(page.locator('#phone-profile'));
-      assert.equal(await page.locator('#profile-bag .shop-item').count(),7);
+      assert.equal(await page.locator('#profile-bag .shop-item').count(),13);
       assert.match(await page.locator('#profile-style').textContent(),/Indigo Braids · Full Beard/);
       await press(page.getByRole('button',{name:'Move up Rice bowl'}));
       await press(page.getByRole('button',{name:'Use Rice bowl'}));
