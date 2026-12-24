@@ -161,6 +161,7 @@ const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8123').replace(/\/$/, ''
     // A wall of its own on the empty ground, met at 20 degrees with the stick held up.
     await page.evaluate(() => {
       window.__nc.colliders.push({ x: 0, z: 0, hx: 90, hz: 2 });
+      window.__nc.peds.list.splice(0); // running somebody over costs speed too
       window.__nc.touch().set('steerHelp', false); // the wall is on no route
     });
     await press(1, '#stick-move');
@@ -172,7 +173,7 @@ const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8123').replace(/\/$/, ''
       return { speed: v.speed, x: v.x, z: v.z };
     });
     await lift();
-    assert.ok(after.speed > 10 && after.x > -28 && after.z < 4, `wall at 20 degrees: ${JSON.stringify(after)}`);
+    assert.ok(after.speed > 10 && after.x > -28 && after.z < 4 && after.z > 3, `wall at 20 degrees: ${JSON.stringify(after)}`);
     console.log(`wall at 20 degrees: ${after.speed.toFixed(1)} m/s left of 20`);
 
     assert.deepEqual(errors, []);
