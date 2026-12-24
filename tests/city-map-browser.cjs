@@ -96,15 +96,15 @@ const SIZES = [
         assert.equal((await state(page)).panel, null);
       }
 
-      // A spot in a block becomes a waypoint on reachable ground, with metres.
+      // A spot in a block becomes a waypoint on reachable ground, with metres. No door is within 30 m of it: a tap near one picks that place.
       await minimap();
       await page.waitForFunction(() => __nc.mapScreen.isFull);
-      const spot = await screen(page, -56, -56);
+      const spot = await screen(page, -56, -20);
       if (size.touch) await page.touchscreen.tap(spot.x, spot.y); else await page.mouse.click(spot.x, spot.y);
       await page.waitForFunction(() => __nc.waypoint());
       const set = await state(page);
       assert.equal(set.waypoint.name, 'Waypoint');
-      assert(Math.hypot(set.waypoint.x + 56, set.waypoint.z + 56) < 25, 'near the tapped spot: ' + JSON.stringify(set.waypoint));
+      assert(Math.hypot(set.waypoint.x + 56, set.waypoint.z + 20) < 25, 'near the tapped spot: ' + JSON.stringify(set.waypoint));
       assert.match(await page.locator('#phone-directions').textContent(), /Waypoint · \d+ m/);
       assert.match(await page.locator('#phone-navigation').textContent(), /Waypoint · \d+ m/);
       const legend = await page.locator('#map-legend li').allTextContents();
