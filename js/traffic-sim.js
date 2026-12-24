@@ -151,6 +151,7 @@ function wanted(car, piece) {
 }
 // Slow enough now to arrive at the next piece, `left` metres ahead, with speed v.
 const LONG = 5.5;                // metres: a longer body cuts the corner
+const PARTED = 4.5;              // metres into a junction: two ways out of one lane are apart here
 const HEAVY = 7;                 // metres: longer ones think twice before they drive round something
 const spot = { x: 0, z: 0 };
 const easing = (v, left) => Math.sqrt(v * v + 2 * B_COMF * 0.8 * Math.max(0, left));
@@ -251,11 +252,18 @@ export class TrafficSim {
   leaderGap(car, player, vehicles = []) {
     const route = this.route(car), reach = Math.max(30, 12 + car.v * car.v / 7); let best = Infinity, bestV = 0; car.behind = null;
     const [r0, r1, r2] = route;
+    const mine = r0.kind === 'turn' ? r0 : r1, entered = r0.kind === 'turn' ? car.s : car.s - r0.len;
     const at = (p, s) => (p === car.piece && car.lat ? beside(p.at(s), car.lat) : p.at(s));
     for (const o of this.cars) {
       if (o === car) continue;
       // most are nowhere near: not on these pieces, not about to turn into one, not out of their lane
       const on = o.piece;
+      // One that came out of my lane and turns off another way: its tail is still in front of me.
+      const bend = on.kind === 'turn' ? on : o.prev;
+      if (car.cls && bend && bend !== mine && bend.dIn === mine.dIn && bend.node === mine.node) {
+        const s = on === bend ? o.s : bend.len + o.s, g = s - entered;
+        if (g > 0 && s - o.len / 2 < PARTED && g - (car.len + o.len) / 2 < best) { best = g - (car.len + o.len) / 2; bestV = o.v; }
+      }
       if (on !== r0 && on !== r1 && on !== r2 && !o.pass && (on.kind === 'edge' || (o.next !== r1 && o.next !== r2))) continue;
       let acc = -car.s; const half = (car.len + o.len) / 2;
       for (const p of route) {
@@ -333,7 +341,9 @@ export class TrafficSim {
     for (const o of this.cars) {
       if (o === car) continue;
       const turning = o.piece.kind === 'turn', path = turning ? o.piece : o.s < o.len / 2 + 1 ? o.prev : null;
-      if (node.degree > 2 && path?.node === node && path.dIn % 2 !== d % 2) return true;
+      // One that has all but left it, the other way, is beside the road straight on: no reason to wait.
+      const parallel = !turning && car.turn.dOut === d && path?.dOut === (d + 2) % 4 && o.s > o.len / 2 - 1.5;
+      if (node.degree > 2 && path?.node === node && path.dIn % 2 !== d % 2 && !parallel) return true;
       if (turning && o.piece === car.turn) need += o.len + o.gap;
       else if (o.piece === car.next) tail = Math.min(tail, o.s - o.len / 2 + o.v * o.v / (2 * B_COMF));
     }

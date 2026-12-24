@@ -201,3 +201,20 @@ test('a car is not put in front of one that cannot stop any more', () => {
   assert.equal(sim.open(null, 4.7, 18, car.x + 25, car.z, car.piece), true);
   assert.ok(specOf(car).traffic.top >= 19);
 });
+
+test('a car keeps behind one that turns off another way until its tail is out of the lane', () => {
+  for (const model of ['Compact', 'BoxTruck', 'CityBus']) {
+    const { sim, car } = alone('SportsCar', [0, 2, 0], 12, 9), slow = { id: 1, piece: car.piece, s: 30, v: 1, a: 0, committed: true };
+    sim.lights.state = () => 'G';
+    sim.drive(slow, model); sim.cars.push(slow);
+    do sim.plan(slow); while (slow.turn.dOut !== 1);
+    do sim.plan(car); while (car.turn.dOut !== 0);
+    slow.committed = true; slow.top = 1.5; sim.place();
+    let through = false;
+    for (let f = 0; f < 40 / DT && !through; f++) {
+      sim.update(DT); through = car.prev?.kind === 'turn';
+      assert.ok(!overlap(corners(car), corners(slow)), `touched the ${model}`);
+    }
+    assert.ok(through, `stuck behind the ${model}`);
+  }
+});
