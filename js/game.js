@@ -76,7 +76,7 @@ import { autoAcceptTarget, hintFor, renderHint } from './onboarding.js';
 // jobs-economy: street jobs, garage upgrades and the debt goal (js/jobs.js, js/garage.js, js/jobs-ui.js)
 import { createJobsGame, money } from './jobs-ui.js';
 import { JobMarker } from './job-marker.js';
-import { districtAt } from './districts.js';
+import { districtAt, nearestDistrict } from './districts.js';
 import { createMapLayers } from './map-layers.js';
 import { AREAS, outsideCity } from './city-layout.js';
 import { drawStreets } from './city-map.js';
@@ -695,7 +695,7 @@ function updateHUD() {
   const here = districtAt(camera.position.x, camera.position.z);
   const { x, z } = camera.position;
   const outer = here ? null : AREAS.find(a => x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1);
-  setText('location', (here ?? outer)?.name ?? 'Neon City');
+  setText('location', (here ?? outer ?? nearestDistrict(camera.position.x, camera.position.z)).name); // streets lie between the districts
   jobs?.updateHud(); // jobs-economy: debt goal and job HUD
 }
 function advanceTime(min) {
