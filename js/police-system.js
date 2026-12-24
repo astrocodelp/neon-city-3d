@@ -19,6 +19,7 @@ import { createSenses } from './police-senses.js';
 import { createOfficers } from './police-officers.js';
 import { createTactics, BLIND, BLOCK_CLEAR } from './police-tactics.js';
 import { rulesFor, CAR_SIGHT, NIGHT_LOSS, STREET } from './police-rules.js';
+import { specOf, touchGap } from './vehicle-classes.js';
 
 export const MAX_CRUISERS = 4;
 export const SEE_DIST = 45;
@@ -40,6 +41,23 @@ export const roadPoint = p => clampToRoad(p);
 export const cruisersForStars = stars => (stars >= 2 ? Math.min(MAX_CRUISERS, stars - 1) : 0);
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+// The distances in this file are for an ordinary car. A longer or wider vehicle adds what it is more, a
+// smaller one takes it off. Without a model (or on foot) nothing changes.
+const ORDINARY = specOf({ model: 'NormalCar1' }), COP = { model: 'Cop' };
+const longer = v => specOf(v).half - ORDINARY.half, wider = v => specOf(v).r - ORDINARY.r;
+const headingOf = v => (v.hx !== undefined ? Math.atan2(v.hx, v.hz ?? 0) : v.heading ?? 0);
+// The point to measure from: the centre, or for a long vehicle the nearest point of its middle line.
+function coreOf(v, from) {
+  const long = longer(v);
+  if (long <= 0) return v;
+  const h = headingOf(v), sin = Math.sin(h), cos = Math.cos(h);
+  const t = Math.max(-long, Math.min(long, (from.x - v.x) * sin + (from.z - v.z) * cos));
+  return { x: v.x + t * sin, z: v.z + t * cos };
+}
+const extra = v => wider(v) + Math.min(0, longer(v));
+// Speed left after contact with a police car: heavy ones shrug it off.
+const keeps = (share, v) => Math.min(0.9, share * (specOf(v).mass / ORDINARY.mass) ** 0.35);
+const hurts = v => Math.round(6 * specOf(v).tough);
 
 // Places on the road 60-90 m from `player`, each with the heading that drives toward it.
 export const spawnCandidates = (player, { min = SPAWN_MIN, max = SPAWN_MAX } = {}) => roadSpots(player, min, max);
@@ -125,10 +143,10 @@ export function createPolice({
       // Arrive instead of ramming: a follower keeps the gap of the star level behind a car that
       // drives, pulls up short of a parked one and never drives into a pedestrian. The others only
       // have a place to get to.
-      const stop = c.look ? 3 : !chasing ? 1 : onFoot ? 4.5 : playerMoving ? 6 : 3.5;
+      const stop = c.look ? 3 : !chasing ? 1 : onFoot ? 4.5 : (playerMoving ? 6 : 3.5) + ctx.playerLong;
       let arrive = vmax * Math.max(0, Math.min(1, (remaining - stop) / 16));
       if (chasing && playerMoving && !onFoot) {
-        const gap = rulesFor(stars).gap + 0.4 * playerSpeed + 8 * (c.extra || 0);
+        const gap = rulesFor(stars).gap + 0.4 * playerSpeed + 8 * (c.extra || 0) + ctx.playerLong;
         arrive = Math.max(0, playerSpeed + (remaining - gap) * 0.5);
       }
       if (chasing && onFoot && remaining < 14) arrive = Math.min(arrive, 4);
@@ -144,12 +162,13 @@ export function createPolice({
       const forward = ox * sin + oz * cos;
       if (forward <= 0 || forward > 26) continue;
       const lateral = Math.abs(ox * cos - oz * sin);
-      if (lateral > 2.5) { if (forward < 12 && lateral < 4.5 && c.mode === 'chase') vt = Math.min(vt, SQUEEZE); continue; }
-      const oh = o.hx !== undefined ? Math.atan2(o.hx, o.hz ?? 0) : (o.heading ?? 0);
-      const sameWay = Math.sin(oh) * sin + Math.cos(oh) * cos > 0.25;
+      const oh = headingOf(o), along = Math.sin(oh) * sin + Math.cos(oh) * cos, long = longer(o);
+      const more = long * Math.abs(along) + wider(o), wide = long * Math.sqrt(Math.max(0, 1 - along * along)) + wider(o);
+      if (lateral > 2.5 + wide) { if (forward < 12 + more && lateral < 4.5 + wide && c.mode === 'chase') vt = Math.min(vt, SQUEEZE); continue; }
+      const sameWay = along > 0.25;
       const os = sameWay ? Math.abs(o.speed ?? o.v ?? 0) : 0;
-      vt = Math.min(vt, Math.max(0, os + Math.max(0, forward - 4.5) * 1.3));
-      ahead ||= forward < 7;
+      vt = Math.min(vt, Math.max(0, os + Math.max(0, forward - 4.5 - more) * 1.3));
+      ahead ||= forward < 7 + more;
     }
     // Nose to nose with a car that waits for this one in turn: ease over to the middle of the street.
     c.held = ahead && c.speed < 0.5 && c.mode === 'chase' && remaining > 8 && !officers.crewOf(c) ? (c.held || 0) + dt : 0;
@@ -231,7 +250,7 @@ export function createPolice({
     const playerSpeed = Math.abs(player.speed || 0);
     const heading = player.driving && player.heading !== undefined ? player.heading + (player.speed < 0 ? Math.PI : 0) : undefined;
     tactics.update(dt, cruisers.filter(c => c.mode === 'chase' && !c.look), { stars, player, heading, speed: playerSpeed, unseen, lastKnown });
-    const ctx = { stars, playerSpeed, playerMoving: playerSpeed > 2, playerTop: player.driving ? player.top : 0, onFoot: !player.driving, obstacles, playerAway: c => dist(c, player) };
+    const ctx = { stars, playerSpeed, playerMoving: playerSpeed > 2, playerTop: player.driving ? player.top : 0, playerLong: player.driving ? Math.max(0, longer(player)) : 0, onFoot: !player.driving, obstacles, playerAway: c => dist(c, player) };
     for (const c of [...cruisers]) {
       c.age += dt; c.pitCooldown = Math.max(0, c.pitCooldown - dt);
       c.parked = c.speed < 1 ? (c.parked || 0) + dt : 0;
@@ -281,19 +300,19 @@ export function createPolice({
       if (c.mode !== 'chase' || c.look || !player.driving) continue;
       if (c.across) {
         // A parked block is a thing to steer round: running into it costs most of the speed, once.
-        const dx = player.x - c.x, dz = player.z - c.z, sin = Math.sin(c.heading), cos = Math.cos(c.heading);
+        const at = coreOf(player, c), dx = at.x - c.x, dz = at.z - c.z, sin = Math.sin(c.heading), cos = Math.cos(c.heading);
         if (!c.told && dist(c, player) < 45) { c.told = true; say.push({ type: 'block' }); }
-        if (Math.abs(dx * sin + dz * cos) < 3.4 && Math.abs(dx * cos - dz * sin) < 3 && playerSpeed > 2) {
+        if (Math.abs(dx * sin + dz * cos) < 3.4 + extra(player) && Math.abs(dx * cos - dz * sin) < 3 + extra(player) && playerSpeed > 2) {
           c.pitCooldown = PIT_COOLDOWN; c.across = c.told = false; tactics.release(c);
-          result.pit.push({ cruiser: c, slow: 0.35, damage: 6, block: true });
+          result.pit.push({ cruiser: c, slow: keeps(0.35, player), damage: hurts(player), block: true });
         }
         continue;
       }
       if (c.role !== 'block') c.told = false;
       if (c.pitCooldown > 0 || (c.role && c.role !== 'follow')) continue; // only the car on your tail rams
-      if (dist(c, player) <= PIT_DIST && (playerSpeed > 2 || c.speed > 3)) {
+      if (dist(c, coreOf(player, c)) <= PIT_DIST + extra(player) && (playerSpeed > 2 || c.speed > 3)) {
         c.pitCooldown = PIT_COOLDOWN;
-        result.pit.push({ cruiser: c, slow: 0.5, damage: 6 });
+        result.pit.push({ cruiser: c, slow: keeps(0.5, player), damage: hurts(player) });
       }
     }
 
@@ -307,13 +326,17 @@ export function createPolice({
     // traffic. This prevents cruisers visibly overlapping cars they are following.
     for (const c of cruisers) {
       for (const o of obstacles) {
-        if (Math.abs(c.x - o.x) > 6 || Math.abs(c.z - o.z) > 6) continue;
-        const h = o.hx !== undefined ? Math.atan2(o.hx, o.hz ?? 0) : (o.heading ?? 0), sin = Math.sin(h), cos = Math.cos(h);
+        const near = 6 + Math.max(0, longer(o));
+        if (Math.abs(c.x - o.x) > near || Math.abs(c.z - o.z) > near) continue;
+        const h = headingOf(o), sin = Math.sin(h), cos = Math.cos(h);
         // Side by side in two lanes is not a collision.
-        if (Math.abs(Math.cos(c.heading - h)) > 0.9 && Math.abs((c.x - o.x) * cos - (c.z - o.z) * sin) > 2.6) continue;
-        pushOut(c, o.x, o.z, 3.3);
+        if (Math.abs(Math.cos(c.heading - h)) > 0.9 && Math.abs((c.x - o.x) * cos - (c.z - o.z) * sin) > touchGap(COP, o) + 0.42) continue;
+        const at = coreOf(o, c);
+        pushOut(c, at.x, at.z, 3.3 + extra(o));
       }
-      if (!c.across) pushOut(c, player.x, player.z, player.driving ? 3.4 : 1.7); // a block is met above
+      if (c.across) continue; // a block is met above
+      const at = player.driving ? coreOf(player, c) : player;
+      pushOut(c, at.x, at.z, player.driving ? 3.4 + extra(player) : 1.7);
     }
 
     for (const c of cruisers) c.view?.sync?.(c, time);

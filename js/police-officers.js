@@ -9,6 +9,7 @@
 import { onRoad } from './city-layout.js';
 import { setGait } from './street-life.js';
 import { ORDER_SECONDS, STUN_WARNING, between } from './police-rules.js';
+import { specOf } from './vehicle-classes.js';
 
 export const MAX_OFFICERS = 4;
 const CREW = 2;                                  // people in one cruiser
@@ -44,8 +45,11 @@ export function createArrest() {
 
 // A car is a box nobody walks through. Whoever touches it goes round the shorter end,
 // and somebody wedged between two of them (`tight`) turns sideways and squeezes through.
+// How much longer (from the middle to an end) and wider (to a side) than an ordinary car it is.
+const longer = car => { const { cls, L } = specOf(car); return cls ? L / 2 - 2.35 : 0; };
+const wider = car => specOf(car).W / 2 - 0.92;
 function aroundCar(x, z, goal, car, step, tight = 0) {
-  const h = headingOf(car), sin = Math.sin(h), cos = Math.cos(h), L = 2.55 - tight, W = 1.3 - tight;
+  const h = headingOf(car), sin = Math.sin(h), cos = Math.cos(h), L = 2.55 + longer(car) - tight, W = 1.3 + wider(car) - tight;
   const dx = x - car.x, dz = z - car.z, along = dx * sin + dz * cos, side = dx * cos - dz * sin;
   if (Math.abs(along) >= L || Math.abs(side) >= W) return null;
   const gx = goal.x - car.x, gz = goal.z - car.z, ga = gx * sin + gz * cos, gs = gx * cos - gz * sin;
@@ -167,7 +171,8 @@ export function createOfficers({ random = Math.random, max = MAX_OFFICERS, views
   }
   function clearOfCars(o, x, z, to, step, ctx) {
     for (const c of ctx.solid) {
-      if (Math.abs(c.x - x) > 4 || Math.abs(c.z - z) > 4) continue;
+      const near = 4 + Math.max(0, longer(c));
+      if (Math.abs(c.x - x) > near || Math.abs(c.z - z) > near) continue;
       const p = aroundCar(x, z, to, c, step, 0.3 * Math.min(3, o.fails));
       if (p) [x, z] = p;
     }
@@ -354,8 +359,8 @@ export function createOfficers({ random = Math.random, max = MAX_OFFICERS, views
 
   // The side window an officer stands at, on his side of the player's car.
   function window(o, car) {
-    const h = car.heading, cos = Math.cos(h), sin = Math.sin(h), side = (o.x - car.x) * cos - (o.z - car.z) * sin >= 0 ? 1 : -1;
-    return { x: car.x + side * cos * 1.65, z: car.z - side * sin * 1.65 };
+    const h = car.heading, cos = Math.cos(h), sin = Math.sin(h), side = (o.x - car.x) * cos - (o.z - car.z) * sin >= 0 ? 1 : -1, out = side * (1.65 + wider(car));
+    return { x: car.x + cos * out, z: car.z - sin * out };
   }
   function put(o, dt) {
     if (o.patrol) { o.patrol.x = o.x; o.patrol.z = o.z; o.patrol.yaw = o.yaw; }
