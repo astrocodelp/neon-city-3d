@@ -1,5 +1,7 @@
 // Driving close and sideways pays a little: near misses and slides make a chain, and a chain of two
 // or more pays once when it runs out. A crash loses it. Pure; js/fx/feel.js draws it.
+import { discs, specOf, touchGap } from '../vehicle-classes.js';
+
 export const NEAR = { min: 2.18, max: 2.75, speed: 12, relative: 10, again: 5 }; // min is where cars touch
 export const CHAIN = { window: 4, near: 3, slidePerSecond: 3, maxMult: 4, maxPay: 60,
   purse: 120, refill: 1 }; // dollars a second: circling in one spot must stay far below a street job
@@ -9,16 +11,17 @@ const FAR = 8, PASSED = 4; // metres
 // Traffic carries its direction (hx, hz, v), a cruiser its heading and speed.
 const facing = c => (c.hx === undefined ? [Math.sin(c.heading), Math.cos(c.heading)] : [c.hx, c.hz]);
 
-// The gap as collisionPenalty() measures it: three points of the player's car to the other's middle line.
+// The gap as collisionPenalty() measures it, from the discs of the player's car to the other's middle
+// line, in the terms of two ordinary cars: whatever the size, they touch at NEAR.min.
 export function carGap(v, c) {
-  const [hx, hz] = facing(c);
+  const [hx, hz] = facing(c), { half } = specOf(c);
   let gap = Infinity;
-  for (const d of [-1.25, 0, 1.25]) {
+  for (const d of discs(v)) {
     const x = v.x + d * Math.sin(v.heading) - c.x, z = v.z + d * Math.cos(v.heading) - c.z;
-    const t = Math.max(-1.25, Math.min(1.25, x * hx + z * hz));
+    const t = Math.max(-half, Math.min(half, x * hx + z * hz));
     gap = Math.min(gap, Math.hypot(x - t * hx, z - t * hz));
   }
-  return gap;
+  return gap + (NEAR.min - touchGap(v, c));
 }
 
 // cars are { x, z, hx, hz, v }, police { x, z, heading, speed }. Parked cars are never passed in: they are not a risk taken.

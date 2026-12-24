@@ -6,6 +6,14 @@ export const SMOKE_FROM = 45, LIMP = .55;
 export const wear = health => Math.max(0, Math.min(1, (SMOKE_FROM - (health ?? 100)) / SMOKE_FROM));
 /** Share of its top speed a car still reaches. */
 export const pace = health => ((health ?? 100) <= 0 ? LIMP : 1);
+/** What is left of a vehicle's acceleration and top speed. One without a class only knows sound or wrecked. */
+export function power(health, spec) {
+  const left = health ?? 100;
+  if (left <= 0) return spec?.cls ? { accel: .6, top: LIMP } : { accel: 1, top: LIMP };
+  if (!spec?.cls || left > SMOKE_FROM) return SOUND;
+  return left > 25 ? SMOKING : FAILING;
+}
+const SOUND = { accel: 1, top: 1 }, SMOKING = { accel: .9, top: .93 }, FAILING = { accel: .75, top: .82 };
 /** The line to show when health falls from `before` to `after`, or null. */
 export function wearNote(before, after) {
   if (after <= 0 && before > 0) return 'The engine is giving out. Take another car, or have it fixed at Westgate Repairs.';

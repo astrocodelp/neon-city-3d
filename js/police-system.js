@@ -115,6 +115,8 @@ export function createPolice({
     const turn = Math.sign(err) * Math.min(Math.abs(err), (1.4 + Math.min(c.speed, 12) * 0.08) * dt * 2.2);
     c.heading = wrap(c.heading + turn);
     let vmax = c.mode === 'leave' ? 12 : c.look ? 10 : c.role === 'sector' && !c.rush ? 9 : Math.min(20, 12 + 1.6 * stars);
+    // A bus or truck could never leave them behind: they stay a little slower than it can go.
+    if (ctx.playerTop) vmax = Math.min(vmax, ctx.playerTop * 0.85);
     // Nobody takes a corner at full speed.
     const next = c.mode === 'chase' && c.route?.[c.routeIdx + 1];
     if (next && d < 14 && Math.abs(wrap(Math.atan2(next.x - goal.x, next.z - goal.z) - want)) > 0.8) vmax = Math.min(vmax, CORNER);
@@ -229,7 +231,7 @@ export function createPolice({
     const playerSpeed = Math.abs(player.speed || 0);
     const heading = player.driving && player.heading !== undefined ? player.heading + (player.speed < 0 ? Math.PI : 0) : undefined;
     tactics.update(dt, cruisers.filter(c => c.mode === 'chase' && !c.look), { stars, player, heading, speed: playerSpeed, unseen, lastKnown });
-    const ctx = { stars, playerSpeed, playerMoving: playerSpeed > 2, onFoot: !player.driving, obstacles, playerAway: c => dist(c, player) };
+    const ctx = { stars, playerSpeed, playerMoving: playerSpeed > 2, playerTop: player.driving ? player.top : 0, onFoot: !player.driving, obstacles, playerAway: c => dist(c, player) };
     for (const c of [...cruisers]) {
       c.age += dt; c.pitCooldown = Math.max(0, c.pitCooldown - dt);
       c.parked = c.speed < 1 ? (c.parked || 0) + dt : 0;

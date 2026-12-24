@@ -43,6 +43,7 @@ export function createCarRecycler({ vehicles, traffic, spawns = CAR_SPAWNS, deal
     if (!hidden(home.x, home.z) || vehicles.some(o => o !== vehicle && Math.hypot(o.x - home.x, o.z - home.z) < 4)) return false;
     // car-N keeps its slot in the list: steal jobs address cars by index.
     Object.assign(vehicle, { x: home.x, z: home.z, heading: home.heading, speed: 0, steering: 0, health: 100, destroyed: false });
+    delete vehicle.dent; delete vehicle.push;
     if (!vehicle.playerOwned) { // a street car also loses the upgrades that followed the player into it
       vehicle.occupied = home.occupied;
       delete vehicle.maxSpeed; delete vehicle.grip; delete vehicle.armor;

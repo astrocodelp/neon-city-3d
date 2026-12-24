@@ -41,7 +41,7 @@ import { createHeistUI } from './heist-ui.js';
 import { prepareCharacter } from './material-fix.js';
 import { restriction, vehicleAt, safeExit, takeTraffic } from './vehicle-access.js';
 import { PlayerVehicles } from './player-vehicles.js';
-import { createVehicleSystem, blockedPose, collisionPenalty, exitOffsets } from './vehicle-system.js';
+import { createVehicleSystem, blockedPose, exitOffsets } from './vehicle-system.js';
 import { createCombatSystem } from './combat-system.js';
 // ---- perf lane: graphics quality, perf HUD / ?bench, collision buckets ----
 import { createGraphics } from './graphics.js';
@@ -130,7 +130,6 @@ import { BLOCK } from './gps.js';
 
 // region touch
 import { createChaseCamera, fovFor } from './chase-camera.js';
-import { wallSlide } from './wall-slide.js';
 import { createDriveAssist } from './drive-assist.js';
 import { createTouchOptions, mountPedals, stickRoute, touchWords } from './touch-options.js';
 // endregion touch
@@ -194,6 +193,13 @@ import { helpShot } from './aim-assist.js';
 import { createFeel } from './fx/feel.js';
 import { createHaptics, canBuzz } from './fx/haptics.js';
 // endregion feel
+
+
+
+// region vehicles
+import { nounOf } from './vehicle-classes.js';
+import { crashDamage, dent, driveStep, roomFor, stepShoves } from './vehicle-contact.js';
+// endregion vehicles
 const BENCH = benchSeconds(location.search) != null;
 const NOGL = /[?&]nogl\b/.test(location.search);
 const DEBUG = /[?&]debug\b/.test(location.search);
@@ -1926,7 +1932,7 @@ function jobTick(dt) {
 }
 function jobCollision(impact = 0) {
   const v = vehicleSystem?.driving?.vehicle;
-  const hit = jobs ? jobs.absorb(Math.max(0, impact - 3)) : 0; // armor soaks part of every crash
+  const hit = jobs ? jobs.absorb(crashDamage(v, impact)) : 0; // armor soaks part of every crash
   if (v && hit > 0) {
     const before = v.health ?? 100;
     v.health = Math.max(0, before - hit);
@@ -1934,7 +1940,7 @@ function jobCollision(impact = 0) {
     if (note) story.showNarrative(note);
   }
   jobs?.addDamage(hit);
-  if (impact > 12 && jobs) state.health = Math.max(1, state.health - jobs.absorb((impact - 12) * 0.5));
+  if (impact > 12 && jobs) state.health = Math.max(1, state.health - jobs.absorb(crashDamage(v, impact - 9) * 0.5));
 }
 // ---- crime witnesses ----
 // A crime is no longer an automatic wanted level. Police or bystanders must actually see it;
@@ -1988,7 +1994,7 @@ function setupGameplaySystems() {
       if (director) director.remember('crime', outcome === 'none' ? 'Stole a vehicle without a police report.' : 'Stole an occupied vehicle.');
       story.updateRep();
     },
-    onCollision: info => { if (info.impact >= 6) { roadViolation = 'collision'; if (!wanted.stars) story.showNarrative('Crash. Ease off before the next one.'); } gameEvents.emit('vehicle:collision', info); jobCollision(info?.impact); }, // core-feel payload { type, impact }; jobs-economy damage
+    onCollision: info => { dent(info.vehicle, info.zone, info.impact); if (info.impact >= 6) { roadViolation = 'collision'; if (!wanted.stars) story.showNarrative('Crash. Ease off before the next one.'); } gameEvents.emit('vehicle:collision', info); jobCollision(info?.impact); }, // core-feel payload { type, impact }; jobs-economy damage
   });
   gear = createGear(scene,camera);
   combat = createCombatSystem({
@@ -2162,7 +2168,7 @@ function enterVehicle(vehicle) {
   player.x = vehicle.x; player.z = vehicle.z;
   vehicle.occupied = false; // The original driver is gone, including on re-entry.
   updateHUD();
-  story.showNarrative((result.stolen ? 'Vehicle stolen. ' : 'Driver seat. ') +
+  story.showNarrative((result.stolen ? `You stole the ${nounOf(vehicle)}. ` : 'Driver seat. ') +
     words('W/S accelerate/reverse · A/D steer · Space brake · E exit.',
       'Left stick drives · right stick steers · Jump / Brake brakes · Use / Car to exit.',
       'RT accelerates · LT brakes and reverses · left stick steers · LB handbrake · A exits.'));
@@ -2185,39 +2191,20 @@ function exitVehicle(respawn = false, quiet = false) {
   gameEvents.emit('vehicle:exit', { vehicle: v });
 }
 function updateVehicle(dt) {
-  if (!vehicleSystem?.driving || session.blocked || session.panel) return;
+  if (!vehicleSystem || session.blocked || session.panel) return;
+  // A car that was run into rolls on, also after the driver got out.
+  if (playerVehicles.list.some(c => c.push)) {
+    stepShoves(playerVehicles.list, dt, roomFor(solidWalls(), playerVehicles.list, traffic.sim?.cars || []));
+    playerVehicles.sync();
+  }
+  if (!vehicleSystem.driving) return;
   const v = vehicleSystem.driving.vehicle;
   const before = {x:v.x,z:v.z}, walls = solidWalls();
   const own={forward:keys.f,back:keys.b,left:keys.l||session.held.has('ArrowLeft'),right:keys.r||session.held.has('ArrowRight'),brake:session.held.has('Space'),
     steer:-(session.axes.move.x+session.axes.look.x)}; // + is left
   const input=steerHelp(v, own, dt);
   if(input.brake && !own.brake) input.assisted=true; // the help brakes for a corner: that is no slide
-  for(let time=dt; time>1e-6; time-=1/60){
-    const heading=v.heading;
-    const parked=playerVehicles.list, trafficCars=traffic.sim?.cars||[];
-    const wasPenalty=collisionPenalty(v,walls,parked,trafficCars);
-    const move=vehicleSystem.step(input,Math.min(time,1/60));
-    v.x+=move.dx; v.z+=move.dz;
-    if(blockedPose(v,walls,parked,trafficCars)){
-      const nowPenalty=collisionPenalty(v,walls,parked,trafficCars);
-      // Escaping a spawn overlap is allowed: without this, one bumper touch made
-      // every direction "blocked" and the car could not be driven at all.
-      if (nowPenalty >= wasPenalty - 1e-6) {
-        v.x-=move.dx; v.z-=move.dz; v.heading=heading;
-        // Move the car itself to test: a copy would collide with the original, which is in `parked`.
-        const free=(x,z,turned)=>{
-          const ox=v.x, oz=v.z, oh=v.heading;
-          v.x=x; v.z=z; v.heading=turned;
-          const hit=blockedPose(v,walls,parked,trafficCars);
-          v.x=ox; v.z=oz; v.heading=oh;
-          return !hit;
-        };
-        const slide=wallSlide(v,move,free);
-        if(slide){ v.x+=slide.dx; v.z+=slide.dz; vehicleSystem.scrape(slide,Math.min(time,1/60),free); continue; }
-        vehicleSystem.collision(Math.abs(v.speed)); break;
-      }
-    }
-  }
+  driveStep(vehicleSystem, input, dt, { walls, parked: playerVehicles.list, traffic: traffic.sim?.cars || [], bump: (...hit) => traffic.sim?.bump?.(...hit) });
   if (Math.abs(v.speed) > 2 && crossedRedSignal(before, v, traffic.sim)) roadViolation = 'signal';
   player.x = v.x; player.z = v.z; playerVehicles.sync();
   chaseView(v, dt);
@@ -2449,7 +2436,7 @@ function promptText() {
   const hidden = !block && secretHere();
   if (hidden) return use + (hidden.type === 'chalk' ? ' to read the chalk' : ' to press the button');
   const { target, reason } = carAccess();
-  if (target) return use+(target.occupied?' to steal occupied vehicle':' to enter parked vehicle');
+  if (target) return use+(target.occupied?' to steal occupied ':' to enter parked ')+nounOf(target);
   if (block) return ringPrompt(block);
   if (nearby) return use+' to talk to ' + nearby.def.name;
   return reason || null;

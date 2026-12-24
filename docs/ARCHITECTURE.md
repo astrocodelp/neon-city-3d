@@ -53,7 +53,7 @@ flowchart TB
     witness["witness-system.js"]
     platform["platform.js<br/>optional desktop bridge"]
     pad["gamepad.js<br/>controller rules"]
-    vsys["vehicle-system.js"]
+    vsys["vehicle-classes.js, vehicle-system.js,<br/>vehicle-contact.js"]
     vacc["vehicle-access.js"]
     venue["venue-state.js"]
     slife["street-life.js"]

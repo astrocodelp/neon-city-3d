@@ -105,7 +105,7 @@ const assert = require('node:assert/strict');
         __nc.camera.position.set(car.x+.5,__nc.camera.position.y,car.z);
       });
       await page.waitForFunction(() => !document.querySelector('#interact-prompt').hidden &&
-        document.querySelector('#interact-prompt').textContent.includes('vehicle'));
+        document.querySelector('#interact-prompt').textContent.includes('enter parked sedan'));
       await action('#interact','e');
       await page.waitForFunction(() => __nc.vehicleSystem.driving?.vehicle.id==='owned-city');
       const money = await page.evaluate(() => __nc.state.money);
