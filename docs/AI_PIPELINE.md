@@ -116,6 +116,7 @@ node tools/gen-ai-assets.mjs manifest        # rebuild manifest and cast from di
 | `js/radio.js` | How one station works: music alternates with DJ, news, ad and traffic breaks. Game events unlock reactive segments, such as news of the heist you just pulled. The station keeps time while you are on foot | scheduler |
 | `js/radio-dial.js` | The dial: NEON 88.7, DRIFT 93.3, APEX 101.5 and WIRE 106.1 (the recorded news without the DJ). One is audible, each keeps its own programme, the choice is kept in `neon-city-radio-v1` on the device. The DRIFT and APEX songs are not AI output: `tools/render-radio.mjs` computes them from note lists | yes |
 | `js/ai-media.js` | Browser glue: start-screen key art and looping cinematic, voiced intro with Skip, briefing card with voicemail, subtitles, mixer, dispatch, barks, engine, siren | headless Chromium check: `tests/ai-media-browser.cjs` (`npm run test:e2e -- ai-media-browser`) plays the intro, opens and skips a briefing and runs the radio, with and without `manifest.json`, and fails if the main thread stops answering |
+| `js/vehicle-sound.js` | Engines, gears, tyres, road noise and air brakes per vehicle class, computed with oscillators and noise: no files. Also up to three nearby traffic cars (one on phones and on Low). Silent when paused, indoors, in a menu and out of the car. The recorded engine loops are only used where this cannot run | engine model and node clean-up; `tests/vehicle-sound-browser.cjs` renders every class offline and measures pitch, loudness and peak |
 | `js/game-events.js` | Tiny event bus. A listener that throws cannot break gameplay | yes |
 
 **Hook API.** `game.js` creates `gameEvents` and calls `attachAiMedia({ events, sfx, getState })`
@@ -130,8 +131,8 @@ district}`. In game.js that is a 12-line block plus 10 one-line `emit` calls.
   line on the device, no clip matches the new text, so the scripted read keeps playing.
 - **Briefing.** Accepting a contract shows a card with the fal.ai clip, a phone ring, the narrated
   brief and then the fixer's voicemail. X or Skip dismisses it.
-- **Driving.** Getting in a car starts the engine loops, pitched by speed, and the radio station chosen last. N
-  toggles the radio, `[` and `]` change the station (Tune on touch, D-pad right on a controller).
+- **Driving.** Getting in a car starts its engine and the radio station chosen last. N
+  toggles the radio, `[` and `]` change the station (the Radio button on touch, D-pad right on a controller).
 - **Crimes.** Each crime triggers a dispatch call matched to the crime, heat band, district and
   heist, played through the radio FX, plus pedestrian barks. The siren loop fades in from heat 40.
   "Suspect lost" plays when heat drops back to zero.

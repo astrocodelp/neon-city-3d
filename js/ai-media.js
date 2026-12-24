@@ -12,6 +12,7 @@ import { createAudio, assetEntry } from './audio.js';
 import { createRadioDial, LOCAL_TRACKS } from './radio-dial.js';
 import { createVoiceIndex, heatBand } from './voice-lines.js';
 import { STATION } from './ai-content.js';
+import { createVehicleSound, crashRate } from './vehicle-sound.js';
 import { isWantedReset } from './wanted-system.js';
 
 // Dialogue, leads and stage calls already show their text on screen; these kinds get subtitles.
@@ -280,8 +281,9 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
   events?.on('weapon:reload', () => audio.play('sfx.reload', { gain: 0.6 }));
   events?.on('vehicle:collision', info => {
     // Sliding along a wall is a scrape, not a crash: quieter, and nobody shouts.
-    if (info?.type === 'vehicle-scrape') return audio.play('sfx.crash', { gain: 0.35 });
-    audio.play('sfx.crash', { gain: 0.8 });
+    const rate = info?.vehicle ? crashRate(info.vehicle) : 1;
+    if (info?.type === 'vehicle-scrape') return audio.play('sfx.crash', { gain: 0.35, rate });
+    audio.play('sfx.crash', { gain: 0.8, rate });
     if (Math.random() < 0.5) bark('car', 400);
   });
 
@@ -295,7 +297,15 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
     }, 35000 + Math.random() * 40000);
   }
 
-  // ---------- 4 Hz state poll: radio, engine, siren, heat-driven dispatch ----------
+  // ---------- engines and tyres (js/vehicle-sound.js), called by game.js every frame ----------
+  let vehicleSound; // undefined until the first gesture unlocks audio, null when this browser cannot
+  function vehicles(state) {
+    if (!audio.unlocked) return;
+    if (vehicleSound === undefined) vehicleSound = createVehicleSound({ audio });
+    vehicleSound?.update(state);
+  }
+
+  // ---------- 4 Hz state poll: radio, siren, heat-driven dispatch ----------
   let driving = false, engine = null, siren = null, lastHeat = 0, peakHeat = 0, lastHeatNote = -1e9;
   setInterval(() => {
     const st = getState();
@@ -304,7 +314,8 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
       driving = !!st.driving;
       audio.play('sfx.car-door', { gain: 0.6 });
       if (driving) {
-        engine = { idle: audio.loop('sfx.engine-idle', { bus: 'sfx', gain: 0.35, fadeIn: 0.5 }), rev: audio.loop('sfx.engine-rev', { bus: 'sfx', gain: 0, fadeIn: 0 }) };
+        // Two recorded loops stand in where engines cannot be computed.
+        if (vehicleSound === null) engine = { idle: audio.loop('sfx.engine-idle', { bus: 'sfx', gain: 0.35, fadeIn: 0.5 }), rev: audio.loop('sfx.engine-rev', { bus: 'sfx', gain: 0, fadeIn: 0 }) };
         radioReady.then(r => { if (r && driving) r.start(); });
       } else {
         engine?.idle.stop(0.3); engine?.rev.stop(0.3); engine = null;
@@ -421,7 +432,7 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
     doc.head.append(link);
   }
 
-  const api = { audio, ready, index, dispatch, bark, playIntro, showBriefing, toggleRadio, tuneRadio, cycleRadio, get radio() { return radio; } };
+  const api = { audio, ready, index, dispatch, bark, playIntro, showBriefing, toggleRadio, tuneRadio, cycleRadio, vehicles, get vehicleSound() { return vehicleSound; }, get radio() { return radio; } };
   if (/[?&]debug\b/.test(win.location?.search || '')) win.__ncAiMedia = api;
   return api;
 }
