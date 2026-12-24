@@ -53,7 +53,7 @@ export function storefront(root, {commerce, balance, purchase}) {
       function update() {
         detail.textContent = kind === 'supply' ? '+' + item.healing + ' health when used · ' + commerce.bag[id] + ' in bag'
           : kind === 'vehicle' ? item.description + ' · ' + item.speed + ' m/s base top speed'
-          : kind === 'equipment' ? item.range + ' m arcade range' : owned() ? 'Current style' : '';
+          : kind === 'equipment' ? (item.melee ? 'Close range · nothing to reload' : item.range + ' m arcade range') : owned() ? 'Current style' : '';
         buy.textContent = owned() ? (kind === 'vehicle' || kind === 'equipment' ? 'Owned' : 'Applied') : 'Buy for $' + item.price;
         buy.setAttribute('aria-disabled', String(owned()));
       }

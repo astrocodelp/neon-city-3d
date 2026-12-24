@@ -6,7 +6,8 @@ export const crowdCone = d => Math.min(0.16, Math.max(0.08, Math.atan2(0.45, d))
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 // yaw as the camera's: 0 looks down -z. locked is the person the shot will go to, else null.
-export function helpShot({ x, z, yaw, targets, range, threat, losBlocked = () => false }) {
+// swing: half angle of something swung, which reaches wider than a shot.
+export function helpShot({ x, z, yaw, targets, range, threat, swing = 0, losBlocked = () => false }) {
   const spared = [], threats = [];
   for (const target of targets) {
     if (target.incapacitated) continue;
@@ -15,8 +16,8 @@ export function helpShot({ x, z, yaw, targets, range, threat, losBlocked = () =>
     const to = Math.atan2(-dx, -dz), off = Math.abs(wrap(to - yaw));
     if (threat(target)) {
       spared.push(target);
-      if (off <= HELP_CONE) threats.push({ target, to, off });
-    } else if (off <= crowdCone(d)) spared.push(target);
+      if (off <= Math.max(HELP_CONE, swing)) threats.push({ target, to, off });
+    } else if (off <= (swing || crowdCone(d))) spared.push(target);
   }
   threats.sort((a, b) => a.off - b.off);
   // The wall test is the costly one: only for people in the cone, nearest to the aim first.

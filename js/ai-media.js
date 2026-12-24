@@ -14,6 +14,7 @@ import { createVoiceIndex, heatBand } from './voice-lines.js';
 import { STATION } from './ai-content.js';
 import { createVehicleSound, crashRate } from './vehicle-sound.js';
 import { isWantedReset } from './wanted-system.js';
+import { whoosh } from './whoosh.js';
 
 // Dialogue, leads and stage calls already show their text on screen; these kinds get subtitles.
 const SUBTITLE_KINDS = new Set(['voicemail', 'brief', 'dispatch', 'bark', 'radio', 'intro', 'news']);
@@ -274,15 +275,18 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
   });
   events?.on('weapon:fire', res => {
     if (!res?.ok) return;
-    audio.play('sfx.pulse-shot', { gain: 0.7, rate: 0.95 + Math.random() * 0.1 });
+    audio.play('sfx.pulse-shot', { gain: 0.7, rate: (res.tone || 1) * (0.95 + Math.random() * 0.1) });
     if (res.hit) setTimeout(() => audio.play('sfx.impact', { gain: 0.8 }), 70);
     else if (Math.random() < 0.15) bark('weapon', 500);
   });
-  events?.on('weapon:reload', () => audio.play('sfx.reload', { gain: 0.6 }));
-  events?.on('vehicle:person', info => { // softer than metal, and somebody has something to say about it
-    audio.play('sfx.impact', { gain: Math.min(.9, .4 + (info?.impact || 0) / 40), rate: .8 });
-    bark('car', 400);
+  events?.on('weapon:swing', res => {
+    if (!res?.ok) return;
+    whoosh(audio, res.weight);
+    if (res.hit) setTimeout(() => audio.play('sfx.impact', { gain: 0.6, rate: 1.15 }), 90);
   });
+  events?.on('weapon:reload', () => audio.play('sfx.reload', { gain: 0.6 }));
+  events?.on('vehicle:person', info => audio.play('sfx.impact', // softer than metal
+    { gain: Math.min(.9, .4 + (info?.impact || 0) / 40), rate: .8 }));
   events?.on('vehicle:collision', info => {
     // Sliding along a wall is a scrape, not a crash: quieter, and nobody shouts.
     const rate = info?.vehicle ? crashRate(info.vehicle) : 1;

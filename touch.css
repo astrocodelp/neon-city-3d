@@ -41,6 +41,7 @@
   body #walking .street-buttons button { pointer-events: auto; width: 64px; min-width: 64px; height: 56px; min-height: 56px; padding: 2px;
     border-radius: 14px; background: rgba(16,39,65,.78); font: 700 calc(13px * var(--t, 1))/1.15 system-ui, sans-serif; }
   body #walking .street-buttons #fireWeapon { width: 72px; min-width: 72px; height: 72px; border-radius: 50%; background: rgba(255,45,123,.72); }
+  body.melee #walking #reload { visibility: hidden; } /* the others keep their places */
   body #walking .street-buttons #jump-brake { order: 2; }
   body.driving:not(.pedals) #walking .street-buttons #jump-brake { order: 1; }
   /* The lit button does the next thing. */

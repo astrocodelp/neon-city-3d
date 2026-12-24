@@ -49,6 +49,7 @@ import { restriction, vehicleAt, safeExit, takeTraffic } from './vehicle-access.
 import { PlayerVehicles } from './player-vehicles.js';
 import { createVehicleSystem, blockedPose, exitOffsets } from './vehicle-system.js';
 import { createCombatSystem } from './combat-system.js';
+import { SWING } from './arcade-weapons.js';
 import { advanceKnockdown, sweepPeople } from './pedestrian-impact.js';
 // ---- perf lane: graphics quality, perf HUD / ?bench, collision buckets ----
 import { createGraphics } from './graphics.js';
@@ -672,13 +673,14 @@ function updateTouchHud() {
   document.body.classList.toggle('armed', !!combat.equipped);
   if (!COARSE.matches) return;
   setText('toggleWeapon', combat.equipped ? 'Holster' : 'Equip');
-  setText('fireWeapon', combat.ammo ? 'Fire ' + combat.ammo : 'Empty');
+  document.body.classList.toggle('melee', combat.melee); // nothing to reload
+  setText('fireWeapon', combat.melee ? 'Swing' : combat.ammo ? 'Fire ' + combat.ammo : 'Empty');
   setText('reload', combat.remaining ? 'Reloading' : 'Reload');
 }
 function updateHUD() {
   setText('money', '$' + (juice ? juice.money(state.money) : state.money)); // core-feel: count-up
   setText('health', String(Math.round(state.health)));
-  setText('weapon', combat?.equipped ? combat.active.toUpperCase()+' · '+(combat.remaining?'Reloading…':combat.ammo+(say()==='pad'?'/8 · X reload':say()?'/8':'/8 · R reload')) : (say()==='pad'?'Y · Equip':'Q · Equip'));
+  setText('weapon', combat?.equipped ? combat.active.toUpperCase()+(combat.melee?'':' · '+(combat.remaining?'Reloading…':combat.ammo+(say()==='pad'?'/8 · X reload':say()?'/8':'/8 · R reload'))) : (say()==='pad'?'Y · Equip':'Q · Equip'));
   updateTouchHud();
   wantedUI.setStars(wanted.stars, wanted.state); // wanted-police
   const h = Math.floor(state.minutes / 60) % 24, m = Math.floor(state.minutes % 60);
@@ -1386,7 +1388,7 @@ const aimTargets = () => [...npcList, ...peds.list, ...crew.list.filter(v => v.u
 const isThreat = n => n.intent === 'fight' || n.hostile > 0 || (!!n.police && wanted.stars > 0);
 const helpsAim = () => !!say() && touchOptions?.value.aimHelp !== false; // a mouse aims by itself
 function helpAim(targets) {
-  return helpShot({ x: player.x, z: player.z, yaw: camera.rotation.y, targets, range: combat.weapons[combat.active].range,
+  return helpShot({ x: player.x, z: player.z, yaw: camera.rotation.y, targets, range: combat.weapons[combat.active].range, swing: combat.melee ? SWING : 0,
     threat: isThreat, losBlocked: target => !lineOfSight(player, target, 0.4) });
 }
 // The ring turns pink while help holds someone, so the pull is seen before the shot.
@@ -2255,31 +2257,36 @@ function toggleWeapon() {
   if (venues?.current || venues?.loading) return;
   if (!started || session?.blocked) return;
   const equipped = combat.equip(); $('crosshair').classList.toggle('combat-hit', equipped);
-  story.showNarrative(!equipped ? 'Weapon holstered.' : combat.weapons[combat.active].label + words(
+  story.showNarrative(!equipped ? 'Weapon holstered.' : combat.weapons[combat.active].label + (combat.melee ? words(' equipped. Get close; F or click swings.',
+    ' equipped. Get close and tap Swing.', ' equipped. Get close; RT swings.') : words(
     ' equipped. Aim with the camera; F or click fires. R reloads.',
     ' equipped. Aim with the right stick. Tap Fire to shoot, Reload to reload.',
-    ' equipped. Aim with the right stick. RT fires, X reloads.'));
+    ' equipped. Aim with the right stick. RT fires, X reloads.')));
   updateHUD();
 }
 function reload(){if(!vehicleSystem.driving && !session.blocked && combat.reload()) gameEvents.emit('weapon:reload');}
 function fireWeapon() {
   if (venues?.current || venues?.loading) return;
   if (!started || session?.blocked || dialogueOpen || heistUI.isOpen()) return;
-  if (!combat.equipped) { story.showNarrative(words('Press Q to equip the pulse sidearm first.', 'Tap Equip first.', 'Press Y to equip the pulse sidearm first.')); return; }
+  if (!combat.equipped) { const held = combat.weapons[combat.active].label.toLowerCase(); story.showNarrative(words(`Press Q to equip the ${held} first.`, 'Tap Equip first.', `Press Y to equip the ${held} first.`)); return; }
   if (vehicleSystem.driving) { story.showNarrative('Holster while driving. Exit the vehicle to aim.'); return; }
   const everyone = aimTargets();
   const { yaw, targets } = helpsAim() ? helpAim(everyone) : { yaw: camera.rotation.y, targets: everyone };
   const result = combat.fire({ x: player.x, z: player.z, yaw, targets, blocked: session.blocked,
     losBlocked: target => !lineOfSight(player, target, 0.4) });
-  gameEvents.emit('weapon:fire', result);
-  if (result.ok) wantedGame.shot(); // after the crime it may have caused; a miss is heard too
+  const { tone, cooldown } = combat.weapons[combat.active];
+  if (combat.melee) gameEvents.emit('weapon:swing', { ...result, weight: cooldown });
+  else {
+    gameEvents.emit('weapon:fire', { ...result, tone });
+    if (result.ok) wantedGame.shot(); // after the crime it may have caused; a miss is heard too
+  }
   if (result.hit) {
     $('crosshair').classList.add('combat-hit'); setTimeout(()=>$('crosshair').classList.remove('combat-hit'),130);
     const report = lastCrimeReport?.id === result.id ? lastCrimeReport.report : null;
     const policeNote = !report ? '' : report.seen ? ' Police are responding.'
       : report.reported ? ' A witness is calling the police.' : ' No police report.';
     story.showNarrative((result.incapacitated ? 'Target down.'
-      : result.nonLethal ? 'You shot a contact. They run, then hunt you for three minutes.'
+      : result.nonLethal ? (result.melee ? 'You hit' : 'You shot') + ' a contact. They run, then hunt you for three minutes.'
       : 'Hit confirmed · target health '+result.health) + policeNote);
   } else if (!result.ok && result.reason !== 'Recharging') story.showNarrative(result.reason !== 'R · Reload' ? result.reason
     : words(result.reason, 'Empty. Tap Reload.', 'Empty. Press X to reload.'));
