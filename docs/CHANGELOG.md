@@ -1,3 +1,28 @@
+# New vehicles, shops across the city and four radio stations (unreleased)
+
+**Vehicles**
+
+- Compacts, sedans, SUVs, sports cars, trucks, motorcycles, taxis, buses, police cars, ambulances and fire engines, each with its own speed, brakes, steering, weight and grip.
+- New bodies with working headlights, brake lights and indicators. Wheels turn and steer, and the body leans in corners.
+- Crashes leave dents and broken lights. A badly damaged car smokes and drives worse.
+- Every class has its own engine, gear and tyre sounds.
+
+**Traffic**
+
+- Cars drive slower near homes, in crowded streets and at junctions, and faster on the ring road. No two drivers are the same.
+- The speed limit depends on the street. The speedometer shows it, and tickets follow it.
+
+**Shops**
+
+- The shops and the casino are spread over the districts, each with its own front, sign and loading spot, and nearly all with parking bays. Both maps, the phone and the routes know the new addresses.
+- New: Sunburst Market, Meridian Bank, Neon Gym and The Pit.
+
+**Radio**
+
+- Four stations: NEON 88.7, DRIFT 93.3, APEX 101.5 and WIRE 106.1. Change with `[` and `]`, the Radio button on touch, or D-pad right on a controller.
+
+---
+
 # Riverside Park (unreleased)
 
 - A new park on the west side of the city: a lake with ducks and a wooden deck, a full basketball court, trees, flowers, lamps and a river walk.
