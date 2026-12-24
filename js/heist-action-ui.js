@@ -113,6 +113,14 @@ export function createActionPanel({ system, getTouch = () => false }) {
     button.addEventListener('pointerdown', e => { e.preventDefault(); button.setPointerCapture?.(e.pointerId); touch = side; });
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(type, () => { touch = 0; });
   }
+  // The card closes under the finger when the task is done, and the browser then gives the click to what
+  // was behind it (Photo, a shop button). A press that began on the card is only ever for the card.
+  let began = false;
+  addEventListener('pointerdown', e => { began = card.contains(e.target); }, true);
+  addEventListener('click', e => {
+    if (!began || !e.detail || card.contains(e.target)) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+  }, true);
   let drag = null;
   view.addEventListener('pointerdown', e => { drag = { id: e.pointerId, x: e.clientX }; view.setPointerCapture?.(e.pointerId); });
   view.addEventListener('pointermove', e => {

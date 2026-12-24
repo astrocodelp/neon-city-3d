@@ -24,9 +24,14 @@ export function createGameSession({ controls, canvas, story, heists, start, help
   let unlockedAt = -Infinity;   // last unlock that we did not ask for
   let relock = 0;
   let quietLock = false;        // this attempt may fail without falling back to keyboard only
+  // Esc is the browser's own key for letting go of the mouse. A capture asked for while it is still
+  // down can be refused or undone by the same press, which looked like a wish to pause. So a panel
+  // closed with Esc gives the mouse back when the key comes up, and a refusal then is no denial.
+  let escDown = false, lockAfterEsc = false;
   const cancelRelock = () => {
     if (relock) clearTimeout(relock);
     relock = 0;
+    lockAfterEsc = false;
   };
   const clear = () => { cancelRelock(); held.clear(); blocked = true; fireGuard = true; };
   const startButton = () => start.querySelector('#startBtn');
@@ -79,7 +84,10 @@ export function createGameSession({ controls, canvas, story, heists, start, help
       // Keep the explicit keyboard-only choice for the whole play session.
       // The player can still opt into mouse capture by clicking the canvas.
       // A pad press is not a gesture the browser accepts for mouse capture.
-      if (capture && !keyboardOnly && !usingPad() && !globalThis.matchMedia?.('(pointer: coarse)').matches) { quietLock = quiet; controls.lock(); }
+      if (capture && !keyboardOnly && !usingPad() && !globalThis.matchMedia?.('(pointer: coarse)').matches) {
+        if (escDown) lockAfterEsc = true;
+        else { quietLock = quiet; controls.lock(); }
+      }
     }
     sync();
   }
@@ -288,6 +296,19 @@ export function createGameSession({ controls, canvas, story, heists, start, help
     }
     sync();
   });
+
+  // In the capture phase: the Say box of a conversation keeps its keys to itself.
+  document.addEventListener('keydown', event => { if (event.key === 'Escape') escDown = true; }, true);
+  document.addEventListener('keyup', event => {
+    if (event.key !== 'Escape') return;
+    escDown = false;
+    if (!lockAfterEsc) return;
+    lockAfterEsc = false;
+    if (!started || blocked || hardBlocked || panel() || visible(start) || controls.isLocked) return;
+    quietLock = true;
+    controls.lock();
+  }, true);
+  globalThis.addEventListener?.('blur', () => { escDown = false; });
 
   document.addEventListener('keydown', event => {
     // An input method uses Enter and Esc to finish a word; they are not for the game.
