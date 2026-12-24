@@ -1,7 +1,8 @@
 import { brief, film, bearing } from './case-file.js';
 import { EQUIPMENT, isShop, readCommerce, SHOPS, transact } from './commerce.js';
 import { storefront } from './storefront.js';
-import { createTickets, crossedRedSignal, readTickets, SPEED_LIMIT, ticketLabel } from './traffic-tickets.js';
+import { createTickets, crossedRedSignal, readTickets, ticketLabel } from './traffic-tickets.js';
+import { limitAt } from './street-type.js';
 import { photoMode } from './photo-mode.js';
 import { createProgression } from './progression.js';
 import { pixelArenaControls } from './pixel-arena-controls.js';
@@ -677,7 +678,7 @@ function updateHUD() {
   const h = Math.floor(state.minutes / 60) % 24, m = Math.floor(state.minutes % 60);
   setText('time', 'Day ' + state.day + ' - ' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0'));
   const vehicle = vehicleSystem?.driving?.vehicle;
-  const speed = vehicle ? Math.round(Math.abs(vehicle.speed) * 3.6) + ' km/h · limit ' + Math.round(SPEED_LIMIT * 3.6) : '';
+  const speed = vehicle ? Math.round(Math.abs(vehicle.speed) * 3.6) + ' km/h · limit ' + Math.round(limitAt(vehicle.x, vehicle.z) * 3.6) : '';
   setText('vehicle-speed', speed);
   const jumpBrake = $('jump-brake');
   if (jumpBrake) {
@@ -2278,8 +2279,9 @@ function updatePolice(dt) {
 function updateCitations(dt) {
   // Nobody writes tickets on a timed lap; one already asked for keeps the lap from starting.
   const vehicle = lap.running ? null : vehicleSystem.driving?.vehicle;
+  const limit = vehicle ? limitAt(vehicle.x, vehicle.z) : undefined;
   let officer, distance = 26;
-  if (vehicle && !tickets.pending && (roadViolation || Math.abs(vehicle.speed) > SPEED_LIMIT)) {
+  if (vehicle && !tickets.pending && (roadViolation || Math.abs(vehicle.speed) > limit)) {
     for (const npc of peds.list) {
       if (!npc.police || npc.incapacitated) continue;
       const pos = npc.holder.position;
@@ -2296,7 +2298,7 @@ function updateCitations(dt) {
     }
   }
   const result = tickets.update(dt, {speed: vehicle?.speed ?? Math.hypot(vel.x,vel.z), driving: Boolean(vehicle),
-    heat: wanted.heat, violation: roadViolation, officer, player});
+    heat: wanted.heat, violation: roadViolation, officer, player, limit});
   if (result?.type === 'pull-over') story.showNarrative(result.label + ' · An officer is following you. Pull over and stop.', 'objective');
   if (result?.type === 'evaded') {
     wanted.set(Math.max(wanted.heat, 22));
