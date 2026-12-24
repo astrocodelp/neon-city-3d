@@ -63,6 +63,8 @@ const fakePad = names => {
       await page.evaluate(async () => {
         document.querySelector('.ai-skip')?.click();
         __nc.heists.abandon();
+        // No patrol on this street: an officer who sees a weapon speaks first, and rightly so.
+        for (const person of __nc.peds.list) person.police = false;
         window.__seen = []; window.__said = [];
         // An officer passing by may talk over a message at once, so every line is kept.
         const line = document.querySelector('#narrative');

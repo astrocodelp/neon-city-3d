@@ -139,6 +139,7 @@ const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8123').replace(/\/$/, ''
     const before = await page.evaluate(async () => {
       // Nothing to bump into here or in the next check: walls and other cars are set aside.
       window.__nc.colliders.splice(0);
+      (await import('./js/street-solids.js')).STREET_SOLIDS.splice(0); // benches and planters too
       window.__nc.traffic.sim?.cars.splice(0);
       window.__ncGameplay.playerVehicles.list.splice(0);
       // The drive above can run somebody over. That brings a star, and a hunted driver gets no steering help
