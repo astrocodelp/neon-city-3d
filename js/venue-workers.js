@@ -1,7 +1,7 @@
 import * as T from './three.module.js';
 import { prepareCharacter } from './material-fix.js';
 import { SHOPS } from './commerce.js';
-import { SERVICES } from './services.js';
+import { RING, SERVICES } from './services.js';
 import { TARGETS } from './street/holdup.js';
 import { versioned } from './asset-version.js';
 
@@ -30,18 +30,22 @@ const WORKERS = {
 const person = body => versioned(`assets/models/Characters/NC7_Pedestrian_${body}_001.glb`);
 const idleOf = gltf => gltf.animations.find(clip => /^idle$/i.test(clip.name)) ?? gltf.animations[0];
 
-// Guests of the club: [body, x, z, turn]. They stand where nobody has to squeeze past.
-const GUESTS = { After_Dark_Nightclub: [['05', -.9, -.9, .7], ['03', .3, -1.3, -.6], ['08', -3.3, 2.2, 3], ['02', 5, 2.5, -2.2]] };
+// Guests: [body, x, z, turn, height, role]. They stand where nobody has to squeeze past.
+const GUESTS = {
+  After_Dark_Nightclub: [['05', -.9, -.9, .7], ['03', .3, -1.3, -.6], ['08', -3.3, 2.2, 3], ['02', 5, 2.5, -2.2]],
+  Underground_Fight_Club: [['11', RING.boxer.x, RING.boxer.z, 0, RING.deck, 'boxer'],
+    ['05', 4.75, -.75, -1.45, .37], ['09', 5.05, .35, -1.6, .37], ['14', 4.7, 1.35, -1.75, .37], ['08', 5.0, 2.4, -1.95, .37], ['12', 3.15, 3.35, -2.1]],
+};
 /** The people already in the room: [{ model, mixer, x, z }]. A model that fails to load is left out. */
 export async function loadGuests(file, loader) {
-  const loaded = await Promise.allSettled((GUESTS[file] ?? []).map(async ([body, x, z, turn], i) => {
+  const loaded = await Promise.allSettled((GUESTS[file] ?? []).map(async ([body, x, z, turn, y = 0, role], i) => {
     const gltf = await loader.loadAsync(person(body));
     prepareCharacter(gltf.scene);
-    gltf.scene.position.set(x, 0, z);
+    gltf.scene.position.set(x, y, z);
     gltf.scene.rotation.y = turn;
     const mixer = new T.AnimationMixer(gltf.scene), idle = idleOf(gltf);
     if (idle) { mixer.clipAction(idle).play(); mixer.update(i * .7); } // not all in step
-    return { model: gltf.scene, mixer, x, z };
+    return { model: gltf.scene, mixer, x, z, role };
   }));
   return loaded.flatMap(r => (r.status === 'fulfilled' ? [r.value] : []));
 }
@@ -67,7 +71,7 @@ export function placeVenueWorker(door, asset, spawn, blocked) {
   const [name, role, , line] = WORKERS[door.file] ?? ['Lee', 'Attendant'];
   const candidates = [[-1.6, 3.1], [1.9, 3.0], [-2.3, 2.35], [2.1, 1.5], [0, -.5], [-1.8, .1]];
   // Where there is a counter to stand behind the clerk stands there, facing you over it.
-  const behind = TARGETS[door.file]?.clerk ?? SHOPS[door.file]?.clerk ?? SERVICES[door.file]?.clerk;
+  const behind = TARGETS[door.file]?.clerk ?? SERVICES[door.file]?.clerk;
   const [x, z] = behind ? [behind.x, behind.z] : candidates.find(([x,z]) => !blocked(x,z) &&
     Math.hypot(x - spawn.x, z - spawn.z) > 1.35 && (!SHOPS[door.file] ||
     Math.hypot(x - SHOPS[door.file].counter.x, z - SHOPS[door.file].counter.z) > .9)) ?? [spawn.x, spawn.z];

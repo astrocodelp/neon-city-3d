@@ -276,6 +276,17 @@ test('a bout is won by timing, costs the stake, and pays once a day', () => {
   assert.deepEqual(again.serialize(), { v: 1, trained: 0, fought: 0 });
 });
 
+test('nobody waits in the ring for ever: a round without a strike is lost', () => {
+  const s = createServices(() => .5), p = { money: 100, health: 80, day: 2 };
+  assert.equal(s.tick(p, 5), null, 'no bout');
+  s.fight(p, 10);
+  assert.equal(s.tick(p, 10 + BOUT.wait), null);
+  let now = 10, out;
+  for (let r = 0; r < 3; r++) out = s.tick(p, now += BOUT.wait + .1);
+  assert.deepEqual([out.over, out.act, p.money, p.health], [true, 'lost', 75, 70]);
+  assert.equal(s.view(now), null);
+});
+
 test('an old save hears once that the shops have moved, a new game does not', () => {
   const places = createPlaces();
   places.restore({ v: 1, seen: ['noodles'], looks: 1, daily: { noodles: 2 } });

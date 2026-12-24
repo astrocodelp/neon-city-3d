@@ -1,12 +1,11 @@
 import * as THREE from './three.module.js';
 import { buildingName } from './building-names.js';
-import { ARMORY, BARBER, DEALER, MARKET, SALON, SHOPS, SUNBURST } from './commerce.js';
-import { GYM, isService, PIT, SERVICES } from './services.js';
+import { ARMORY, BARBER, DEALER, SALON, SHOPS } from './commerce.js';
 import { drawPortrait } from './portrait.js';
 import { versioned } from './asset-version.js';
 
 export async function createShopRoom(file, loader) {
-  const room = new THREE.Group(), place = SHOPS[file] ?? SERVICES[file];
+  const room = new THREE.Group(), place = SHOPS[file];
   const accent = new THREE.MeshStandardMaterial({color: place.color, roughness: .45});
   const wall = new THREE.MeshStandardMaterial({color: 0x323139});
   const floor = new THREE.MeshStandardMaterial({color: 0x232735, roughness: .67});
@@ -14,7 +13,6 @@ export async function createShopRoom(file, loader) {
   const metal = new THREE.MeshStandardMaterial({color: 0x303841, roughness: .32, metalness: .48});
   const paper = new THREE.MeshStandardMaterial({color: 0xe3dbc4});
   const light = new THREE.MeshBasicMaterial({color: 0xffe6c7});
-  const produce = [accent, paper, wood];
   function box(material, x, y, z, width, height, depth) {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material);
     mesh.position.set(x, y, z);
@@ -40,53 +38,6 @@ export async function createShopRoom(file, loader) {
   const signMesh = new THREE.Mesh(new THREE.PlaneGeometry(4.3, .81), signMat);
   signMesh.position.set(0, 2.6, -4.51);
   room.add(signMesh);
-
-  if (file === MARKET || file === SUNBURST) {
-    for (const z of [-1.7, 1.0]) {
-      for (const y of [.26, .72, 1.19]) box(wood, -2.8, y, z, 2.72, .1, .84);
-      box(metal, -2.8, .77, z - .41, 2.72, 1.5, .09);
-      for (let i = 0; i < 12; i++) {
-        const x = -3.85 + i % 6 * .42;
-        const y = .45 + Math.floor(i / 6) * .46;
-        box(produce[i % 3], x, y, z + .16, .26, .22, .31);
-      }
-    }
-    box(wood, 2.5, .5, -2.36, 3.1, 1, .85);
-    box(paper, 2.5, 1.025, -2.36, 3.18, .09, .93);
-    box(metal, 2.96, 1.24, -2.29, .46, .30, .25);
-  }
-
-  if (isService(file)) {
-    box(wood, 0, .5, place.desk, 2.6, 1, .6);
-    box(accent, 0, 1.03, place.desk, 2.7, .06, .7);
-    if (file === GYM) {
-      const mat = new THREE.MeshStandardMaterial({color: 0x24506b, roughness: .9});
-      box(mat, -3.4, .03, 1.2, 3.2, .06, 2.4);
-      for (const x of [-4.9, 4.9]) box(metal, x, .55, -2.6, .5, 1.1, 2.6);
-      for (let i = 0; i < 5; i++) for (const x of [-4.9, 4.9]) box(accent, x, 1.18, -3.6 + i * .5, .42, .16, .16);
-      box(wood, 3.4, .45, 1.2, .5, .14, 1.7);
-      for (const z of [.7, 1.7]) box(metal, 3.4, .2, z, .42, .4, .1);
-      for (const x of [2.7, 4.1]) box(metal, x, .6, .55, .08, 1.2, .08);
-      box(metal, 3.4, 1.18, .55, 2.0, .05, .05);
-      for (const x of [2.55, 4.25]) box(accent, x, 1.18, .55, .12, .46, .46);
-    } else if (file === PIT) {
-      // A small ring on the left, with room to walk round it.
-      box(metal, -3.35, .2, 1.1, 3.4, .4, 3.4);
-      box(paper, -3.35, .42, 1.1, 3.1, .04, 3.1);
-      for (const x of [-4.9, -1.8]) for (const z of [-.45, 2.65]) box(accent, x, .95, z, .12, 1.5, .12);
-      for (const y of [.9, 1.25, 1.6]) {
-        for (const z of [-.45, 2.65]) box(accent, -3.35, y, z, 3.1, .04, .04);
-        for (const x of [-4.9, -1.8]) box(accent, x, y, 1.1, .04, .04, 3.1);
-      }
-      for (const [x, z] of [[4.6, -1.2], [4.6, .1], [4.4, 1.5]]) box(wood, x, .4, z, .9, .8, .9);
-    } else {
-      for (const x of [-2.6, 2.6]) box(wall, x, 1.65, place.desk, 2.4, 3.3, .3);
-      for (let i = 0; i < 8; i++) box(metal, -1.05 + i * .3, 1.7, place.desk, .03, 1.3, .03);
-      box(metal, 0, 1.4, -4.44, 2.0, 2.0, .16);
-      box(accent, 0, 1.4, -4.33, .5, .5, .08);
-      for (const x of [-4.4, 4.4]) box(wood, x, .28, 1.4, .6, .5, 2.2);
-    }
-  }
 
   if (file === SALON || file === BARBER) {
     const portrait = document.createElement('canvas');

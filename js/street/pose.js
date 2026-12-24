@@ -7,6 +7,10 @@ const POSES = {
     ['UpperArmL', 'LowerArmL', [0.8, 0.05, 0.3]], ['LowerArmL', 'PalmL', [0.05, 1, 0.15]],
     ['UpperArmR', 'LowerArmR', [-0.8, 0.05, 0.3]], ['LowerArmR', 'PalmR', [-0.05, 1, 0.15]],
   ],
+  guard: [ // fists up before the chin
+    ['UpperArmL', 'LowerArmL', [0.3, -0.75, 0.55]], ['LowerArmL', 'PalmL', [-0.35, 0.75, 0.55]],
+    ['UpperArmR', 'LowerArmR', [-0.3, -0.75, 0.55]], ['LowerArmR', 'PalmR', [0.35, 0.75, 0.55]],
+  ],
   film: [['UpperArmR', 'LowerArmR', [-0.25, -0.5, 0.85]], ['LowerArmR', 'PalmR', [0.35, 0.65, 0.7]]],
 };
 

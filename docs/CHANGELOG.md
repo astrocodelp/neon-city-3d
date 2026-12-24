@@ -1,3 +1,22 @@
+# Robberies, a fight club, a gym and new gear (unreleased)
+
+**Inside**
+
+- Neon Gym: train once a day for health. The Pit: climb into the ring for three timed rounds, with a stake.
+- Meridian Bank has a teller, an accounts screen and a vault with a door that opens. Sunburst and Daybreak Market have a finished room.
+
+**Robberies**
+
+- Every shop and both banks can be held up. At Meridian Bank you open the vault first, then take cash or gold, and leave when you like.
+- After a hold-up the whole city is on guard for five minutes. No robbery starts in a room your contract needs.
+
+**Gear and people**
+
+- Six new things at the armory: a bat, a pipe, brass knuckles, the Courier sidearm, the Breaker carbine and the Longshot rifle.
+- People hit by a car fall, get up and run. The police mind if they see it.
+
+---
+
 # New vehicles, shops across the city and four radio stations (unreleased)
 
 **Vehicles**
