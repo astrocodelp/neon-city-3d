@@ -7,6 +7,7 @@ import { clone as skClone } from '../utils/SkeletonUtils.js';
 import { TrafficSim, PedSim, WALK_CLIP_SPEED, signalLayout } from './traffic-sim.js';
 import { PED_LOOPS } from './ped-paths.js';
 import { OUTER_PED_LOOPS } from './ped-paths-outer.js';
+import { PARK_LOOPS } from './park-plan.js';
 import { syncAccessory } from './street-effects.js';
 import { prepareCharacter } from './material-fix.js';
 import { mergeGeometries } from '../utils/BufferGeometryUtils.js';
@@ -169,7 +170,7 @@ export class Pedestrians {
     ok.forEach(g => prepareCharacter(g.scene));   // clones share these materials
     this.officerModels = officers; this.peopleModels = ok; // loaded once: other systems clone these
     if (!ok.length) return;
-    this.sim = new PedSim([...PED_LOOPS, ...OUTER_PED_LOOPS], { seed: this.seed, count: this.count, near: this.near });
+    this.sim = new PedSim([...PED_LOOPS, ...OUTER_PED_LOOPS, ...PARK_LOOPS], { seed: this.seed, count: this.count, near: this.near });
     this.sim.peds.forEach((p, i) => {
       const g = (i%6 === 0 && officers[(i/6)%officers.length]) || ok[i % ok.length];
       const obj = skClone(g.scene);                 // model faces +z

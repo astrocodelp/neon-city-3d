@@ -3,6 +3,7 @@
 // how many marks it drew, so a legend can leave out what is not in view.
 import { streets, phase, AREAS, LANDMARKS, SPACING } from './city-layout.js';
 import { QUAY } from './harbor-plan.js';
+import { BAYS, COURT, DECK, LAKE, LAKE_PATH, LOT_ENTRANCES, LOTS, PARK, WALK, parkOpen } from './park-plan.js';
 
 // Where the water starts on the sea side: the beach wall, then the quay east of x = 77.6, and past
 // x = 258.5 the harbour beside the port, up to where the port ends in the north.
@@ -128,6 +129,35 @@ export function drawSea(ctx, T, { color = '#0b2a3f', pier = '#49637b' } = {}) {
   const a = T(PIER.x0, PIER.z0), b = T(PIER.x1, PIER.z1);
   if (inView(ctx, a, b)) { ctx.fillStyle = pier; ctx.fillRect(a[0], a[1], b[0] - a[0], b[1] - a[1]); }
   return drawn;
+}
+
+/** Riverside Park with its lake, court and parking lot, over the walls it is made of. */
+export function drawPark(ctx, T, { water = '#12456a', grass = '#1f5a3c', path = '#8a8470', road = '#2f3f5e', court = '#b8683c', line = '#e8eefc' } = {}) {
+  if (!parkOpen() || !inView(ctx, T(-300, PARK.z0), T(PARK.x1, PARK.z1))) return 0;
+  const s = T.scale, fill = (color, x0, x1, z0, z1) => { const [x, y] = T(x0, z0); ctx.fillStyle = color; ctx.fillRect(x, y, (x1 - x0) * s, (z1 - z0) * s); };
+  const ring = ([rx, rz], color) => { const [x, y] = T(LAKE.x, LAKE.z); ctx.fillStyle = color; ctx.beginPath(); ctx.ellipse(x, y, rx * s, rz * s, 0, 0, Math.PI * 2); ctx.fill(); };
+  ctx.save();
+  fill(water, -420, PARK.x0, PARK.z0, PARK.z1);
+  fill(grass, PARK.x0, PARK.x1, PARK.z0, PARK.z1);
+  fill(path, WALK.x0, WALK.x1, WALK.z0, WALK.z1);
+  fill(path, COURT.x - 1.2, COURT.x + 1.2, COURT.z, WALK.z0);
+  ring(LAKE_PATH.outer, path);
+  ring(LAKE_PATH.inner, grass);
+  ring([LAKE.rx, LAKE.rz], water);
+  fill(path, DECK.x0, DECK.x1, DECK.z0, DECK.z1);
+  for (const { x0, x1, z0, z1 } of LOTS) fill(road, x0, x1, z0, z1);
+  for (const [a, b] of LOT_ENTRANCES) fill(road, PARK.x1 - 1, -146, a, b);
+  fill(court, COURT.x - COURT.w / 2, COURT.x + COURT.w / 2, COURT.z - COURT.l / 2, COURT.z + COURT.l / 2);
+  if (s >= 1.2) {                                          // lines only where they are wider than a hair
+    ctx.strokeStyle = line; ctx.lineWidth = Math.max(1, 0.25 * s); ctx.beginPath();
+    const stroke = (x0, z0, x1, z1) => { ctx.moveTo(...T(x0, z0)); ctx.lineTo(...T(x1, z1)); };
+    stroke(COURT.x - COURT.w / 2, COURT.z, COURT.x + COURT.w / 2, COURT.z);
+    for (const z of BAYS.z) for (const e of [-1, 1]) stroke(BAYS.x - BAYS.long / 2, z + e * BAYS.wide / 2, BAYS.x + BAYS.long / 2, z + e * BAYS.wide / 2);
+    ctx.stroke();
+    const [x, y] = T(COURT.x, COURT.z); ctx.beginPath(); ctx.arc(x, y, 1.8 * s, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.restore();
+  return 1;
 }
 
 // ---------- marks on the full map and the phone ----------

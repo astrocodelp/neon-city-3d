@@ -7,11 +7,14 @@
 // three.js compiles exactly the shader it had before.
 import { SKY_GLSL } from './sky.js';
 import { QUAY_LAMPS } from './harbor-plan.js';
+import { PARK_LAMPS } from './park-plan.js';
 
 // What a material is, from its name in the tiles and models. Order matters.
 const KINDS = [
   ['water', /harbor water/i],
   ['quay', /harbor works/i],
+  ['parkwater', /park water/i],
+  ['park', /park concrete/i],
   ['road', /asphalt/i],
   ['pavement', /pavement|sidewalk/i],
   ['window', /(warm|cool) window/i],
@@ -36,10 +39,11 @@ const VERTEX_BODY = `
 
 // The harbor lies past the edge of the light map, so its few lamps are written into its own shaders.
 const vec3 = list => `vec3(${list.map(n => n.toFixed(3)).join(', ')})`;
-const LAMPS = `
-const vec3 ncLampAt[${QUAY_LAMPS.length}] = vec3[${QUAY_LAMPS.length}](${QUAY_LAMPS.map(l => vec3(l.slice(0, 3))).join(', ')});
-const vec3 ncLampLight[${QUAY_LAMPS.length}] = vec3[${QUAY_LAMPS.length}](${QUAY_LAMPS.map(l => vec3(l.slice(3, 6).map(n => n * l[6]))).join(', ')});
+const lampList = lamps => `
+const vec3 ncLampAt[${lamps.length}] = vec3[${lamps.length}](${lamps.map(l => vec3(l.slice(0, 3))).join(', ')});
+const vec3 ncLampLight[${lamps.length}] = vec3[${lamps.length}](${lamps.map(l => vec3(l.slice(3, 6).map(n => n * l[6]))).join(', ')});
 `;
+const LAMPS = { water: lampList(QUAY_LAMPS), quay: lampList(QUAY_LAMPS), parkwater: lampList(PARK_LAMPS), park: '' };   // the park's ground has its lamp light in its corners
 const HEAD = /* glsl */`
 varying vec3 vNcPos;
 uniform sampler2D ncLights;          // rgb: neon that falls on this square metre, a: how high it hangs
@@ -71,6 +75,15 @@ const COLOR = {
     vec2 ncJoint = smoothstep(ncWidth * 1.5 + 0.008, ncWidth * 0.5 + 0.003, abs(fract(ncCell) - 0.5));
     diffuseColor.rgb *= (1.0 - 0.4 * max(ncJoint.x, ncJoint.y) * smoothstep(0.3, 0.06, max(ncWidth.x, ncWidth.y))) * mix(1.0, 0.6, ncWeather.x);
   }
+`,
+  // grass is grown in patches and blades, the rest is worn by the weather
+  park: /* glsl */`
+  vec3 ncFlat = normalize(cross(dFdx(vNcPos), dFdy(vNcPos)));
+  vec2 ncWall = abs(ncFlat.y) > 0.5 ? vNcPos.xz : abs(ncFlat.x) > abs(ncFlat.z) ? vNcPos.zy : vNcPos.xy;
+  float ncGreen = smoothstep(1.15, 1.5, diffuseColor.g / max(diffuseColor.r, diffuseColor.b));
+  float ncBlotch = texture2D(ncNoise, ncWall * 0.043).r, ncBlade = texture2D(ncNoise, ncWall * 0.37 + 0.21).g, ncFine = texture2D(ncNoise, ncWall * 1.9).b;
+  diffuseColor.rgb *= mix((0.72 + 0.42 * ncBlotch) * (0.84 + 0.3 * ncBlade), (0.55 + 0.8 * ncBlotch) * (0.6 + 0.5 * ncBlade + 0.32 * ncFine), ncGreen);
+  if (ncFlat.y > 0.7) diffuseColor.rgb *= mix(1.0, mix(0.62, 0.8, ncGreen), ncWeather.x);
 `,
   road: /* glsl */`
   vec4 ncN1 = texture2D(ncNoise, vNcPos.xz * 0.021);
@@ -247,12 +260,17 @@ const HAZE = /* glsl */`
 
 const replace = (source, include, text, keep = true) => source.replace(`#include <${include}>`, (keep ? `#include <${include}>` : '') + text);
 
+// The water of the park is the water of the quay under other lamps, and its ground needs no more light.
+NORMAL.parkwater = NORMAL.water;
+EMISSIVE.parkwater = EMISSIVE.water.replace(`i < ${QUAY_LAMPS.length}`, `i < ${PARK_LAMPS.length}`);
+EMISSIVE.park = '';
+
 /** Pure: the spliced shaders for a surface kind. Exported for the tests. */
 export function spliceShader(shader, kind, { lit = true, poolGain = 1, fill = 0 } = {}) {
   let { vertexShader, fragmentShader } = shader;
   vertexShader = replace(vertexShader, 'common', '\n' + VERTEX_HEAD);
   vertexShader = replace(vertexShader, 'project_vertex', VERTEX_BODY);
-  fragmentShader = replace(fragmentShader, 'common', '\n' + HEAD + (kind === 'water' || kind === 'quay' ? LAMPS : ''));
+  fragmentShader = replace(fragmentShader, 'common', '\n' + HEAD + (LAMPS[kind] ?? ''));
   if (lit) {
     if (COLOR[kind]) fragmentShader = replace(fragmentShader, 'color_fragment', COLOR[kind]);
     if (ROUGHNESS[kind]) fragmentShader = replace(fragmentShader, 'roughnessmap_fragment', ROUGHNESS[kind]);
@@ -262,7 +280,7 @@ export function spliceShader(shader, kind, { lit = true, poolGain = 1, fill = 0 
   }
   if (kind === 'sign') fragmentShader = fragmentShader.replace('#include <opaque_fragment>', NEAR.replace('LIGHT', 'outgoingLight') + '#include <opaque_fragment>');
   // past its edge the light map only repeats its last row
-  const haze = kind === 'water' || kind === 'quay' ? HAZE.replace(/ {2}haze \+= .*\n/, '\n') : HAZE;
+  const haze = kind in LAMPS ? HAZE.replace(/ {2}haze \+= .*\n/, '\n') : HAZE;
   fragmentShader = fragmentShader.replace('#include <opaque_fragment>', haze).replace('#include <fog_fragment>', '');
   return { vertexShader, fragmentShader };
 }

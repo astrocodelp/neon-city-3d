@@ -18,6 +18,8 @@ export const OUTER_DISTRICTS = AREAS.map(a => ({
 }));
 // The quay lies past the ring road, and it is still The Harbor.
 const QUAY = { x0: 146, x1: 168, z0: -135, z1: -33 };
+// So does the park, in Westgate.
+const PARK = { x0: -207, x1: -146, z0: 33, z1: 135 };
 const inBox = (x, z, b) => x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1;
 
 /** The district at (x, z), or null: the nearest centre among the story circles, then the outer boxes. */
@@ -29,6 +31,7 @@ export function districtAt(x, z) {
   }
   if (best) return best;
   if (inBox(x, z, QUAY)) return DISTRICTS.find(d => d.name === 'The Harbor');
+  if (inBox(x, z, PARK)) return OUTER_DISTRICTS.find(d => d.name === 'Westgate') ?? null;
   return OUTER_DISTRICTS.find(d => inBox(x, z, d.box)) ?? null;
 }
 

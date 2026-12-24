@@ -94,6 +94,7 @@ function obstacles(root) {
 const standStation = {id: 'stand', label: 'Stand up'};
 const tvLabel = powered => powered ? 'Turn TV off' : 'Turn TV on';
 
+const TO_COUNTER = 'Walk to the counter to shop.';
 export class Interiors {
   constructor({quality,city,loader,camera,session,canvas,use,allowed,talk,venueState,homes,commerce,permitted,task,busy,touch=()=>false,refused=()=>false}) {
     Object.assign(this,{quality,city,loader,camera,session,canvas,use,allowed,talk,venueState,homes,commerce,permitted,task,busy,touch,refused});
@@ -510,10 +511,11 @@ export class Interiors {
     this.service.hidden = !station;
     this.toggle.textContent = this.key('E · ') + 'Exit ' + this.current.door.name;
     if (station) this.service.textContent = this.key('E / R · ') + station.label;
+    if (station && this.status.textContent === TO_COUNTER) this.status.textContent = 'You are at the counter.';
     if (!station || previousRoom !== this.current) {
       this.status.textContent = apartmentOwned(this.current.door.file, this.homes)
         ? 'Walk up to furniture or a home station to use it.'
-        : isShop(this.current.door.file) ? 'Walk to the counter to shop.' : isService(this.current.door.file) ? 'Walk to the counter.' : 'Viewing · Purchase at the entry desk';
+        : isShop(this.current.door.file) ? TO_COUNTER : isService(this.current.door.file) ? 'Walk to the counter.' : 'Viewing · Purchase at the entry desk';
     }
   }
   refreshCasinoService() {

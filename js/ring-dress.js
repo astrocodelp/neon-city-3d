@@ -48,9 +48,10 @@ const LOOKS = {
     for (const mid of [-112, -56, 0, 56, 112]) k.tube(0xb0642c, mid, 3.4, 152.5, 0.26, 42, [0, 0, Math.PI / 2], { sides: 8 }).tube(STEEL, mid, 2.9, 152.6, 0.18, 42, [0, 0, Math.PI / 2], { sides: 8 });
     lots(10.7).forEach(x => k.box(STEEL, x, 1.7, 152.6, 0.16, 3.4, 0.16));
   },
-  // Gabled houses in quiet colours, gardens, and bulbs strung over the wall.
+  // Gabled houses in quiet colours, gardens, and bulbs strung over the wall. The
+  // park takes the other two stretches of this side.
   west(k) {
-    lots(10.7).forEach((x, i) => {
+    lots(10.7, 0, 3).forEach((x, i) => {
       if (i % 4 === 2) {
         for (const [dx, dz, r] of [[-2.6, 0, 2.3], [2.4, 1.4, 1.9]]) {
           k.tube(0x5b4030, x + dx, 1.8, 156 + dz, 0.24, 3.6, null, { sides: 6 });
@@ -67,7 +68,7 @@ const LOOKS = {
         if (wave(i * 5 + s + y) > 0.3) k.light(WARM, x + s, y, 153.9, 1.2, 1.2, 0.06); else k.box(0x223040, x + s, y, 153.9, 1.2, 1.2, 0.06);
       }
     });
-    for (const mid of [-112, -56, 0, 56, 112]) for (let p = -21; p < 21; p += 10.5) {
+    for (const mid of [-112, -56, 0]) for (let p = -21; p < 21; p += 10.5) {
       k.box(DARK, mid + p, 2.6, 151.8, 0.12, 5.2, 0.12);
       for (let b = 0; b <= 10; b++) { const t = b / 10, y = 5 - 5.2 * t * (1 - t); k.light(pick([0xffd08a, 0xff9f6b, 0xfff0c4], b + p), mid + p + t * 10.5, y, 151.8, 0.2, 0.24, 0.2); }
     }
