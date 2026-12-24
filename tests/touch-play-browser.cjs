@@ -141,6 +141,10 @@ const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8123').replace(/\/$/, ''
       window.__nc.colliders.splice(0);
       window.__nc.traffic.sim?.cars.splice(0);
       window.__ncGameplay.playerVehicles.list.splice(0);
+      // The drive above can run somebody over. That brings a star, and a hunted driver gets no steering help
+      // (that is the rule), and it costs speed. So the sheet is clean here and the car passes people by.
+      for (const p of window.__nc.peds.list) p.nonLethal = true;
+      window.__nc.wanted.reset('test');
       const { lanePoint } = await import('./js/drive-assist.js');
       const v = window.__ncGameplay.vehicleSystem.driving.vehicle, goal = lanePoint(window.__nc.route(), 9.5);
       v.heading = Math.atan2(goal.x - v.x, goal.z - v.z) + 0.6;
@@ -161,7 +165,6 @@ const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8123').replace(/\/$/, ''
     // A wall of its own on the empty ground, met at 20 degrees with the stick held up.
     await page.evaluate(() => {
       window.__nc.colliders.push({ x: 0, z: 0, hx: 90, hz: 2 });
-      window.__nc.peds.list.splice(0); // running somebody over costs speed too
       window.__nc.touch().set('steerHelp', false); // the wall is on no route
     });
     await press(1, '#stick-move');
