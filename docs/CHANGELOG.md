@@ -1,3 +1,10 @@
+# New songs and a new name (unreleased)
+
+- Four new songs on DRIFT 93.3 and APEX 101.5: Slow Exit, Rain on Platform Nine, Redline Hour and Overpass.
+- The weapon shop is called Ionworks Armory.
+
+---
+
 # Every door named, every street driven (unreleased)
 
 - Every business and home has its own name over its door. Orion Data Annex has a door you can see, and the casino door is no longer behind a tree.

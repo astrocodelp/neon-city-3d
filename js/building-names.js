@@ -14,7 +14,7 @@ export const BUILDING_NAMES = {
   Daybreak_Market: 'Daybreak Market',
   Prism_Strand_Salon: 'Prism Strand Salon',
   Ironcomb_Barber: 'Ironcomb Barbershop',
-  Ionworks_Armory: 'Ammo Nation', // the only place this name is written
+  Ionworks_Armory: 'Ionworks Armory',
   Meridian_Motors: 'Meridian Motors',
   Sunburst_Market: 'Sunburst Market',
   Meridian_Bank: 'Meridian Bank',

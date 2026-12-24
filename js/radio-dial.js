@@ -4,12 +4,12 @@
 import { STATION, RADIO } from './ai-content.js';
 import { createRadio, createRadioSchedule } from './radio.js';
 
-// Rendered by tools/render-radio.mjs. The generated manifest in assets/ai stays as its tool wrote it.
+// Generated songs; prompts and ids in assets/radio/provenance.json. The manifest in assets/ai stays as its tool wrote it.
 export const LOCAL_TRACKS = Object.freeze({
-  'music.drift-1': { type: 'music', file: 'assets/radio/drift-1.mp3', title: 'Window Seat', dur: 80 },
-  'music.drift-2': { type: 'music', file: 'assets/radio/drift-2.mp3', title: 'Last Tram Home', dur: 73.04 },
-  'music.apex-1': { type: 'music', file: 'assets/radio/apex-1.mp3', title: 'Cold Start', dur: 76.19 },
-  'music.apex-2': { type: 'music', file: 'assets/radio/apex-2.mp3', title: 'Slipstream', dur: 70.59 },
+  'music.drift-1': { type: 'music', file: 'assets/radio/drift-1.mp3', title: 'Slow Exit', dur: 80 },
+  'music.drift-2': { type: 'music', file: 'assets/radio/drift-2.mp3', title: 'Rain on Platform Nine', dur: 80 },
+  'music.apex-1': { type: 'music', file: 'assets/radio/apex-1.mp3', title: 'Redline Hour', dur: 80 },
+  'music.apex-2': { type: 'music', file: 'assets/radio/apex-2.mp3', title: 'Overpass', dur: 80 },
 });
 export const DIAL_KEY = 'neon-city-radio-v1';
 

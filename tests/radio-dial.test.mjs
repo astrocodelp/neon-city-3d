@@ -118,11 +118,13 @@ test('a station that cannot play says so', async () => {
 });
 
 test('the songs exist, are ours to ship, and only two stay in memory', async () => {
-  const tool = readFileSync(new URL('tools/render-radio.mjs', root), 'utf8');
+  const made = JSON.parse(readFileSync(new URL('assets/radio/provenance.json', root), 'utf8'));
   let bytes = 0;
   for (const [id, a] of Object.entries(LOCAL_TRACKS)) {
     bytes += statSync(new URL(a.file, root)).size;
-    assert.ok(tool.includes(`id: '${id.slice(6)}'`), id + ' is rendered by the tool');
+    const from = made.find(m => m.id === id);
+    assert.ok(from?.prompt && from.tool && from.model && from.generationId, id + ' has a record of how it was made');
+    assert.deepEqual([from.file, from.title], [a.file, a.title]);
     assert.equal(manifest.assets[id], undefined, 'the generated manifest stays as it was');
   }
   assert.ok(bytes < 4.5e6);
@@ -136,7 +138,7 @@ test('the songs exist, are ours to ship, and only two stay in memory', async () 
   const audio = createAudio({ Ctx, storage: null, localAssets: LOCAL_TRACKS,
     fetchImpl: async url => { if (!String(url).endsWith('.json')) fetched.push(url); return { ok: true, json: async () => manifest, arrayBuffer: async () => new ArrayBuffer(8) }; } });
   audio.unlock(); await audio.loadManifest();
-  assert.equal(audio.entry('music.drift-1').title, 'Window Seat');
+  assert.equal(audio.entry('music.drift-1').title, 'Slow Exit');
   for (const id of ['music.drift-1', 'music.drift-2', 'music.drift-1', 'music.apex-1', 'music.drift-1', 'music.drift-2']) { audio.play(id, { bus: 'radio' }); await wait(5); }
   assert.deepEqual(fetched.map(f => f.match(/(\w+-\d)/)[1]), ['drift-1', 'drift-2', 'apex-1', 'drift-2'], 'the least recent song is let go');
 });
