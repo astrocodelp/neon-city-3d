@@ -176,7 +176,7 @@ const fakePad = names => {
           behind.style.cssText = `position:fixed;z-index:9999;visibility:hidden;left:${r.x}px;top:${r.y}px;width:${r.width}px;height:${r.height}px`;
           behind.onclick = () => { window.__behind = (window.__behind || 0) + 1; };
           behind.id = 'behind';
-          document.body.append(behind);
+          document.querySelector('#venue-photo').parentElement.append(behind); // js/touch.js listens here
           return { x: r.x + r.width / 2, y: r.y + r.height / 2, id: 1 };
         });
         const cdp = await page.context().newCDPSession(page);
@@ -187,8 +187,10 @@ const fakePad = names => {
         await page.evaluate(() => { document.querySelector('#behind').style.visibility = 'visible'; });
         await frames(page);
         await finger(false);
-        await page.waitForTimeout(400);
-        assert.equal(await page.evaluate(() => window.__behind || 0), 0, 'the click stays with the card');
+        await finger(true); // and one more, too late for the card
+        await finger(false);
+        await page.waitForTimeout(600);
+        assert.equal(await page.evaluate(() => window.__behind || 0), 0, 'the clicks stay with the card');
         await page.tap('#behind');
         await page.waitForFunction(() => window.__behind === 1);
         await page.evaluate(() => document.querySelector('#behind').remove());
