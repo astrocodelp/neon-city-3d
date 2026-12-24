@@ -1,3 +1,13 @@
+# Every door named, every street driven (unreleased)
+
+- Every business and home has its own name over its door. Orion Data Annex has a door you can see, and the casino door is no longer behind a tree.
+- The park, the lake, the court and the other sights can be picked by name on the map.
+- Benches, planters, bus shelters and containers are solid, and walking routes go round them.
+- The dealer sells a compact, a motorcycle and a truck, and shows speed, weight and steering of every vehicle. Five more vehicles are parked in the city.
+- The police allow for the size and weight of what you drive.
+
+---
+
 # Robberies, a fight club, a gym and new gear (unreleased)
 
 **Inside**

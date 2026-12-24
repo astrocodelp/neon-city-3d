@@ -16,7 +16,7 @@ const ALL = [
   'e2e-smoke', 'pwa-browser', 'easter-eggs-browser', 'browser-keyboard-check', 'browser-session', 'gamepad-browser', 'world-loop', 'interiors-browser', 'casino-browser', 'apartments-browser', 'phone-browser', 'furniture-browser', 'room-preview-browser', 'furniture-use-browser', 'pixel-arena-browser', 'progression-browser', 'photo-browser', 'commerce-browser',
   'draw-calls', 'city-look-browser', 'sidewalk-browser', 'browser-contracts', 'browser-story', 'browser-vehicles', 'browser-mobile', 'main-verify', 'ai-media-browser', 'browser-wanted', 'jobs-browser', 'npc-talk-browser', 'pause-browser',
   'saves-browser', 'graphics-budget-browser', 'phone-shell-browser', 'touch-layout-browser', 'touch-play-browser', 'browser-police',
-  'graphics-browser', 'big-map-browser', 'story-case-browser', 'city-map-browser', 'phone-social-browser', 'heist-actions-browser', 'street-browser', 'secrets-browser', 'story-intro-browser', 'police-tactics-browser', 'feel-browser', 'park-browser', 'vehicle-sound-browser', 'fronts-browser', 'browser-fleet', 'browser-pedestrian-impact', 'gear-browser', 'rooms-browser',
+  'graphics-browser', 'big-map-browser', 'story-case-browser', 'city-map-browser', 'phone-social-browser', 'heist-actions-browser', 'street-browser', 'secrets-browser', 'story-intro-browser', 'police-tactics-browser', 'feel-browser', 'park-browser', 'vehicle-sound-browser', 'fronts-browser', 'browser-fleet', 'browser-pedestrian-impact', 'gear-browser', 'rooms-browser', 'places-tour-browser', 'drive-every-street-browser',
 ];
 const args = process.argv.slice(2);
 const names = args.length === 0 ? ['e2e-smoke'] : args.includes('all') ? ALL : args;
