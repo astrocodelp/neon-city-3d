@@ -927,6 +927,8 @@ function mapMarks(T, w, h) {
   const list = [
     ...(propertyTarget?.waypoint ? [{ kind: 'waypoint', name: propertyTarget.name, x: propertyTarget.x, z: propertyTarget.z, r: 9 }] : []),
     ...(goal ? [{ kind: 'goal', name: 'Your job', x: goal.x, z: goal.z, r: 9 }] : []),
+    ...LANDMARKS.filter(l => !(propertyTarget?.waypoint && propertyTarget.x === l.x && propertyTarget.z === l.z))
+      .map(l => ({ kind: 'sight', name: l.name, x: l.x, z: l.z, r: 9 })),  // drawn by the landmarks layer, picked like a place
     ...routeDoors.map(door => ({ kind: 'door', name: door.name, x: door.x, z: door.z, r: size / 2, door })),
     ...PLACES.map(p => ({ kind: 'place', name: p.name, ...standOf(p), r: size / 2, letter: p.letter })),
     ...NPCS.map(n => ({ kind: 'person', name: n.name, x: n.x, z: n.z, r: 7.5, color: '#' + n.color.toString(16).padStart(6, '0') })),
@@ -1000,14 +1002,13 @@ mapLayers.add({ id: 'waypoint', order: 65, legend: { label: 'Waypoint', color: '
 } });
 // Names come last, over the streets and routes. The picked place is named at any size.
 let namePlates = [];
-const sights = T => LANDMARKS.map(l => { const [px, py] = T(l.x, l.z); return { px, py, r: 9, name: l.name }; });
 mapLayers.add({ id: 'names', order: 85, where: 'city', draw(g, T, { full, marks }) {
   const chosen = m => m.kind === 'waypoint' || Boolean(m.door && m.door === propertyTarget);
   const all = full && T.scale >= 1.6, [px, py] = T(player.x, player.z);
   // Every mark is kept clear of, so is your arrow; only the named ones get words.
   namePlates = [];
   return drawNames(g, [{ px, py, r: 9 }, ...marks.map(m => ({ ...m, chosen: chosen(m),
-    name: chosen(m) || (all && m.kind !== 'goal') ? m.name : '' })), ...sights(T).map(s => (all ? s : { ...s, name: '' }))], namePlates);
+    name: chosen(m) || (all && m.kind !== 'goal') ? m.name : '' }))], namePlates);
 } });
 // endregion map
 
@@ -1138,7 +1139,7 @@ mapLayers.add({ id: 'laps', order: 48, legend: { label: 'Ring Run gate', color: 
 mapLayers.add({ id: 'areas', order: 90, where: 'city', draw(g, T, { marks }) {
   if (T.scale < 1) return 0;
   const [px, py] = T(player.x, player.z);
-  return drawDistricts(g, T, [...DISTRICTS, ...OUTER_DISTRICTS], [{ px, py, r: 10 }, ...sights(T), ...marks], namePlates);
+  return drawDistricts(g, T, [...DISTRICTS, ...OUTER_DISTRICTS], [{ px, py, r: 10 }, ...marks], namePlates);
 } });
 mapLayers.add({ id: 'landmarks', order: 80, where: 'city', legend: { label: 'Sights', color: '#ffbc64' }, draw: (g, T) => drawLandmarks(g, T) });
 function enterDistrict(name) {
