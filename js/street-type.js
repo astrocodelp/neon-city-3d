@@ -1,6 +1,7 @@
 // What kind of street is where, how fast traffic drives there and from which speed the player gets a
 // ticket. Pure, so traffic, tickets, the HUD and the tests share one answer. All speeds in m/s.
 import { projectToRoad, verticalAt, horizontalAt } from './city-layout.js';
+import { LOTS } from './park-plan.js';
 
 export const STREET = Object.freeze({ ring: 16, centre: 10, homes: 7.5, parking: 3.5 });
 export const JUNCTION = 8.5;      // straight on through a junction
@@ -11,8 +12,6 @@ const RING = 140, HOMES = 95;     // the ring's lines; homes lie further out tha
 
 // Streets with their middle in one of these are crowded: the four round the clubs of the Neon Strip.
 export const CROWDED = [{ x0: -30, x1: 30, z0: 26, z1: 86 }];
-// Parking lots: { x0, x1, z0, z1 } each. City traffic has no lane there, so this is for the player.
-export const LOTS = [];
 
 const within = (list, x, z) => list.some(b => x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1);
 const typeAt = (vertical, line, middleX) => (Math.abs(line) === RING ? 'ring' : Math.abs(vertical ? line : middleX) > HOMES ? 'homes' : 'centre');
@@ -31,7 +30,7 @@ export function limitOf(edge) {
 
 /** The kind of street at a place. In a junction the faster street counts, off the road the nearest. */
 export function streetAt(x, z) {
-  if (within(LOTS, x, z)) return 'parking';
+  if (within(LOTS, x, z)) return 'parking';   // no city traffic here: this is for the player
   // Stretches with their middle beyond HOMES start at the junctions of x = 84.
   const middle = Math.abs(x) > 84 ? 112 : 0;
   const v = verticalAt(x, z), h = horizontalAt(x, z);

@@ -35,7 +35,7 @@ export const STOP_LINE_W = 0.4;
 export const STOP_GAP = 0.3;
 export const POLE_KERB = 0.7;    // pole distance in from the kerb, on the sidewalk
 const V_RIGHT = 4.5, V_LEFT = 6.5;
-const B_COMF = 3.0, B_MAX = 8.0, S0 = 2.5;
+const B_COMF = 3.0, B_MAX = 8.0;
 const GREEN = 12, YELLOW = 3, ALL_RED = 3;
 const PATIENCE = 6, PATIENCE_HEAVY = 12, PASS_SPEED = 3.5, PASS_SLOPE = 0.55; // seconds behind a standing vehicle, then round it
 const NEAR = 100;                // metres round `near` that fill with cars and people first

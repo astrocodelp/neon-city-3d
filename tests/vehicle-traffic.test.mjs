@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TrafficSim, signalsOf } from '../js/traffic-sim.js';
-import { STREET, LOTS, CROWDED, BUSY, streetType, streetAt, limitOf, limitAt } from '../js/street-type.js';
+import { STREET, CROWDED, BUSY, streetType, streetAt, limitOf, limitAt } from '../js/street-type.js';
+import { LOTS } from '../js/park-plan.js';
 import { DECK, CLASSES, driverOf, specOf } from '../js/vehicle-classes.js';
 import { NODES, step, onRoad } from '../js/city-layout.js';
 import { onTrafficLane, createCarRecycler } from '../js/car-recycle.js';
@@ -38,10 +39,9 @@ test('the ticket limit follows the street, in a junction the faster one', () => 
   assert.deepEqual([[140, 0], [0, 28], [112, 28], [-120, -84], [137, 28], [84, 0], [56, 56], [-112, 20]].map(p => streetAt(...p)),
     ['ring', 'centre', 'homes', 'homes', 'ring', 'centre', 'centre', 'homes']);
   assert.ok(limitAt(140, 0) > limitAt(0, 28) && limitAt(0, 28) > limitAt(112, 28));
-  LOTS.push({ x0: -164.5, x1: -151, z0: 36, z1: 76 });
-  assert.equal(streetAt(-158, 50), 'parking');
+  for (const { x0, x1, z0, z1 } of LOTS) assert.equal(streetAt((x0 + x1) / 2, (z0 + z1) / 2), 'parking');
+  assert.equal(streetAt(-150, 50), 'ring');
   assert.ok(limitAt(-158, 50) < limitAt(112, 28));
-  LOTS.pop();
   // traffic itself never gets a speeding ticket
   for (const model of DECK) for (let id = 0; id < 40; id++) {
     const { top, pace } = driverOf(model, id);
