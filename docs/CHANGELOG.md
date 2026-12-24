@@ -1,7 +1,9 @@
-# New songs and a new name (unreleased)
+# New songs, Esc and touch fixes (unreleased)
 
 - Four new songs on DRIFT 93.3 and APEX 101.5: Slow Exit, Rain on Platform Nine, Redline Hour and Overpass.
 - The weapon shop is called Ionworks Armory.
+- Esc in a conversation closes only the conversation. The next Esc pauses.
+- On phones, the tap that finishes a contract task no longer opens photo mode.
 
 ---
 
