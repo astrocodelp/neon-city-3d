@@ -271,7 +271,7 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
     // The radio only speaks once the police know: an officer saw it, or a witness got through.
     if (crime?.witnessed) dispatch(type, { force: type === 'death' });
     else if (crime?.reported) phoned = type;
-    bark(type === 'vehicle-theft' ? 'theft' : 'flee', 600);
+    bark(type === 'vehicle-theft' ? 'theft' : type === 'ped-hit' ? 'car' : 'flee', 600); // the 'flee' lines speak of a weapon
   });
   events?.on('weapon:fire', res => {
     if (!res?.ok) return;

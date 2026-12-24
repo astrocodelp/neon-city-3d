@@ -32,7 +32,7 @@ export function model(id) {
   if(id==='brass'){
     for(let i=0;i<4;i++) turned(new T.TorusGeometry(.024,.0085,6,14),(i-1.5)*.043,.045-.004*(i-1.5)**2,-.02,0xd0a03c);
     box(0,.074,-.024,.165,.014,.022,neon,true);
-    box(0,-.012,.004,.13,.03,.03,0x192034);
+    box(0,.012,-.012,.15,.03,.034,0x192034);
     return group;
   }
   box(0,-.07,.065,.068,.18,.08,0x192034).rotation.x=-.26;
@@ -40,7 +40,7 @@ export function model(id) {
   box(0,.02,-.02,.102,.045,.23,id==='nova'?0x954463:0x9fbad3);
   box(0,.046,-.02,.074,.009,.235,neon,true);
   if(id==='courier'){ // flat and short, light grip
-    box(-.049,-.075,.065,.003,.13,.05,0x9fbad3).rotation.x=-.26;
+    box(-.035,-.075,.065,.004,.13,.05,0x9fbad3).rotation.x=-.26;
     box(0,-.03,-.13,.05,.022,.07,0x354060);
   }
   if(id==='breaker'){ // stock, magazine, long shroud
@@ -60,6 +60,7 @@ export function model(id) {
   for(const side of [-1,1]) box(.05*side,.05,.088,.012,.032,.066,0x121b31);
   return group;
 }
+const MUZZLE={breaker:-.38,longshot:-.6}; // the long ones flash further out
 export function createGear(scene,camera){
   scene.add(camera);
   const held=Object.fromEntries(Object.keys(WEAPONS).map(id=>[id,model(id)]));
@@ -78,13 +79,13 @@ export function createGear(scene,camera){
       m.visible=walking && combat.equipped && id===combat.active;
       if(WEAPONS[id].melee){
         const hit=reduced?0:Math.sin(Math.PI*kick**1.5), punch=id==='brass'; // out fast, back slower
-        m.position.set((.23-(punch?.12:.2)*hit)*Math.min(1,camera.aspect),-.2+(punch?.05:.04)*hit,-.5-(punch?.2:.1)*hit);
-        m.rotation.set(punch?.15:-.45-.85*hit,punch?.25:.1,punch?.12:-.2+.95*hit);
+        m.position.set(((punch?.23:.27)-(punch?.12:.2)*hit)*Math.min(1,camera.aspect),(punch?-.2:-.27)+.05*hit,(punch?-.5:-.6)-(punch?.2:.1)*hit);
+        m.rotation.set(punch?.15:-.8-.6*hit,punch?.25:.1,punch?.12:.12+.8*hit);
         continue;
       }
       m.position.set(.21*Math.min(1,camera.aspect),-.18-.11*swing,-.51+(reduced?0:.065*kick));
       m.rotation.set(reduced?0:.23*kick-.52*swing,.18,.92*swing);
-      if(m.visible) flash.position.copy(m.position).add(new T.Vector3(-.035,.05,-.19));
+      if(m.visible) flash.position.copy(m.position).add(new T.Vector3(-.035,.05,MUZZLE[id]??-.19));
     }
   }};
 }
