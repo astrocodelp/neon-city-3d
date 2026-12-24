@@ -47,6 +47,8 @@ import { createHeistUI } from './heist-ui.js';
 import { prepareCharacter } from './material-fix.js';
 import { restriction, vehicleAt, safeExit, takeTraffic } from './vehicle-access.js';
 import { PlayerVehicles } from './player-vehicles.js';
+import { OLD_CARS, VehicleFleet } from './vehicle-fleet.js';
+import { createCruiserViews } from './cruiser-views.js';
 import { createVehicleSystem, blockedPose, exitOffsets } from './vehicle-system.js';
 import { createCombatSystem } from './combat-system.js';
 // ---- perf lane: graphics quality, perf HUD / ?bench, collision buckets ----
@@ -273,7 +275,7 @@ const platform = createPlatform();
 platform.init();
 const DESKTOP = platform.kind === 'desktop';
 registerPWA({ canReload: () => !started });
-let scene, camera, renderer, controls, world, traffic, peds, heistMarkers, heistUI, director, session, playerVehicles;
+let scene, camera, renderer, controls, world, fleet = null, traffic, peds, heistMarkers, heistUI, director, session, playerVehicles;
 let combat, vehicleSystem, policeCooldown = 0, pedestrianAccumulator = 0;
 let juice = null, playStart = 0, moved = false; // core-feel
 let jobs, jobMarker; // jobs-economy
@@ -351,11 +353,13 @@ function setupScene() {
   addEventListener('orientationchange', () => setTimeout(onResize, 250)); // iOS reports the size late
   world = new World(scene);
   juice = createJuice({ events: gameEvents, camera, weapon: () => combat?.active }); // core-feel
-  traffic = new Traffic(scene, gfx.trafficOptions(BENCH ? BENCH_SEED.traffic : null));
+  // Every vehicle is drawn by the fleet; what follows only moves empty holders.
+  fleet = OLD_CARS ? null : new VehicleFleet(scene, { look: gfx.look, reduced: () => REDUCED.matches });
+  traffic = new Traffic(scene, { ...gfx.trafficOptions(BENCH ? BENCH_SEED.traffic : null), fleet });
   peds = new Pedestrians(scene, gfx.pedOptions(BENCH ? BENCH_SEED.peds : null, camera));
   gfx.attachPeds(peds);
   // ?debug exposes the scene for automated screenshots and checks
-  if (/[?&]debug\b/.test(location.search)) window.__nc = { THREE, renderer, scene, camera, traffic, peds, state, npcs: npcList, freeze: false, gfx, look: gfx.look };
+  if (/[?&]debug\b/.test(location.search)) window.__nc = { THREE, renderer, scene, camera, fleet, traffic, peds, state, npcs: npcList, freeze: false, gfx, look: gfx.look };
 }
 
 // ---- story characters ----
@@ -2054,7 +2058,7 @@ function setupGameplaySystems() {
   });
   crew = createOfficerViews({ scene, models: peds.officerModels?.length ? peds.officerModels : peds.peopleModels || [], max: isLowEnd(gfx.preset.id) ? 2 : MAX_OFFICERS });
   for (const view of crew.list) combat.register(view.id, view);
-  police = createPolice({ scene, THREE, loadModel: url => loader.loadAsync(versioned(url)), prepare: prepareCharacter, random: policeRandom, // wanted-police
+  police = createPolice({ ...(fleet ? { spawn: createCruiserViews(scene, fleet).spawn } : { scene, THREE, loadModel: url => loader.loadAsync(versioned(url)), prepare: prepareCharacter }), random: policeRandom, // wanted-police
     officers: createOfficers({ random: policeRandom, views: crew, max: crew.list.length, collide }) });
   wantedGame = createWantedGame({ wanted, police, events: gameEvents, story, state, sfx, clamp, onBusted: detain, onFined: fined, incident, words,
     ui: createPoliceUI({ words }), godMode: () => !!easterEggs?.godMode() });
@@ -2733,7 +2737,7 @@ function frame(now) {
   if (heistMarkers) heistMarkers.update(performance.now() / 1000, guide?.target, camera.position);
   jobProps?.update(player, performance.now() / 1000);
   outerViews?.update(player);
-  if (!paused) carSmoke?.update(dt, vehicleSystem?.driving?.vehicle, GROUND);
+  if (!paused) carSmoke?.update(dt, playerVehicles.list, 0, camera.position);
   const routeGps = propertyTarget ? propertyGps : (heists.active() || jobs?.active) && !guide?.inside ? gps : null;
   chevrons?.mesh.material.color.setHex(propertyTarget ? 0x5cc8ff : 0xffd23f); // blue on the street as on the map; gold is the job
   chevrons?.update(routeGps?.ahead(player) || [], performance.now() / 1000);
@@ -2941,6 +2945,7 @@ function frame(now) {
   juice.update(dt, { started, health: state.health, driving: vehicleSystem.driving ? { speed: vehicleSystem.driving.vehicle.speed } : null });
   if (started) updateHint(dt);
   juice.beginRender(dt);
+  if (!paused || !started) fleet?.update(dt);          // city-look.js draws it with every picture of the city
   if (draw) perf.render(scene, camera);
   juice.endRender();
   perf.endFrame(); // graphics
@@ -2957,7 +2962,7 @@ async function boot() {
     heistMarkers = new HeistMarkers(scene, heists, GROUND);
     jobProps = createJobProps(scene, heists, GROUND);
     outerViews = createOuterViews(scene, GROUND);
-    carSmoke = new CarSmoke(scene);
+    carSmoke = new CarSmoke(scene, { low: () => isLowEnd(gfx.preset.id) });
     jobMarker = new JobMarker(scene, GROUND); // jobs-economy
     setupJobs();
     chevrons = new RouteChevrons(scene);
@@ -3029,7 +3034,7 @@ async function boot() {
     if (!BENCH) traffic.near = peds.near = { x: player.x, z: player.z };
     world.update(player.x, player.z);
     // Characters and cars do not depend on the tiles, so they load beside them.
-    playerVehicles = new PlayerVehicles(scene, loader);
+    playerVehicles = new PlayerVehicles(scene, loader, fleet);
     const locals = loadNpcs();
     const street = Promise.all([traffic.init().catch(e => console.warn('traffic', e)), peds.init().catch(e => console.warn('peds', e)), playerVehicles.init()]);
     for (const load of [locals, street]) load.catch(() => {}); // reported by the await below, not as unhandled
