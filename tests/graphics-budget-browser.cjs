@@ -1,4 +1,4 @@
-// The city is not drawn behind the menu, comes back at once, and a car is one draw call.
+// The city is not drawn behind the menu, comes back at once, and cars of one kind share a draw call.
 // Usage: BASE_URL=http://127.0.0.1:8123 node tests/graphics-budget-browser.cjs   (npm run test:e2e -- graphics-budget-browser)
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
@@ -66,13 +66,19 @@ const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8123').replace(/\/$/, ''
     await draws(page);
     passed('pause stops the drawing, going on starts it');
 
+    // The fleet draws every car: a holder has no mesh of its own, and cars of one kind share a draw.
     const cars = await page.evaluate(() => {
-      const count = holder => { let n = 0; holder.traverse(o => { if (o.isMesh && o.material.isMeshStandardMaterial) n++; }); return n; };
-      return { traffic: __nc.traffic.cars.map(c => count(c.holder)), parked: __nc.playerVehicles.list.map(v => count(v.holder)) };
+      const { fleet, traffic, playerVehicles, scene } = __nc, holders = [...traffic.cars, ...playerVehicles.list].map(c => c.holder);
+      const own = holder => { let n = 0; holder.traverse(o => { if (o.isMesh) n++; }); return n; };
+      const meshes = scene.children.filter(o => o.isInstancedMesh && o.userData.fleet), { near, far, wheels, draws } = fleet.stats();
+      return { holders: holders.length, bare: holders.filter(h => own(h) === 0).length, known: holders.filter(h => h.userData.fleet && fleet.entries.includes(h.userData.fleet)).length,
+        materials: new Set(meshes.map(m => m.material)).size, visible: meshes.filter(m => m.visible).length, near, far, wheels, draws };
     });
-    assert.ok(cars.traffic.length > 0 && cars.parked.length > 0);
-    assert.deepEqual([...cars.traffic, ...cars.parked].filter(n => n !== 1), [], 'every car is one mesh');
-    passed('every car is one mesh');
+    assert.ok(cars.holders >= 20);
+    assert.deepEqual([cars.bare, cars.known], [cars.holders, cars.holders], 'every car is drawn by the fleet and by nothing else');
+    assert.ok(cars.near + cars.far > 0 && cars.draws === cars.visible && cars.draws <= 18, `cars take ${cars.draws} draws`);
+    assert.equal(cars.materials, 1, 'one material');
+    passed(`${cars.near + cars.far} cars in view take ${cars.draws} draws`);
 
     // A far car goes, a near one stays, and it comes back when the player does.
     const far = await page.evaluate(async () => {

@@ -2,16 +2,23 @@
 // so a few stolen cars freeze the streets for the rest of the session. Once a second this moves
 // abandoned ones away, only where the player cannot see it happen. No three.js: game.js wires it
 // to PlayerVehicles.list and the Traffic object; node tests drive it with plain objects.
-import { LANE, CAR_WID } from './traffic-sim.js';
+import { LANE, CAR_WID, CAR_LEN } from './traffic-sim.js';
+import { specOf, touchGap, CLASSES } from './vehicle-classes.js';
 import { verticalAt, horizontalAt } from './city-layout.js';
 import { CAR_SPAWNS } from './car-spawns.js';
 import { DEALERSHIP } from './commerce.js';
 
 const GAP = 10; // free space a returning traffic car needs around it
 
-// True where a parked car's centre is close enough to a lane to stop traffic.
-export function onTrafficLane(x, z) {
-  const onLane = off => Math.abs(Math.abs(off) - LANE) < CAR_WID; // undefined line: NaN, so false
+const longer = vehicle => Math.max(0, specOf(vehicle).L - CAR_LEN) / 2;
+// Closer than this somebody already stands there. The dealer's bays are 4 m apart; a long vehicle needs
+// the room to stand nose to nose.
+const meet = (a, b) => (longer(a) + longer(b) > 0.3 ? specOf(a).half + specOf(b).half + touchGap(a, b) : 4);
+
+// True where a parked vehicle's centre is close enough to a lane to stop an ordinary car.
+export function onTrafficLane(x, z, vehicle) {
+  const { cls, laneW } = specOf(vehicle), near = cls ? (laneW + CLASSES.sedan.laneW) / 2 : CAR_WID;
+  const onLane = off => Math.abs(Math.abs(off) - LANE) < near; // undefined line: NaN, so false
   return onLane(x - verticalAt(x, z)) || onLane(z - horizontalAt(x, z));
 }
 
@@ -29,7 +36,7 @@ export function createCarRecycler({ vehicles, traffic, spawns = CAR_SPAWNS, deal
   function refill(vehicle, hidden) {
     const id = Number(vehicle.id.slice('traffic-'.length));
     const clear = (x, z) => hidden(x, z) &&
-      [...traffic.sim.cars, ...vehicles].every(o => Math.hypot(o.x - x, o.z - z) >= GAP);
+      [...traffic.sim.cars, ...vehicles].every(o => Math.hypot(o.x - x, o.z - z) >= GAP + longer(vehicle) + longer(o));
     const car = traffic.sim.respawn({ id, model: vehicle.model }, clear);
     if (!car) return false;
     // sim.cars and the render views stay in lockstep: both gain the same last slot.
@@ -40,9 +47,10 @@ export function createCarRecycler({ vehicles, traffic, spawns = CAR_SPAWNS, deal
 
   function sendHome(vehicle, hidden, home = homeOf(vehicle)) {
     if (!home || Math.hypot(vehicle.x - home.x, vehicle.z - home.z) < 0.5) return false;
-    if (!hidden(home.x, home.z) || vehicles.some(o => o !== vehicle && Math.hypot(o.x - home.x, o.z - home.z) < 4)) return false;
+    if (!hidden(home.x, home.z) || vehicles.some(o => o !== vehicle && Math.hypot(o.x - home.x, o.z - home.z) < meet(o, vehicle))) return false;
     // car-N keeps its slot in the list: steal jobs address cars by index.
     Object.assign(vehicle, { x: home.x, z: home.z, heading: home.heading, speed: 0, steering: 0, health: 100, destroyed: false });
+    delete vehicle.dent; delete vehicle.push;
     if (!vehicle.playerOwned) { // a street car also loses the upgrades that followed the player into it
       vehicle.occupied = home.occupied;
       delete vehicle.maxSpeed; delete vehicle.grip; delete vehicle.armor;
@@ -61,7 +69,7 @@ export function createCarRecycler({ vehicles, traffic, spawns = CAR_SPAWNS, deal
     const hidden = (x, z) => Math.hypot(x - player.x, z - player.z) > range && !inView(x, z);
     const done = [];
     for (const [index, vehicle] of [...vehicles].entries()) {
-      if (vehicle.playerDriving || keep(vehicle, index) || !hidden(vehicle.x, vehicle.z) || !onTrafficLane(vehicle.x, vehicle.z)) continue;
+      if (vehicle.playerDriving || keep(vehicle, index) || !hidden(vehicle.x, vehicle.z) || !onTrafficLane(vehicle.x, vehicle.z, vehicle)) continue;
       const moved = String(vehicle.id).startsWith('traffic-') ? refill(vehicle, hidden) : sendHome(vehicle, hidden);
       if (moved) { done.push(vehicle); onRecycle(vehicle); }
     }
@@ -79,7 +87,7 @@ export function createCarRecycler({ vehicles, traffic, spawns = CAR_SPAWNS, deal
       return true;
     }
     // Its own kerb, or another free one when somebody has parked there.
-    const taken = s => vehicles.some(o => o !== vehicle && Math.hypot(o.x - s.x, o.z - s.z) < 4);
+    const taken = s => vehicles.some(o => o !== vehicle && Math.hypot(o.x - s.x, o.z - s.z) < meet(o, vehicle));
     const kerb = [homeOf(vehicle), ...spawns].find(s => s && !taken(s));
     if (!kerb) return false;
     sendHome(vehicle, () => true, kerb);

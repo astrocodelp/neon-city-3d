@@ -28,10 +28,13 @@ const refuse = message => ({ ok: false, message });
 
 export function createPlaces() {
   let seen = new Set(), looks = 0, daily = {};            // daily: the last day each place gave its special
+  let moved = false;                                      // this save knows that the shops have new addresses
   const special = (id, day) => day > 0 && daily[id] !== day;
   const priceOf = ({ id, price }, day) => (!special(id, day) ? price : { noodles: 0, repair: price / 2 }[id] ?? price);
   return {
     get seen() { return [...seen]; },
+    /** True once: the save is older than the new addresses, and somebody has to say so. */
+    tellMoved() { const old = !moved; moved = true; return old; },
     special,
     /** What the prompt says now: { action, price }. */
     offer(id, day, { stars }) {
@@ -39,9 +42,10 @@ export function createPlaces() {
       if (id === 'scanner' && !stars) return { action: special(id, day) ? 'sell street news' : 'ask about the police', price: 0 };
       return { action: place.action, price: priceOf(place, day) };
     },
-    serialize: () => ({ v: 1, seen: [...seen], looks, daily: { ...daily } }),
+    serialize: () => ({ v: 1, seen: [...seen], looks, daily: { ...daily }, ...(moved ? { moved: 1 } : {}) }),
     // Unknown names are dropped: a saved file is only read, never trusted.
-    restore(saved) {
+    restore(saved, { fresh = false } = {}) {
+      moved = fresh || saved?.moved === 1;
       const list = Array.isArray(saved?.seen) ? saved.seen : [];
       seen = new Set(PLACES.map(p => p.id).filter(id => list.includes(id)));
       looks = Number.isSafeInteger(saved?.looks) && saved.looks > 0 ? saved.looks % VIEWS.length : 0;
@@ -65,7 +69,7 @@ export function createPlaces() {
         if (!car) return refuse('Park your car by the stand, then ask again.');
         if ((car.health ?? 100) >= 100) return refuse('Your car is fine. Save your money.');
         if (poor) return refuse(`The repair costs $${price}.`);
-        car.health = 100;
+        car.health = 100; delete car.dent;
         message = `Car repaired · −$${price}${today ? ' · half price once a day' : ''}`;
       } else if (id === 'scanner') {
         if (!wanted.stars && today) {

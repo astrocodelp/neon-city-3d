@@ -96,7 +96,45 @@ async function run(browser, { missingManifest }) {
   for (let i = 0; i < 4; i++) { await page.waitForTimeout(500); await responsive(page, `${tag} radio on, ${i * 0.5 + 0.5} s`); }
   const on = await page.evaluate(() => window.__ncAiMedia.radio?.on ?? null);
   if (!missingManifest) assert.equal(on, true, `${tag} radio plays`);
+  // The dial: the next station plays one of the songs in assets/radio, and only that.
+  if (!missingManifest) {
+    const heard = await page.evaluate(async () => {
+      const { audio, radio } = window.__ncAiMedia, out = audio.output('radio'), meter = out.context.createAnalyser();
+      out.destination.connect(meter);
+      radio.tune(1);
+      const x = new Float32Array(meter.fftSize);
+      let level = 0;
+      for (let i = 0; i < 100 && level < .01; i++) {
+        await new Promise(r => setTimeout(r, 100));
+        if (i > 12) { meter.getFloatTimeDomainData(x); level = Math.max(...x.map(Math.abs)); } // after the tuning noise
+      }
+      return { station: radio.station.name, level, song: window.__audioCalls.at(-1), saved: localStorage.getItem('neon-city-radio-v1') };
+    });
+    assert.equal(heard.station, 'DRIFT 93.3');
+    assert.match(heard.song, /^play:music\.drift-[12]$/);
+    assert.ok(heard.level >= .01, `${tag} the station is audible: ${heard.level}`);
+    assert.deepEqual(JSON.parse(heard.saved), { id: 'drift', off: false });
+  }
   await page.evaluate(() => window.__ncAiMedia.radio?.stop());
+
+  // Engines need no files: they run with and without the manifest, and end in silence.
+  const engine = await page.evaluate(async () => {
+    const media = window.__ncAiMedia, { audio } = media, out = audio.output('sfx'), meter = out.context.createAnalyser();
+    meter.fftSize = 8192;
+    out.destination.connect(meter);
+    const x = new Float32Array(meter.fftSize), wait = ms => new Promise(r => setTimeout(r, ms));
+    const level = () => { meter.getFloatTimeDomainData(x); return Math.max(...x.map(Math.abs)); };
+    const vehicle = { model: 'Taxi', speed: 10, health: 100 };
+    const run = async (state, ms) => { for (let t = 0; t < ms; t += 25) { media.vehicles(state); await wait(25); } return level(); };
+    const on = await run({ vehicle, forward: true }, 1200), voices = media.vehicleSound.voices;
+    const paused = await run({ vehicle, forward: true, quiet: true }, 1500);
+    const back = await run({ vehicle, forward: true }, 1200);
+    const left = await run({}, 1500);
+    return { on, voices, paused, back, left };
+  });
+  assert.equal(engine.voices, 1);
+  assert.ok(engine.on > .01 && engine.back > .01, `${tag} the engine runs: ${JSON.stringify(engine)}`);
+  assert.ok(engine.paused < .001 && engine.left < .001, `${tag} silent when paused and after leaving: ${JSON.stringify(engine)}`);
   await responsive(page, `${tag} radio stopped`);
   assert.deepEqual(errors, [], `${tag} page errors:\n` + errors.join('\n'));
   console.log(`ok ${tag} intro, briefing, radio (${on == null ? 'no station' : 'on'}), main thread responsive`);

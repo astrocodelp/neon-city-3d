@@ -2,9 +2,12 @@
 // a few cars and people that are far away and out of sight move to a place near the player that is
 // out of sight too. No three.js: game.js wires it, node tests drive it with plain objects.
 
+import { specOf } from './vehicle-classes.js';
+
 const TRIES = 12;                // places looked at per move: each may cost a line-of-sight walk
 const CARS = 2, PEOPLE = 3;      // most moves per tick
 const BUSY = 0.55;               // this share of the people near the player is enough: each one costs draw calls
+const longer = v => Math.max(0, specOf(v).L - 4.8) / 2; // half of what it is longer than an ordinary car
 const STUCK = 20;                // seconds of standing behind a parked vehicle before a car may go
 
 // Distances in metres. People further than `hide` are not drawn, so pedMax may touch it.
@@ -32,7 +35,7 @@ export function createCrowdFocus({ interval = 0.5, carFar = 130, carMin = 60, ca
       // `waited` starts again at every try to pass, so the standing time is counted here
       car.stuck = car.v < 0.3 && car.behind ? (car.stuck || 0) + passed : 0;
       if (done.cars >= CARS || (away(car, player) < carFar && car.stuck < STUCK) || keepCar(car) || !hidden(car.x, car.z)) continue;
-      const free = (x, z) => vehicles.every(v => Math.hypot(v.x - x, v.z - z) >= 10);
+      const free = (x, z) => vehicles.every(v => Math.hypot(v.x - x, v.z - z) >= 10 + longer(v) + longer(car));
       if (traffic.sim.relocate(car, place(player, carMin, carMax, hidden, free))) { car.stuck = 0; done.cars++; moved('car', i); }
     }
     const people = peds?.sim?.peds ?? [];

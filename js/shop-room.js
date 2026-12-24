@@ -1,12 +1,13 @@
 import * as THREE from './three.module.js';
 import { buildingName } from './building-names.js';
-import { ARMORY, BARBER, DEALER, MARKET, SALON, SHOPS } from './commerce.js';
+import { ARMORY, BARBER, DEALER, MARKET, SALON, SHOPS, SUNBURST } from './commerce.js';
+import { GYM, isService, PIT, SERVICES } from './services.js';
 import { drawPortrait } from './portrait.js';
 import { versioned } from './asset-version.js';
 
 export async function createShopRoom(file, loader) {
-  const room = new THREE.Group();
-  const accent = new THREE.MeshStandardMaterial({color: SHOPS[file].color, roughness: .45});
+  const room = new THREE.Group(), place = SHOPS[file] ?? SERVICES[file];
+  const accent = new THREE.MeshStandardMaterial({color: place.color, roughness: .45});
   const wall = new THREE.MeshStandardMaterial({color: 0x323139});
   const floor = new THREE.MeshStandardMaterial({color: 0x232735, roughness: .67});
   const wood = new THREE.MeshStandardMaterial({color: 0x733f33, roughness: .56});
@@ -26,7 +27,7 @@ export async function createShopRoom(file, loader) {
   for (const z of [-4.64, 4.64]) box(wall, 0, 1.6, z, 11.4, 3.4, .18);
   for (const x of [-3.3, 3.3]) box(light, x, 3.25, -.3, .12, .06, 5.9);
   box(accent, 0, .018, 3.3, 1.6, .02, .035);
-  box(accent, SHOPS[file].counter.x, .018, SHOPS[file].counter.z, .9, .02, .05);
+  box(accent, place.counter.x, .018, place.counter.z, .9, .02, .05);
   const sign = document.createElement('canvas');
   sign.width = 512; sign.height = 96;
   const ctx = sign.getContext('2d');
@@ -40,7 +41,7 @@ export async function createShopRoom(file, loader) {
   signMesh.position.set(0, 2.6, -4.51);
   room.add(signMesh);
 
-  if (file === MARKET) {
+  if (file === MARKET || file === SUNBURST) {
     for (const z of [-1.7, 1.0]) {
       for (const y of [.26, .72, 1.19]) box(wood, -2.8, y, z, 2.72, .1, .84);
       box(metal, -2.8, .77, z - .41, 2.72, 1.5, .09);
@@ -53,6 +54,38 @@ export async function createShopRoom(file, loader) {
     box(wood, 2.5, .5, -2.36, 3.1, 1, .85);
     box(paper, 2.5, 1.025, -2.36, 3.18, .09, .93);
     box(metal, 2.96, 1.24, -2.29, .46, .30, .25);
+  }
+
+  if (isService(file)) {
+    box(wood, 0, .5, place.desk, 2.6, 1, .6);
+    box(accent, 0, 1.03, place.desk, 2.7, .06, .7);
+    if (file === GYM) {
+      const mat = new THREE.MeshStandardMaterial({color: 0x24506b, roughness: .9});
+      box(mat, -3.4, .03, 1.2, 3.2, .06, 2.4);
+      for (const x of [-4.9, 4.9]) box(metal, x, .55, -2.6, .5, 1.1, 2.6);
+      for (let i = 0; i < 5; i++) for (const x of [-4.9, 4.9]) box(accent, x, 1.18, -3.6 + i * .5, .42, .16, .16);
+      box(wood, 3.4, .45, 1.2, .5, .14, 1.7);
+      for (const z of [.7, 1.7]) box(metal, 3.4, .2, z, .42, .4, .1);
+      for (const x of [2.7, 4.1]) box(metal, x, .6, .55, .08, 1.2, .08);
+      box(metal, 3.4, 1.18, .55, 2.0, .05, .05);
+      for (const x of [2.55, 4.25]) box(accent, x, 1.18, .55, .12, .46, .46);
+    } else if (file === PIT) {
+      // A small ring on the left, with room to walk round it.
+      box(metal, -3.35, .2, 1.1, 3.4, .4, 3.4);
+      box(paper, -3.35, .42, 1.1, 3.1, .04, 3.1);
+      for (const x of [-4.9, -1.8]) for (const z of [-.45, 2.65]) box(accent, x, .95, z, .12, 1.5, .12);
+      for (const y of [.9, 1.25, 1.6]) {
+        for (const z of [-.45, 2.65]) box(accent, -3.35, y, z, 3.1, .04, .04);
+        for (const x of [-4.9, -1.8]) box(accent, x, y, 1.1, .04, .04, 3.1);
+      }
+      for (const [x, z] of [[4.6, -1.2], [4.6, .1], [4.4, 1.5]]) box(wood, x, .4, z, .9, .8, .9);
+    } else {
+      for (const x of [-2.6, 2.6]) box(wall, x, 1.65, place.desk, 2.4, 3.3, .3);
+      for (let i = 0; i < 8; i++) box(metal, -1.05 + i * .3, 1.7, place.desk, .03, 1.3, .03);
+      box(metal, 0, 1.4, -4.44, 2.0, 2.0, .16);
+      box(accent, 0, 1.4, -4.33, .5, .5, .08);
+      for (const x of [-4.4, 4.4]) box(wood, x, .28, 1.4, .6, .5, 2.2);
+    }
   }
 
   if (file === SALON || file === BARBER) {
@@ -94,8 +127,16 @@ export async function createShopRoom(file, loader) {
     }
     box(wood, 0, .51, -3.82, 2.14, 1.02, .76);
     box(accent, 0, 1.08, -3.82, 2.2, .12, .83);
+    const {OLD_CARS, bakeVehicle} = await import('./vehicle-fleet.js');
+    if (!OLD_CARS) for (const [model, x, paint] of [['NormalCar1', -2.85, 0x173f86], ['SportsCar', 2.85, 0xa3141c]]) {
+      const car = bakeVehicle(model, paint);
+      car.scale.setScalar(.78);
+      car.position.set(x, .21, -1.61);
+      car.rotation.y = Math.PI / 2;
+      room.add(car);
+    }
     const {VehicleFactory} = await import('./agents.js');
-    const displays = await Promise.allSettled(['NormalCar1', 'SportsCar'].map(model =>
+    const displays = await Promise.allSettled((OLD_CARS ? ['NormalCar1', 'SportsCar'] : []).map(model =>
       loader.loadAsync(versioned('assets/models/Vehicles/' + model + '.glb'))));
     displays.forEach((result, index) => {
       if (result.status !== 'fulfilled') return;

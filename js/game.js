@@ -1,12 +1,13 @@
 import { brief, film, bearing } from './case-file.js';
-import { EQUIPMENT, isShop, readCommerce, SHOPS, transact } from './commerce.js';
+import { ARMORY, EQUIPMENT, isShop, readCommerce, transact } from './commerce.js';
 import { storefront } from './storefront.js';
-import { createTickets, crossedRedSignal, readTickets, SPEED_LIMIT, ticketLabel } from './traffic-tickets.js';
+import { createTickets, crossedRedSignal, readTickets, ticketLabel } from './traffic-tickets.js';
+import { limitAt } from './street-type.js';
 import { photoMode } from './photo-mode.js';
 import { createProgression } from './progression.js';
 import { pixelArenaControls } from './pixel-arena-controls.js';
 import { createTvAudio } from './tv-audio.js';
-import { APARTMENTS, adjustApartmentTv, apartmentAssetPath, apartmentOwned, isApartment, manageApartmentPieces, readApartments, saveApartmentFurniture, switchApartmentTv, useApartment } from './apartments.js';
+import { adjustApartmentTv, apartmentAssetPath, apartmentOwned, isApartment, manageApartmentPieces, readApartments, saveApartmentFurniture, switchApartmentTv, useApartment } from './apartments.js';
 import { propertyPhone } from './property-phone.js';
 import { CASINO, createCasino } from './casino.js';
 import { casinoPanel } from './casino-ui.js';
@@ -14,6 +15,11 @@ import { readVenueState, checkIn, nearestSpeaker } from './venue-state.js';
 import {dress,pose} from './street-effects.js';
 import { moveActor, onStreet, calmNpcs } from './street-life.js';
 import { simulationPaused, venueOpen, FREE_VENUES } from './world-gates.js';
+import { buildingName } from './building-names.js';
+import { MARKERS } from './places-plan.js';
+import { createPlaceFronts } from './place-fronts.js';
+import { createServices, GYM, isService, PIT } from './services.js';
+import { createBoutBar } from './bout-bar.js';
 import { createGear } from './arcade-gear.js';
 let gear;
 import { guidance, router } from './heist-route.js';
@@ -41,7 +47,9 @@ import { createHeistUI } from './heist-ui.js';
 import { prepareCharacter } from './material-fix.js';
 import { restriction, vehicleAt, safeExit, takeTraffic } from './vehicle-access.js';
 import { PlayerVehicles } from './player-vehicles.js';
-import { createVehicleSystem, blockedPose, collisionPenalty, exitOffsets } from './vehicle-system.js';
+import { OLD_CARS, VehicleFleet } from './vehicle-fleet.js';
+import { createCruiserViews } from './cruiser-views.js';
+import { createVehicleSystem, blockedPose, exitOffsets } from './vehicle-system.js';
 import { createCombatSystem } from './combat-system.js';
 // ---- perf lane: graphics quality, perf HUD / ?bench, collision buckets ----
 import { createGraphics } from './graphics.js';
@@ -70,7 +78,7 @@ import { autoAcceptTarget, hintFor, renderHint } from './onboarding.js';
 // jobs-economy: street jobs, garage upgrades and the debt goal (js/jobs.js, js/garage.js, js/jobs-ui.js)
 import { createJobsGame, money } from './jobs-ui.js';
 import { JobMarker } from './job-marker.js';
-import { districtAt } from './districts.js';
+import { districtAt, nearestDistrict } from './districts.js';
 import { createMapLayers } from './map-layers.js';
 import { AREAS, outsideCity } from './city-layout.js';
 import { drawStreets } from './city-map.js';
@@ -130,7 +138,6 @@ import { BLOCK } from './gps.js';
 
 // region touch
 import { createChaseCamera, fovFor } from './chase-camera.js';
-import { wallSlide } from './wall-slide.js';
 import { createDriveAssist } from './drive-assist.js';
 import { createTouchOptions, mountPedals, stickRoute, touchWords } from './touch-options.js';
 // endregion touch
@@ -194,6 +201,13 @@ import { helpShot } from './aim-assist.js';
 import { createFeel } from './fx/feel.js';
 import { createHaptics, canBuzz } from './fx/haptics.js';
 // endregion feel
+
+
+
+// region vehicles
+import { nounOf } from './vehicle-classes.js';
+import { crashDamage, dent, driveStep, roomFor, stepShoves } from './vehicle-contact.js';
+// endregion vehicles
 const BENCH = benchSeconds(location.search) != null;
 const NOGL = /[?&]nogl\b/.test(location.search);
 const DEBUG = /[?&]debug\b/.test(location.search);
@@ -261,7 +275,7 @@ const platform = createPlatform();
 platform.init();
 const DESKTOP = platform.kind === 'desktop';
 registerPWA({ canReload: () => !started });
-let scene, camera, renderer, controls, world, traffic, peds, heistMarkers, heistUI, director, session, playerVehicles;
+let scene, camera, renderer, controls, world, fleet = null, traffic, peds, heistMarkers, heistUI, director, session, playerVehicles;
 let combat, vehicleSystem, policeCooldown = 0, pedestrianAccumulator = 0;
 let juice = null, playStart = 0, moved = false; // core-feel
 let jobs, jobMarker; // jobs-economy
@@ -339,11 +353,13 @@ function setupScene() {
   addEventListener('orientationchange', () => setTimeout(onResize, 250)); // iOS reports the size late
   world = new World(scene);
   juice = createJuice({ events: gameEvents, camera, weapon: () => combat?.active }); // core-feel
-  traffic = new Traffic(scene, gfx.trafficOptions(BENCH ? BENCH_SEED.traffic : null));
+  // Every vehicle is drawn by the fleet; what follows only moves empty holders.
+  fleet = OLD_CARS ? null : new VehicleFleet(scene, { look: gfx.look, reduced: () => REDUCED.matches });
+  traffic = new Traffic(scene, { ...gfx.trafficOptions(BENCH ? BENCH_SEED.traffic : null), fleet });
   peds = new Pedestrians(scene, gfx.pedOptions(BENCH ? BENCH_SEED.peds : null, camera));
   gfx.attachPeds(peds);
   // ?debug exposes the scene for automated screenshots and checks
-  if (/[?&]debug\b/.test(location.search)) window.__nc = { THREE, renderer, scene, camera, traffic, peds, state, npcs: npcList, freeze: false, gfx, look: gfx.look };
+  if (/[?&]debug\b/.test(location.search)) window.__nc = { THREE, renderer, scene, camera, fleet, traffic, peds, state, npcs: npcList, freeze: false, gfx, look: gfx.look };
 }
 
 // ---- story characters ----
@@ -476,8 +492,8 @@ function updatePlayer(dt) {
 const apartmentDoors = doors.filter(door => isApartment(door.file));
 let phoneUI, propertyGps, propertyTarget = null, propertyDirections = '';
 const shopDoors = doors.filter(door => isShop(door.file));
-const routeDoors = [...apartmentDoors, ...shopDoors, doors.find(door => door.file === CASINO)];
-const markerFor = file => file === CASINO ? 'C' : (SHOPS[file] ?? APARTMENTS[file]).marker;
+const routeDoors = [...apartmentDoors, ...shopDoors, ...doors.filter(door => !isApartment(door.file) && !isShop(door.file))];
+const markerFor = file => MARKERS[file];
 let mapCtx = null, guide;
 // GPS (js/gps.js): routes, minimap footprint layer and ground chevrons, built after the colliders.
 let gps = null, mapLayer = null, chevrons = null;
@@ -545,7 +561,7 @@ mapLayers.add({ id: 'fixers', order: 50, where: 'mini', draw(g, T) {
   }
   return NPCS.length;
 } });
-mapLayers.add({ id: 'doors', order: 50, legend: { label: 'Homes and shops', color: '#eac18c' }, draw(g, T, { where, w, h, marks: placed }) {
+mapLayers.add({ id: 'doors', order: 50, legend: { label: 'Homes, shops and services', color: '#eac18c' }, draw(g, T, { where, w, h, marks: placed }) {
   if (where === 'city') {
     const seen = placed.filter(m => m.kind === 'door');
     for (const m of seen) drawDoor(g, m.px, m.py, m.r * 2, markerFor(m.door.file), m.door === propertyTarget);
@@ -671,7 +687,7 @@ function updateHUD() {
   const h = Math.floor(state.minutes / 60) % 24, m = Math.floor(state.minutes % 60);
   setText('time', 'Day ' + state.day + ' - ' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0'));
   const vehicle = vehicleSystem?.driving?.vehicle;
-  const speed = vehicle ? Math.round(Math.abs(vehicle.speed) * 3.6) + ' km/h · limit ' + Math.round(SPEED_LIMIT * 3.6) : '';
+  const speed = vehicle ? Math.round(Math.abs(vehicle.speed) * 3.6) + ' km/h · limit ' + Math.round(limitAt(vehicle.x, vehicle.z) * 3.6) : '';
   setText('vehicle-speed', speed);
   const jumpBrake = $('jump-brake');
   if (jumpBrake) {
@@ -683,7 +699,7 @@ function updateHUD() {
   const here = districtAt(camera.position.x, camera.position.z);
   const { x, z } = camera.position;
   const outer = here ? null : AREAS.find(a => x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1);
-  setText('location', (here ?? outer)?.name ?? 'Neon City');
+  setText('location', (here ?? outer ?? nearestDistrict(camera.position.x, camera.position.z)).name); // streets lie between the districts
   jobs?.updateHud(); // jobs-economy: debt goal and job HUD
 }
 function advanceTime(min) {
@@ -1047,9 +1063,31 @@ function touchDriveNote() {
 
 
 // region world
-let crowdFocus = null, ringEdge = null, harbor = null, park = null, ringRun = null, clubSign = null, jobProps = null, outerViews = null, carSmoke = null;
+let crowdFocus = null, ringEdge = null, harbor = null, park = null, ringRun = null, clubSign = null, fronts = null, jobProps = null, outerViews = null, carSmoke = null;
 const places = createPlaces();
 slots.register('places', places);
+const services = createServices();                         // the gym and The Pit: once a game day each
+slots.register('services', services);
+let boutBar = null;
+function useService(file) {
+  const now = performance.now() / 1000;
+  const result = file === GYM ? services.train(state) : file === PIT ? services.fight(state, now) : null;
+  if (!result) return 'Balance: ' + CUR + state.money + ' · Debt: ' + money(jobs.economy.debt);
+  if (!result.paid) return result.message;
+  if (file === GYM) advanceTime(60);
+  updateHUD();
+  return result.message + (saveGame() ? '' : ' · Not saved');
+}
+function showBout() {
+  let bout = services.view(performance.now() / 1000);
+  if (bout && venues.current?.door.file !== PIT) { services.leave(); bout = null; }
+  if (bout && !venues.station) { services.leave(); bout = null; venues.status.textContent = 'You left the ring. The stake is gone.'; }
+  if (bout) boutBar ??= createBoutBar($('venue'), $('venue-status'));
+  boutBar?.(bout);
+  if (!bout) return;
+  venues.service.textContent = venues.key('E / R · ') + 'Strike';
+  venues.lastServiceLabel = null;                          // the usual words come back after the bout
+}
 const outerPlace = () => (outdoors() && !vehicleSystem?.driving ? placeNear(player.x, player.z) : null);
 function usePlace({ id }) {
   const result = places.use(id, { player: state, wanted, cars: playerVehicles.list, at: player });
@@ -1103,7 +1141,7 @@ function enterDistrict(name) {
 }
 // The city's walls plus the solid props standing now. The list is only rebuilt when a prop comes or goes.
 let wallList = null, wallsFrom = null, wallsAt = -1;
-const standing = () => (jobProps ? [...jobProps.solids, ...outerViews.solids] : []);
+const standing = () => (jobProps ? [...jobProps.solids, ...outerViews.solids, ...(fronts?.solids ?? [])] : []);
 function solidWalls() {
   const revision = jobProps ? jobProps.revision + outerViews.revision : 0;
   if (wallsFrom !== colliders || wallsAt !== revision) {
@@ -1403,7 +1441,7 @@ function shopPurchase(kind, id) {
 }
 function useInventory(id) {
   if (!EQUIPMENT[id]) return shopPurchase('consume', id);
-  if (!commerce.equipment.includes(id)) return {message: 'Buy this equipment at Ionworks Armory.'};
+  if (!commerce.equipment.includes(id)) return {message: `Buy this equipment at ${buildingName(ARMORY)}.`};
   if (vehicleSystem.driving) return {message: 'Stop and exit the vehicle before changing equipment.'};
   const previous = commerce.selected;
   commerce.selected = id;
@@ -1926,7 +1964,7 @@ function jobTick(dt) {
 }
 function jobCollision(impact = 0) {
   const v = vehicleSystem?.driving?.vehicle;
-  const hit = jobs ? jobs.absorb(Math.max(0, impact - 3)) : 0; // armor soaks part of every crash
+  const hit = jobs ? jobs.absorb(crashDamage(v, impact)) : 0; // armor soaks part of every crash
   if (v && hit > 0) {
     const before = v.health ?? 100;
     v.health = Math.max(0, before - hit);
@@ -1934,7 +1972,7 @@ function jobCollision(impact = 0) {
     if (note) story.showNarrative(note);
   }
   jobs?.addDamage(hit);
-  if (impact > 12 && jobs) state.health = Math.max(1, state.health - jobs.absorb((impact - 12) * 0.5));
+  if (impact > 12 && jobs) state.health = Math.max(1, state.health - jobs.absorb(crashDamage(v, impact - 9) * 0.5));
 }
 // ---- crime witnesses ----
 // A crime is no longer an automatic wanted level. Police or bystanders must actually see it;
@@ -1988,7 +2026,7 @@ function setupGameplaySystems() {
       if (director) director.remember('crime', outcome === 'none' ? 'Stole a vehicle without a police report.' : 'Stole an occupied vehicle.');
       story.updateRep();
     },
-    onCollision: info => { if (info.impact >= 6) { roadViolation = 'collision'; if (!wanted.stars) story.showNarrative('Crash. Ease off before the next one.'); } gameEvents.emit('vehicle:collision', info); jobCollision(info?.impact); }, // core-feel payload { type, impact }; jobs-economy damage
+    onCollision: info => { dent(info.vehicle, info.zone, info.impact); if (info.impact >= 6) { roadViolation = 'collision'; if (!wanted.stars) story.showNarrative('Crash. Ease off before the next one.'); } gameEvents.emit('vehicle:collision', info); jobCollision(info?.impact); }, // core-feel payload { type, impact }; jobs-economy damage
   });
   gear = createGear(scene,camera);
   combat = createCombatSystem({
@@ -2020,7 +2058,7 @@ function setupGameplaySystems() {
   });
   crew = createOfficerViews({ scene, models: peds.officerModels?.length ? peds.officerModels : peds.peopleModels || [], max: isLowEnd(gfx.preset.id) ? 2 : MAX_OFFICERS });
   for (const view of crew.list) combat.register(view.id, view);
-  police = createPolice({ scene, THREE, loadModel: url => loader.loadAsync(versioned(url)), prepare: prepareCharacter, random: policeRandom, // wanted-police
+  police = createPolice({ ...(fleet ? { spawn: createCruiserViews(scene, fleet).spawn } : { scene, THREE, loadModel: url => loader.loadAsync(versioned(url)), prepare: prepareCharacter }), random: policeRandom, // wanted-police
     officers: createOfficers({ random: policeRandom, views: crew, max: crew.list.length, collide }) });
   wantedGame = createWantedGame({ wanted, police, events: gameEvents, story, state, sfx, clamp, onBusted: detain, onFined: fined, incident, words,
     ui: createPoliceUI({ words }), godMode: () => !!easterEggs?.godMode() });
@@ -2162,7 +2200,7 @@ function enterVehicle(vehicle) {
   player.x = vehicle.x; player.z = vehicle.z;
   vehicle.occupied = false; // The original driver is gone, including on re-entry.
   updateHUD();
-  story.showNarrative((result.stolen ? 'Vehicle stolen. ' : 'Driver seat. ') +
+  story.showNarrative((result.stolen ? `You stole the ${nounOf(vehicle)}. ` : 'Driver seat. ') +
     words('W/S accelerate/reverse · A/D steer · Space brake · E exit.',
       'Left stick drives · right stick steers · Jump / Brake brakes · Use / Car to exit.',
       'RT accelerates · LT brakes and reverses · left stick steers · LB handbrake · A exits.'));
@@ -2185,39 +2223,20 @@ function exitVehicle(respawn = false, quiet = false) {
   gameEvents.emit('vehicle:exit', { vehicle: v });
 }
 function updateVehicle(dt) {
-  if (!vehicleSystem?.driving || session.blocked || session.panel) return;
+  if (!vehicleSystem || session.blocked || session.panel) return;
+  // A car that was run into rolls on, also after the driver got out.
+  if (playerVehicles.list.some(c => c.push)) {
+    stepShoves(playerVehicles.list, dt, roomFor(solidWalls(), playerVehicles.list, traffic.sim?.cars || []));
+    playerVehicles.sync();
+  }
+  if (!vehicleSystem.driving) return;
   const v = vehicleSystem.driving.vehicle;
   const before = {x:v.x,z:v.z}, walls = solidWalls();
   const own={forward:keys.f,back:keys.b,left:keys.l||session.held.has('ArrowLeft'),right:keys.r||session.held.has('ArrowRight'),brake:session.held.has('Space'),
     steer:-(session.axes.move.x+session.axes.look.x)}; // + is left
   const input=steerHelp(v, own, dt);
   if(input.brake && !own.brake) input.assisted=true; // the help brakes for a corner: that is no slide
-  for(let time=dt; time>1e-6; time-=1/60){
-    const heading=v.heading;
-    const parked=playerVehicles.list, trafficCars=traffic.sim?.cars||[];
-    const wasPenalty=collisionPenalty(v,walls,parked,trafficCars);
-    const move=vehicleSystem.step(input,Math.min(time,1/60));
-    v.x+=move.dx; v.z+=move.dz;
-    if(blockedPose(v,walls,parked,trafficCars)){
-      const nowPenalty=collisionPenalty(v,walls,parked,trafficCars);
-      // Escaping a spawn overlap is allowed: without this, one bumper touch made
-      // every direction "blocked" and the car could not be driven at all.
-      if (nowPenalty >= wasPenalty - 1e-6) {
-        v.x-=move.dx; v.z-=move.dz; v.heading=heading;
-        // Move the car itself to test: a copy would collide with the original, which is in `parked`.
-        const free=(x,z,turned)=>{
-          const ox=v.x, oz=v.z, oh=v.heading;
-          v.x=x; v.z=z; v.heading=turned;
-          const hit=blockedPose(v,walls,parked,trafficCars);
-          v.x=ox; v.z=oz; v.heading=oh;
-          return !hit;
-        };
-        const slide=wallSlide(v,move,free);
-        if(slide){ v.x+=slide.dx; v.z+=slide.dz; vehicleSystem.scrape(slide,Math.min(time,1/60),free); continue; }
-        vehicleSystem.collision(Math.abs(v.speed)); break;
-      }
-    }
-  }
+  driveStep(vehicleSystem, input, dt, { walls, parked: playerVehicles.list, traffic: traffic.sim?.cars || [], bump: (...hit) => traffic.sim?.bump?.(...hit) });
   if (Math.abs(v.speed) > 2 && crossedRedSignal(before, v, traffic.sim)) roadViolation = 'signal';
   player.x = v.x; player.z = v.z; playerVehicles.sync();
   chaseView(v, dt);
@@ -2291,8 +2310,9 @@ function updatePolice(dt) {
 function updateCitations(dt) {
   // Nobody writes tickets on a timed lap; one already asked for keeps the lap from starting.
   const vehicle = lap.running ? null : vehicleSystem.driving?.vehicle;
+  const limit = vehicle ? limitAt(vehicle.x, vehicle.z) : undefined;
   let officer, distance = 26;
-  if (vehicle && !tickets.pending && (roadViolation || Math.abs(vehicle.speed) > SPEED_LIMIT)) {
+  if (vehicle && !tickets.pending && (roadViolation || Math.abs(vehicle.speed) > limit)) {
     for (const npc of peds.list) {
       if (!npc.police || npc.incapacitated) continue;
       const pos = npc.holder.position;
@@ -2309,7 +2329,7 @@ function updateCitations(dt) {
     }
   }
   const result = tickets.update(dt, {speed: vehicle?.speed ?? Math.hypot(vel.x,vel.z), driving: Boolean(vehicle),
-    heat: wanted.heat, violation: roadViolation, officer, player});
+    heat: wanted.heat, violation: roadViolation, officer, player, limit});
   if (result?.type === 'pull-over') story.showNarrative(result.label + ' · An officer is following you. Pull over and stop.', 'objective');
   if (result?.type === 'evaded') {
     wanted.set(Math.max(wanted.heat, 22));
@@ -2449,7 +2469,7 @@ function promptText() {
   const hidden = !block && secretHere();
   if (hidden) return use + (hidden.type === 'chalk' ? ' to read the chalk' : ' to press the button');
   const { target, reason } = carAccess();
-  if (target) return use+(target.occupied?' to steal occupied vehicle':' to enter parked vehicle');
+  if (target) return use+(target.occupied?' to steal occupied ':' to enter parked ')+nounOf(target);
   if (block) return ringPrompt(block);
   if (nearby) return use+' to talk to ' + nearby.def.name;
   return reason || null;
@@ -2525,7 +2545,7 @@ function startGamepad() {
       equip: () => { if (!(venues?.current && streetGame?.act())) toggleWeapon(); },
       street: () => !!streetGame?.act(), fire: fireWeapon, jump,
       pause: () => session.pause(), phone: () => session.openPhone(), photo: () => session.openPhoto(),
-      heists: openHeists, radio: () => media?.toggleRadio(),
+      heists: openHeists, radio: step => (step ? media?.tuneRadio(step) : media?.toggleRadio()),
       skip() {
         const chip = $('skip-voicemail');
         if (!chip || chip.hidden) return !!calls?.hangUp();
@@ -2555,6 +2575,19 @@ function startGamepad() {
   document.addEventListener('visibilitychange', () => { if (document.hidden) pad.release(); });
 }
 
+// ---- engines and tyres: js/vehicle-sound.js ----
+// Called before anything in frame() can return early, so every pause also silences them.
+function hearVehicles() {
+  if (!started) return;
+  const vehicle = vehicleSystem?.driving?.vehicle ?? null;
+  media?.vehicles({
+    vehicle, forward: keys.f, back: keys.b, brake: session.held.has('Space'),
+    traffic: traffic.sim?.cars, listener: vehicle ?? camera.position, voices: COARSE.matches || isLowEnd(gfx.preset.id) ? 1 : 3,
+    quiet: contextLost || galaxyEnding || document.hidden || !!venues?.current || !!venues?.loading
+      || simulationPaused({ blocked: session.blocked, panel: session.panel, dialogueOpen, startVisible: !$('start').hidden }),
+  });
+}
+
 // ---- main loop ----
 const clock = new THREE.Clock();
 let tileT = 0, timeAcc = 0;
@@ -2562,6 +2595,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   if (!gfx.pace(now, !$('start').hidden)) return; // graphics: the menu runs at 30 fps
   perf.beginFrame(now);
+  hearVehicles();
   if (contextLost) return;
   document.body.classList.toggle('easter-rainbow', Boolean(easterEggs?.rainbow()));
   document.body.classList.toggle('easter-pixel', Boolean(easterEggs?.pixelParty()));
@@ -2602,6 +2636,7 @@ function frame(now) {
   secretFrame(dt, paused); // paused too: a talk shows the password, and the menu is time to write clues
   // ?bench drives the camera along a fixed route (js/perf-hud.js); streaming follows it.
   if (perf.driveBench(camera, now, world.pending.size === 0)) { player.x = camera.position.x; player.z = camera.position.z; }
+  if (boutBar && !venues.current) showBout();              // walking out ends a bout
   if (venues.current) {
     // The thing the task is about moves with it, and stays finished until the player leaves.
     const busyIn = heists.isBusy() ? heists.busy : null;
@@ -2610,7 +2645,8 @@ function frame(now) {
     if (propertyTarget) updatePropertyRoute();
     const file = venues.current.door.file;
     if (file === CASINO) venues.refreshCasinoService();
-    if (isShop(file)) venues.refreshApartmentService();
+    if (isShop(file) || isService(file)) venues.refreshApartmentService();
+    if (file === PIT) showBout();
     if (isApartment(file)) {
       venues.refreshApartmentService();
       venues.updateArcadeScreen(now, pixelArena?.tvId ?? undefined, pixelArena?.view);
@@ -2701,7 +2737,7 @@ function frame(now) {
   if (heistMarkers) heistMarkers.update(performance.now() / 1000, guide?.target, camera.position);
   jobProps?.update(player, performance.now() / 1000);
   outerViews?.update(player);
-  if (!paused) carSmoke?.update(dt, vehicleSystem?.driving?.vehicle, GROUND);
+  if (!paused) carSmoke?.update(dt, playerVehicles.list, 0, camera.position);
   const routeGps = propertyTarget ? propertyGps : (heists.active() || jobs?.active) && !guide?.inside ? gps : null;
   chevrons?.mesh.material.color.setHex(propertyTarget ? 0x5cc8ff : 0xffd23f); // blue on the street as on the map; gold is the job
   chevrons?.update(routeGps?.ahead(player) || [], performance.now() / 1000);
@@ -2875,6 +2911,7 @@ function frame(now) {
   harbor?.update(camera);
   park?.update(camera);
   clubSign?.update(camera);
+  fronts?.update(camera, state.minutes, { dt, still: REDUCED.matches });
   ringRun?.update(lap, player, lapOpen());
   clearView();
   // endregion world
@@ -2908,6 +2945,7 @@ function frame(now) {
   juice.update(dt, { started, health: state.health, driving: vehicleSystem.driving ? { speed: vehicleSystem.driving.vehicle.speed } : null });
   if (started) updateHint(dt);
   juice.beginRender(dt);
+  if (!paused || !started) fleet?.update(dt);          // city-look.js draws it with every picture of the city
   if (draw) perf.render(scene, camera);
   juice.endRender();
   perf.endFrame(); // graphics
@@ -2924,7 +2962,7 @@ async function boot() {
     heistMarkers = new HeistMarkers(scene, heists, GROUND);
     jobProps = createJobProps(scene, heists, GROUND);
     outerViews = createOuterViews(scene, GROUND);
-    carSmoke = new CarSmoke(scene);
+    carSmoke = new CarSmoke(scene, { low: () => isLowEnd(gfx.preset.id) });
     jobMarker = new JobMarker(scene, GROUND); // jobs-economy
     setupJobs();
     chevrons = new RouteChevrons(scene);
@@ -2996,7 +3034,7 @@ async function boot() {
     if (!BENCH) traffic.near = peds.near = { x: player.x, z: player.z };
     world.update(player.x, player.z);
     // Characters and cars do not depend on the tiles, so they load beside them.
-    playerVehicles = new PlayerVehicles(scene, loader);
+    playerVehicles = new PlayerVehicles(scene, loader, fleet);
     const locals = loadNpcs();
     const street = Promise.all([traffic.init().catch(e => console.warn('traffic', e)), peds.init().catch(e => console.warn('peds', e)), playerVehicles.init()]);
     for (const load of [locals, street]) load.catch(() => {}); // reported by the await below, not as unhandled
@@ -3018,6 +3056,7 @@ async function boot() {
     park = createPark(scene);
     ringRun = createRingRun(scene);
     clubSign = createClubSign(scene);
+    fronts = createPlaceFronts(scene);
     for (const n of npcList) characterBounds(n.obj); // so the fixers cost nothing behind the player
     setP(90, 'Almost there...');
     setupGameplaySystems();
@@ -3104,6 +3143,7 @@ async function boot() {
           session.openShop();
           return door.name;
         }
+        if (isService(door.file)) return venues.station ? useService(door.file) : 'Walk to the counter first.';
         if (isApartment(door.file)) {
           const station = venues.station;
           const action = station?.id;
@@ -3224,7 +3264,7 @@ async function boot() {
       }};
     }
     const radioButton = $('radio-toggle');
-    radioButton.onclick = () => { if (started && !session.blocked && !session.panel) media?.toggleRadio(); };
+    radioButton.onclick = () => { if (started && !session.blocked && !session.panel) media?.cycleRadio(); };
     for(const [name,action] of Object.entries({interact,toggleWeapon,fireWeapon,reload})){
       $(name).onclick=()=>{if(started&&!session.blocked&&!session.panel&&!venues.current)action()};
     }
@@ -3644,6 +3684,7 @@ async function boot() {
       if (plan?.droppedJob) story.showNarrative('Your street job was dropped. Open Heists to start it again.', 'objective');
       // An older save has no stars in it: a saved getaway must not become a free one.
       if (!plan?.known.wanted) raiseAlarm();
+      if (places.tellMoved() && !blank) toasts.push('objective', 'The shops have moved. Open the map to find them.');
       if (blank) director.pushNews('A newcomer arrived in Neon City with $500 and a small apartment.', { force: true });
       if (slots.run.claim) {
         const id = slots.claim(savePayload());
@@ -3664,7 +3705,7 @@ async function boot() {
 
 
     // region police
-    Object.assign(window.__nc, { incident, wantedGame, jobProps, places });
+    Object.assign(window.__nc, { incident, wantedGame, jobProps, places, fronts });
     // endregion police
 
 

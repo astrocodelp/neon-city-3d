@@ -110,7 +110,7 @@ export function createGamepad({ getPads, held, axes, context, actions, onActive 
     else if (pressed.has('view')) actions.phone();
     else if (pressed.has('r3')) actions.photo();
     else if (pressed.has('up') && !indoor) actions.heists();
-    else if (driving && (pressed.has('left') || pressed.has('right'))) actions.radio();
+    else if (driving && (pressed.has('left') || pressed.has('right'))) actions.radio(pressed.has('right') ? 1 : 0); // right: next station, left: on or off
     else if (pressed.has('down') && actions.skip()) return;
     // D-pad right is the street action while there is one; otherwise it moves the focus as ever.
     else if (!driving && !indoor && pressed.has('right') && actions.street?.()) return;

@@ -4,6 +4,7 @@
 // Everything that moves or arrests stays inside police.update, which tests may replace.
 import { createIncident } from './police-incident.js';
 import { CALL_FAR, ENTER_GRACE, INCIDENT_SECONDS, RESUME_CALM, SCENE_RADIUS, SCENE_SECONDS, STAR_GRACE, spotFine } from './police-rules.js';
+import { specOf } from './vehicle-classes.js';
 import { detainedFine, isWantedReset } from './wanted-system.js';
 
 export function createWantedGame({ wanted, police, events, story, state, sfx = {}, clamp, onBusted, onFined = onBusted, godMode = () => false,
@@ -98,7 +99,7 @@ export function createWantedGame({ wanted, police, events, story, state, sfx = {
     //        patrols, civilians (pedestrian views), night 0..1, strict }
     update(dt, { player, driving, speed = 0, inView = () => false, obstacles = [], losBlocked = null,
       night = 0, armed = false, patrols = [], civilians = [], strict = false }) {
-      const at = { x: player.x, z: player.z, speed: driving ? driving.speed : speed, driving: !!driving, health: state.health, heading: driving?.heading, armed };
+      const at = { x: player.x, z: player.z, speed: driving ? driving.speed : speed, driving: !!driving, health: state.health, heading: driving?.heading, top: driving ? specOf(driving).top : 0, armed };
       strictNow = strict;
       if ((crowdWait -= dt) <= 0) {
         crowdWait = 0.5; crowd = 0;

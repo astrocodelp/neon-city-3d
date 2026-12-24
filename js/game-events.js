@@ -10,7 +10,7 @@
 //   crime               { type, witnessed, reported }  vehicle-theft | assault | assault-officer | death
 //   weapon:fire         result      combat.fire() result ({ ok, hit, incapacitated })
 //   weapon:reload
-//   vehicle:collision   { type, impact }   impact speed in m/s
+//   vehicle:collision   { type, impact, zone, vehicle, car? }   impact speed in m/s; zone front, rear, left or right; car is the other one, if any
 //   wanted:change      { stars, prev, state, prevState, heat, reason }  stars or pursuit/search/clear state moved
 //   police:warn        { officerId }      an officer told the player to put the weapon away
 //   police:call        { x, z }           a witness got through to the police about a crime there

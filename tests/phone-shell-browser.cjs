@@ -146,7 +146,7 @@ const HUD = ['stick-move', 'stick-look', 'actions', 'minimap', 'touch-actions', 
         __nc.camera.position.set(car.x, 2.1, car.z - 2);
         __nc.player.x = car.x; __nc.player.z = car.z - 2;
       });
-      await page.waitForFunction(() => /vehicle/i.test(document.querySelector('#interact-prompt').textContent) && !document.querySelector('#interact-prompt').hidden);
+      await page.waitForFunction(() => / to enter parked sedan$/.test(document.querySelector('#interact-prompt').textContent) && !document.querySelector('#interact-prompt').hidden);
       await page.evaluate(() => __nc.interact());
       await page.waitForFunction(() => __nc.vehicleSystem.driving);
       await banner(page, 'Patch');

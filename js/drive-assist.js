@@ -1,5 +1,7 @@
 // Steering help for touch: hold the stick up and the car follows the drawn route. Pure.
 // It never stops for lights or keeps the limit: that stays the driver's job.
+import { specOf } from './vehicle-classes.js';
+
 export const LANE = 3; // the lane centre js/traffic-sim.js drives on, right of the road's line
 
 const WHEEL = 0.12;          // more player steer than this wins at once
@@ -38,15 +40,16 @@ export function createDriveAssist() {
       if (!blend || brake || car.speed < -0.5 || !(throttle || car.speed > 2)) return own;
       if (!path || path.length < 2 || length(path) < 8) return own;
       if (Math.hypot(path[0].x - car.x, path[0].z - car.z) > 7) return own;
-      const look = clamp(5 + 0.5 * car.speed, 7, 16);
+      const { L, grip } = specOf(car);
+      const look = clamp(5 + 0.5 * car.speed, 7, 16) + Math.max(0, L - 4.8) / 2; // its middle is further from its nose
       const goal = lanePoint(path, look);
       const off = wrap(Math.atan2(goal.x - car.x, goal.z - car.z) - car.heading);
-      if (Math.abs(off) >= 1.05) return own; // the route goes the other way
+      if (Math.abs(off) >= 1.9) return own; // the route goes the other way; round a corner it is up to a right angle off
       // A corner 0.9 s ahead: at speed the car would run wide, so lift and brake.
       const far = lanePoint(path, look + car.speed * 0.9);
       return {
         steer: clamp(off * 1.8, -1, 1) * blend + steer * (1 - blend),
-        slow: car.speed > 10 && Math.abs(wrap(far.h - car.heading)) > 0.5,
+        slow: car.speed > 10 * Math.min(1, grip) && Math.abs(wrap(far.h - car.heading)) > 0.5,
       };
     },
   };

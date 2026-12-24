@@ -77,7 +77,7 @@ const assert = require('node:assert/strict');
       await shop('Ironcomb_Barber','Ironcomb Barbershop');
       await buy('Full Beard');
       await leave();
-      await shop('Ionworks_Armory','Ionworks Armory');
+      await shop('Ionworks_Armory',await page.evaluate(async () => (await import('/js/building-names.js')).buildingName('Ionworks_Armory')));
       await buy('Nova repeater');
       await leave();
       await shop('Meridian_Motors','Meridian Motors');
@@ -105,7 +105,7 @@ const assert = require('node:assert/strict');
         __nc.camera.position.set(car.x+.5,__nc.camera.position.y,car.z);
       });
       await page.waitForFunction(() => !document.querySelector('#interact-prompt').hidden &&
-        document.querySelector('#interact-prompt').textContent.includes('vehicle'));
+        document.querySelector('#interact-prompt').textContent.includes('enter parked sedan'));
       await action('#interact','e');
       await page.waitForFunction(() => __nc.vehicleSystem.driving?.vehicle.id==='owned-city');
       const money = await page.evaluate(() => __nc.state.money);

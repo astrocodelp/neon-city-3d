@@ -98,7 +98,7 @@ const seen = (f, what) => {
         assert.equal(direct.size, null);
 
         // The casino lights its chrome from its own map; a lost context must not swap it for the city's.
-        await page.evaluate(() => { document.querySelector('#startBtn').click(); const { camera } = window.__nc; camera.position.set(-22.6, camera.position.y, 15); });
+        await page.evaluate(() => { document.querySelector('#startBtn').click(); const { camera } = window.__nc; const spot = __nc.venues.markers.find(m => m.door.file === 'Neon_Casino').door; camera.position.set(spot.x, camera.position.y, spot.z); });
         await page.waitForFunction(() => window.__nc.venues.near?.file === 'Neon_Casino');
         await page.evaluate(() => document.querySelector('#door').click());
         await page.waitForFunction(() => window.__nc.venues.current && !window.__nc.venues.loading);
