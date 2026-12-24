@@ -8,7 +8,7 @@
 import { TrafficSim } from '../js/traffic-sim.js';
 import { streetType } from '../js/street-type.js';
 import { DECK } from '../js/vehicle-classes.js';
-import { CAR_SPAWNS } from '../js/car-spawns.js';
+import { CAR_SPAWNS, carModel } from '../js/car-spawns.js';
 import { onRoad } from '../js/city-layout.js';
 import { corners, overlap } from './lib/car-boxes.mjs';
 
@@ -17,9 +17,7 @@ const secs = +(words[0] || 300), seeds = +(words[1] || 20), DT = 1 / 30;
 const count = +(process.argv.find(a => a.startsWith('--cars='))?.slice(7) || 20);
 const TODAY = ['Taxi', 'NormalCar1', 'NormalCar2', 'SUV', 'SportsCar', 'SportsCar2', 'Cop'];
 const deck = flag('plain') ? null : flag('today') ? TODAY : DECK;
-const kerb = CAR_SPAWNS.map((s, i) => ({ ...s, speed: 0, model: ['NormalCar1', 'SUV', 'SportsCar'][i % 3] }));
-const extra = [['Bike', -8, 89.6, 1], ['Compact', 68, 22.4, -1], ['BoxTruck', 104, -78.3, -1], ['Taxi', 12, 78.4, -1], ['CityBus', -4, -78.2, -1]]
-  .map(([model, x, z, side]) => ({ model, x, z, heading: side * Math.PI / 2, speed: 0 }));
+const kerb = CAR_SPAWNS.map((s, i) => ({ ...s, speed: 0, model: carModel(i) }));
 const inLane = [['NormalCar1', -56, 31, 1], ['BoxTruck', 56, -31, -1], ['Bike', 0, 137, 1]].map(([model, x, z, side]) => ({ model, x, z, heading: side * Math.PI / 2, speed: 0 }));
 
 const hits = new Map(), speeds = {}, classes = {}, note = (map, key) => map.set(key, (map.get(key) || 0) + 1);
@@ -27,7 +25,7 @@ let steps = 0, sum = 0, stopped = 0, hard = 0, off = 0, red = 0, longest = 0, ja
 const add = (table, key, v) => (table[key] ||= []).push(v);
 for (let seed = 1; seed <= seeds; seed++) {
   const sim = new TrafficSim({ seed, count, deck }), still = sim.cars.map(() => 0);
-  const parked = flag('parked') ? [...kerb, ...extra] : [], later = flag('parked') ? [...inLane] : [];
+  const parked = flag('parked') ? [...kerb] : [], later = flag('parked') ? [...inLane] : [];
   let roll = seed * 7919; const rand = () => (roll = (roll * 48271) % 2147483647) / 2147483647;
   if (flag('no-lights')) sim.lights.state = () => 'G';
   for (let f = 0; f < secs / DT; f++) {

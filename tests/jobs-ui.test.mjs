@@ -82,3 +82,13 @@ test('the job HUD is not rewritten while nothing changes', () => {
   ui.jobs.updateHud(); ui.jobs.updateHud();
   assert.equal(hud.hiddenWrites, writes);
 });
+
+test('a tail follows the nearest car, never a bus, a motorcycle or the police', () => {
+  let cars = [{ x: 1, z: 26, model: 'CityBus' }, { x: 2, z: 26, model: 'Cop' }, { x: 3, z: 26, model: 'Bike' }];
+  const { jobs } = setup({ getTraffic: () => cars });
+  const tail = { ...generateJob(3, { template: 'tail' }) };
+  assert.equal(jobs.start(tail), false, 'nothing here to follow');
+  cars = [...cars, { x: 60, z: 26, model: 'Taxi' }, { x: 20, z: 26, model: 'Compact' }];
+  assert.equal(jobs.start(tail), true);
+  assert.deepEqual([jobs.markerTarget().x, jobs.markerTarget().z], [20, 26]);
+});

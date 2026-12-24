@@ -66,7 +66,7 @@ test('car-theft jobs name a model that matches the parked car at that spawn', ()
   assert.ok(steals.length > 100);
   for (const j of steals) {
     const car = CAR_SPAWNS[j.carIndex];
-    assert.ok(car, j.id);
+    assert.ok(car && car.job !== false, j.id);
     assert.equal(j.model, carModel(j.carIndex));
     assert.equal(j.stages[0].x, car.x); assert.equal(j.stages[0].z, car.z);
     assert.equal(j.stages[1].needModel, j.model);
@@ -199,6 +199,16 @@ test('steal: needs the named model, then delivery in that model', () => {
   assert.equal(r.update(0.1, at(drop, { inVehicle: false })), null, 'on foot at the drop');
   assert.equal(r.update(0.1, at(drop, { inVehicle: true, vehicleModel: 'NormalCar1' === job.model ? 'SUV' : 'NormalCar1' })), null, 'wrong car at the drop');
   assert.equal(r.update(0.1, at(drop, { inVehicle: true, vehicleModel: job.model })).type, 'complete');
+});
+
+test('steal: any vehicle people call by that name will do, and the label says which', () => {
+  const job = [...Array(200)].map((_, i) => generateJob(i, { template: 'steal' })).find(j => j.model === 'NormalCar1');
+  const [take, drop] = job.stages;
+  assert.deepEqual([take.label, drop.label], ['Take the sedan', 'Deliver the sedan']);
+  const r = createJobRunner(); r.start(job);
+  for (const vehicleModel of ['Taxi', 'Compact', 'Bike', 'BoxTruck', 'CityBus', undefined]) assert.equal(r.update(0.1, at(take, { inVehicle: true, vehicleModel })), null, vehicleModel);
+  assert.equal(r.update(0.1, at(take, { inVehicle: true, vehicleModel: 'NormalCar2' })).type, 'stage');
+  assert.equal(r.update(0.1, at(drop, { inVehicle: true, vehicleModel: 'NormalCar2' })).type, 'complete');
 });
 
 test('hold: progress needs the ring, leaving drains it half as fast', () => {

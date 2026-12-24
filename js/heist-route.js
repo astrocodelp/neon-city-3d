@@ -16,6 +16,7 @@
 // Driving queries follow the traffic-sim road lattice (roadRoute) and only use the grid for
 // the legs from and to the road.
 import { onRoad, nearCrossing, inAlley, nodeAt, step, projectToRoad, segmentEnds, sameStreet } from './city-layout.js';
+import { nounOf } from './vehicle-classes.js';
 
 export { onRoad };
 
@@ -298,7 +299,7 @@ export function guidance(h,player,car,cars,room,doors,touch){
     // Prefer a parked car: taking an occupied one is theft and adds stars.
     const taken=c=>c.occupied&&!c.playerOwned, cost=c=>distance(c,player)+(taken(c)?60:0);
     const target=cars.reduce((best,c)=>!best||cost(c)<cost(best)?c:best,null);
-    return {target:target||s,action:!target?'Find a stopped car':taken(target)?'Steal the marked car':'Get in the marked car',key:use};
+    return {target:target||s,action:!target?'Find a stopped car':(taken(target)?'Steal':target.model==='Bike'?'Get on':'Get in')+' the marked '+nounOf(target),key:use};
   }
   if((s.kind==='handover'||s.kind==='getaway')&&h.stars>0)return {target:s,action:'Lose the police first',key:h.stars+(h.stars===1?' star':' stars')};
   const park=car&&(s.kind==='objective'||s.kind==='entry');

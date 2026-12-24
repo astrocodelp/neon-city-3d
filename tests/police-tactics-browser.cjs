@@ -89,7 +89,7 @@ const SHOTS = process.env.SHOTS;
     await p.waitForFunction(() => /\$250 fine/.test(document.querySelector('#arrest-text').textContent) && !document.querySelector('#arrest').hidden);
     await shot(p, 'arrest-1280x720');
     await p.waitForFunction(() => __nc.wanted.stars === 0);
-    await p.waitForFunction(() => /kept the stolen car/.test(document.querySelector('#narrative').textContent));
+    await p.waitForFunction(() => /kept the stolen SUV/.test(document.querySelector('#narrative').textContent));
     const after = await p.evaluate(() => { const car = __nc.playerVehicles.list[1]; return { money: __nc.state.money, car: [car.x, car.z], home: window.__home, driving: !!__nc.vehicleSystem.driving }; });
     assert.equal(after.money, 750);
     assert.deepEqual(after.car, after.home);

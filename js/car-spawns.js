@@ -19,6 +19,14 @@ export const CAR_SPAWNS = [
   { x: -145.6, z: 56, heading: 0, occupied: false },
   { x: 56, z: 145.6, heading: Math.PI / 2, occupied: false },
   { x: -56, z: -134.4, heading: Math.PI / 2, occupied: false },
+  // One of each other kind. They name their model, and no steal job asks for them (job: false).
+  // The truck and the bus stand a little further in, so a bus can pass, where the pavement has room for that.
+  { model: 'Bike', x: -8, z: 89.6, heading: Math.PI / 2, occupied: false, job: false },
+  { model: 'Compact', x: 68, z: 22.4, heading: -Math.PI / 2, occupied: false, job: false },
+  { model: 'BoxTruck', x: 104, z: -78.3, heading: Math.PI / 2, occupied: false, job: false },
+  { model: 'Taxi', x: 12, z: 78.4, heading: -Math.PI / 2, occupied: true, job: false },
+  { model: 'CityBus', x: -56, z: -89.8, heading: -Math.PI / 2, occupied: true, job: false },
 ];
-export const carModel = index => CAR_FILES[index % CAR_FILES.length].slice(0, -4);
+export const FIRST_NEW = 13; // a save from before these stood there does not know them
+export const carModel = index => CAR_SPAWNS[index].model ?? CAR_FILES[index % CAR_FILES.length].slice(0, -4);
 export const CAR_MODELS = CAR_FILES.map(f => f.slice(0, -4));

@@ -88,7 +88,9 @@ export function createCarRecycler({ vehicles, traffic, spawns = CAR_SPAWNS, deal
     }
     // Its own kerb, or another free one when somebody has parked there.
     const taken = s => vehicles.some(o => o !== vehicle && Math.hypot(o.x - s.x, o.z - s.z) < meet(o, vehicle));
-    const kerb = [homeOf(vehicle), ...spawns].find(s => s && !taken(s));
+    // A truck or a bus only fits where one stands.
+    const fits = s => longer(vehicle) <= longer(s) || s === homeOf(vehicle);
+    const kerb = [homeOf(vehicle), ...spawns].find(s => s && fits(s) && !taken(s));
     if (!kerb) return false;
     sendHome(vehicle, () => true, kerb);
     return true;

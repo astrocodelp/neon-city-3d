@@ -19,6 +19,7 @@ import { OUTER_PED_LOOPS } from './ped-paths-outer.js';
 import { HEISTS } from './heists.js';
 import { doors } from './interiors.js';
 import { CAR_SPAWNS, carModel } from './car-spawns.js';
+import { MODELS, nounOf } from './vehicle-classes.js';
 import { nearestDistrict } from './districts.js';
 import { JOB_TEXT } from './jobs-content.js';
 import { shortText } from './gemini.js';
@@ -40,8 +41,8 @@ export const TEMPLATE_RULES = {
 };
 export const TIER_MULTIPLIER = { none: 0.5, bronze: 1, silver: 1.5, gold: 2.25 };
 const FOOT_SPEED = 7.5, CAR_SPEED = 14;     // metres per second a decent run averages
-const MODEL_LABEL = { NormalCar1: 'sedan', SUV: 'SUV', SportsCar: 'sports car' };
-export const modelLabel = model => MODEL_LABEL[model] || model;
+/** What people call the model: two sedans are both "sedan", so either will do for a job. */
+export const modelLabel = model => (Object.hasOwn(MODELS, model) ? nounOf({ model }) : model);
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const round10 = n => Math.max(10, Math.round(n / 10) * 10);
@@ -71,7 +72,8 @@ export function targetPools() {
   }
   // Road points: the middle of every road segment between junctions, on the centre line.
   const road = edgeMidpoints().map(({ x, z }) => ({ x, z, place: 'a roadside pull-off', kind: 'road' }));
-  const cars = CAR_SPAWNS.map((s, index) => {
+  const cars = CAR_SPAWNS.flatMap((s, index) => {
+    if (s.job === false) return [];
     const near = doors.map(d => ({ d, g: dist(d, s) })).sort((a, b) => a.g - b.g)[0];
     return { x: s.x, z: s.z, index, model: carModel(index), occupied: s.occupied, place: near.g < 40 ? near.d.name : 'an empty kerb', kind: 'car' };
   });
@@ -114,7 +116,7 @@ export function generateJob(seed, { origin = { x: 0, z: 26 }, template, estimate
     const drop = chooseFar(rand, P.road, car, 80, 230, car);
     model = car.model;
     stages.push({ kind: 'steal', x: car.x, z: car.z, radius: 6, model, label: `Take the ${modelLabel(model)}` });
-    stages.push({ kind: 'reach', x: drop.x, z: drop.z, radius: rules.radius, needVehicle: true, needModel: model, label: 'Deliver the car' });
+    stages.push({ kind: 'reach', x: drop.x, z: drop.z, radius: rules.radius, needVehicle: true, needModel: model, label: `Deliver the ${modelLabel(model)}` });
     par = 6 + route(origin, car) / FOOT_SPEED + route(car, drop) / CAR_SPEED;
     anchor = car; place = car.place; extra = { model, carIndex: car.index };
   } else if (kind === 'hold') {
@@ -284,9 +286,9 @@ export function createJobRunner({ getStars = () => 0 } = {}) {
     if (riding && !ctx.inVehicle) riding = false;
     if (s.kind === 'reach') {
       const calm = stars === 0;
-      if (!parked && inside && (!s.needVehicle || ctx.inVehicle) && (!s.needModel || ctx.vehicleModel === s.needModel) && (!s.needCalm || calm)) return advance();
+      if (!parked && inside && (!s.needVehicle || ctx.inVehicle) && (!s.needModel || modelLabel(ctx.vehicleModel) === modelLabel(s.needModel)) && (!s.needCalm || calm)) return advance();
     } else if (s.kind === 'steal') {
-      if (!riding && ctx.inVehicle && ctx.vehicleModel === s.model) return advance();
+      if (!riding && ctx.inVehicle && modelLabel(ctx.vehicleModel) === modelLabel(s.model)) return advance();
     } else if (s.kind === 'hold') {
       held = inside ? held + dt : Math.max(0, held - dt * 0.5);
       if (held >= s.seconds) return advance();

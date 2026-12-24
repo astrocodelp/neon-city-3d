@@ -54,6 +54,21 @@ export function resumePlan(data, { spawn, limit = LIMIT }) {
   };
 }
 
+/**
+ * An old save may put a car where a vehicle stands now that was not there then. That one makes room: the
+ * next free place along its own kerb, in steps of 6 m. With none free it stays, and can still drive out.
+ */
+export function makeRoom(vehicle, blocked) {
+  if (!blocked(vehicle)) return false;
+  const { x, z, heading } = vehicle;
+  for (const step of [6, -6, 12, -12, 18]) {
+    vehicle.x = x + Math.sin(heading) * step; vehicle.z = z + Math.cos(heading) * step;
+    if (!blocked(vehicle)) return true;
+  }
+  vehicle.x = x; vehicle.z = z;
+  return false;
+}
+
 /** The car in `list` for a saved one. For the seat another car will do, so a driver wakes in one. */
 export function matchCar(list, saved, { seat = false } = {}) {
   if (!saved) return null;

@@ -81,7 +81,14 @@ const assert = require('node:assert/strict');
       await buy('Nova repeater');
       await leave();
       await shop('Meridian_Motors','Meridian Motors');
+      const cards = await page.locator('#shop-list article').evaluateAll(list => list.map(card => ({text: card.textContent, spill: card.scrollWidth - card.clientWidth})));
+      assert.equal(cards.length,6);
+      for (const [vehicle, facts] of [['Meridian Dart',/23\sm\/s .*1,050\skg · quick steering/],['Meridian Volt',/31\sm\/s .*220\skg · very quick steering/],['Meridian Hauler',/19\sm\/s .*7,500\skg · wide turns/]])
+        assert.match(cards.find(card => card.text.includes(vehicle)).text, facts);
+      assert(cards.every(card => card.spill <= 0), JSON.stringify(cards));
       await buy('Meridian City');
+      await buy('Meridian Dart');
+      assert.match(await page.locator('#shop-status').textContent(),/Meridian Dart purchased\. Collect it at the kerb outside\./);
       await leave();
 
       await action('#phone-open','p');
@@ -95,10 +102,10 @@ const assert = require('node:assert/strict');
       assert.equal(current.commerce.order[0],'meal');
       assert.equal(current.state.health,62);
       assert.equal(current.commerce.selected,'nova');
-      assert.deepEqual(current.commerce.garage,['city']);
+      assert.deepEqual(current.commerce.garage,['city','dart']);
       await action('#phone-close','p'); // Escape steps back inside the phone first
       await boot();
-      assert(await page.evaluate(() => __nc.combat.active === 'nova' && __nc.playerVehicles.list.some(vehicle => vehicle.id==='owned-city')));
+      assert(await page.evaluate(() => __nc.combat.active === 'nova' && ['owned-city','owned-dart'].every(id => __nc.playerVehicles.list.some(vehicle => vehicle.id===id))));
 
       await page.evaluate(() => {
         const car = __nc.playerVehicles.list.find(vehicle => vehicle.id==='owned-city');
