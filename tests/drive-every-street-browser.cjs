@@ -1,7 +1,9 @@
 // Every stretch of street in both directions, by car, with the keys and the game's own driving code: one unbroken
 // drive over the core and the ring, through every kind of junction, then into the lot of the park and out again.
+// The player's own vehicles stand where they start, so the drive passes every one of them; then the five special ones and
+// each model from the dealer pull out from their kerb, and a bus passes them all.
 // A bus and a box truck drive the tightest corners. Then three drives along the game's own GPS line.
-// A fault is: standing still with the gas down, any crash (the streets are empty here, so whatever was hit cannot be
+// A fault is: standing still with the gas down, any crash (no traffic and nobody on foot here, so whatever was hit cannot be
 // seen or does not belong there), no road under the car, leaving the city, and leaving the lane's road on a straight.
 // It runs without drawing and faster than real time (tests/lib/fast-clock.cjs): each step is a frame of the game.
 // Usage: npm run test:e2e -- drive-every-street-browser        TRACE=1 prints where the car was
@@ -153,7 +155,7 @@ const drivers = () => {
 };
 
 (async () => {
-  const plan = await import('../js/city-layout.js'), { LOT_ENTRANCES } = await import('../js/park-plan.js'), { specOf } = await import('../js/vehicle-classes.js'), { FRONTS } = await import('../js/places-plan.js');
+  const plan = await import('../js/city-layout.js'), { LOT_ENTRANCES } = await import('../js/park-plan.js'), { specOf } = await import('../js/vehicle-classes.js'), { DELIVERY, FRONTS } = await import('../js/places-plan.js'), { CAR_SPAWNS, FIRST_NEW, carModel } = await import('../js/car-spawns.js');
   const { DIRS, NODES } = plan;
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ['--no-sandbox', '--enable-unsafe-swiftshader'] });
   try {
@@ -170,14 +172,17 @@ const drivers = () => {
     await page.waitForFunction(() => !document.querySelector('#interact-prompt').hidden);
     await page.keyboard.press('e');
     await page.waitForFunction(() => __nc.vehicleSystem.driving);
-    // Empty streets: no traffic, nobody on the crossings, no other parked car. What stops the car now is the city.
+    // No traffic, nobody on the crossings: what stops the car now is the city, or a vehicle parked in the way.
     await page.evaluate(() => {
       const { traffic, crowd, peds, playerVehicles, vehicleSystem } = __nc;
       traffic.update = () => {}; crowd().update = () => {}; peds.update = () => {};
       for (const c of traffic.sim.cars) Object.assign(c, { x: 0, z: 0, v: 0 });
       for (const p of peds.list) (p.holder ?? p.obj).position.set(0, 0, 0);
-      for (const v of playerVehicles.list) if (v !== vehicleSystem.driving.vehicle) Object.assign(v, { x: 0, z: 0 });
+      window.__parked = playerVehicles.list.filter(v => v !== vehicleSystem.driving.vehicle).map(v => ({ v, x: v.x, z: v.z, heading: v.heading, model: v.model }));
+      window.__park = stay => { for (const { v, ...at } of __parked) Object.assign(v, stay ? at : { x: 0, z: 0 }, { speed: 0 }); };
     });
+    const stand = await page.evaluate(() => __parked.map(({ x, z, model }) => ({ x, z, model })));
+    for (const [i, c] of CAR_SPAWNS.entries()) if (i) assert.ok(stand.some(p => p.model === carModel(i) && Math.hypot(p.x - c.x, p.z - c.z) < .5), `${carModel(i)} is not parked at ${c.x}, ${c.z}`);
     await page.evaluate(`window.__ground = (${groundOf})(-.5, .5)`);
     await page.evaluate(drivers);
     if (process.env.TRACE) await page.evaluate(() => { window.__trace = []; });
@@ -212,6 +217,21 @@ const drivers = () => {
     points.at(-1).d = legs.at(-1).d;
     await run('NormalCar1', laneLine(points, DIRS, 3, 6.5), { name: 'sedan, every street' });
     if (process.env.TRACE) console.log(JSON.stringify(await page.evaluate(() => window.__trace.filter((_, i) => i % 15 === 0))));
+
+    // ---- the parked vehicles: a bus passes each new one and the kerb of the dealer, and each pulls out by itself ----
+    const pass = ({ x, z, heading }) => {                  // the lane beside a place at the kerb, the way it faces
+      const dx = Math.round(Math.sin(heading)), dz = Math.round(Math.cos(heading));
+      const road = dx ? z : x, middle = [-140, -84, -28, 28, 84, 140].reduce((a, b) => (Math.abs(b - road) < Math.abs(a - road) ? b : a));
+      const lane = middle + Math.sign(road - middle) * 3;
+      return { on: t => (dx ? { x: x + dx * t, z: lane } : { x: lane, z: z + dz * t }), x, z, ahead: t => ({ x: x + dx * t, z: z + dz * t }) };
+    };
+    const special = CAR_SPAWNS.slice(FIRST_NEW), kerb = Object.entries(DELIVERY).map(([id, at]) => ({ ...at, model: { city: 'NormalCar1', ridge: 'SUV', vector: 'SportsCar', dart: 'Compact', volt: 'Bike', hauler: 'BoxTruck' }[id] }));
+    for (const at of special) await run('CityBus', rounded([pass(at).on(-18), pass(at).on(18)], 2), { name: `bus, past the parked ${at.model}`, top: 9, straight: 5, look: 6 });
+    await page.evaluate(() => __park(false));
+    for (const [where, list] of [['its place', special], ['the dealer', kerb]]) for (const at of list) {
+      const way = pass(at);
+      await run(at.model, rounded([at, way.ahead(3), way.on(15), way.on(24)], 4, { free: true }), { name: `${at.model}, out from ${where}`, top: 7, corner: 5, look: 5 });
+    }
 
     // ---- into the parking lot of the park and out again, by both entrances, from both sides ----
     const [[a0, a1], [b0, b1]] = LOT_ENTRANCES, first = (a0 + a1) / 2, second = (b0 + b1) / 2, aisle = -155.4;
