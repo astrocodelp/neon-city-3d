@@ -44,8 +44,8 @@ export function createFeel({ events, scene, getCar, getCars = () => [], getCruis
     // Where the bodywork of this class meets the wall.
     const { cls, W, L, half } = specOf(car), wide = cls ? W / 2 + 0.13 : 1.05, ahead = cls ? half : 1.3, nose = cls ? L / 2 - 0.3 : 2.1;
     if (info.side) ground().spark(car.x + cos * info.side * wide + sin * ahead, 0.7, car.z - sin * info.side * wide + cos * ahead, -cos * info.side, sin * info.side, info.impact);
-    else { // the car already bounces back, so it was going the other way
-      const way = car.speed > 0 ? -1 : 1;
+    else { // zone: which end was hit; without it, the car already bounces back, so it was going the other way
+      const way = info.zone ? (info.zone === 'rear' ? -1 : 1) : car.speed > 0 ? -1 : 1;
       ground().spark(car.x + sin * way * nose, 0.7, car.z + cos * way * nose, -sin * way, -cos * way, info.impact);
     }
   });

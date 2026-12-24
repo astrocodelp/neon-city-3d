@@ -280,18 +280,20 @@ export function createCityLook(scene, renderer, makeRoomEnvironment) {
       const dx = h.position.x - eye.x, dz = h.position.z - eye.z, far2 = dx * dx + dz * dz;
       if (far2 > 130 * 130) continue;
       const yaw = h.rotation.y, c = Math.cos(yaw), s = Math.sin(yaw), x = h.position.x, z = h.position.z, L = v.halfLength, W = v.halfWidth, up = v.lift ?? 0;
-      glows.add(x, 0.035 + up, z, 0, 0, 0, 0.62, L * 1.22, W * 1.45, yaw, 1);
+      glows.add(x, 0.035 + up, z, 0, 0, 0, v.head ? 0.85 : 0.62, L * 1.2, W * 1.5, yaw, 1);
       if (!lit || v.lit === false) continue;
-      const reach = 5.5, ahead = L + reach, beam = v.front ?? 1, red = (v.rear ?? 1) * (1 + 1.3 * (v.brake ?? 0));
-      if (beam) glows.add(x + c * ahead, 0.045 + up, z - s * ahead, 0.46 * night, 0.41 * night, 0.32 * night, 0, reach, v.head && !v.head.z ? 1.5 : 2.3, yaw, 2);
+      const reach = 5.5, ahead = L + reach, beam = v.front ?? 1, red = (v.rear ?? 1) * (1 + 0.8 * (v.brake ?? 0)), throwing = v.head ? 0.75 * night : night;
+      if (beam) glows.add(x + c * ahead, 0.045 + up, z - s * ahead, 0.46 * throwing, 0.41 * throwing, 0.32 * throwing, 0, reach, v.head && !v.head.z ? 1.5 : 2.3, yaw, 2);
       if (red) glows.add(x - c * (L + 0.9), 0.04 + up, z + s * (L + 0.9), 0.20 * night * red, 0.008 * night, 0.02 * night, 0, 2.4, 1.9, yaw, 1);
       if (far2 > 95 * 95) continue;
       // Lamps glow towards whoever they face.
-      const facing = -(dx * c - dz * s) / (Math.sqrt(far2) + 1e-3);
-      const front = facing > 0.05, tone = Math.min(1, Math.abs(facing) * 1.3) * night * (front ? beam : Math.min(1.7, red));
+      const drawn = v.head, facing = -(dx * c - dz * s) / (Math.sqrt(far2) + 1e-3);
+      const front = facing > 0.05, tone = Math.min(1, Math.abs(facing) * 1.3) * (drawn ? 0.3 + 0.7 * Math.min(1, far2 / 900) : 1) * night * (front ? beam : Math.min(1.7, red));
       if (!tone) continue;
       const at = front ? v.head : v.tail, y = (at ? at.y : 0.72) + up, wide = at ? at.z : W * 0.68;
-      const end = at ? at.x + (front ? 0.06 : -0.06) : front ? L * 0.97 : -L * 0.98, r = front ? 0.95 : 0.8, g = front ? 0.82 : 0.05, b = front ? 0.62 : 0.08, big = front ? 0.75 : 0.5;
+      const end = at ? at.x + (front ? 0.06 : -0.06) : front ? L * 0.97 : -L * 0.98, r = front ? 0.95 : 0.8, g = front ? 0.82 : 0.05, b = front ? 0.62 : 0.08;
+      // Close up the lamp itself is drawn, and the halo must neither hide the car nor cut into the road.
+      const big = Math.min(front ? 0.75 : 0.5, at ? at.y * 0.85 : 1);
       for (let side = wide ? -1 : 1; side <= 1; side += 2) {
         const o = side * wide;
         glows.add(x + c * end + s * o, y, z - s * end + c * o, r * tone, g * tone, b * tone, 0, big, big, 0, 0);

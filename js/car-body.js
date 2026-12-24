@@ -168,6 +168,7 @@ const FLEET_HIDE = /* glsl */`
   if ((int(carPart.x * 255.0 + 0.5) == 9 && iMore.z <= 0.0) || (carPart.w > 0.9 && (position.z < 0.0 ? iDamage.z : iDamage.w) > 0.5)) transformed = vec3(0.0, 0.4, 0.0);
 `;
 const FLEET_FRAGMENT = /* glsl */`
+uniform float carFill;
 varying vec4 vCarSurface, vHurt;
 varying vec3 vPaint, vGlow;
 float fleetNoise(vec3 p) {
@@ -187,8 +188,8 @@ const FLEET_PAINT = /* glsl */`
   if (vHurt.w > 0.05) {
     float fDeep = vHurt.w * vCarSurface.w;
     // long thin scores, and patches where the paint is gone down to the primer
-    fScratch = smoothstep(1.02 - 0.62 * fDeep, 1.10 - 0.62 * fDeep, fleetNoise(vHurt.xyz * vec3(2.2, 26.0, 2.2)) * 0.62 + fleetNoise(vHurt.xyz * 6.0) * 0.55);
-    diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.20, 0.19, 0.18), vec3(0.045, 0.04, 0.038), step(0.75, fDeep) * fleetNoise(vHurt.xyz * 11.0)), fScratch * 0.9);
+    fScratch = smoothstep(1.02 - 0.50 * fDeep, 1.12 - 0.50 * fDeep, fleetNoise(vHurt.xyz * vec3(2.2, 26.0, 2.2)) * 0.62 + fleetNoise(vHurt.xyz * 6.0) * 0.55);
+    diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.085, 0.082, 0.08), vec3(0.03, 0.028, 0.026), step(0.75, fDeep) * fleetNoise(vHurt.xyz * 11.0)), fScratch * 0.9);
     // broken glass goes milky
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.33, 0.35), vCarSurface.z * smoothstep(0.45, 0.6, vHurt.w) * (0.35 + 0.65 * fleetNoise(vHurt.xyz * 19.0)));
   }
@@ -197,6 +198,7 @@ const FLEET_PAINT = /* glsl */`
 /** One material for every body and wheel of the fleet. depth: for the shadow of a parked motorcycle. */
 export function createFleetMaterial() {
   const lamps = Object.fromEntries(['carHead', 'carTail', 'carBrake', 'carBlink', 'carWhite', 'carSign'].map(name => [name, { value: new THREE.Color() }]));
+  lamps.carFill = { value: 0 };                       // the light of a neon street on the paint at night
   const extend = shader => {
     Object.assign(shader.uniforms, lamps);
     shader.vertexShader = shader.vertexShader
@@ -209,7 +211,7 @@ export function createFleetMaterial() {
       .replace('#include <color_fragment>', FLEET_PAINT)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = min(1.0, vCarSurface.x + 0.45 * fScratch);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n  metalnessFactor = vCarSurface.y;')
-      .replace('#include <emissivemap_fragment>', '  totalEmissiveRadiance += vGlow;\n#include <emissivemap_fragment>');
+      .replace('#include <emissivemap_fragment>', '  totalEmissiveRadiance += vGlow + diffuseColor.rgb * carFill;\n#include <emissivemap_fragment>');
   };
   const material = new THREE.MeshStandardMaterial({ name: 'Car body', vertexColors: true });
   material.userData.ncExtend = extend;                // city-shaders.js calls it before its own lines
@@ -227,6 +229,7 @@ export function createFleetMaterial() {
     material, depth,
     /** night 0 to 1; hdr: with the glow pass a lamp may be brighter than white. */
     setLamps(night, hdr) {
+      lamps.carFill.value = 0.075 * night;
       lamps.carHead.value.copy(HEAD_LAMP).multiplyScalar(hdr ? 0.5 + 5 * night : 0.4 + 1.1 * night);
       lamps.carTail.value.copy(TAIL_LAMP).multiplyScalar(hdr ? 0.12 + 1.5 * night : 0.12 + 0.55 * night);
       lamps.carBrake.value.copy(TAIL_LAMP).multiplyScalar(hdr ? 1.8 + 2 * night : 0.95);

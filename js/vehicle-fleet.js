@@ -69,9 +69,11 @@ class Batch {
 /** Where a body has its lamps: { x, y, z } of the headlights and tail lamps, z 0 for a single one. */
 function lampSpots(geometry) {
   const { position, carPart } = geometry.attributes, spot = id => {
-    let n = 0, x = 0, y = 0, z = 0;
+    let n = 0, x = 0, y = 0, z = 0, out = 0;
+    const is = i => Math.round(carPart.getX(i) * 255) === id;
+    for (let i = 0; i < position.count; i++) if (is(i)) out = Math.max(out, Math.abs(position.getZ(i)));
     for (let i = 0; i < position.count; i++) {
-      if (Math.round(carPart.getX(i) * 255) !== id) continue;
+      if (!is(i) || Math.abs(position.getZ(i)) < out * .6 && out > .15) continue;       // a light bar glows at its ends
       n++; x += position.getX(i); y += position.getY(i); z += Math.abs(position.getZ(i));
     }
     return n ? { x: x / n, y: y / n, z: z / n < .15 ? 0 : z / n } : null;

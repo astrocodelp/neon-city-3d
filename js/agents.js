@@ -2,6 +2,7 @@
 // The rules live in traffic-sim.js (no three.js, tested in node); this file only loads the
 // models and draws the simulation each frame.
 import * as THREE from './three.module.js';
+import { DECK } from './vehicle-classes.js';
 import { GLTFLoader } from './GLTFLoader.js';
 import { clone as skClone } from '../utils/SkeletonUtils.js';
 import { TrafficSim, PedSim, WALK_CLIP_SPEED, signalLayout } from './traffic-sim.js';
@@ -36,7 +37,7 @@ export class Traffic {
   async init() {
     const names = ['Taxi.glb', 'NormalCar1.glb', 'NormalCar2.glb', 'SUV.glb', 'SportsCar.glb', 'SportsCar2.glb', 'Cop.glb'];
     const scenes = this.fleet ? [] : await Promise.all(names.map(n => loader.loadAsync(versioned('assets/models/Vehicles/' + n)).then(g => { prepareCharacter(g.scene); return g.scene; })));
-    this.sim = new TrafficSim({ seed: this.seed, count: this.count, near: this.near });
+    this.sim = new TrafficSim({ seed: this.seed, count: this.count, near: this.near, deck: this.fleet ? DECK : null });
     this.sim.cars.forEach((c, i) => {
       c.model ??= names[i % names.length].slice(0, -4);     // a deck in the sim has dealt the models already
       c.occupied = true;
