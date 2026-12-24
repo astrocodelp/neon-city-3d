@@ -20,9 +20,11 @@ import { createGps } from '../js/gps.js';
 import { routeLength, router } from '../js/heist-route.js';
 import { createPlaces, PLACES, standOf } from '../js/outer-places.js';
 import { collisionPenalty } from '../js/vehicle-system.js';
+import { STREET_SOLIDS } from '../js/street-solids.js';
+import { HEISTS } from '../js/heists.js';
 import { faceGap, gameColliders, insideBox, loadTruth } from './lib/footprints.mjs';
 
-const walls = gameColliders(), truth = loadTruth(), walk = router(walls), drive = router(walls, true);
+const walls = gameColliders(), truth = loadTruth(), walk = router(walls.concat(STREET_SOLIDS)), drive = router(walls, true);
 const SPAWN = { x: 0, z: 26 }, REACH = 2.4;
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 /** A point `along` the front and `off` metres before its wall. */
@@ -56,6 +58,26 @@ test('every door is on free pavement before a wall, and away from every other do
   }
 });
 
+test('planters, benches and containers are solid and in nobody\'s way', () => {
+  assert.ok(STREET_SOLIDS.length > 200);
+  const free = (x, z, pad, what) => { const c = STREET_SOLIDS.find(s => insideBox(x, z, s, pad)); assert.ok(!c, `${what} at ${x.toFixed(1)}, ${z.toFixed(1)} is in the solid at ${c?.x}, ${c?.z}`); };
+  for (const s of STREET_SOLIDS) {
+    assert.ok(!onRoad(s.x, s.z) && s.prop && s.top > .75 && Math.max(s.hx, s.hz) < 4, `${s.x}, ${s.z}`);
+    assert.ok(!walls.some(w => insideBox(s.x, s.z, w)), `${s.x}, ${s.z} is no part of a building`);
+  }
+  for (const d of doors) free(d.x, d.z, .8, d.file);               // the whole ring before the door is free
+  for (const p of PLACES) free(standOf(p).x, standOf(p).z, .45, p.id);
+  for (const c of CAR_SPAWNS) free(c.x, c.z, 1, 'a parked car');
+  for (const c of crateSolids()) free(c.x, c.z, .6, 'a crate');
+  for (const [file, f] of Object.entries(FRONTS)) for (const [x, z] of f.bays) free(x, z, 1, file + ' bay');
+  for (const { pts } of [...PED_LOOPS, ...OUTER_PED_LOOPS]) for (let i = 0; i < pts.length; i += 2) {
+    const [x, z, u, v] = [pts[i], pts[i + 1], pts[(i + 2) % pts.length], pts[(i + 3) % pts.length]], steps = Math.ceil(Math.hypot(u - x, v - z) / .2) || 1;
+    for (let n = 0; n <= steps; n++) free(x + (u - x) * n / steps, z + (v - z) * n / steps, .2, 'a walk');
+  }
+  // a contract point may be at a planter, but you always get close enough to use it
+  for (const h of HEISTS) for (const s of h.stages) { const end = walk(SPAWN, s).at(-1); assert.ok(gap(end, s) < 2.5, `${h.id} ${s.kind}: ${gap(end, s).toFixed(1)} m away`); }
+});
+
 test('the wall of each front is there and flat for its whole width', () => {
   for (const [file, f] of Object.entries(FRONTS)) for (let s = -FRONT_WIDTH / 2; s <= FRONT_WIDTH / 2; s += .5) {
     assert.ok(!truth.hit(...before(f, f.along + s, .4)), `${file} is free at ${s}`);
@@ -75,6 +97,7 @@ test('a person walks from the start to every door, place and landmark', () => {
       for (let i = 1; i <= n; i++) {
         const x = at.x + (p.x - at.x) * i / n, z = at.z + (p.z - at.z) * i / n;
         assert.ok(!walls.some(w => insideBox(x, z, w, .35)), `${g.name}: stuck at ${x.toFixed(1)}, ${z.toFixed(1)}`);
+        assert.ok(!STREET_SOLIDS.some(w => insideBox(x, z, w, .45)), `${g.name}: into a planter or a bench at ${x.toFixed(1)}, ${z.toFixed(1)}`);
       }
       at = p;
     }

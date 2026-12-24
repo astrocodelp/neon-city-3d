@@ -9,12 +9,12 @@
  * bays: two painted places at the kerb; loading: the spot for goods in the alley of the block; old: the door before the move.
  */
 export const FRONTS = {
-  Neon_Casino: { x: -20.5, z: 61, wall: -18.5, axis: 'x', out: -1, along: 64.2, area: 'Neon Strip', sign: 'PRISM CASINO', high: 4.8, color: 0xffbc64,
-    bays: [[-22.5, 57.5], [-22.5, 64.5]], loading: [-16, 57], old: [-22.6, 15] },
+  Neon_Casino: { x: -20.5, z: 64.2, wall: -18.5, axis: 'x', out: -1, along: 64.2, area: 'Neon Strip', sign: 'PRISM CASINO', high: 4.8, color: 0xffbc64,
+    bays: [[-22.5, 60.7], [-22.5, 67.7]], loading: [-16, 57], old: [-22.6, 15] },
   Daybreak_Market: { x: 76.9, z: -12, wall: 74.9, axis: 'x', out: 1, along: -12, area: 'Eastside', sign: 'DAYBREAK MARKET', high: 4.8, color: 0xf8c875,
     bays: [[78.5, -15.5], [78.5, -8.5]], loading: [73, 0], old: [21.1, 36] },
   Sunburst_Market: { x: 46, z: 92, wall: 94, axis: 'z', out: -1, along: 46, area: 'Foundry Row', sign: 'SUNBURST MARKET', color: 0xffa04d,
-    bays: [[42.5, 89.5], [49.5, 89.5]], loading: [55, 95] },
+    bays: [[42.5, 89.5], [49.5, 89.5]], loading: [56, 93.1] },
   Ionworks_Armory: { x: 75.5, z: -46, wall: 73.5, axis: 'x', out: 1, along: -46, area: 'The Harbor', sign: null, high: 4.8, color: 0xf99572,
     bays: [[78.5, -49.5], [78.5, -42.5]], loading: [73, -55], old: [-20.1, -20] },
   Ironcomb_Barber: { x: -76.5, z: 44, wall: -74.5, axis: 'x', out: -1, along: 44, area: 'Old Town', sign: 'IRONCOMB BARBER', color: 0x95e4be,

@@ -22,7 +22,7 @@ const crate = (k, x, z, h, color = WOOD, y = 0) => k.box(color, x, y + h / 2, z,
 const DRESS = {
   Neon_Casino(k, d) {
     lintel(k, 0xffc65c);
-    k.box(DARK, -Math.sign(d) * 4.7, 4.4, .02, 1.3, .82, .22);   // over the last old letter beside the board
+    k.box(DARK, 4.7, 4.4, .02, 1.3, .82, .22);   // over the last old letter beside the board
     for (let i = 0; i < 26; i++) k.light(i % 2 ? 0xfff0c0 : 0xff5db1, -3.75 + i * .3, 3.24, 1.0, .1, .1, .1);
     k.box(0x9c1f3a, d, .012, 1.2, 1.5, .02, 2.3);
     for (const s of [-1, 1]) k.tube(0xd8b45a, d + s * 1.0, .5, .4, .05, 1).form(0xd8b45a, new THREE.SphereGeometry(.09, 10, 8), d + s * 1.0, 1.05, .4).box(0x9c1f3a, d + s * 1.0, .85, .24, .05, .07, .32);

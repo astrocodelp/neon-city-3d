@@ -159,6 +159,7 @@ import { DISTRICTS, OUTER_DISTRICTS } from './districts.js';
 import { LANDMARKS } from './city-layout.js';
 import { drawDistricts, drawLandmarks } from './city-map.js';
 import { isHarborWall } from './harbor-plan.js';
+import { STREET_SOLIDS } from './street-solids.js';
 import { isParkWall } from './park-plan.js';
 import { edgeColliders } from './ring-edge-plan.js';
 import { runOptions } from './run-options.js';
@@ -409,6 +410,7 @@ const START_YAW = Math.atan2(0.6, -0.8); // toward the first stretch of the gold
 const PLAYER_RADIUS = 0.45;
 let colliders = []; // { x, z, hx, hz, top }
 let colliderGrid = null; // 16 m buckets of colliders (js/collider-grid.js)
+let bodyGrid = null; // the same with planters, benches and containers: they stop a body, not a look or a shot
 async function buildColliders(more = []) {
   colliders = [];
   try {
@@ -423,6 +425,7 @@ async function buildColliders(more = []) {
   }
   if (window.__nc) window.__nc.colliders = colliders;
   colliderGrid = createColliderGrid(colliders);
+  bodyGrid = createColliderGrid(colliders.concat(STREET_SOLIDS));
   return colliders;
 }
 // Push the player out along the shallowest axis of every footprint it overlaps,
@@ -430,7 +433,7 @@ async function buildColliders(more = []) {
 function collide(px, pz) {
   for (let pass = 0; pass < 2; pass++) {
     let moved = false;
-    for (const c of colliderGrid ? colliderGrid.near(px, pz) : colliders) {
+    for (const c of bodyGrid ? bodyGrid.near(px, pz) : colliders) {
       const dx = px - c.x, dz = pz - c.z;
       const ox = c.hx + PLAYER_RADIUS - Math.abs(dx);
       const oz = c.hz + PLAYER_RADIUS - Math.abs(dz);
@@ -1149,7 +1152,7 @@ function solidWalls() {
   const revision = jobProps ? jobProps.revision + outerViews.revision : 0;
   if (wallsFrom !== colliders || wallsAt !== revision) {
     wallsFrom = colliders; wallsAt = revision;
-    wallList = standing().length ? colliders.concat(standing()) : colliders;
+    wallList = colliders.concat(STREET_SOLIDS, standing());
   }
   return wallList;
 }
@@ -2211,7 +2214,7 @@ function enterVehicle(vehicle) {
 }
 function exitPoint(v) {
   const people = [...npcList, ...peds.list].filter(n => !n.incapacitated).map(n => (n.holder || n.obj).position);
-  return safeExit(v, exitOffsets(v), colliders, playerVehicles.list, traffic.sim?.cars || [], people);
+  return safeExit(v, exitOffsets(v), solidWalls(), playerVehicles.list, traffic.sim?.cars || [], people);
 }
 function exitVehicle(respawn = false, quiet = false) {
   const v = vehicleSystem.driving?.vehicle; if (!v) return;
@@ -3046,7 +3049,7 @@ async function boot() {
     const manifest = await loadManifest();
     manifest.tileSet = new Set(manifest.tiles.map(t => t.k));
     await buildColliders(edgeColliders());
-    const walk = router(colliders), drive = router(colliders, true);
+    const walk = router(colliders.concat(STREET_SOLIDS)), drive = router(colliders, true);
     gps = createGps({walk, drive});
     propertyGps = createGps({walk, drive});
     mapLayer = footprintLayer(colliders, $('minimap').width / 240);
