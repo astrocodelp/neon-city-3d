@@ -7,6 +7,7 @@ import { createEconomy, UPGRADES, UPGRADE_IDS, DEBT_GOAL, PAYMENTS, describeUpgr
 import { rng } from './traffic-sim.js';
 import { isTypingTarget } from './input.js';
 import { isBank } from './services.js';
+import { MODELS } from './vehicle-classes.js';
 
 // One shared formatter: toLocaleString builds a new one on every call.
 const NUMBER = new Intl.NumberFormat('en-US');
@@ -17,6 +18,7 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const MEDAL_TEXT = { gold: 'GOLD', silver: 'SILVER', bronze: 'BRONZE' };
 // The panel buttons after the five contracts take keys 6-9 (data-choice-index 5-8).
 const FIRST_JOB_KEY = 5;
+const TAILED = new Set(['compact', 'sedan', 'suv', 'sports', 'taxi']);
 
 /**
  * @param {object} o
@@ -171,7 +173,7 @@ export function createJobsGame({
     const key = `${store.peekSeed()}:${Math.round(p.x / 30)},${Math.round(p.z / 30)}`;
     if (key === boardKey) return board;
     boardKey = key;
-    board = offerJobs(store.peekSeed(), { origin: { x: p.x, z: p.z }, estimate, allowTail: getTraffic().length > 0 });
+    board = offerJobs(store.peekSeed(), { origin: { x: p.x, z: p.z }, estimate, allowTail: followable().length > 0 });
     for (const job of board) {
       if (texts.has(job.id)) Object.assign(job, texts.get(job.id));
       else if (hooks.nano?.status?.().ready) {
@@ -180,10 +182,12 @@ export function createJobsGame({
     }
     return board;
   }
+  // The one to follow is a car: nobody shadows a bus, and a police car or an ambulance has other plans.
+  const followable = () => getTraffic().filter(car => TAILED.has(MODELS[car.model]?.cls ?? 'sedan'));
   function nearestTraffic() {
     const p = getPlayer();
     let best = null, d = Infinity;
-    for (const car of getTraffic()) { const k = dist(p, car); if (k < d) { d = k; best = car; } }
+    for (const car of followable()) { const k = dist(p, car); if (k < d) { d = k; best = car; } }
     return best;
   }
   function start(job) {
@@ -203,7 +207,7 @@ export function createJobsGame({
   function nextJob() {
     const p = getPlayer(), page = store.peekSeed();
     const rand = rng(page * 31 + 7);
-    const options = TEMPLATES.filter(t => t !== lastTemplate && (t !== 'tail' || getTraffic().length));
+    const options = TEMPLATES.filter(t => t !== lastTemplate && (t !== 'tail' || followable().length));
     const template = options[Math.floor(rand() * options.length)];
     return start(generateJob(page * 10 + 3, { origin: { x: p.x, z: p.z }, template, estimate }));
   }
