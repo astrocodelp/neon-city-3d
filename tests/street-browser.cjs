@@ -129,7 +129,11 @@ function fakePad(names) {
       if (touch) { await page.close(); continue; }
 
       // The Armory, shouting too hard: the alarm, one star outside, two when you go back in.
+      // The city is on guard for five minutes of play after the market.
       await enter(page, 'Ionworks_Armory');
+      await page.waitForFunction(() => !document.querySelector('#service').hidden);
+      assert.equal(await page.locator('#hold-up').isHidden(), true);
+      await page.evaluate(() => __nc.slots.addPlaytime(301));
       await page.locator('#hold-up').waitFor();
       for (let i = 0; i < 12 && await page.evaluate(() => __nc.street.holdup.state !== 'alarm'); i++) {
         await page.keyboard.press('g'); await page.waitForTimeout(220);
