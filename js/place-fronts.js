@@ -3,12 +3,12 @@
 import * as THREE from './three.module.js';
 import { createKit } from './prop-kit.js';
 import { buildingName } from './building-names.js';
-import { DELIVERY, FRONT_WIDTH, FRONTS, signPose, spotOf, STRIPS } from './places-plan.js';
+import { BOARDS, DELIVERY, FRONT_WIDTH, FRONTS, signPose, spotOf, STRIPS } from './places-plan.js';
 import { skyAt } from './sky.js';
 
 const PAVEMENT = 0.4, ROAD = 0, NEAR = 95;                 // farther away a front is a few pixels
 const DARK = 0x171b26, STEEL = 0x5b6470, PALE = 0xc9ced4, WOOD = 0x74502f, WARM = 0xc58a48, GLASS = 0x5f93bd, PAINT = 0xd8dde2, RED = 0xc8343c, LEAF = 0x3f8a4c, PINK = 0xff2aa8;
-const ROWS = 12, ROW = 80, SHEET = 1024;                   // the picture: a board is 1024 x 80, the last row is the barber pole
+const ROWS = 25, ROW = 80, SHEET = 1024, TALL = 2048;       // the picture: a board is 1024 x 80, the last row is the barber pole
 /** Crates in the loading spots stop a car. People walk by: the spots are off every route. */
 const CRATES = new Set(['Daybreak_Market', 'Sunburst_Market', 'Ionworks_Armory', 'Underground_Fight_Club']);
 export const crateSolids = () => [...CRATES].map(file => ({ x: FRONTS[file].loading[0], z: FRONTS[file].loading[1], hx: .6, hz: .6, top: PAVEMENT + 1.2 }));
@@ -22,7 +22,7 @@ const crate = (k, x, z, h, color = WOOD, y = 0) => k.box(color, x, y + h / 2, z,
 const DRESS = {
   Neon_Casino(k, d) {
     lintel(k, 0xffc65c);
-    k.box(DARK, -Math.sign(d) * 4.7, 4.4, .02, 1.3, .82, .22);   // over the last old letter beside the board
+    k.box(DARK, 4.7, 4.4, .02, 1.3, .82, .22);   // over the last old letter beside the board
     for (let i = 0; i < 26; i++) k.light(i % 2 ? 0xfff0c0 : 0xff5db1, -3.75 + i * .3, 3.24, 1.0, .1, .1, .1);
     k.box(0x9c1f3a, d, .012, 1.2, 1.5, .02, 2.3);
     for (const s of [-1, 1]) k.tube(0xd8b45a, d + s * 1.0, .5, .4, .05, 1).form(0xd8b45a, new THREE.SphereGeometry(.09, 10, 8), d + s * 1.0, 1.05, .4).box(0x9c1f3a, d + s * 1.0, .85, .24, .05, .07, .32);
@@ -135,29 +135,30 @@ function bay(kit, x, z, along, toKerb) {
 const words = file => FRONTS[file].sign ?? buildingName(file).toUpperCase();
 function drawSheet(boards) {
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = SHEET;
+  canvas.width = SHEET; canvas.height = TALL;
   const g = canvas.getContext('2d');
-  g.fillStyle = '#0c0a16'; g.fillRect(0, 0, SHEET, SHEET);
+  g.fillStyle = '#0c0a16'; g.fillRect(0, 0, SHEET, TALL);
   g.lineJoin = g.lineCap = 'round'; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.font = '700 52px system-ui';
   if ('letterSpacing' in g) g.letterSpacing = '7px';
-  boards.forEach(({ text, color }, row) => {
+  boards.forEach(({ text, color, wide = FRONT_WIDTH }, row) => {
+    const edge = SHEET * (1 - wide / FRONT_WIDTH) / 2 + 9, room = Math.min(900, SHEET - 2 * edge - 40);
     const css = '#' + color.toString(16).padStart(6, '0'), y = row * ROW;
     g.save();
     g.beginPath(); g.rect(0, y, SHEET, ROW); g.clip();     // the glow of one board stays out of the next
     const tube = (draw, tone, wide) => {
       for (const [width, style, blur] of [[wide, tone, 16], [wide * .7, tone, 6], [2, '#fff', 0]]) { g.lineWidth = width; g.strokeStyle = style; g.shadowColor = tone; g.shadowBlur = blur; draw(); }
     };
-    tube(() => g.strokeText(text, SHEET / 2 + 3, y + ROW / 2 + 3, 900), css, 5);
-    g.shadowBlur = 0; g.fillStyle = '#fffaf0'; g.fillText(text, SHEET / 2 + 3, y + ROW / 2 + 3, 900);
-    tube(() => { g.beginPath(); g.rect(9, y + 8, SHEET - 18, ROW - 16); g.stroke(); }, css, 3);
+    tube(() => g.strokeText(text, SHEET / 2 + 3, y + ROW / 2 + 3, room), css, 5);
+    g.shadowBlur = 0; g.fillStyle = '#fffaf0'; g.fillText(text, SHEET / 2 + 3, y + ROW / 2 + 3, room);
+    tube(() => { g.beginPath(); g.rect(edge, y + 8, SHEET - 2 * edge, ROW - 16); g.stroke(); }, css, 3);
     g.restore();
   });
   const top = (ROWS - 1) * ROW;                            // red, white and blue bands that run round the pole
-  g.save(); g.beginPath(); g.rect(0, top, SHEET, SHEET - top); g.clip();
+  g.save(); g.beginPath(); g.rect(0, top, SHEET, ROW); g.clip();
   for (let i = -3; i < 27; i++) {
     g.fillStyle = ['#f6f3ee', '#d8303a', '#f6f3ee', '#2f5fc4'][(i + 4) % 4];
-    g.beginPath(); g.moveTo(i * 42.667, top); g.lineTo((i + 1) * 42.667, top); g.lineTo((i + 1) * 42.667 + 128, SHEET); g.lineTo(i * 42.667 + 128, SHEET); g.fill();
+    g.beginPath(); g.moveTo(i * 42.667, top); g.lineTo((i + 1) * 42.667, top); g.lineTo((i + 1) * 42.667 + 128, top + ROW); g.lineTo(i * 42.667 + 128, top + ROW); g.fill();
   }
   g.restore();
   const map = new THREE.CanvasTexture(canvas);
@@ -179,7 +180,7 @@ export function createPlaceFronts(scene) {
     sheet.push({ ...signPose(file, .15) });
     places.push({ x: pose.x, z: pose.z, nx: Math.sin(pose.turn), nz: Math.cos(pose.turn) });
   }
-  for (const id of ['city', 'ridge', 'vector']) bay(kit, DELIVERY[id].x, DELIVERY[id].z, 'z', 1);
+  for (const id of ['volt', 'dart', 'city', 'ridge', 'vector']) bay(kit, DELIVERY[id].x, DELIVERY[id].z, 'z', 1);
   for (const { x, z, hx } of crateSolids()) {
     kit.box(WOOD, x, PAVEMENT + .6, z, hx * 2, 1.2, hx * 2);
     for (const y of [.08, .6, 1.12]) kit.box(0x54381f, x, PAVEMENT + y, z, hx * 2 + .06, .1, hx * 2 + .06);
@@ -189,24 +190,27 @@ export function createPlaceFronts(scene) {
     for (const at of jambs) kit.light(PINK, at, 1.9, jambZ, .12, 3, .12);
     return { x, z, nx: face[0], nz: face[1] };
   });
-  // The bank in the middle of the city kept its door and had no sign.
-  boards.push({ file: 'Neon_Bank', text: buildingName('Neon_Bank').toUpperCase(), color: FRONTS.Meridian_Bank.color });
-  sheet.push({ x: 10, y: 4.88, z: 37.9, turn: Math.PI });
-  const trust = { x: 10, z: 37.9, nx: 0, nz: -1 };
+  const plates = Object.entries(BOARDS).map(([file, { x, y, z, turn, wide, color, door: wall }]) => {
+    const place = { x, z, nx: Math.sin(turn), nz: Math.cos(turn) };
+    boards.push({ file, text: buildingName(file).toUpperCase(), color, wide });
+    sheet.push({ x, y, z, turn, wide });
+    if (wall !== undefined) { door(placed(kit, x, PAVEMENT, wall, turn), file, 0, color); places.push(place); }
+    return place;
+  });
 
   // ---- the boards and the pole: one geometry on one picture ----
   const position = [], uv = [], index = [];
-  sheet.forEach(({ x, y, z, turn }, row) => {
-    const c = Math.cos(turn) * FRONT_WIDTH / 2, s = Math.sin(turn) * FRONT_WIDTH / 2, first = position.length / 3;
-    const low = 1 - (row + 1) * ROW / SHEET, high = 1 - row * ROW / SHEET;
-    for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { position.push(x + c * (u * 2 - 1), y + (v - .5) * .62, z - s * (u * 2 - 1)); uv.push(u, v ? high : low); }
+  sheet.forEach(({ x, y, z, turn, wide = FRONT_WIDTH }, row) => {
+    const c = Math.cos(turn) * wide / 2, s = Math.sin(turn) * wide / 2, side = (1 - wide / FRONT_WIDTH) / 2, first = position.length / 3;
+    const low = 1 - (row + 1) * ROW / TALL, high = 1 - row * ROW / TALL;
+    for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { position.push(x + c * (u * 2 - 1), y + (v - .5) * .62, z - s * (u * 2 - 1)); uv.push(u ? 1 - side : side, v ? high : low); }
     index.push(first, first + 1, first + 2, first, first + 2, first + 3);
   });
   const barber = signPose('Ironcomb_Barber', 0), pole = placed(kit, barber.x, PAVEMENT, barber.z, barber.turn).at(3.75, 1.85, .35);
-  const poleAt = position.length / 3, SIDES = 14, bands = 1 - (ROWS - 1) * ROW / SHEET;
+  const poleAt = position.length / 3, SIDES = 14, last = 1 - ROWS * ROW / TALL;
   for (let i = 0; i <= SIDES; i++) {
     const a = i / SIDES * Math.PI * 2;
-    for (const v of [0, 1]) { position.push(pole[0] + Math.sin(a) * .12, pole[1] + (v - .5) * 1.2, pole[2] + Math.cos(a) * .12); uv.push(v * .5, bands * (.04 + .92 * i / SIDES)); }
+    for (const v of [0, 1]) { position.push(pole[0] + Math.sin(a) * .12, pole[1] + (v - .5) * 1.2, pole[2] + Math.cos(a) * .12); uv.push(v * .5, last + ROW / TALL * (.04 + .92 * i / SIDES)); }
     if (i) { const n = poleAt + i * 2; index.push(n - 2, n, n - 1, n, n + 1, n - 1); }
   }
   const geometry = new THREE.BufferGeometry();
@@ -237,7 +241,7 @@ export function createPlaceFronts(scene) {
       const { position: eye } = camera;
       painted.visible = places.some(place => seen(place, eye));
       lit.visible = painted.visible || lines.some(line => seen(line, eye));
-      signs.visible = painted.visible || seen(trust, eye);
+      signs.visible = painted.visible || plates.some(place => seen(place, eye));
       if (!lit.visible && !signs.visible) return;
       if (Math.abs(minutes - minutesAt) > 2) {
         minutesAt = minutes;

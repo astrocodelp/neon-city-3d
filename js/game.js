@@ -39,7 +39,8 @@ import { World, addSkyAndFog, loadManifest } from './world.js';
 import { Traffic, Pedestrians } from './agents.js';
 import { GeminiNano } from './gemini.js';
 import { StoryDirector, heistBriefText, restoreMemory } from './director.js';
-import { createCarRecycler } from './car-recycle.js';
+import { createCarRecycler, onTrafficLane } from './car-recycle.js';
+import { FIRST_NEW } from './car-spawns.js';
 import { createHeistSystem, heistById } from './heists.js';
 import { alarmText, failText, interruptedText, objectivePrompt, stageToast } from './heist-prompts.js';
 import { HeistMarkers } from './heist-view.js';
@@ -87,7 +88,7 @@ import { drawStreets } from './city-map.js';
 // region saves
 import { createSaveSlots, hasProgress, parseSave } from './save-slots.js';
 import { createSaveStore } from './save-store.js';
-import { captureWorld, matchCar, resumePlan } from './save-world.js';
+import { captureWorld, makeRoom, matchCar, resumePlan } from './save-world.js';
 import { createSaveUI } from './save-ui.js';
 import { edgePenalty } from './city-layout.js';
 import { starsForHeat } from './wanted-system.js';
@@ -159,6 +160,7 @@ import { DISTRICTS, OUTER_DISTRICTS } from './districts.js';
 import { LANDMARKS } from './city-layout.js';
 import { drawDistricts, drawLandmarks } from './city-map.js';
 import { isHarborWall } from './harbor-plan.js';
+import { STREET_SOLIDS } from './street-solids.js';
 import { isParkWall } from './park-plan.js';
 import { edgeColliders } from './ring-edge-plan.js';
 import { runOptions } from './run-options.js';
@@ -409,6 +411,7 @@ const START_YAW = Math.atan2(0.6, -0.8); // toward the first stretch of the gold
 const PLAYER_RADIUS = 0.45;
 let colliders = []; // { x, z, hx, hz, top }
 let colliderGrid = null; // 16 m buckets of colliders (js/collider-grid.js)
+let bodyGrid = null; // the same with planters, benches and containers: they stop a body, not a look or a shot
 async function buildColliders(more = []) {
   colliders = [];
   try {
@@ -423,6 +426,7 @@ async function buildColliders(more = []) {
   }
   if (window.__nc) window.__nc.colliders = colliders;
   colliderGrid = createColliderGrid(colliders);
+  bodyGrid = createColliderGrid(colliders.concat(STREET_SOLIDS));
   return colliders;
 }
 // Push the player out along the shallowest axis of every footprint it overlaps,
@@ -430,7 +434,7 @@ async function buildColliders(more = []) {
 function collide(px, pz) {
   for (let pass = 0; pass < 2; pass++) {
     let moved = false;
-    for (const c of colliderGrid ? colliderGrid.near(px, pz) : colliders) {
+    for (const c of bodyGrid ? bodyGrid.near(px, pz) : colliders) {
       const dx = px - c.x, dz = pz - c.z;
       const ox = c.hx + PLAYER_RADIUS - Math.abs(dx);
       const oz = c.hz + PLAYER_RADIUS - Math.abs(dz);
@@ -798,12 +802,15 @@ function placeForResume() {
 // The parked cars go back where they were, and a player who saved at the wheel wakes there.
 function resumeSeat(plan) {
   if (BENCH) return;
+  // The save may be older than these: they do not count while its cars are put back, and make room afterwards.
+  const newer = playerVehicles.list.filter(c => /^car-\d+$/.test(c.id) && Number(c.id.slice(4)) >= FIRST_NEW && !plan.cars.some(s => s.id === c.id));
+  const others = playerVehicles.list.filter(c => !newer.includes(c));
   // Positions are stored to 10 cm, which can leave a car that touched a wall just inside it.
   const park = (car, saved) => {
     const old = { x: car.x, z: car.z, heading: car.heading };
     for (const [dx, dz] of [[0, 0], [.1, 0], [-.1, 0], [0, .1], [0, -.1], [.2, 0], [-.2, 0], [0, .2], [0, -.2]]) {
       Object.assign(car, { x: saved.x + dx, z: saved.z + dz, heading: saved.h, speed: 0 });
-      if (!blockedPose(car, colliders, playerVehicles.list, [])) return true;
+      if (!blockedPose(car, colliders, others, [])) return true;
     }
     Object.assign(car, old);
     return false;
@@ -815,7 +822,9 @@ function resumeSeat(plan) {
   }
   const saved = plan.seat && plan.cars.find(c => c.id === plan.seat.id);
   const car = saved && edgePenalty(saved.x, saved.z) === 0 && matchCar(playerVehicles.list, plan.seat, { seat: true });
-  if (car && park(car, saved)) {
+  const seated = car && park(car, saved);
+  for (const c of newer) if (c !== car) makeRoom(c, v => onTrafficLane(v.x, v.z, v) || blockedPose(v, colliders, playerVehicles.list, []));
+  if (seated) {
     car.occupied = false; // so that taking the seat is not reported as a theft
     camera.position.x = car.x; camera.position.z = car.z;
     enterVehicle(car);
@@ -924,6 +933,8 @@ function mapMarks(T, w, h) {
   const list = [
     ...(propertyTarget?.waypoint ? [{ kind: 'waypoint', name: propertyTarget.name, x: propertyTarget.x, z: propertyTarget.z, r: 9 }] : []),
     ...(goal ? [{ kind: 'goal', name: 'Your job', x: goal.x, z: goal.z, r: 9 }] : []),
+    ...LANDMARKS.filter(l => !(propertyTarget?.waypoint && propertyTarget.x === l.x && propertyTarget.z === l.z))
+      .map(l => ({ kind: 'sight', name: l.name, x: l.x, z: l.z, r: 9 })),  // drawn by the landmarks layer, picked like a place
     ...routeDoors.map(door => ({ kind: 'door', name: door.name, x: door.x, z: door.z, r: size / 2, door })),
     ...PLACES.map(p => ({ kind: 'place', name: p.name, ...standOf(p), r: size / 2, letter: p.letter })),
     ...NPCS.map(n => ({ kind: 'person', name: n.name, x: n.x, z: n.z, r: 7.5, color: '#' + n.color.toString(16).padStart(6, '0') })),
@@ -997,14 +1008,13 @@ mapLayers.add({ id: 'waypoint', order: 65, legend: { label: 'Waypoint', color: '
 } });
 // Names come last, over the streets and routes. The picked place is named at any size.
 let namePlates = [];
-const sights = T => LANDMARKS.map(l => { const [px, py] = T(l.x, l.z); return { px, py, r: 9, name: l.name }; });
 mapLayers.add({ id: 'names', order: 85, where: 'city', draw(g, T, { full, marks }) {
   const chosen = m => m.kind === 'waypoint' || Boolean(m.door && m.door === propertyTarget);
   const all = full && T.scale >= 1.6, [px, py] = T(player.x, player.z);
   // Every mark is kept clear of, so is your arrow; only the named ones get words.
   namePlates = [];
   return drawNames(g, [{ px, py, r: 9 }, ...marks.map(m => ({ ...m, chosen: chosen(m),
-    name: chosen(m) || (all && m.kind !== 'goal') ? m.name : '' })), ...sights(T).map(s => (all ? s : { ...s, name: '' }))], namePlates);
+    name: chosen(m) || (all && m.kind !== 'goal') ? m.name : '' }))], namePlates);
 } });
 // endregion map
 
@@ -1057,7 +1067,7 @@ function touchDriveNote() {
   const { drive, steerHelp: help, steerTold } = touchOptions.value;
   if (help && !steerTold) setTimeout(() => {
     if (!vehicleSystem.driving || session.blocked || !gps?.ahead(player).length) return;
-    story.showNarrative((drive === 'pedals' ? 'Hold Gas.' : 'Hold the stick up.') + ' The car follows the gold route.', 'dialogue', { topic: 'drive' });
+    story.showNarrative((drive === 'pedals' ? 'Hold Gas.' : 'Hold the stick up.') + ` The ${nounOf(vehicleSystem.driving.vehicle)} follows the gold route.`, 'dialogue', { topic: 'drive' });
     touchOptions.set('steerTold', true);
   }, 4500);
 }
@@ -1153,7 +1163,7 @@ mapLayers.add({ id: 'laps', order: 48, legend: { label: 'Ring Run gate', color: 
 mapLayers.add({ id: 'areas', order: 90, where: 'city', draw(g, T, { marks }) {
   if (T.scale < 1) return 0;
   const [px, py] = T(player.x, player.z);
-  return drawDistricts(g, T, [...DISTRICTS, ...OUTER_DISTRICTS], [{ px, py, r: 10 }, ...sights(T), ...marks], namePlates);
+  return drawDistricts(g, T, [...DISTRICTS, ...OUTER_DISTRICTS], [{ px, py, r: 10 }, ...marks], namePlates);
 } });
 mapLayers.add({ id: 'landmarks', order: 80, where: 'city', legend: { label: 'Sights', color: '#ffbc64' }, draw: (g, T) => drawLandmarks(g, T) });
 function enterDistrict(name) {
@@ -1161,13 +1171,13 @@ function enterDistrict(name) {
   if (outer) toasts.push('objective', `${name}. ${outer.line}`);
 }
 // The city's walls plus the solid props standing now. The list is only rebuilt when a prop comes or goes.
-let wallList = null, wallsFrom = null, wallsAt = -1;
+let wallList = null, wallsFrom = null, wallsAt = -1, wallCount = 0;
 const standing = () => (jobProps ? [...jobProps.solids, ...outerViews.solids, ...(fronts?.solids ?? [])] : []);
 function solidWalls() {
   const revision = jobProps ? jobProps.revision + outerViews.revision : 0;
-  if (wallsFrom !== colliders || wallsAt !== revision) {
-    wallsFrom = colliders; wallsAt = revision;
-    wallList = standing().length ? colliders.concat(standing()) : colliders;
+  if (wallsFrom !== colliders || wallCount !== colliders.length || wallsAt !== revision) {
+    wallsFrom = colliders; wallCount = colliders.length; wallsAt = revision;
+    wallList = colliders.concat(STREET_SOLIDS, standing());
   }
   return wallList;
 }
@@ -2112,7 +2122,7 @@ function setupGameplaySystems() {
   let seized = null;
   gameEvents.on('police:busted', () => { seized = vehicleSystem.driving?.stolen ? vehicleSystem.driving.vehicle : null; });
   gameEvents.on('police:detained', () => {
-    if (seized && carRecycler?.impound(seized, player)) story.showNarrative('The police kept the stolen car.');
+    if (seized && carRecycler?.impound(seized, player)) story.showNarrative(`The police kept the stolen ${nounOf(seized)}.`);
     seized = null;
   });
   // endregion police
@@ -2229,7 +2239,7 @@ function enterVehicle(vehicle) {
 }
 function exitPoint(v) {
   const people = [...npcList, ...peds.list].filter(n => !n.incapacitated).map(n => (n.holder || n.obj).position);
-  return safeExit(v, exitOffsets(v), colliders, playerVehicles.list, traffic.sim?.cars || [], people);
+  return safeExit(v, exitOffsets(v), solidWalls(), playerVehicles.list, traffic.sim?.cars || [], people);
 }
 function exitVehicle(respawn = false, quiet = false) {
   const v = vehicleSystem.driving?.vehicle; if (!v) return;
@@ -3064,7 +3074,7 @@ async function boot() {
     const manifest = await loadManifest();
     manifest.tileSet = new Set(manifest.tiles.map(t => t.k));
     await buildColliders(edgeColliders());
-    const walk = router(colliders), drive = router(colliders, true);
+    const walk = router(colliders.concat(STREET_SOLIDS)), drive = router(colliders, true);
     gps = createGps({walk, drive});
     propertyGps = createGps({walk, drive});
     mapLayer = footprintLayer(colliders, $('minimap').width / 240);

@@ -4,7 +4,7 @@
 // Everything that moves or arrests stays inside police.update, which tests may replace.
 import { createIncident } from './police-incident.js';
 import { CALL_FAR, ENTER_GRACE, INCIDENT_SECONDS, RESUME_CALM, SCENE_RADIUS, SCENE_SECONDS, STAR_GRACE, spotFine } from './police-rules.js';
-import { specOf } from './vehicle-classes.js';
+import { nounOf, specOf } from './vehicle-classes.js';
 import { detainedFine, isWantedReset } from './wanted-system.js';
 
 export function createWantedGame({ wanted, police, events, story, state, sfx = {}, clamp, onBusted, onFined = onBusted, godMode = () => false,
@@ -13,6 +13,9 @@ export function createWantedGame({ wanted, police, events, story, state, sfx = {
   let look = null, crowd = 0, crowdWait = 0, strictNow = false;
   let grace = 0, wasDriving = false, sceneWait = SCENE_SECONDS, yields = false;
   let hidden = 0, toldLost = false, pulseSaid = 0;
+  let ride = null; // what the player drives
+  // Who is stopped in a car hears "car", whatever make; a truck, a bus or a motorcycle is called what it is.
+  const rideName = () => (specOf(ride).tight || ride?.model === 'Bike' ? nounOf(ride) : 'car');
   let hurt = false, hurtAge = 0, calm = 0, resumed = false;
 
   const say = (text, kind = 'objective') => story.showNarrative(text, kind);
@@ -39,8 +42,8 @@ export function createWantedGame({ wanted, police, events, story, state, sfx = {
   function speak(line) {
     if (line.type === 'order') {
       events.emit('police:order', { inCar: line.inCar });
-      say(hurt ? (line.inCar ? 'Officer: “Out of the car. You hurt someone.”' : 'Officer: “Stop. You hurt someone. Do not run.”')
-        : line.inCar ? 'Officer: “Step out of the car.”' : 'Officer: “Stop. Hands where I can see them.”');
+      say(hurt ? (line.inCar ? `Officer: “${ride?.model === 'Bike' ? 'Off' : 'Out of'} the ${rideName()}. You hurt someone.”` : 'Officer: “Stop. You hurt someone. Do not run.”')
+        : line.inCar ? `Officer: “${ride?.model === 'Bike' ? 'Get off' : 'Step out of'} the ${rideName()}.”` : 'Officer: “Stop. Hands where I can see them.”');
     } else if (line.type === 'free') say('You broke free.');
     else if (line.type === 'block') say('Police car across your lane. Steer round it.');
     // The sign over the officer shows every pulse; the words come once in a while.
@@ -99,8 +102,8 @@ export function createWantedGame({ wanted, police, events, story, state, sfx = {
     //        patrols, civilians (pedestrian views), night 0..1, strict }
     update(dt, { player, driving, speed = 0, inView = () => false, obstacles = [], losBlocked = null,
       night = 0, armed = false, patrols = [], civilians = [], strict = false }) {
-      const at = { x: player.x, z: player.z, speed: driving ? driving.speed : speed, driving: !!driving, health: state.health, heading: driving?.heading, top: driving ? specOf(driving).top : 0, armed };
-      strictNow = strict;
+      const at = { x: player.x, z: player.z, speed: driving ? driving.speed : speed, driving: !!driving, health: state.health, heading: driving?.heading, model: driving?.model, top: driving ? specOf(driving).top : 0, armed };
+      strictNow = strict; ride = driving;
       if ((crowdWait -= dt) <= 0) {
         crowdWait = 0.5; crowd = 0;
         for (const v of civilians) {

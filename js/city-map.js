@@ -208,14 +208,16 @@ export function drawNames(ctx, marks, plates = []) {
   let drawn = 0;
   for (const mark of marks.filter(m => m.name).sort((a, b) => Boolean(b.chosen) - Boolean(a.chosen))) {
     const half = ctx.measureText(mark.name).width / 2 + 4;
-    // under the mark, else over it
-    const box = [mark.r + 9, -mark.r - 9].map(dy => [mark.px - half, mark.py + dy - 8, mark.px + half, mark.py + dy + 8]).find(free);
+    // under the mark, else over it, else beside it, else one line further off
+    const side = mark.r + half + 2;
+    const box = [[0, mark.r + 9], [0, -mark.r - 9], [side, 0], [-side, 0], [0, mark.r + 26], [0, -mark.r - 26]]
+      .map(([dx, dy]) => [mark.px + dx - half, mark.py + dy - 8, mark.px + dx + half, mark.py + dy + 8]).find(free);
     if (!box) continue;
     taken.push(box); plates.push(box);
     ctx.fillStyle = 'rgba(9,13,26,0.85)';
     ctx.fillRect(box[0], box[1], half * 2, 16);
     ctx.fillStyle = mark.chosen ? '#8cddff' : '#e8eefc';
-    ctx.fillText(mark.name, mark.px, box[1] + 8.5);
+    ctx.fillText(mark.name, (box[0] + box[2]) / 2, box[1] + 8.5);
     drawn++;
   }
   return drawn;

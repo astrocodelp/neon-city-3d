@@ -16,10 +16,12 @@
 // Driving queries follow the traffic-sim road lattice (roadRoute) and only use the grid for
 // the legs from and to the road.
 import { onRoad, nearCrossing, inAlley, nodeAt, step, projectToRoad, segmentEnds, sameStreet } from './city-layout.js';
+import { nounOf } from './vehicle-classes.js';
 
 export { onRoad };
 
 const SNAP_RADIUS = 30;              // metres searched around start and end
+const PROP_MARGIN = 0.5;             // walking past a planter or a bench (js/street-solids.js): just more than a body
 const PARTIAL_GAP = 3;               // a route ending further than this from its goal is partial
 const ROAD_COST = 3, ALLEY_COST = 2.5, OFFROAD_COST = 5;
 const SQRT2 = Math.SQRT2;
@@ -111,8 +113,9 @@ export function router(walls, driving = false) {
   for (let x = 0; x < NX; x++) { blocked[x] = 1; blocked[x + (NZ - 1) * NX] = 1; }
   for (let z = 0; z < NZ; z++) { blocked[z * NX] = 1; blocked[NX - 1 + z * NX] = 1; }
   for (const c of walls) {
-    const ax = Math.max(x0, Math.ceil(c.x - c.hx - margin)), bx = Math.min(x1, Math.floor(c.x + c.hx + margin));
-    const az = Math.max(z0, Math.ceil(c.z - c.hz - margin)), bz = Math.min(z1, Math.floor(c.z + c.hz + margin));
+    const m = c.prop && !driving ? PROP_MARGIN : margin;
+    const ax = Math.max(x0, Math.ceil(c.x - c.hx - m)), bx = Math.min(x1, Math.floor(c.x + c.hx + m));
+    const az = Math.max(z0, Math.ceil(c.z - c.hz - m)), bz = Math.min(z1, Math.floor(c.z + c.hz + m));
     for (let z = az; z <= bz; z++) for (let x = ax; x <= bx; x++) blocked[index(x, z)] = 1;
   }
   const cost = new Float32Array(SIZE);
@@ -298,7 +301,7 @@ export function guidance(h,player,car,cars,room,doors,touch){
     // Prefer a parked car: taking an occupied one is theft and adds stars.
     const taken=c=>c.occupied&&!c.playerOwned, cost=c=>distance(c,player)+(taken(c)?60:0);
     const target=cars.reduce((best,c)=>!best||cost(c)<cost(best)?c:best,null);
-    return {target:target||s,action:!target?'Find a stopped car':taken(target)?'Steal the marked car':'Get in the marked car',key:use};
+    return {target:target||s,action:!target?'Find a stopped car':(taken(target)?'Steal':target.model==='Bike'?'Get on':'Get in')+' the marked '+nounOf(target),key:use};
   }
   if((s.kind==='handover'||s.kind==='getaway')&&h.stars>0)return {target:s,action:'Lose the police first',key:h.stars+(h.stars===1?' star':' stars')};
   const park=car&&(s.kind==='objective'||s.kind==='entry');

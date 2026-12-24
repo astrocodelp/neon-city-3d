@@ -78,7 +78,7 @@ test('tile addresses carry the version, or an old cache keeps the towers on the 
 });
 
 test('parked cars stand free on all four sides of the ring', () => {
-  const ring = CAR_SPAWNS.filter(c => Math.max(Math.abs(c.x), Math.abs(c.z)) > 100);
+  const ring = CAR_SPAWNS.filter(c => Math.max(Math.abs(c.x), Math.abs(c.z)) > 130); // the ring street is at 140
   assert.equal(ring.length, 4);
   for (const c of ring) assert.equal(collisionPenalty(c, walls, CAR_SPAWNS.filter(o => o !== c), []), 0, `${c.x}, ${c.z}`);
 });

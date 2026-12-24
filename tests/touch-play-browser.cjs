@@ -139,8 +139,13 @@ const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8123').replace(/\/$/, ''
     const before = await page.evaluate(async () => {
       // Nothing to bump into here or in the next check: walls and other cars are set aside.
       window.__nc.colliders.splice(0);
+      (await import('./js/street-solids.js')).STREET_SOLIDS.splice(0); // benches and planters too
       window.__nc.traffic.sim?.cars.splice(0);
       window.__ncGameplay.playerVehicles.list.splice(0);
+      // The drive above can run somebody over. That brings a star, and a hunted driver gets no steering help
+      // (that is the rule), and it costs speed. So the sheet is clean here and the car passes people by.
+      for (const p of window.__nc.peds.list) p.nonLethal = true;
+      window.__nc.wanted.reset('test');
       const { lanePoint } = await import('./js/drive-assist.js');
       const v = window.__ncGameplay.vehicleSystem.driving.vehicle, goal = lanePoint(window.__nc.route(), 9.5);
       v.heading = Math.atan2(goal.x - v.x, goal.z - v.z) + 0.6;
@@ -172,7 +177,7 @@ const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8123').replace(/\/$/, ''
       return { speed: v.speed, x: v.x, z: v.z };
     });
     await lift();
-    assert.ok(after.speed > 10 && after.x > -28 && after.z < 4, `wall at 20 degrees: ${JSON.stringify(after)}`);
+    assert.ok(after.speed > 10 && after.x > -28 && after.z < 4 && after.z > 3, `wall at 20 degrees: ${JSON.stringify(after)}`);
     console.log(`wall at 20 degrees: ${after.speed.toFixed(1)} m/s left of 20`);
 
     assert.deepEqual(errors, []);

@@ -13,7 +13,7 @@ export class PlayerVehicles {
  async init(){
   if(!this.fleet){const loaded=await Promise.all(CAR_FILES.map(n=>this.loader.loadAsync(versioned('assets/models/Vehicles/'+n))));
    loaded.forEach((model,index)=>this.models.set(CAR_FILES[index].slice(0,-4),model.scene));}
-  this.spawns.forEach((s,i)=>this.place({id:'car-'+i,...s,model:s.model??carModel(i),speed:0,health:100,playerDriving:false}));
+  this.spawns.forEach((s,i)=>this.place({id:'car-'+i,...s,model:carModel(i),speed:0,health:100,playerDriving:false}));
   this.ready=true;return this.list;
  }
  // Puts a vehicle in the street: an empty holder the fleet reads, or a clone of its model file.
@@ -21,7 +21,7 @@ export class PlayerVehicles {
   const holder=new THREE.Group();
   holder.position.set(vehicle.x,0,vehicle.z);holder.rotation.y=vehicle.heading-Math.PI/2;
   vehicle.holder=holder;vehicle.interactionRadius=interactionRadius(vehicle);
-  if(!this.fleet){const obj=this.models.get(vehicle.model).clone(true);prepareCharacter(obj);VehicleFactory.bodyToRoot(obj);holder.add(obj);}
+  if(!this.fleet){const obj=(this.models.get(vehicle.model)??this.models.get('NormalCar1')).clone(true);prepareCharacter(obj);VehicleFactory.bodyToRoot(obj);holder.add(obj);}
   this.scene.add(holder);
   this.fleet?.add(holder,vehicle.model,{source:vehicle});
   this.list.push(vehicle);
