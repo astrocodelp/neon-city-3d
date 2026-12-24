@@ -106,7 +106,7 @@ async function drive(browser) {
   });
   const until = (label, test) => page.waitForFunction(test, null, { timeout: 15000 }).catch(async () => { throw new Error(`${label}: ${JSON.stringify(await page.evaluate(() => [heard(), __nc.session.blocked, __nc.session.panel, !!__nc.vehicleSystem.driving]))} ${errors}`); });
   await page.waitForFunction(() => !document.querySelector('#interact-prompt').hidden, null, { timeout: 15000 });
-  assert.equal((await page.evaluate(() => heard())).voices, 0, 'nothing to hear on foot');
+  await until('on foot, the traffic sent away', () => heard().voices === 0);
   await page.keyboard.press('e');
   await until('idling', () => __nc.vehicleSystem.driving && heard().voices === 1);
   const idle = (await page.evaluate(() => heard())).rpm;
