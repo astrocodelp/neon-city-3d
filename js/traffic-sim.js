@@ -149,11 +149,18 @@ function wanted(car, piece) {
   // bends have no limit of their own: vmax is what the curve allows
   return piece.limit ? Math.min(car.top, piece.limit * car.pace) : piece.vmax * car.turnK;
 }
+// Every car has all its fields from the start and in the same order: the browser reads them faster.
+const newCar = ({ id, model, occupied = false, piece, s, v, vPref }) => ({
+  id, model, occupied, piece, s, v, vPref, a: 0, committed: false,
+  x: 0, z: 0, hx: 1, hz: 0, turn: null, next: null, prev: null,
+  cls: null, len: CAR_LEN, laneW: CAR_WID, acc: 0, top: 0, pace: 1, turnK: 1, headway: 0, gap: 0, wb: 0,
+  behind: null, waited: 0, pass: null, lat: 0, slope: 0, latRear: 0, sway: 0, stunned: 0, lamps: {},
+});
 // Slow enough now to arrive at the next piece, `left` metres ahead, with speed v.
 const LONG = 5.5;                // metres: a longer body cuts the corner
 const PARTED = 4.5;              // metres into a junction: two ways out of one lane are apart here
 const HEAVY = 7;                 // metres: longer ones think twice before they drive round something
-const spot = { x: 0, z: 0 };
+const spot = { x: 0.5, z: 0.5 }; // not whole numbers: the browser keeps them as another type
 const easing = (v, left) => Math.sqrt(v * v + 2 * B_COMF * 0.8 * Math.max(0, left));
 // A crash: how long the driver stands, how hard the car stops, how far aside it may slide in its lane.
 const STUN = 3, SKID = 6, ASIDE_LEFT = -1.5, ASIDE_RIGHT = 0.9, ASIDE = 1;
@@ -180,6 +187,9 @@ function beside({ x, z, hx, hz }, lat, slope = 0) {
   const k = Math.hypot(1, slope);
   return { x: x - hz * lat, z: z + hx * lat, hx: (hx - hz * slope) / k, hz: (hz + hx * slope) / k };
 }
+// A place on the route of a car, as far beside the lane as the car is now.
+const onRoute = (car, p, s) => (p === car.piece && car.lat ? beside(p.at(s), car.lat) : p.at(s));
+
 export class TrafficSim {
   // near: { x, z } to put the first cars round, so a big city does not start with empty streets.
   // deck: model names, dealt out in turn. Without one every car drives like a car of no known model.
@@ -193,7 +203,7 @@ export class TrafficSim {
     }
     for (let k = 0; k < Math.min(count, edges.length); k++) {
       const [n, d] = edges[k];
-      const car = { id: k, piece: edgePiece(n, d), s: 4 + this.rand() * 30, v: 4 + this.rand() * 5, vPref: V_MAX * (0.85 + 0.15 * this.rand()), a: 0, committed: false };
+      const car = newCar({ id: k, piece: edgePiece(n, d), s: 4 + this.rand() * 30, v: 4 + this.rand() * 5, vPref: V_MAX * (0.85 + 0.15 * this.rand()) });
       this.drive(car, deck?.[k % deck.length]); this.plan(car); this.cars.push(car);
     }
     this.place();
@@ -233,7 +243,7 @@ export class TrafficSim {
   respawn({ id, model }, clear) {
     const { L } = specOf({ model }), lane = this.freeLane((x, z, piece) => clear(x, z) && this.open(null, L, 0, x, z, piece));
     if (!lane) return null;
-    const car = { id, model, occupied: true, ...lane, v: 0, vPref: V_MAX * (0.85 + 0.15 * this.rand()), a: 0, committed: false };
+    const car = newCar({ id, model, occupied: true, ...lane, v: 0, vPref: V_MAX * (0.85 + 0.15 * this.rand()) });
     this.drive(car); this.plan(car); this.cars.push(car); this.place();
     return car;
   }
@@ -250,10 +260,18 @@ export class TrafficSim {
   // Free road between the nose of the car and the tail of the nearest thing ahead on its route.
   // It keeps more distance to a standing vehicle: enough to steer round it later.
   leaderGap(car, player, vehicles = []) {
-    const route = this.route(car), reach = Math.max(30, 12 + car.v * car.v / 7); let best = Infinity, bestV = 0; car.behind = null;
-    const [r0, r1, r2] = route;
+    const route = this.route(car), reach = Math.max(30, 12 + car.v * car.v / 7), lead = { gap: Infinity, v: 0 };
+    car.behind = null;
+    this.carsAhead(car, route, lead);
+    this.standingAhead(car, route, reach, vehicles, lead);
+    if (player) this.playerAhead(car, route, reach, player, lead);
+    return lead;
+  }
+  // Three small functions instead of one: a rare case in one does not make the browser drop the fast
+  // version of the others. Each only ever shortens the gap in `lead`.
+  carsAhead(car, route, lead) {
+    const [r0, r1, r2] = route; let best = lead.gap, bestV = 0;
     const mine = r0.kind === 'turn' ? r0 : r1, entered = r0.kind === 'turn' ? car.s : car.s - r0.len;
-    const at = (p, s) => (p === car.piece && car.lat ? beside(p.at(s), car.lat) : p.at(s));
     for (const o of this.cars) {
       if (o === car) continue;
       // most are nowhere near: not on these pieces, not about to turn into one, not out of their lane
@@ -277,6 +295,10 @@ export class TrafficSim {
         acc += p.len;
       }
     }
+    lead.gap = best; lead.v = bestV;
+  }
+  standingAhead(car, route, reach, vehicles, lead) {
+    let best = lead.gap;
     // Player cars no longer have a route. Keep following traffic behind them
     // even after the player steps out and walks away.
     for (const vehicle of vehicles) {
@@ -288,37 +310,46 @@ export class TrafficSim {
       let acc = -car.s;
       ahead: for (const p of route) {
         if (misses(p, vehicle.x, vehicle.z, near + (old ? 0 : it.half), p === car.piece ? car.lat || 0 : 0)) { acc += p.len; continue; }
-        for (let s = p === car.piece ? car.s : 0; s <= p.len; s++) {
+        let s = p === car.piece ? car.s : 0, last = p.len;
+        if (p.line) { // on a straight piece only the stretch beside it can match
+          const along = (vehicle.x - p.line.x) * p.line.dx + (vehicle.z - p.line.z) * p.line.dz, r = near + (old ? 0 : it.half) + 0.01;
+          s += Math.max(0, Math.floor(along - r - s)); last = Math.min(last, along + r);
+        }
+        for (; s <= last; s++) {
           const gap = acc+s;
           if (gap > reach || gap - back >= best + (old ? 0 : 4.5)) break ahead;
-          const q = at(p, s), to = old ? vehicle : axisPoint(vehicle, q.x, q.z, spot);
+          const q = onRoute(car, p, s), to = old ? vehicle : axisPoint(vehicle, q.x, q.z, spot);
           if (Math.hypot(q.x-to.x, q.z-to.z) < near) {
             let free = gap - back;
             if (!old) { // from here to its tail, seen along the lane
               const hx = Math.sin(vehicle.heading), hz = Math.cos(vehicle.heading), turn = Math.abs(hx * q.hx + hz * q.hz);
               free += (vehicle.x - q.x) * q.hx + (vehicle.z - q.z) * q.hz - it.L / 2 * turn - it.W / 2 * Math.sqrt(Math.max(0, 1 - turn * turn));
             }
-            if (free < best) { best = free; bestV = 0; car.behind = vehicle; }
+            if (free < best) { best = free; car.behind = vehicle; }
             break ahead;
           }
         }
         acc += p.len;
       }
     }
+    if (best < lead.gap) { lead.gap = best; lead.v = 0; }
+  }
+  playerAhead(car, route, reach, player, lead) {
+    let best = lead.gap;
     // The player standing in the lane ahead. A hit needs at most `reach` metres of route and 1.9 m off
     // it, so anyone further away in a straight line cannot match; skip the sampling.
-    if (player && Math.hypot(car.x - player.x, car.z - player.z) <= reach + 2) {
+    if (Math.hypot(car.x - player.x, car.z - player.z) <= reach + 2) {
       let acc = -car.s;
       outer: for (const p of route) {
         if (misses(p, player.x, player.z, 1.9, p === car.piece ? car.lat || 0 : 0)) { acc += p.len; continue; }
         for (let s = Math.max(0, car.s * (p === car.piece)); s <= p.len; s += 1) {
           const g = acc + s; if (g > reach) break outer; if (g <= 0) continue;
-          const q = at(p, s); if (Math.hypot(q.x - player.x, q.z - player.z) < 1.9) { if (g - car.len / 2 < best) { best = g - car.len / 2; bestV = 0; car.behind = null; } break outer; }
+          const q = onRoute(car, p, s); if (Math.hypot(q.x - player.x, q.z - player.z) < 1.9) { if (g - car.len / 2 < best) { best = g - car.len / 2; car.behind = null; } break outer; }
         }
         acc += p.len;
       }
     }
-    return { gap: best, v: bestV };
+    if (best < lead.gap) { lead.gap = best; lead.v = 0; }
   }
   // nose to the near edge of the stop line (the edge piece starts at the junction box, ROAD_HALF out)
   toLine(car) { return car.piece.len - car.s - car.len / 2 - (STOP_LINE + STOP_LINE_W / 2 - ROAD_HALF); }
@@ -393,7 +424,7 @@ export class TrafficSim {
     if (car.wb) car.latRear = (car.latRear || 0) + (car.lat - (car.latRear || 0)) * Math.min(1, car.v * dt / car.wb);
   }
   /** The lamps of one car (js/vehicle-fleet.js). The same object is filled again each time. */
-  signalsOf(car) { return signalsOf(car, car.lamps ||= {}); }
+  signalsOf(car) { return signalsOf(car, car.lamps); }
   // Somebody drove into the car: `along` and `across` (to its right) are the speed that gives it. It
   // stays on its lane, so it rolls no further than the road ahead is free, slides aside a little and
   // stands for a while. False when it cannot move: then it is a wall to whoever hit it.
