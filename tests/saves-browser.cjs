@@ -275,6 +275,22 @@ const OLD = { version: 1, savedAt: '2026-11-02T10:00:00.000Z',
     assert.equal(await page.evaluate(id => __nc.playerVehicles.list.find(c => c.id === id).occupied, parked), false);
     passed('a car you parked is still yours to take after a reload');
 
+    // A save from before the bus, the truck and the others were parked: its cars keep their places, and
+    // whichever new vehicle stands there makes room along its kerb.
+    page = await open({ seed: { version: 1, state: { money: 700, health: 90, day: 2, minutes: 700 }, commerce: { garage: ['city'] }, world: {
+      x: 68, z: 22.4, yaw: 0, place: null, seat: 'car-0', stolen: false, cars: [{ id: 'car-0', model: 'NormalCar1', x: 68, z: 22.4, h: 1.571 },
+        { id: 'owned-city', model: 'NormalCar1', x: -56, z: -89.8, h: -1.571 }] } } });
+    await play(page);
+    const room = await page.evaluate(async () => {
+      const { collisionPenalty } = await import('/js/vehicle-system.js'), { list } = __nc.playerVehicles;
+      const at = id => { const { x, z } = list.find(c => c.id === id); return [Math.round(x), Math.round(z)]; };
+      return { seat: __nc.vehicleSystem.driving?.vehicle.id, car: at('car-0'), owned: at('owned-city'), compact: at('car-14'), bus: at('car-17'), truck: at('car-15'),
+        overlap: list.filter(c => collisionPenalty(c, __nc.colliders, list, []) > 1e-9).map(c => c.id) };
+    });
+    assert.deepEqual([room.seat, room.car, room.owned, room.truck, room.overlap], ['car-0', [68, 22], [-56, -90], [104, -78], []], JSON.stringify(room));
+    assert(room.compact[1] === 22 && Math.abs(room.compact[0] - 68) >= 6 && room.bus[1] === -90 && Math.abs(room.bus[0] + 56) >= 12, JSON.stringify(room));
+    passed('an old save with cars where new vehicles stand now: the new ones make room');
+
     // ---- autosave ----
     page = await open();
     await play(page);

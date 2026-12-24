@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CAR_SPAWNS, FIRST_NEW, carModel } from '../js/car-spawns.js';
 import { DELIVERY, FRONTS } from '../js/places-plan.js';
-import { DEALERSHIP, readCommerce } from '../js/commerce.js';
+import { DEALERSHIP, readCommerce, transact } from '../js/commerce.js';
 import { MODELS, factsOf, specOf } from '../js/vehicle-classes.js';
 import { onTrafficLane, createCarRecycler } from '../js/car-recycle.js';
 import { NODES, onRoad } from '../js/city-layout.js';
@@ -119,4 +119,12 @@ test('after an arrest a bus never ends up on the spot of a small car', () => {
   vehicles.splice(1, 1);
   assert.equal(recycler.impound(bus, { x: 0, z: 0 }), true);
   assert.deepEqual([bus.x, bus.z], [parked[17].x, parked[17].z]);
+});
+
+test('the dealer sells them, and says where the truck stands', () => {
+  const commerce = readCommerce(), player = { money: 3000, health: 100 };
+  const buy = id => transact({ commerce, player, kind: 'vehicle', id, save: () => true });
+  assert.equal(buy('volt').message, 'Meridian Volt purchased. Collect it at the kerb outside.');
+  assert.equal(buy('hauler').message, 'Meridian Hauler purchased. Collect it at the kerb round the corner.');
+  assert.deepEqual([commerce.garage, player.money], [['volt', 'hauler'], 1000]);
 });

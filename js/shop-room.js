@@ -142,7 +142,7 @@ export async function createShopRoom(file, loader) {
       small.position.set(x, 1.65, -4.23);
       room.add(small);
     }
-    for (const x of [-3.4, 3.4]) box(metal, x, 1.62, -4.25, 2.2, .06, .62);
+    for (const x of [-3.4, 3.4]) box(wood, x, 1.62, -4.25, 2.2, .06, .62);
     const {VehicleFactory} = await import('./agents.js');
     const displays = await Promise.allSettled((OLD_CARS ? ['NormalCar1', 'SportsCar'] : []).map(model =>
       loader.loadAsync(versioned('assets/models/Vehicles/' + model + '.glb'))));
