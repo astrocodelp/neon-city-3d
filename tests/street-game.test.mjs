@@ -20,16 +20,17 @@ function setup() {
   const venues = { current: { door: { file: 'Daybreak_Market' }, worker: {} }, station: { id: 'shop' },
     service: {}, speak: {}, status: { textContent: '' } };
   const state = { money: 100, day: 3, rep: {} };
-  let inside = true, playtime = 0, saves = 0;
+  let inside = true, playtime = 0, saves = 0, stages = [];
   const wanted = createWanted();
   const game = createStreetGame({
     state, wanted, wantedGame: () => null, events, doc, words: keys => keys, say: text => said.push(text),
     toasts: { push: (kind, text) => toasts.push(text) }, venues: () => (inside ? venues : { current: null }),
     save: () => saves++,
     view: { pos: () => camera, peds: () => [], lineOfSight: () => true, onStreet: () => false, onFoot: () => true,
-      armed: () => false, stageRoom: () => null, playtime: () => playtime, hidden: () => false, quiet: () => false },
+      armed: () => false, stageRoom: () => null, contractRooms: () => stages, playtime: () => playtime, hidden: () => false, quiet: () => false },
   });
-  return { game, venues, state, wanted, sent, said, toasts, doc, camera,
+  return { game, venues, contract(rooms) { stages = rooms; },
+    room(file, worker = {}, station = { id: 'shop' }) { inside = true; venues.current = { door: { file }, worker, model: { userData: {} } }; venues.station = station; }, state, wanted, sent, said, toasts, doc, camera,
     leave() { inside = false; venues.current = null; }, enter() { inside = true; venues.current = { door: { file: 'Daybreak_Market' }, worker: {} }; },
     later(seconds) { playtime += seconds; }, saves: () => saves };
 }
@@ -110,4 +111,78 @@ test('the police wait at the robbed shop only, not at the door of any other room
   assert.equal(s.game.tickIndoors(0.1).hold, true);
   s.venues.current = { door: { file: 'Prism_Strand_Salon' }, worker: {} };
   assert.equal(s.game.tickIndoors(0.1).hold, false);
+});
+
+test('every shop and both banks offer a hold-up at their counter, the gym and The Pit do not', () => {
+  const s = setup();
+  for (const file of ['Sunburst_Market', 'Prism_Strand_Salon', 'Ironcomb_Barber', 'Meridian_Motors', 'Ionworks_Armory']) {
+    s.room(file);
+    assert.equal(s.game.action().label[1], 'Hold up the till', file);
+  }
+  s.room('Meridian_Bank');
+  assert.equal(s.game.action().label[1], 'Rob the bank');
+  for (const file of ['Neon_Gym', 'Underground_Fight_Club', 'Neon_Casino']) { s.room(file); assert.equal(s.game.action(), null, file); }
+  // Meridian Trust has no counter of its own: the place is where Jo stands.
+  s.room('Neon_Bank', { x: 0, z: 0 }, undefined);
+  Object.assign(s.camera, { x: 2.5, z: 0 });
+  assert.equal(s.game.action(), null);
+  s.camera.x = 2;
+  assert.equal(s.game.act(), true);
+  for (let i = 0; i < 10; i++) s.game.tickIndoors(0.1);
+  assert.equal(s.game.holdup.packing, true);
+  s.camera.x = 3;
+  s.game.tickIndoors(0.1);
+  assert.equal(s.game.holdup.packing, false, 'walked away from the teller');
+});
+
+test('no hold-up in any room of the running contract, in whatever step it is', () => {
+  const s = setup();
+  s.room('Neon_Bank', { x: 2.5, z: -1.4 }, undefined);
+  assert.equal(s.game.action().id, 'holdup');
+  s.contract([undefined, 'Neon_Bank']);
+  assert.equal(s.game.action(), null);
+  assert.equal(s.game.act(), false);
+  assert.equal(s.game.useBlocked('Neon_Bank'), null);
+});
+
+test('after a hold-up the city is on guard: said once, and again when asked', () => {
+  const s = setup();
+  s.game.act();
+  s.leave();
+  s.game.tick(0.1);
+  s.room('Ironcomb_Barber');
+  for (let i = 0; i < 5; i++) s.game.tickIndoors(0.1);
+  const line = 'The whole city is on guard. Try again later.';
+  assert.deepEqual(s.said, [line]);
+  assert.equal(s.game.action(), null);
+  assert.equal(s.game.act(), true);
+  assert.deepEqual(s.said, [line, line]);
+  s.later(301);
+  assert.equal(s.game.action().id, 'holdup');
+});
+
+test('the vault: the room is told where to go and what is done, and the bank menu waits', () => {
+  const s = setup(), steps = [];
+  s.room('Meridian_Bank', {}, { id: 'service' });
+  s.venues.current.model.userData.step = view => steps.push(view);
+  Object.assign(s.camera, { x: 3.1, z: 0.05 });
+  assert.equal(s.game.robbing, false);
+  s.game.act();
+  assert.equal(s.game.robbing, true);
+  const work = (x, z, seconds) => { Object.assign(s.camera, { x, z }); for (let t = 0; t < seconds; t += 0.05) { if (s.game.holdup.nerve < 45) s.game.act(); s.game.tickIndoors(0.05); } };
+  s.game.tickIndoors(0.1);
+  assert.deepEqual(steps.at(-1).spot, { x: -2.62, z: 0.33, hold: 4 });
+  work(0, 2, 2.3);
+  assert.equal(s.venues.status.textContent, 'Go to the accounts screen on the left.');
+  work(-2.62, 0.33, 4.5);
+  assert.equal(s.venues.status.textContent, 'Go to the vault door.');
+  work(0, 0.12, 6.5);
+  assert.equal(steps.at(-1).vault, 1);
+  work(0.81, -2.79, 1);
+  assert.ok(steps.at(-1).gold > 0 && steps.at(-1).cash === 0);
+  assert.ok(s.game.holdup.bag > 0);
+  s.leave();
+  s.game.tick(0.1);
+  assert.equal(s.game.robbing, false);
+  assert.ok(s.state.money > 100);
 });
