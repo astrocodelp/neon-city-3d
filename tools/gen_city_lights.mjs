@@ -10,8 +10,7 @@ import { MeshoptDecoder } from 'meshoptimizer';
 import { replacedSign } from '../js/building-names.js';
 import { signalLayout, LINES, ROAD_HALF } from '../js/traffic-sim.js';
 import { edgeLights } from '../js/ring-edge-plan.js';
-import { APARTMENTS } from '../js/apartments.js';
-import { SHOPS } from '../js/commerce.js';
+import { FILES, frontLights, spotOf } from '../js/places-plan.js';
 
 const DIR = new URL('../assets/city/', import.meta.url);
 await MeshoptDecoder.ready;
@@ -66,6 +65,7 @@ const lights = [...cells.values()].filter(c => c.power > (c.kind === 'lamp' ? 0.
   .map(c => [...c.at.map(n => r1(n / c.power)), ...c.color.map(r2), r1(Math.min(24, c.power)), KINDS.indexOf(c.kind)])
   .filter(l => l[1] < 18);
 lights.push(...edgeLights());                             // the lamps and neon that js/ring-edge.js adds
+lights.push(...frontLights());                            // and those of js/place-fronts.js
 
 // ---- wall probes -------------------------------------------------------------------------
 // Uniform 4 m grid over (x, z), so a short ray only meets nearby triangles.
@@ -103,8 +103,7 @@ function cast(ox, oy, oz, dx, dz, max) {
   }
   return best <= max ? best : Infinity;
 }
-const doors = [[0, 22], [10, 22], [10, 35], [-22.6, 10], [-22.6, -10], [-36, 10], [-22.6, 15], [5.5, -92],
-  ...Object.values(APARTMENTS).map(a => [a.x, a.z]), ...Object.values(SHOPS).map(s => [s.x, s.z])];
+const doors = FILES.map(spotOf).map(({ x, z }) => [x, z]);
 const signals = signalLayout().map(s => [s.x, s.z]);
 const near = n => Math.abs(n) < 78;
 // The signs along the ring were up before its signals; there a sign only has to miss the pole.

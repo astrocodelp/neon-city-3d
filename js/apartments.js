@@ -3,6 +3,7 @@ import { DEFAULT_TV_VOLUME, readTvChannel, readTvVolume, TV_CHANNELS } from './t
 import { readFurniture } from './furniture.js';
 import { editPieces, readPieces, ORIGINAL_LAYOUT, GARDEN_LAYOUT, SWITCHBACK_LAYOUT } from './furniture-layout.js';
 import { versioned } from './asset-version.js';
+import { MARKERS, spotOf } from './places-plan.js';
 
 export const STARTER_HOME = 'Player_Apartment';
 export const SKYLINE_LOFT = 'Skyline_Loft';
@@ -20,18 +21,19 @@ const stations = [
   bed, kitchen, lamp, desk,
 ];
 export const APARTMENTS = {
-  [STARTER_HOME]: {marker: 'H', hours: 8, heal: 40, price: 0, description: 'Starter studio',
-    x: -22.6, z: 46, color: 0xffce98, layout: ORIGINAL_LAYOUT, stations},
-  [SKYLINE_LOFT]: {marker: 'L', hours: 6, heal: 60, price: LOFT_PRICE, owner: 'loft', description: 'Open-plan loft',
-    x: 22.6, z: 46, color: 0x85dfe5, layout: ORIGINAL_LAYOUT, stations},
-  [GARDEN_FLAT]: {marker: 'G', hours: 7, heal: 48, price: 425, owner: 'garden', description: 'Divided bedroom and garden lounge',
-    x: -22.6, z: -46, color: 0xa6dfb0, layout: GARDEN_LAYOUT,
+  [STARTER_HOME]: {hours: 8, heal: 40, price: 0, description: 'Starter studio',
+    color: 0xffce98, layout: ORIGINAL_LAYOUT, stations},
+  [SKYLINE_LOFT]: {hours: 6, heal: 60, price: LOFT_PRICE, owner: 'loft', description: 'Open-plan loft',
+    color: 0x85dfe5, layout: ORIGINAL_LAYOUT, stations},
+  [GARDEN_FLAT]: {hours: 7, heal: 48, price: 425, owner: 'garden', description: 'Divided bedroom and garden lounge',
+    color: 0xa6dfb0, layout: GARDEN_LAYOUT,
     stations: [at(bed, -1.65, -3.04), at(kitchen, -3.63, .45), at(lamp, 3.75, 2.65), at(desk, -2.7, 2.05)]},
-  [SWITCHBACK_SUITE]: {marker: 'S', hours: 5, heal: 72, price: 1400, owner: 'switchback', description: 'L-shaped suite with two furnishing bays',
-    x: 22.6, z: -46, color: 0xd6b5ff, layout: SWITCHBACK_LAYOUT,
+  [SWITCHBACK_SUITE]: {hours: 5, heal: 72, price: 1400, owner: 'switchback', description: 'L-shaped suite with two furnishing bays',
+    color: 0xd6b5ff, layout: SWITCHBACK_LAYOUT,
     stations: [at(bed, -2.0, -2.93), at(kitchen, -.12, -2.94), at(lamp, -3.9, -.55), at(desk, 3.55, -.42)]},
 };
-for (const home of Object.values(APARTMENTS)) {
+for (const [file, home] of Object.entries(APARTMENTS)) {
+  Object.assign(home, spotOf(file), {marker: MARKERS[file]});
   home.actions = [{...home.stations[0], label: 'Sleep ' + home.hours + ' hours'}, ...home.stations.slice(1)];
   home.deed = [{...home.stations[3], id: 'buy', label: 'Buy home · $' + home.price}];
 }

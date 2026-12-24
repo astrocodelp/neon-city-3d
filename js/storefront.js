@@ -1,4 +1,4 @@
-import { ARMORY, BARBER, BEARDS, EQUIPMENT, DEALER, DEALERSHIP, HAIR, MARKET, SALON, SHOPS, SUPPLIES } from './commerce.js';
+import { ARMORY, BARBER, BEARDS, EQUIPMENT, DEALER, DEALERSHIP, HAIR, MARKET, SALON, SHOPS, SUNBURST, SUPPLIES } from './commerce.js';
 import { drawPortrait } from './portrait.js';
 
 function button(label, handler) {
@@ -11,6 +11,7 @@ function button(label, handler) {
 
 const shopCatalog = {
   [MARKET]: ['supply', SUPPLIES],
+  [SUNBURST]: ['supply', SUPPLIES],
   [SALON]: ['hair', HAIR],
   [BARBER]: ['beard', BEARDS],
   [ARMORY]: ['equipment', EQUIPMENT],

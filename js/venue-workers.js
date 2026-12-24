@@ -1,6 +1,7 @@
 import * as T from './three.module.js';
 import { prepareCharacter } from './material-fix.js';
 import { SHOPS } from './commerce.js';
+import { SERVICES } from './services.js';
 import { TARGETS } from './street/holdup.js';
 import { versioned } from './asset-version.js';
 
@@ -21,6 +22,10 @@ const WORKERS = {
   Daybreak_Market: ['Rin', 'Cashier', '06'], Prism_Strand_Salon: ['Yara', 'Stylist', '05'],
   Ironcomb_Barber: ['Vik', 'Barber', '04'], Meridian_Motors: ['Celia', 'Sales adviser', '07'],
   Ionworks_Armory: ['Quinn', 'Shopkeeper', '08'],
+  Sunburst_Market: ['Omar', 'Cashier', '03', 'Fresh in from the yard. Bags are free.'],
+  Meridian_Bank: ['Petra', 'Teller', '05', 'You can pay your debt here too.'],
+  Neon_Gym: ['Bo', 'Trainer', '02', 'Twenty dollars, one hour, no excuses.'],
+  Underground_Fight_Club: ['Saskia', 'Host', '07', 'Three rounds. Gloves stay on.'],
 };
 const person = body => versioned(`assets/models/Characters/NC7_Pedestrian_${body}_001.glb`);
 const idleOf = gltf => gltf.animations.find(clip => /^idle$/i.test(clip.name)) ?? gltf.animations[0];
@@ -61,8 +66,8 @@ export async function loadVenueWorker(loader, file) {
 export function placeVenueWorker(door, asset, spawn, blocked) {
   const [name, role, , line] = WORKERS[door.file] ?? ['Lee', 'Attendant'];
   const candidates = [[-1.6, 3.1], [1.9, 3.0], [-2.3, 2.35], [2.1, 1.5], [0, -.5], [-1.8, .1]];
-  // In a shop that can be held up the clerk stands behind the counter, facing you over it.
-  const behind = TARGETS[door.file]?.clerk;
+  // Where there is a counter to stand behind the clerk stands there, facing you over it.
+  const behind = TARGETS[door.file]?.clerk ?? SHOPS[door.file]?.clerk ?? SERVICES[door.file]?.clerk;
   const [x, z] = behind ? [behind.x, behind.z] : candidates.find(([x,z]) => !blocked(x,z) &&
     Math.hypot(x - spawn.x, z - spawn.z) > 1.35 && (!SHOPS[door.file] ||
     Math.hypot(x - SHOPS[door.file].counter.x, z - SHOPS[door.file].counter.z) > .9)) ?? [spawn.x, spawn.z];
