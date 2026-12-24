@@ -3,6 +3,7 @@
 import { createFlow } from './flow.js';
 import { createGroundMarks } from './ground-marks.js';
 import { SLIDE } from '../vehicle-system.js';
+import { specOf } from '../vehicle-classes.js';
 
 const HARD = { steer: 0.7, speed: 12, seconds: 0.45, corners: 3 }; // what counts as a hard corner
 
@@ -20,7 +21,7 @@ export function createFeel({ events, scene, getCar, getCars = () => [], getCruis
   const line = Object.assign(doc.createElement('div'), { id: 'fx-flow', hidden: true });
   line.setAttribute('aria-hidden', 'true'); // an extra: the balance in the HUD says it too
   doc.body.append(line);
-  let text = '', kind = '', left = 0, corners = 0, turning = 0;
+  let text = '', kind = '', left = 0, corners = 0, turning = 0, drip = 0;
 
   function show(words, look = '', seconds = 1.3) {
     left = seconds;
@@ -41,10 +42,12 @@ export function createFeel({ events, scene, getCar, getCars = () => [], getCruis
     const car = getCar();
     if (!car || reduced() || info.impact < 4) return;
     const sin = Math.sin(car.heading), cos = Math.cos(car.heading);
-    if (info.side) ground().spark(car.x + cos * info.side * 1.05 + sin * 1.3, 0.7, car.z - sin * info.side * 1.05 + cos * 1.3, -cos * info.side, sin * info.side, info.impact);
-    else { // a wall sends the car back; one that ran into a lighter car still rolls on
-      const way = info.zone === 'rear' ? -1 : 1;
-      ground().spark(car.x + sin * way * 2.1, 0.7, car.z + cos * way * 2.1, -sin * way, -cos * way, info.impact);
+    // Where the bodywork of this class meets the wall.
+    const { cls, W, L, half } = specOf(car), wide = cls ? W / 2 + 0.13 : 1.05, ahead = cls ? half : 1.3, nose = cls ? L / 2 - 0.3 : 2.1;
+    if (info.side) ground().spark(car.x + cos * info.side * wide + sin * ahead, 0.7, car.z - sin * info.side * wide + cos * ahead, -cos * info.side, sin * info.side, info.impact);
+    else { // zone: which end was hit; without it, the car already bounces back, so it was going the other way
+      const way = info.zone ? (info.zone === 'rear' ? -1 : 1) : car.speed > 0 ? -1 : 1;
+      ground().spark(car.x + sin * way * nose, 0.7, car.z + cos * way * nose, -sin * way, -cos * way, info.impact);
     }
   });
 
@@ -63,6 +66,11 @@ export function createFeel({ events, scene, getCar, getCars = () => [], getCruis
     get marks() { return marks; },
     update(dt, braking = false) {
       const car = getCar();
+      if (car && (car.health ?? 100) <= 0 && !reduced() && !low() && (drip -= dt) <= 0) {
+        drip = 0.12 + Math.random() * 0.5;
+        const nose = specOf(car).L / 2 - 0.7;
+        ground().drip(car.x + Math.sin(car.heading) * nose, 0.3, car.z + Math.cos(car.heading) * nose);
+      }
       flow.update(dt, { car, cars: car ? getCars() : [], police: car ? getCruisers() : [] });
       if (car) {
         const bite = car.slide > 0.35 ? car.slide : braking && car.speed > 12 ? 0.4 : 0;
