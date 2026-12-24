@@ -22,7 +22,7 @@ export const PLACES = {
   eastgate: P(92, 40, 6, ['shops', 'shop', 'shutters', 'shutter'], 'a pavement where the last shops pull their shutters down', 'the pavement in Eastgate, south of Eastside', outer),
   lookout: P(19.7, -127, 4, ['view', 'telescope', 'roofs', 'spyglass'], 'a telescope that looks over the roofs', 'the telescope at Skyline Lookout', outer),
   noodles: P(132, -9, 4, ['noodle', 'noodles', 'broth', 'owl'], 'a late noodle cart with an owl on it', 'Night Owl Noodles in Eastgate', outer),
-  scanner: P(-46, 131.6, 4, ['scanner', 'static', 'band', 'crackle'], 'a shack full of crackling police scanners', 'the Scanner Shack in Foundry Row', outer),
+  scanner: P(-42.9, 131.6, 4, ['scanner', 'static', 'band', 'crackle'], 'a shack full of crackling police scanners', 'the Scanner Shack in Foundry Row', outer),
   repairs: P(-132, 10, 4, ['repair', 'wrench', 'spanner', 'dents'], 'a roadside stand where dents are knocked out', 'Westgate Repairs', outer),
   bendSE: P(140, 140, 13, ['bend', 'turn', 'corner'], 'the wide bend where the outer road turns in the far south-east', 'the far south-east bend of the ring road, past Foundry Row', outer),
   bendNW: P(-140, -140, 13, ['bend', 'turn', 'corner'], 'the wide bend where the outer road turns in the far north-west', 'the far north-west bend of the ring road, past Westgate', outer),
