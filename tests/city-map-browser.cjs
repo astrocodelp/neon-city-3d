@@ -108,7 +108,7 @@ const SIZES = [
       assert.match(await page.locator('#phone-directions').textContent(), /Waypoint · \d+ m/);
       assert.match(await page.locator('#phone-navigation').textContent(), /Waypoint · \d+ m/);
       const legend = await page.locator('#map-legend li').allTextContents();
-      for (const label of ['Homes and shops', 'People', 'Your route', 'Waypoint', 'You']) assert(legend.includes(label), 'legend has ' + label + ': ' + legend);
+      for (const label of ['Homes, shops and services', 'People', 'Your route', 'Waypoint', 'You']) assert(legend.includes(label), 'legend has ' + label + ': ' + legend);
       for (const label of ['Ring Run gate', 'Secret hint', 'Witness calling']) assert(!legend.includes(label), 'legend lists only what is drawn: ' + legend);
       await shot(page, size.name + '-waypoint');
       await tap('#phone-clear');

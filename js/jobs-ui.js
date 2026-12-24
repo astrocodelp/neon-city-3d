@@ -6,6 +6,7 @@ import { createJobRunner, createJobStore, offerJobs, generateJob, refineJobText,
 import { createEconomy, UPGRADES, UPGRADE_IDS, DEBT_GOAL, PAYMENTS, describeUpgrade } from './garage.js';
 import { rng } from './traffic-sim.js';
 import { isTypingTarget } from './input.js';
+import { isBank } from './services.js';
 
 // One shared formatter: toLocaleString builds a new one on every call.
 const NUMBER = new Intl.NumberFormat('en-US');
@@ -155,7 +156,7 @@ export function createJobsGame({
   });
   /** Call every frame while indoors with the door's file name (or null outdoors). */
   function syncVenue(file) {
-    const kind = file === 'Neon_Motors_Garage' ? 'garage' : file === 'Neon_Bank' ? 'bank' : null;
+    const kind = file === 'Neon_Motors_Garage' ? 'garage' : isBank(file) ? 'bank' : null;
     if (kind === menuKind && menu.hidden === !kind) {
       if (kind && menu.dataset.cash !== String(state.money)) { menu.dataset.cash = String(state.money); const f = doc.activeElement?.dataset?.key; buildMenu(menu.contains(doc.activeElement) ? f : undefined); }
       return;

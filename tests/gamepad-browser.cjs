@@ -154,7 +154,7 @@ const fakePad = names => {
     passed('entering a venue, using its panel and leaving');
 
     // The casino, with the pad alone: each table, a bet, a round, and out again.
-    await page.evaluate(() => { __nc.wanted.reset('load'); __nc.camera.position.set(-22.6, __nc.camera.position.y, 15); });
+    await page.evaluate(() => { __nc.wanted.reset('load'); const spot = __nc.venues.markers.find(m => m.door.file === 'Neon_Casino').door; __nc.camera.position.set(spot.x, __nc.camera.position.y, spot.z); });
     await page.waitForFunction(() => __nc.venues.near?.file === 'Neon_Casino');
     await press(page, 'a');
     await page.waitForFunction(() => __nc.venues.current?.door.file === 'Neon_Casino' && !__nc.venues.loading);

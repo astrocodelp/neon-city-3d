@@ -1,20 +1,26 @@
 import { WEAPONS } from './arcade-weapons.js';
 import { buildingName } from './building-names.js';
+import { DELIVERY, FRONTS, MARKERS, spotOf } from './places-plan.js';
 
 export const MARKET = 'Daybreak_Market';
+export const SUNBURST = 'Sunburst_Market';
 export const SALON = 'Prism_Strand_Salon';
 export const BARBER = 'Ironcomb_Barber';
 export const ARMORY = 'Ionworks_Armory';
 export const DEALER = 'Meridian_Motors';
 
 export const SHOPS = {
-  [MARKET]: {x: 21.1, z: 36, color: 0xf8c875, marker: 'M', counter: {x: 2.5, z: -.95}, action: 'Browse market'},
-  [SALON]: {x: -20.1, z: 34.5, color: 0xff9fcb, marker: 'Y', counter: {x: .1, z: -1.65}, action: 'Choose a hairstyle'},
-  [BARBER]: {x: 22.6, z: 10, color: 0x95e4be, marker: 'B', counter: {x: .1, z: -1.65}, action: 'Choose facial hair'},
-  [ARMORY]: {x: -20.1, z: -20, color: 0xf99572, marker: 'A', counter: {x: .1, z: -1.65}, action: 'Browse arcade equipment'},
-  [DEALER]: {x: 22.6, z: -18, color: 0xa6baff, marker: 'V', counter: {x: 0, z: 1.6}, action: 'Browse vehicles'},
+  [MARKET]: {counter: {x: 2.5, z: -.95}, action: 'Browse market'},
+  // clerk: behind the counter. A shop that can be held up has that place in js/street/holdup.js.
+  [SUNBURST]: {counter: {x: 2.5, z: -.95}, clerk: {x: 2.5, z: -3.25}, action: 'Browse market'},
+  [SALON]: {counter: {x: .1, z: -1.65}, action: 'Choose a hairstyle'},
+  [BARBER]: {counter: {x: .1, z: -1.65}, action: 'Choose facial hair'},
+  [ARMORY]: {counter: {x: .1, z: -1.65}, action: 'Browse arcade equipment'},
+  [DEALER]: {counter: {x: 0, z: 1.6}, action: 'Browse vehicles'},
 };
-for (const shop of Object.values(SHOPS)) shop.station = {id: 'shop', label: shop.action};
+for (const [file, shop] of Object.entries(SHOPS)) {
+  Object.assign(shop, spotOf(file), {color: FRONTS[file].color, marker: MARKERS[file], station: {id: 'shop', label: shop.action}});
+}
 export const isShop = file => Object.hasOwn(SHOPS, file);
 export const shopStation = (file, {x, z}) => {
   if (!isShop(file)) return undefined;
@@ -40,11 +46,11 @@ export const BEARDS = {
   beard: {name: 'Full Beard', price: 30},
 };
 export const DEALERSHIP = {
-  city: {name: 'Meridian City', model: 'NormalCar1', price: 320, x: 33.6, z: -12, heading: 0, speed: 24,
+  city: {name: 'Meridian City', model: 'NormalCar1', price: 320, ...DELIVERY.city, speed: 24,
     description: 'Compact daily driver'},
-  ridge: {name: 'Meridian Ridge', model: 'SUV', price: 750, x: 33.6, z: -18, heading: 0, speed: 26,
+  ridge: {name: 'Meridian Ridge', model: 'SUV', price: 750, ...DELIVERY.ridge, speed: 26,
     description: 'Utility SUV'},
-  vector: {name: 'Meridian Vector', model: 'SportsCar', price: 1450, x: 33.6, z: -22, heading: 0, speed: 32,
+  vector: {name: 'Meridian Vector', model: 'SportsCar', price: 1450, ...DELIVERY.vector, speed: 32,
     description: 'High-speed coupe'},
 };
 export const EQUIPMENT = Object.fromEntries(Object.entries(WEAPONS).map(([id, weapon]) =>
@@ -97,7 +103,7 @@ export function transact({kind, id, commerce, player, save}) {
     return {message: 'Save unavailable. Nothing was charged or used.'};
   }
   const message = kind === 'consume' ? item.name + ' used · +' + Math.round(player.health - health) + ' health'
-    : kind === 'vehicle' ? item.name + ' purchased. Collect it across the street at the delivery curb.'
+    : kind === 'vehicle' ? item.name + ' purchased. Collect it at the kerb outside.'
     : kind === 'equipment' ? item.name + ' added to equipment slots.'
     : kind === 'supply' ? item.name + ' added to your bag.' : item.name + ' applied.';
   return {ok: true, message};

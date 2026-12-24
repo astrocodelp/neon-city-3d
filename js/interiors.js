@@ -6,6 +6,8 @@ import { buildingName } from './building-names.js';
 import { isShop, SHOPS, shopStation } from './commerce.js';
 import { createArmPose } from './street/pose.js';
 import { createShopRoom } from './shop-room.js';
+import { FRONTS, spotOf } from './places-plan.js';
+import { isService, SERVICES, serviceStation } from './services.js';
 import { createApartmentBroadcast } from './apartment-broadcast.js';
 import { furnitureFootprint } from './furniture-layout.js';
 import { readTvChannel, readTvVolume, TV_CHANNELS, tvChannelLabel } from './tv-channels.js';
@@ -22,17 +24,20 @@ import { versioned } from './asset-version.js';
 
 // Sidewalk points outside the V2.1 signs, not the centres of solid buildings.
 export const doors = [
-  ['BEK_Studios',0,22,0x66ebff,'Work 4h · +$60 · −8 HP'],
-  ['Nexus_Cafe',10,22,0xffbc75,'Coffee · $5','Coffee break · +10 health'],
-  ['Neon_Bank',10,35,0x76ffcd,'Check balance'],
-  ['After_Dark_Nightclub',-22.6,10,0xff48be,'Switch dance lights'],
-  ['Neon_Motors_Garage',-22.6,-10,0xff873a,'Read service board','Street parking: leave room on both sides to exit.'],
-  ...Object.entries(APARTMENTS).map(([file, {x,z,color}]) => [file,x,z,color,'Home stations']),
-  ['Police_Station',-36,10,0x86baff,'Check heat'],
-  [CASINO,-22.6,15,0xffbc64,'Play casino games'],
-  ...Object.entries(SHOPS).map(([file,{x,z,color,action}])=>[file,x,z,color,action]),
-  ['Astrocode_HQ',5.5,-92,0x888aff,'Run diagnostics'],
-].map(([file,x,z,color,action,note]) => ({file,x,z,color,action,note,name:buildingName(file),...(approachFor({x,z})?{approach:approachFor({x,z})}:{})}));
+  ['BEK_Studios',0x66ebff,'Work 4h · +$60 · −8 HP'],
+  ['Nexus_Cafe',0xffbc75,'Coffee · $5','Coffee break · +10 health'],
+  ['Neon_Bank',0x76ffcd,'Check balance'],
+  ['After_Dark_Nightclub',0xff48be,'Switch dance lights'],
+  ['Neon_Motors_Garage',0xff873a,'Read service board','Street parking: leave room on both sides to exit.'],
+  ...Object.entries(APARTMENTS).map(([file, {color}]) => [file,color,'Home stations']),
+  ['Police_Station',0x86baff,'Check heat'],
+  [CASINO,FRONTS[CASINO].color,'Play casino games'],
+  ...Object.entries({...SHOPS,...SERVICES}).map(([file,{color,action}])=>[file,color,action]),
+  ['Astrocode_HQ',0x888aff,'Run diagnostics'],
+].map(([file,color,action,note]) => {
+  const at = spotOf(file), approach = approachFor(at);
+  return {file,...at,color,action,note,name:buildingName(file),...(approach?{approach}:{})};
+});
 
 function mark(scene,door) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 96;
@@ -43,10 +48,30 @@ function mark(scene,door) {
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
   const tag = new THREE.Sprite(new THREE.SpriteMaterial({map,toneMapped:false}));
   tag.scale.set(3.7,0.7,1); tag.position.set(door.x,3,door.z);
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.69,0.8,32),new THREE.MeshBasicMaterial({color:door.color,side:THREE.DoubleSide}));
-  ring.rotation.x = -Math.PI/2; ring.position.set(door.x,0.44,door.z);
-  scene.add(tag,ring);
-  return {tag,ring};
+  scene.add(tag);
+  return tag;
+}
+/** The rings before all doors, drawn in one call. A hidden one has no size; `visible` works as on a mesh. */
+export function doorRings(scene, list) {
+  const flat = new THREE.RingGeometry(0.69,0.8,32).rotateX(-Math.PI/2);
+  const mesh = new THREE.InstancedMesh(flat,new THREE.MeshBasicMaterial({side:THREE.DoubleSide}),list.length);
+  mesh.name = 'door rings'; mesh.frustumCulled = false;
+  const at = new THREE.Matrix4(), color = new THREE.Color();
+  let shown = list.length;
+  const rings = list.map((door,i) => {
+    let on = true;
+    const put = () => { mesh.setMatrixAt(i,on ? at.makeTranslation(door.x,0.44,door.z) : at.makeScale(0,0,0)); mesh.instanceMatrix.needsUpdate = true; };
+    put(); mesh.setColorAt(i,color.setHex(door.color));
+    return {
+      get visible() { return on; },
+      set visible(v) {
+        if (v === on) return;
+        on = v; shown += v ? 1 : -1; mesh.visible = shown > 0; put();
+      },
+    };
+  });
+  scene.add(mesh);
+  return rings;
 }
 
 // A single bounding box would block whole rooms in the batched HQ.
@@ -93,7 +118,8 @@ export class Interiors {
     this.speak.onclick = talk;
     this.toggle.onclick = () => this.interact();
     this.service.onclick = () => this.activate();
-    this.markers = doors.map(door => ({door, ...mark(city,door)}));
+    const rings = doorRings(city,doors);
+    this.markers = doors.map((door,i) => ({door, tag: mark(city,door), ring: rings[i]}));
   }
   // Key names are for keyboards; a touch button already is the control.
   key(prefix) {
@@ -142,7 +168,7 @@ export class Interiors {
     try {
       const model = door.file === CASINO
         ? (await import('./casino-room.js')).createCasinoRoom({quality: this.quality?.()})
-        : isShop(door.file) ? await createShopRoom(door.file, this.loader)
+        : isShop(door.file) || isService(door.file) ? await createShopRoom(door.file, this.loader)
         : (await this.loader.loadAsync(isApartment(door.file) ? apartmentAssetPath(door.file) : versioned(`assets/models/Interiors/${door.file}.glb`))).scene;
       this.owner = registerWorldTile(this.registry,door.file,model);
       this.owner.releaseOwned();
@@ -307,6 +333,7 @@ export class Interiors {
     const file = this.current?.door.file;
     if (file === CASINO) return casinoStationAt(this.camera.position);
     if (isShop(file)) return shopStation(file, this.camera.position);
+    if (isService(file)) return serviceStation(file, this.camera.position);
     if (this.seated) return standStation;
     return this.nearPlacedFurniture() ?? apartmentStation(file, this.homes, this.camera.position);
   }
@@ -488,7 +515,7 @@ export class Interiors {
     if (!station || previousRoom !== this.current) {
       this.status.textContent = apartmentOwned(this.current.door.file, this.homes)
         ? 'Walk up to furniture or a home station to use it.'
-        : isShop(this.current.door.file) ? TO_COUNTER : 'Viewing · Purchase at the entry desk';
+        : isShop(this.current.door.file) ? TO_COUNTER : isService(this.current.door.file) ? 'Walk to the counter.' : 'Viewing · Purchase at the entry desk';
     }
   }
   refreshCasinoService() {
