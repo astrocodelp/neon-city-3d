@@ -1,5 +1,6 @@
 // The rooms behind the new doors in the real game: every counter can be walked to, nothing traps you, a room is
 // at most 40 draw calls, an hour at the gym and a bout at The Pit by keys, by touch and on a controller.
+// Then the bank with the vault, the teller who has no counter, and a save from the middle of a wait.
 // Needs: BASE_URL, CHROME_PATH. SHOT_DIR keeps screenshots.
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
@@ -15,13 +16,13 @@ const ROOMS = ['Neon_Gym', 'Underground_Fight_Club', 'Meridian_Bank', 'Sunburst_
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH, args: ['--no-sandbox', '--enable-unsafe-swiftshader'] });
   const errors = [], passed = name => console.log('PASS', name);
-  async function open(width, height, { touch = false, pad = false, gl = false } = {}) {
+  async function open(width, height, { touch = false, pad = false, gl = false, save = {} } = {}) {
     const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width, height }, hasTouch: touch, isMobile: touch });
     if (pad) await context.addInitScript(fakePad, NAMES);
-    await context.addInitScript(() => {
+    await context.addInitScript(extra => {
       if (!localStorage.getItem('neon-city-save-v1')) localStorage.setItem('neon-city-save-v1',
-        JSON.stringify({ version: 1, state: { money: 500, health: 60, day: 2, minutes: 600 } }));
-    });
+        JSON.stringify({ version: 1, state: { money: 500, health: 60, day: 2, minutes: 600 }, ...extra }));
+    }, save);
     const page = await context.newPage();
     page.touch = touch; page.pad = pad;
     page.setDefaultTimeout(60000);
@@ -60,10 +61,10 @@ const ROOMS = ['Neon_Gym', 'Underground_Fight_Club', 'Meridian_Bank', 'Sunburst_
   }
   const leave = async page => { await page.evaluate(() => __nc.venues.exit()); await page.waitForFunction(() => !__nc.venues.current); };
   // Everything that can be reached on foot from the door, in steps of ten centimetres.
-  const walk = page => page.evaluate(async () => {
+  const walk = (page, to) => page.evaluate(async to => {
     const v = __nc.venues, step = .1, key = (i, k) => i + ',' + k, start = v.current.spawn;
     const { SERVICES } = await import('/js/services.js'), { SHOPS } = await import('/js/commerce.js');
-    const seen = new Set([key(0, 0)]), queue = [[0, 0]], file = v.current.door.file, goal = (SERVICES[file] ?? SHOPS[file]).counter;
+    const seen = new Set([key(0, 0)]), queue = [[0, 0]], file = v.current.door.file, goal = to ?? (SERVICES[file] ?? SHOPS[file]).counter;
     let near = Infinity, free = 0;
     while (queue.length) {
       const [i, k] = queue.pop(), x = start.x + i * step, z = start.z + k * step;
@@ -74,7 +75,7 @@ const ROOMS = ['Neon_Gym', 'Underground_Fight_Club', 'Meridian_Bank', 'Sunburst_
       }
     }
     return { near, area: free * step * step, spawn: v.blocked(start.x, start.z), counter: v.blocked(goal.x, goal.z) };
-  });
+  }, to);
   const state = page => page.evaluate(() => { const { money, health, minutes, day } = __nc.state; return { money, health, minutes, day }; });
 
   async function gym(page, how) {
@@ -135,6 +136,42 @@ const ROOMS = ['Neon_Gym', 'Underground_Fight_Club', 'Meridian_Bank', 'Sunburst_
     return is.money > was.money;
   }
 
+  // All four places of the vault, with the real button, key or pad on the nerve; out with the cash or with everything.
+  async function robBank(page, how, last) {
+    const push = () => (page.touch ? page.locator('#hold-up').tap({ timeout: 3000 }) : page.pad ? button(page, 'y') : page.keyboard.press('g'));
+    const spots = await page.evaluate(async () => (await import('/js/street/holdup.js')).TARGETS.Meridian_Bank.spots);
+    await enter(page, 'Meridian_Bank');
+    await page.locator('#hold-up').waitFor();
+    assert.equal(await page.locator('#hold-up').textContent(), { keys: 'G · Rob the bank', touch: 'Rob the bank', controller: 'Y · Rob the bank' }[how]);
+    assert.ok((await walk(page, spots.cash)).near > 2, 'the vault door is a wall');
+    const was = await state(page);
+    await push();
+    await page.locator('#till').waitFor();
+    await page.waitForFunction(() => document.querySelector('#garage-menu').hidden); // no debts are paid with your hands up
+    for (const id of ['terminal', 'vault', ...last]) {
+      await page.evaluate(({ x, z }) => { __nc.camera.position.set(x, 1.7, z); }, spots[id]);
+      for (const until = Date.now() + 60000; ;) {
+        const at = await page.evaluate(id => ({ done: __nc.street.holdup.done?.[id] ?? 1, nerve: __nc.street.holdup.nerve, packing: __nc.street.holdup.packing }), id);
+        if (at.done >= 1 || !at.packing) break;
+        assert.ok(Date.now() < until, id + ' never ends');
+        if (at.nerve < 46) await push().catch(async error => { if (await page.evaluate(() => __nc.street.holdup.packing)) throw error; });
+        if (at.done > .4 && at.done < .6) await shot(page, `vault-${id}-${how}`);
+        await page.waitForTimeout(120);
+      }
+      if (id === 'vault') {
+        for (const spot of Object.values(spots)) assert.ok((await walk(page, spot)).near < .1, 'every place is reached on foot');
+      }
+    }
+    const share = await page.evaluate(() => __nc.street.holdup.share);
+    assert.ok(share > last.reduce((sum, id) => sum + spots[id].share, 0) - .05, 'share ' + share);
+    await page.evaluate(() => __nc.camera.position.copy(__nc.venues.current.spawn));
+    await page.waitForFunction(() => !document.querySelector('#door').hidden);
+    if (page.touch) await page.locator('#door').tap(); else if (page.pad) await button(page, 'a'); else await page.keyboard.press('e');
+    await page.waitForFunction(() => !__nc.venues.current);
+    await page.waitForFunction(money => __nc.state.money > money + 200, was.money);
+    passed(`${how}: the bank, ${last.join(' and ')}, $${(await state(page)).money - was.money}, ${await page.evaluate(() => __nc.wanted.stars)} stars`);
+  }
+
   try {
     let page = await open(1280, 720, { gl: true });
     for (const file of ROOMS) {
@@ -163,6 +200,25 @@ const ROOMS = ['Neon_Gym', 'Underground_Fight_Club', 'Meridian_Bank', 'Sunburst_
     page = await open(1280, 720);
     await gym(page, 'keys');
     wins += await bout(page, 'keys');
+    await robBank(page, 'keys', ['cash']);
+    // The city is on guard; the teller of Meridian Trust offers at two metres, five minutes later.
+    await page.evaluate(() => { __nc.wanted.clear?.(); });
+    await page.waitForFunction(() => !__nc.wanted.stars, null, { timeout: 60000 });
+    await enter(page, 'Neon_Bank', false);
+    const jo = await page.evaluate(() => { const { x, z } = __nc.venues.current.worker; return { x, z }; });
+    assert.ok((await walk(page, jo)).near < 2, 'Jo is reached on foot');
+    await page.evaluate(({ x, z }) => { const c = __nc.camera.position, s = __nc.venues.current.spawn, d = Math.hypot(s.x - x, s.z - z); c.set(x + (s.x - x) / d * 1.6, 1.7, z + (s.z - z) / d * 1.6); }, jo);
+    await frames(page);
+    assert.equal(await page.locator('#hold-up').isHidden(), true);
+    await page.evaluate(() => __nc.slots.addPlaytime(301));
+    await page.locator('#hold-up').waitFor();
+    assert.equal(await page.locator('#hold-up').textContent(), 'G · Hold up the till');
+    await page.keyboard.press('g');
+    await page.locator('#till').waitFor();
+    await page.waitForTimeout(700);
+    assert.ok(await page.evaluate(() => __nc.street.holdup.bag > 5));
+    await leave(page);
+    passed('keys: Jo at Meridian Trust, after the city calmed down');
     // Nobody is held in the ring: doing nothing loses the bout, and an arrest ends it.
     await page.evaluate(() => { __nc.state.day++; });
     await enter(page, 'Underground_Fight_Club');
@@ -184,11 +240,26 @@ const ROOMS = ['Neon_Gym', 'Underground_Fight_Club', 'Meridian_Bank', 'Sunburst_
     page = await open(390, 844, { touch: true, gl: !!process.env.SHOT_DIR });
     await gym(page, 'touch');
     wins += await bout(page, 'touch');
+    await robBank(page, 'touch', ['gold']);
     await page.close();
     page = await open(1280, 720, { pad: true, gl: !!process.env.SHOT_DIR });
     await button(page, 'right');
     await gym(page, 'controller');
     wins += await bout(page, 'controller');
+    await robBank(page, 'controller', ['gold', 'cash']);
+    await page.close();
+    // Written by the version before this one, a minute after the Armory was robbed.
+    page = await open(1280, 720, { save: { playtime: 2000, ext: { street: { v: 1, robbed: { Ionworks_Armory: { day: 1, times: 1, played: 1940 } }, hint: true } } } });
+    const offers = file => page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(!document.querySelector('#hold-up').hidden))))).then(on => [file, on]);
+    const seen = [];
+    for (const file of ['Ionworks_Armory', 'Sunburst_Market', 'Prism_Strand_Salon', 'Ironcomb_Barber', 'Meridian_Motors']) {
+      await enter(page, file, false);
+      await page.evaluate(async id => { const { x, z } = (await import('/js/commerce.js')).SHOPS[id].counter; __nc.camera.position.set(x, 1.7, z); }, file);
+      seen.push(await offers(file));
+      await leave(page);
+    }
+    assert.deepEqual(seen, [['Ionworks_Armory', false], ['Sunburst_Market', true], ['Prism_Strand_Salon', true], ['Ironcomb_Barber', true], ['Meridian_Motors', true]]);
+    passed('a save from the middle of a wait: that shop waits, the others are open');
     await page.close();
     assert.ok(wins >= 2, 'good timing wins: ' + wins);
     assert.deepEqual(errors, []);

@@ -9,10 +9,10 @@ export const BARBER = 'Ironcomb_Barber';
 export const ARMORY = 'Ionworks_Armory';
 export const DEALER = 'Meridian_Motors';
 
+// Where the clerk stands behind the counter is in js/street/holdup.js, with the hold-up of each shop.
 export const SHOPS = {
   [MARKET]: {counter: {x: 2.5, z: -.95}, action: 'Browse market'},
-  // clerk: behind the counter. A shop that can be held up has that place in js/street/holdup.js.
-  [SUNBURST]: {counter: {x: 2.5, z: -.95}, clerk: {x: 2.5, z: -3.25}, action: 'Browse market'},
+  [SUNBURST]: {counter: {x: 2.5, z: -.95}, action: 'Browse market'},
   [SALON]: {counter: {x: .1, z: -1.65}, action: 'Choose a hairstyle'},
   [BARBER]: {counter: {x: .1, z: -1.65}, action: 'Choose facial hair'},
   [ARMORY]: {counter: {x: .1, z: -1.65}, action: 'Browse arcade equipment'},

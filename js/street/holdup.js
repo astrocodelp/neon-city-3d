@@ -6,6 +6,15 @@ export const TARGETS = {
   Daybreak_Market: { name: 'Rin', till: [180, 260], seconds: 14, clerk: { x: 2.5, z: -3.25 } },
   Meridian_Motors: { name: 'Celia', till: [280, 380], seconds: 16, clerk: null }, // stays where she stands
   Ionworks_Armory: { name: 'Quinn', till: [340, 460], seconds: 18, clerk: { x: 0.1, z: -4.0 } },
+  Sunburst_Market: { name: 'Omar', till: [180, 260], seconds: 14, clerk: { x: 2.5, z: -3.25 } },
+  Prism_Strand_Salon: { name: 'Yara', till: [100, 160], seconds: 10, clerk: null },
+  Ironcomb_Barber: { name: 'Vik', till: [80, 140], seconds: 10, clerk: null },
+  Neon_Bank: { name: 'Jo', till: [400, 520], seconds: 22, gap: 2400, clerk: null },
+  // Four places instead of one till: the first two open the way (hold: seconds), the other two hold the money (share).
+  Meridian_Bank: { name: 'Petra', till: [620, 820], seconds: 30, gap: 2400, head: 20, clerk: null, spots: {
+    terminal: { x: -2.62, z: 0.33, hold: 4 }, vault: { x: 0, z: 0.12, hold: 6 },
+    cash: { x: -0.81, z: -2.79, share: 0.6 }, gold: { x: 0.81, z: -2.79, share: 0.4 },
+  } },
 };
 // fall and press in nerve points; jolt: a jump up or down every few seconds.
 export const CLERKS = {
@@ -18,13 +27,17 @@ export const ALARM = { base: 2, bag: 6, stall: 12, panic: 16, closed: 3, tell: 6
 export const ARRIVE = 20, STORM = 10;    // s from the alarm to cornered, and from cornered to the arrest
 export const HOT = 30, CORNERED = 45;    // heat: one star that outlasts the arrival, then two
 export const LEAVE_AT = 2.4;             // m from the counter that closes the bag
+export const SPOT_REACH = 1.1;           // m from one of the four places in the bank
+export const ROOM_AT = 5;                // m from the middle of the bank: beyond it the job is over
 export const PLAY_GAP = 720;             // s of real play before the same shop again, however often you sleep
+export const CITY_GAP = 300;             // s of real play between any two: keeps the best farm under $100 a minute
 const RECENT_DAYS = 3;
 
 /** Which street action fits this moment -> { id, label: [keys, touch, pad] } | null. */
-export function pickAction({ hidden = false, indoor = false, counter = null, caller = null } = {}) {
+export function pickAction({ hidden = false, indoor = false, counter = null, caller = null, vault = false } = {}) {
   if (hidden) return null;
   if (indoor) {
+    if (counter === 'offer' && vault) return { id: 'holdup', label: ['G · Rob the bank', 'Rob the bank', 'Y · Rob the bank'] };
     if (counter === 'offer') return { id: 'holdup', label: ['G · Hold up the till', 'Hold up the till', 'Y · Hold up the till'] };
     if (counter === 'running') return { id: 'push', label: ['G · Keep them moving', 'Keep them moving', 'Y · Keep them moving'] };
     return null;
@@ -43,11 +56,11 @@ const hash = text => {
 };
 const whole = (value, max) => (Number.isInteger(value) && value > 0 ? Math.min(value, max) : 0);
 
-/** 'day' | 'wait' | null: why this shop cannot be robbed now. */
-export function lockFor(record, { day, playtime }) {
-  if (!record) return null;
-  if (record.day >= day) return 'day';
-  return playtime - record.played < PLAY_GAP ? 'wait' : null;
+/** 'day' | 'wait' | 'city' | null: why this place cannot be robbed now. last: when any place was, 0 for never. */
+export function lockFor(record, { day, playtime, last = 0, gap = PLAY_GAP }) {
+  if (record?.day >= day) return 'day';
+  if (record && playtime - record.played < gap) return 'wait';
+  return last && playtime - last < CITY_GAP ? 'city' : null;
 }
 
 /** What this run will be. The same shop on the same day is the same, so a reload changes nothing. */
@@ -58,22 +71,28 @@ export function planFor(file, record, { day, first = false }) {
   return {
     temper: first ? 'calm' : Object.keys(CLERKS)[seed % 3],
     till: recent ? Math.floor(till / 2) : till, // the shop keeps less in the drawer for a while
-    head: record ? Math.min(ALARM.most, record.times * ALARM.again) : 0,
+    head: (TARGETS[file].head ?? 0) + (record ? Math.min(ALARM.most, record.times * ALARM.again) : 0),
   };
 }
 
 /** The part 'street' of the save: what was robbed and whether the hint was said. */
 export function createStreetRecords() {
-  let robbed = {}, hinted = false;
+  let robbed = {}, hinted = false, last = 0;
   return {
     get: file => robbed[file] ?? null,
     get first() { return !Object.keys(robbed).length; },
     get hinted() { return hinted; },
     hint() { hinted = true; },
+    /** Why this place is closed to you now, or null. */
+    lock(file, { day, playtime }) {
+      last = Math.min(last, Math.max(1, Math.round(playtime))); // from a save that has played longer: count from here
+      return lockFor(robbed[file], { day, playtime, last, gap: TARGETS[file].gap });
+    },
     mark(file, { day, playtime }) {
+      last = Math.max(1, Math.round(playtime));
       robbed[file] = { day, times: Math.min(99, (robbed[file]?.times ?? 0) + 1), played: Math.round(playtime) };
     },
-    serialize: () => ({ v: 1, robbed: structuredClone(robbed), hint: hinted }),
+    serialize: () => ({ v: 1, robbed: structuredClone(robbed), hint: hinted, last }),
     restore(data) {
       robbed = {};
       for (const file of Object.keys(TARGETS)) {
@@ -81,6 +100,7 @@ export function createStreetRecords() {
         if (day && times) robbed[file] = { day, times, played: Number.isFinite(r.played) && r.played > 0 ? r.played : 0 };
       }
       hinted = data?.hint === true;
+      last = Number.isFinite(data?.last) && data.last > 0 ? data.last : 0; // older saves have none
     },
   };
 }
@@ -98,7 +118,31 @@ export function createHoldup({ random = Math.random } = {}) {
     run.events.push('alarm');
   }
 
+  // ---- the bank: one place after the other, then cash or gold in any order ----
+  const left = () => Object.keys(run.done).filter(id => run.done[id] < 1);
+  /** The place you stand at, else the next one to walk to. */
+  function aim(reach = () => false) {
+    const open = left(), step = open.find(id => run.spots[id].hold);
+    if (step) return step;
+    return open.find(reach) ?? (open.includes(run.spot) ? run.spot : open[0] ?? null);
+  }
+  function work(dt, pace, reach) {
+    run.spot = aim(reach);
+    run.at = !!run.spot && !!reach?.(run.spot);
+    if (!run.at) return;
+    const { hold, share } = run.spots[run.spot], all = Object.values(run.spots);
+    const packing = TARGETS[run.file].seconds - all.reduce((sum, s) => sum + (s.hold ?? 0), 0);
+    run.done[run.spot] = Math.min(1, run.done[run.spot] + dt * pace / (hold ?? packing * share));
+    if (run.done[run.spot] >= 1) run.events.push('done:' + run.spot);
+    run.bag = left().length ? run.till * all.reduce((sum, s, i) => sum + (s.share ?? 0) * run.done[Object.keys(run.spots)[i]], 0) : run.till;
+    run.spot = aim(reach);
+  }
+
   return {
+    /** In a bank with a vault: the place to be, whether you are there, and how far each one is. */
+    get spot() { return run && !run.closed ? run.spot : null; },
+    get atSpot() { return !!run?.at; },
+    get done() { return run?.done ?? null; },
     /** idle | packing | leaving | alarm | cornered */
     get state() { return run?.state ?? 'idle'; },
     get file() { return run?.file ?? null; },
@@ -118,8 +162,10 @@ export function createHoldup({ random = Math.random } = {}) {
       run = {
         file, temper, till, state: 'packing', nerve: NERVE.start, bag: 0, alarm: head, t: 0, since: 0, storm: 0,
         trip: between(...ALARM.trip), jolt: between(2.5, 4.5), pressed: -Infinity,
+        spots: TARGETS[file].spots ?? null, done: null, spot: null, at: false,
         closed: false, tripped: false, told: false, stormed: false, paid: false, left: false, events: [],
       };
+      if (run.spots) { run.done = Object.fromEntries(Object.keys(run.spots).map(id => [id, 0])); run.spot = aim(); }
       return true;
     },
 
@@ -131,12 +177,13 @@ export function createHoldup({ random = Math.random } = {}) {
       return true;
     },
 
-    /** -> the things that just happened: 'full' | 'tell' | 'alarm' | 'cornered' | 'storm'. */
-    tick(dt, { inside = false, distance = 0 } = {}) {
+    /** -> the things that just happened: 'full' | 'tell' | 'alarm' | 'cornered' | 'storm', and
+     *  'done:<place>' in the bank. reach(id): do you stand at that place? */
+    tick(dt, { inside = false, distance = 0, reach } = {}) {
       if (!run) return [];
       const clerk = CLERKS[run.temper];
       run.t += dt;
-      if (!run.closed && (!inside || distance > LEAVE_AT)) {
+      if (!run.closed && (!inside || distance > (run.spots ? ROOM_AT : LEAVE_AT))) {
         run.closed = true;
         if (run.state === 'packing') run.state = 'leaving';
       }
@@ -152,7 +199,8 @@ export function createHoldup({ random = Math.random } = {}) {
         grow = clerk.alarm * (now === 'low' ? ALARM.stall : now === 'high' ? ALARM.panic : ALARM.base + ALARM.bag * run.bag / run.till);
         // A panicked clerk throws the notes in; a stalling one does nothing.
         const pace = now === 'low' ? 0 : now === 'high' ? 1.4 : 1;
-        run.bag = Math.min(run.till, run.bag + run.till / TARGETS[run.file].seconds * pace * dt);
+        if (run.spots) work(dt, pace, reach);
+        else run.bag = Math.min(run.till, run.bag + run.till / TARGETS[run.file].seconds * pace * dt);
         if (run.bag >= run.till) {
           run.closed = true;
           if (run.state === 'packing') run.state = 'leaving';

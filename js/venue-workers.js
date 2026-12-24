@@ -71,7 +71,7 @@ export function placeVenueWorker(door, asset, spawn, blocked) {
   const [name, role, , line] = WORKERS[door.file] ?? ['Lee', 'Attendant'];
   const candidates = [[-1.6, 3.1], [1.9, 3.0], [-2.3, 2.35], [2.1, 1.5], [0, -.5], [-1.8, .1]];
   // Where there is a counter to stand behind the clerk stands there, facing you over it.
-  const behind = TARGETS[door.file]?.clerk ?? SHOPS[door.file]?.clerk ?? SERVICES[door.file]?.clerk;
+  const behind = TARGETS[door.file]?.clerk ?? SERVICES[door.file]?.clerk;
   const [x, z] = behind ? [behind.x, behind.z] : candidates.find(([x,z]) => !blocked(x,z) &&
     Math.hypot(x - spawn.x, z - spawn.z) > 1.35 && (!SHOPS[door.file] ||
     Math.hypot(x - SHOPS[door.file].counter.x, z - SHOPS[door.file].counter.z) > .9)) ?? [spawn.x, spawn.z];

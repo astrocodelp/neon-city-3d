@@ -2160,7 +2160,7 @@ function setupGameplaySystems() {
     view: {
       scene, pos: () => camera.position, peds: () => peds?.list ?? [], lineOfSight, onStreet,
       onFoot: () => !vehicleSystem?.driving, armed: () => !!combat?.equipped,
-      stageRoom: () => heists.stage()?.room, playtime: () => slots.playtime,
+      stageRoom: () => heists.stage()?.room, contractRooms: () => (heists.active()?.stages ?? []).map(stage => stage.room), playtime: () => slots.playtime,
       // Nothing is offered over a panel, a conversation, the arrest meter or the wheel.
       hidden: () => !started || session.blocked || !!session.panel || story.active()
         || !!vehicleSystem?.driving || $('arrest')?.hidden === false,
@@ -2646,7 +2646,7 @@ function frame(now) {
     harborDistance: Math.hypot(camera.position.x - 75.4, camera.position.z + 62.5),
     pixelScore: pixelArena?.view?.run?.score || 0,
   });
-  jobs?.syncVenue(venues.current?.door.file ?? null); // jobs-economy: garage and bank menus
+  jobs?.syncVenue(streetGame?.robbing ? null : venues.current?.door.file ?? null); // jobs-economy: garage and bank menus
   secretFrame(dt, paused); // paused too: a talk shows the password, and the menu is time to write clues
   // ?bench drives the camera along a fixed route (js/perf-hud.js); streaming follows it.
   if (perf.driveBench(camera, now, world.pending.size === 0)) { player.x = camera.position.x; player.z = camera.position.z; }
