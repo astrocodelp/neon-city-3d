@@ -305,7 +305,7 @@ export function createCityLook(scene, renderer, makeRoomEnvironment) {
       const p = people[i];
       if (p.parent !== scene) { people.splice(i, 1); seen.delete(p); continue; }
       const dx = p.position.x - eye.x, dz = p.position.z - eye.z;
-      if (p.visible && dx * dx + dz * dz < 60 * 60) glows.add(p.position.x, p.position.y + 0.02, p.position.z, 0, 0, 0, 0.75, 0.62, 0.45, p.rotation.y, 1);
+      if (p.visible && dx * dx + dz * dz < 60 * 60) glows.add(p.position.x, (p.userData.impactGround ?? p.position.y) + 0.02, p.position.z, 0, 0, 0, 0.75, 0.62, 0.45, p.rotation.y, 1);
     }
     if (lit) for (const l of lamps) {
       if (l[7] !== 1) continue;
