@@ -168,6 +168,31 @@ const fakePad = names => {
         await page.tap('#task-stop');
         await card(page).waitFor({ state: 'hidden' });
         assert.equal(await page.evaluate(() => __nc.heists.busy), null, 'Stop puts it down');
+        // The card closes under the finger: the button behind it must not get that click, only the next one.
+        await start(page, mode, await goTo(page, 'eastside-dawn', 2));
+        const at = await page.evaluate(() => {
+          const r = document.querySelector('#task-view').getBoundingClientRect();
+          const behind = document.createElement('button');
+          behind.style.cssText = `position:fixed;z-index:9999;visibility:hidden;left:${r.x}px;top:${r.y}px;width:${r.width}px;height:${r.height}px`;
+          behind.onclick = () => { window.__behind = (window.__behind || 0) + 1; };
+          behind.id = 'behind';
+          document.body.append(behind);
+          return { x: r.x + r.width / 2, y: r.y + r.height / 2, id: 1 };
+        });
+        const cdp = await page.context().newCDPSession(page);
+        const finger = down => cdp.send('Input.dispatchTouchEvent', { type: down ? 'touchStart' : 'touchEnd', touchPoints: down ? [at] : [] });
+        await finger(true);
+        await page.evaluate(() => document.querySelector('#task-stop').click());
+        await card(page).waitFor({ state: 'hidden' });
+        await page.evaluate(() => { document.querySelector('#behind').style.visibility = 'visible'; });
+        await frames(page);
+        await finger(false);
+        await page.waitForTimeout(400);
+        assert.equal(await page.evaluate(() => window.__behind || 0), 0, 'the click stays with the card');
+        await page.tap('#behind');
+        await page.waitForFunction(() => window.__behind === 1);
+        await page.evaluate(() => document.querySelector('#behind').remove());
+        console.log('PASS a tap that ends a task presses nothing behind the card');
       }
       if (mode === 'pad') {
         await start(page, mode, await goTo(page, 'after-hours-ledger', 2));
