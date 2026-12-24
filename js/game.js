@@ -2512,7 +2512,7 @@ function startGamepad() {
       equip: () => { if (!(venues?.current && streetGame?.act())) toggleWeapon(); },
       street: () => !!streetGame?.act(), fire: fireWeapon, jump,
       pause: () => session.pause(), phone: () => session.openPhone(), photo: () => session.openPhoto(),
-      heists: openHeists, radio: () => media?.toggleRadio(),
+      heists: openHeists, radio: step => (step ? media?.tuneRadio(step) : media?.toggleRadio()),
       skip() {
         const chip = $('skip-voicemail');
         if (!chip || chip.hidden) return !!calls?.hangUp();
@@ -2542,6 +2542,19 @@ function startGamepad() {
   document.addEventListener('visibilitychange', () => { if (document.hidden) pad.release(); });
 }
 
+// ---- engines and tyres: js/vehicle-sound.js ----
+// Called before anything in frame() can return early, so every pause also silences them.
+function hearVehicles() {
+  if (!started) return;
+  const vehicle = vehicleSystem?.driving?.vehicle ?? null;
+  media?.vehicles({
+    vehicle, forward: keys.f, back: keys.b, brake: session.held.has('Space'),
+    traffic: traffic.sim?.cars, listener: vehicle ?? camera.position, voices: COARSE.matches || isLowEnd(gfx.preset.id) ? 1 : 3,
+    quiet: contextLost || galaxyEnding || document.hidden || !!venues?.current || !!venues?.loading
+      || simulationPaused({ blocked: session.blocked, panel: session.panel, dialogueOpen, startVisible: !$('start').hidden }),
+  });
+}
+
 // ---- main loop ----
 const clock = new THREE.Clock();
 let tileT = 0, timeAcc = 0;
@@ -2549,6 +2562,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   if (!gfx.pace(now, !$('start').hidden)) return; // graphics: the menu runs at 30 fps
   perf.beginFrame(now);
+  hearVehicles();
   if (contextLost) return;
   document.body.classList.toggle('easter-rainbow', Boolean(easterEggs?.rainbow()));
   document.body.classList.toggle('easter-pixel', Boolean(easterEggs?.pixelParty()));
@@ -3211,7 +3225,7 @@ async function boot() {
       }};
     }
     const radioButton = $('radio-toggle');
-    radioButton.onclick = () => { if (started && !session.blocked && !session.panel) media?.toggleRadio(); };
+    radioButton.onclick = () => { if (started && !session.blocked && !session.panel) media?.cycleRadio(); };
     for(const [name,action] of Object.entries({interact,toggleWeapon,fireWeapon,reload})){
       $(name).onclick=()=>{if(started&&!session.blocked&&!session.panel&&!venues.current)action()};
     }

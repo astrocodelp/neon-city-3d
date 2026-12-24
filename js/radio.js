@@ -1,4 +1,4 @@
-// NEON 88.7 "Night Current": the in-car radio station.
+// How one radio station works; js/radio-dial.js holds the stations.
 // createRadioSchedule() is pure (tested in node): it decides what plays next.
 //   - music tracks alternate with breaks (DJ link, news, ad, traffic)
 //   - segments tagged `after` (e.g. 'heist:harbor-ghost:complete', 'crime:vehicle-theft') stay
@@ -11,7 +11,7 @@ import { RADIO } from './ai-content.js';
 const ROTATION = ['dj', 'news', 'ad', 'traffic', 'dj', 'ad'];
 const REPEATABLE_TAGS = new Set(['heat']);
 
-export function createRadioSchedule({ tracks = [], segments = RADIO.map(r => ({ ...r, id: 'radio.' + r.id })), rng = Math.random, memory = 8 } = {}) {
+export function createRadioSchedule({ tracks = [], segments = RADIO.map(r => ({ ...r, id: 'radio.' + r.id })), rng = Math.random, memory = 8, rotation = ROTATION } = {}) {
   const unlocked = [];          // tags in the order they were notified
   const consumed = new Set();   // event segments that already aired
   const recent = [];            // last ids aired
@@ -45,7 +45,8 @@ export function createRadioSchedule({ tracks = [], segments = RADIO.map(r => ({ 
       items.push(urgent[0]);
       if (urgent[1] && urgent[1].kind !== urgent[0].kind) items.push(urgent[1]);
     } else {
-      const s = generic(ROTATION[breaks % ROTATION.length]) || generic('dj');
+      // A station without a DJ falls back to whatever it does have.
+      const s = generic(rotation[breaks % rotation.length]) || generic('dj') || generic(segments.find(x => !x.after)?.kind);
       if (s) items.push(s);
       if (breaks % 2 === 1) { const ad = generic('ad'); if (ad && !items.includes(ad)) items.push(ad); }
     }
@@ -88,9 +89,9 @@ export function createRadioSchedule({ tracks = [], segments = RADIO.map(r => ({ 
 export const RADIO_MAX_FAILS = 6;
 export const RADIO_RETRY_MS = 1500;
 
-export function createRadio({ audio, schedule, onSubtitle = () => {}, onNowPlaying = () => {}, now = () => performance.now() / 1000,
+export function createRadio({ audio, schedule, onSubtitle = () => {}, onNowPlaying = () => {}, onFailure = () => {}, now = () => performance.now() / 1000,
   setTimer = (fn, ms) => setTimeout(fn, ms), clearTimer = id => clearTimeout(id), maxFails = RADIO_MAX_FAILS, retryMs = RADIO_RETRY_MS }) {
-  let on = false, handle = null, airing = null, token = 0, timer = null, fails = 0;
+  let on = false, handle = null, tuning = null, airing = null, token = 0, timer = null, fails = 0;
   const playable = id => (typeof audio.has === 'function' ? audio.has(id) : true);
   // Always go back to the event loop between items: a clip that fails inside already-resolved
   // promises must never let playNext() call itself in the same microtask burst.
@@ -101,7 +102,7 @@ export function createRadio({ audio, schedule, onSubtitle = () => {}, onNowPlayi
   async function playNext(resume = null) {
     const t = ++token;
     const item = resume?.item || schedule.next();
-    if (!item) return;
+    if (!item) { api.stop(); onFailure(); return; }
     let ok = false;
     if (playable(item.id)) {
       const entry = audio.entry(item.id);
@@ -111,11 +112,11 @@ export function createRadio({ audio, schedule, onSubtitle = () => {}, onNowPlayi
       if (item.type === 'segment') onSubtitle(item.segment);
       else onNowPlaying(entry?.title || 'NEON 88.7');
       ok = (await handle.done) !== false;
-      if (item.type === 'segment') onSubtitle(null);
+      if (item.type === 'segment' && t === token) onSubtitle(null); // another station may be talking by now
     }
     if (!on || t !== token) return;
     fails = ok ? 0 : fails + 1;
-    if (fails >= maxFails) { api.stop(); return; }
+    if (fails >= maxFails) { api.stop(); onFailure(); return; }
     // A missing id is skipped at once (next tick); a clip that failed to load waits before retrying.
     queueNext(t, ok || !playable(item.id) ? 0 : retryMs);
   }
@@ -124,7 +125,7 @@ export function createRadio({ audio, schedule, onSubtitle = () => {}, onNowPlayi
     start() {
       if (on) return;
       on = true; fails = 0;
-      if (playable('sfx.radio-tune')) audio.play('sfx.radio-tune', { bus: 'radio', gain: 0.6 });
+      if (playable('sfx.radio-tune')) tuning = audio.play('sfx.radio-tune', { bus: 'radio', gain: 0.35 });
       // Resume a track that would still be airing; segments restart cleanly at the next item.
       const elapsed = airing ? now() - airing.startedAt : Infinity;
       const resume = airing && airing.item.type === 'track' && elapsed < airing.dur - 2 ? { item: airing.item, offset: elapsed } : null;
@@ -137,6 +138,7 @@ export function createRadio({ audio, schedule, onSubtitle = () => {}, onNowPlayi
       on = false; token++;
       clearTimer(timer); timer = null;
       handle?.stop(0.25); handle = null;
+      tuning?.stop(0.05); tuning = null;
       onSubtitle(null);
     },
     toggle() { return on ? (api.stop(), false) : (api.start(), true); },

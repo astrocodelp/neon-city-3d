@@ -81,7 +81,7 @@ flowchart TB
     gev["game-events.js<br/>event bus, isolates listeners"]
     aim["ai-media.js<br/>browser glue: subtitles, briefing,<br/>intro, mixer, dispatch, engine"]
     audio["audio.js<br/>Web Audio buses, voice queue"]
-    radio["radio.js<br/>NEON 88.7 schedule + player"]
+    radio["radio-dial.js, radio.js<br/>four stations, schedule + player"]
     vlines["voice-lines.js<br/>line index, barks, dispatch"]
     vscript["voice-script.js<br/>every spoken line"]
     aicontent["ai-content.js<br/>dispatch, radio, barks text"]
