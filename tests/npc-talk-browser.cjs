@@ -112,6 +112,35 @@ const passed = name => console.log('PASS', name);
     await page.waitForFunction(() => window.__nc.session.panel === null);
     passed('reopened dialogue is clean; empty submit is ignored');
 
+    // A browser may refuse the mouse after Esc. The conversation closes, and the game must not pause.
+    await page.evaluate(() => {
+      window.__asked = [];
+      let down = false;
+      addEventListener('keydown', e => { if (e.key === 'Escape') down = true; }, true);
+      addEventListener('keyup', e => { if (e.key === 'Escape') down = false; }, true);
+      const canvas = window.__nc.renderer.domElement;
+      window.__realLock = canvas.requestPointerLock;
+      canvas.requestPointerLock = () => { window.__asked.push(down); return Promise.reject(new Error('refused')); };
+    });
+    for (const inBox of [false, true]) {
+      await openMara();
+      if (inBox) await page.locator('#dialogue-say-input').focus();
+      await page.waitForTimeout(1700); // longer than the second in which a refusal is expected anyway
+      await page.keyboard.down('Escape');
+      await page.waitForTimeout(300);
+      await page.keyboard.up('Escape');
+      await page.waitForTimeout(400);
+      const after = await page.evaluate(() => ({ talk: !document.querySelector('#dialogue').hidden, pause: !document.querySelector('#start').hidden, blocked: window.__nc.session.blocked, asked: window.__asked }));
+      assert.deepEqual([after.talk, after.pause, after.blocked], [false, false, false], 'Escape closes only the conversation ' + JSON.stringify(after));
+      assert.ok(!after.asked.includes(true), 'the mouse is not asked for while Escape is down');
+    }
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.querySelector('#start').hidden); // the next Esc pauses, as always
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => document.querySelector('#start').hidden && !window.__nc.session.blocked);
+    await page.evaluate(() => { window.__nc.renderer.domElement.requestPointerLock = window.__realLock; });
+    passed('Escape closes only the conversation, even when the browser keeps the mouse; the next one pauses');
+
     assert.ok(modelResponses.length >= 2 && modelResponses.every(s => s === 200), 'model and line pools served: ' + modelResponses);
     const csp = await page.evaluate(() => window.__csp);
     assert.deepEqual(csp, [], 'no CSP violations');
