@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import { createColliderGrid } from '../js/collider-grid.js';
 import { isHarborWall } from '../js/harbor-plan.js';
 import { isParkWall } from '../js/park-plan.js';
+import { STREET_SOLIDS } from '../js/street-solids.js';
 import { loadTruth, coverage } from './lib/footprints.mjs';
 
 const source = readFileSync(new URL('../js/game.js', import.meta.url), 'utf8');
@@ -19,7 +20,7 @@ function movementHarness() {
     fetch: async () => ({ ok: true, json: async () => footprints }),
     console: { warn() {} },
     window: {},
-    createColliderGrid, isHarborWall, isParkWall,
+    createColliderGrid, isHarborWall, isParkWall, STREET_SOLIDS,
   };
   vm.createContext(context);
   vm.runInContext(

@@ -6,7 +6,7 @@ import { STAR_THRESHOLDS } from './wanted-system.js';
 export const PLACES = [
   { id: 'noodles', name: 'Night Owl Noodles', area: 'Eastgate', x: 130.6, z: -9, turn: 1, size: [2.2, .9], price: 12, letter: 'N', action: 'eat' },
   { id: 'repair', name: 'Westgate Repairs', area: 'Westgate', x: -130.6, z: 10, turn: 3, size: [2.4, .9], price: 60, letter: 'R', action: 'fix your car' },
-  { id: 'scanner', name: 'Scanner Shack', area: 'Foundry Row', x: -46, z: 130.1, turn: 0, size: [2, .9], price: 150, letter: 'S', action: 'lose a star' },
+  { id: 'scanner', name: 'Scanner Shack', area: 'Foundry Row', x: -42.9, z: 130.1, turn: 0, size: [2, .9], price: 150, letter: 'S', action: 'lose a star' },
   { id: 'lookout', name: 'Skyline Lookout', area: 'Skyline Row', x: 18.4, z: -127, turn: 1, size: [.8, .6], price: 0, letter: 'L', action: 'look over the city' },
 ];
 export const TIP = 100, HEAL = 25, REST = 15, NEWS = 40, REACH = 2.4, CAR_REACH = 16;

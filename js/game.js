@@ -160,6 +160,7 @@ import { DISTRICTS, OUTER_DISTRICTS } from './districts.js';
 import { LANDMARKS } from './city-layout.js';
 import { drawDistricts, drawLandmarks } from './city-map.js';
 import { isHarborWall } from './harbor-plan.js';
+import { STREET_SOLIDS } from './street-solids.js';
 import { isParkWall } from './park-plan.js';
 import { edgeColliders } from './ring-edge-plan.js';
 import { runOptions } from './run-options.js';
@@ -410,6 +411,7 @@ const START_YAW = Math.atan2(0.6, -0.8); // toward the first stretch of the gold
 const PLAYER_RADIUS = 0.45;
 let colliders = []; // { x, z, hx, hz, top }
 let colliderGrid = null; // 16 m buckets of colliders (js/collider-grid.js)
+let bodyGrid = null; // the same with planters, benches and containers: they stop a body, not a look or a shot
 async function buildColliders(more = []) {
   colliders = [];
   try {
@@ -424,6 +426,7 @@ async function buildColliders(more = []) {
   }
   if (window.__nc) window.__nc.colliders = colliders;
   colliderGrid = createColliderGrid(colliders);
+  bodyGrid = createColliderGrid(colliders.concat(STREET_SOLIDS));
   return colliders;
 }
 // Push the player out along the shallowest axis of every footprint it overlaps,
@@ -431,7 +434,7 @@ async function buildColliders(more = []) {
 function collide(px, pz) {
   for (let pass = 0; pass < 2; pass++) {
     let moved = false;
-    for (const c of colliderGrid ? colliderGrid.near(px, pz) : colliders) {
+    for (const c of bodyGrid ? bodyGrid.near(px, pz) : colliders) {
       const dx = px - c.x, dz = pz - c.z;
       const ox = c.hx + PLAYER_RADIUS - Math.abs(dx);
       const oz = c.hz + PLAYER_RADIUS - Math.abs(dz);
@@ -930,6 +933,8 @@ function mapMarks(T, w, h) {
   const list = [
     ...(propertyTarget?.waypoint ? [{ kind: 'waypoint', name: propertyTarget.name, x: propertyTarget.x, z: propertyTarget.z, r: 9 }] : []),
     ...(goal ? [{ kind: 'goal', name: 'Your job', x: goal.x, z: goal.z, r: 9 }] : []),
+    ...LANDMARKS.filter(l => !(propertyTarget?.waypoint && propertyTarget.x === l.x && propertyTarget.z === l.z))
+      .map(l => ({ kind: 'sight', name: l.name, x: l.x, z: l.z, r: 9 })),  // drawn by the landmarks layer, picked like a place
     ...routeDoors.map(door => ({ kind: 'door', name: door.name, x: door.x, z: door.z, r: size / 2, door })),
     ...PLACES.map(p => ({ kind: 'place', name: p.name, ...standOf(p), r: size / 2, letter: p.letter })),
     ...NPCS.map(n => ({ kind: 'person', name: n.name, x: n.x, z: n.z, r: 7.5, color: '#' + n.color.toString(16).padStart(6, '0') })),
@@ -1003,14 +1008,13 @@ mapLayers.add({ id: 'waypoint', order: 65, legend: { label: 'Waypoint', color: '
 } });
 // Names come last, over the streets and routes. The picked place is named at any size.
 let namePlates = [];
-const sights = T => LANDMARKS.map(l => { const [px, py] = T(l.x, l.z); return { px, py, r: 9, name: l.name }; });
 mapLayers.add({ id: 'names', order: 85, where: 'city', draw(g, T, { full, marks }) {
   const chosen = m => m.kind === 'waypoint' || Boolean(m.door && m.door === propertyTarget);
   const all = full && T.scale >= 1.6, [px, py] = T(player.x, player.z);
   // Every mark is kept clear of, so is your arrow; only the named ones get words.
   namePlates = [];
   return drawNames(g, [{ px, py, r: 9 }, ...marks.map(m => ({ ...m, chosen: chosen(m),
-    name: chosen(m) || (all && m.kind !== 'goal') ? m.name : '' })), ...sights(T).map(s => (all ? s : { ...s, name: '' }))], namePlates);
+    name: chosen(m) || (all && m.kind !== 'goal') ? m.name : '' }))], namePlates);
 } });
 // endregion map
 
@@ -1159,7 +1163,7 @@ mapLayers.add({ id: 'laps', order: 48, legend: { label: 'Ring Run gate', color: 
 mapLayers.add({ id: 'areas', order: 90, where: 'city', draw(g, T, { marks }) {
   if (T.scale < 1) return 0;
   const [px, py] = T(player.x, player.z);
-  return drawDistricts(g, T, [...DISTRICTS, ...OUTER_DISTRICTS], [{ px, py, r: 10 }, ...sights(T), ...marks], namePlates);
+  return drawDistricts(g, T, [...DISTRICTS, ...OUTER_DISTRICTS], [{ px, py, r: 10 }, ...marks], namePlates);
 } });
 mapLayers.add({ id: 'landmarks', order: 80, where: 'city', legend: { label: 'Sights', color: '#ffbc64' }, draw: (g, T) => drawLandmarks(g, T) });
 function enterDistrict(name) {
@@ -1173,7 +1177,7 @@ function solidWalls() {
   const revision = jobProps ? jobProps.revision + outerViews.revision : 0;
   if (wallsFrom !== colliders || wallCount !== colliders.length || wallsAt !== revision) {
     wallsFrom = colliders; wallCount = colliders.length; wallsAt = revision;
-    wallList = standing().length ? colliders.concat(standing()) : colliders;
+    wallList = colliders.concat(STREET_SOLIDS, standing());
   }
   return wallList;
 }
@@ -2235,7 +2239,7 @@ function enterVehicle(vehicle) {
 }
 function exitPoint(v) {
   const people = [...npcList, ...peds.list].filter(n => !n.incapacitated).map(n => (n.holder || n.obj).position);
-  return safeExit(v, exitOffsets(v), colliders, playerVehicles.list, traffic.sim?.cars || [], people);
+  return safeExit(v, exitOffsets(v), solidWalls(), playerVehicles.list, traffic.sim?.cars || [], people);
 }
 function exitVehicle(respawn = false, quiet = false) {
   const v = vehicleSystem.driving?.vehicle; if (!v) return;
@@ -3070,7 +3074,7 @@ async function boot() {
     const manifest = await loadManifest();
     manifest.tileSet = new Set(manifest.tiles.map(t => t.k));
     await buildColliders(edgeColliders());
-    const walk = router(colliders), drive = router(colliders, true);
+    const walk = router(colliders.concat(STREET_SOLIDS)), drive = router(colliders, true);
     gps = createGps({walk, drive});
     propertyGps = createGps({walk, drive});
     mapLayer = footprintLayer(colliders, $('minimap').width / 240);

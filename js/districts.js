@@ -3,7 +3,7 @@ import { AREAS } from './city-layout.js';
 
 export const DISTRICTS = [
   { name: 'Old Town', x: -50, z: 60, r: 50, danger: 1, theme: 'Residential, community', color: 0x4a4a6a },
-  { name: 'Neon Strip', x: -10, z: 38, r: 26, danger: 2, theme: 'Entertainment, nightlife', color: 0xff2d7b },
+  { name: 'Neon Strip', x: -10, z: 38, r: 28.5, danger: 2, theme: 'Entertainment, nightlife', color: 0xff2d7b },
   { name: 'The Harbor', x: 66, z: -72, r: 46, danger: 2, theme: 'Industrial, docks', color: 0x3a5a7a },
   { name: 'Downtown Core', x: 0, z: 0, r: 34, danger: 1, theme: 'Corporate, finance', color: 0x00d4ff },
   { name: 'The Heights', x: -56, z: -74, r: 40, danger: 1, theme: 'Elite, mansions', color: 0xb829dd },
