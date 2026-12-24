@@ -63,7 +63,7 @@ function page() {
       return group;
     };
     window.sheet = (models, night, far) => {
-      const width = far ? w / 4 : w, height = far ? h / 4 : h;
+      const width = w, height = h;
       renderer.setSize(w * COLS, h * models.length); renderer.setScissorTest(true); renderer.autoClear = true;
       lamps.on.value = night ? 1 : 0;
       const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(24, w / h, .1, 300);
@@ -74,7 +74,7 @@ function page() {
       ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(sun, ground);
       models.forEach((model, r) => {
         const car = vehicle(model, r, far), { L, H } = specOf({ model }); scene.add(car);
-        const reach = Math.max(L, 3) * (far ? 8 : 1.85);
+        const reach = Math.max(L, 3) * 1.85;
         [[.72, .3, -.62], [0, .12, 1], [-.72, .34, .62], [.98, .16, .1]].forEach((from, c) => {
           const v = new THREE.Vector3(...from).normalize().multiplyScalar(c === 3 ? reach * .8 : reach);
           camera.position.set(v.x, v.y + H * .45, v.z); camera.lookAt(0, H * .47, 0);
@@ -113,7 +113,7 @@ try {
   const models = only ? only.split(',') : await tab.evaluate(() => window.ready);
   await mkdir(folder, { recursive: true });
   for (const light of mode ? [mode] : ['day', 'night', 'far']) {
-    const rows = light === 'far' ? models.length : 4;
+    const rows = 4;
     for (let i = 0; i < models.length; i += rows) {
       const list = models.slice(i, i + rows);
       const picture = await tab.evaluate(([names, kind]) => { window.sheet(names, kind === 'night', kind === 'far'); return document.querySelector('canvas').toDataURL('image/png'); }, [list, light]);
