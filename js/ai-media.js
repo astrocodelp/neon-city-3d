@@ -279,6 +279,10 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
     else if (Math.random() < 0.15) bark('weapon', 500);
   });
   events?.on('weapon:reload', () => audio.play('sfx.reload', { gain: 0.6 }));
+  events?.on('vehicle:person', info => { // softer than metal, and somebody has something to say about it
+    audio.play('sfx.impact', { gain: Math.min(.9, .4 + (info?.impact || 0) / 40), rate: .8 });
+    bark('car', 400);
+  });
   events?.on('vehicle:collision', info => {
     // Sliding along a wall is a scrape, not a crash: quieter, and nobody shouts.
     const rate = info?.vehicle ? crashRate(info.vehicle) : 1;

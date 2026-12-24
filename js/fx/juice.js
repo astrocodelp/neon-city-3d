@@ -50,6 +50,7 @@ export function createJuice({ events, camera, doc = document, reducedQuery = glo
       if (result.hit) hitmarker(result.incapacitated);
       if (!reduced()) kickPitch = KICK[weapon()] || KICK.other;
     }));
+    offs.push(events.on('vehicle:person', info => shake.add(Math.min(.4, .12 + (info?.impact || 0) / 60))));
     offs.push(events.on('vehicle:collision', info => {
       const impact = Number(info?.impact);
       shake.add(Math.min(0.9, 0.25 + (Number.isFinite(impact) ? impact : 8) / 22));

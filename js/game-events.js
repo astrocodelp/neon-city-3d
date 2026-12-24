@@ -7,10 +7,11 @@
 //   heist:accept        heist       a contract was accepted (journal or dialogue)
 //   heist:<type>        result      heists.js result: stage-complete | heist-complete | failed | interrupted
 //   heist:abandon     { heist }     the player dropped the active contract (journal or job board)
-//   crime               { type, witnessed, reported }  vehicle-theft | assault | assault-officer | death
+//   crime               { type, witnessed, reported }  vehicle-theft | assault | assault-officer | death | ped-hit
 //   weapon:fire         result      combat.fire() result ({ ok, hit, incapacitated })
 //   weapon:reload
 //   vehicle:collision   { type, impact, zone, vehicle, car? }   impact speed in m/s; zone front, rear, left or right; car is the other one, if any
+//   vehicle:person      { impact, x, z }    the player's car ran into somebody, who will get up again (js/pedestrian-impact.js)
 //   wanted:change      { stars, prev, state, prevState, heat, reason }  stars or pursuit/search/clear state moved
 //   police:warn        { officerId }      an officer told the player to put the weapon away
 //   police:call        { x, z }           a witness got through to the police about a crime there

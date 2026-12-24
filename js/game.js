@@ -49,6 +49,7 @@ import { restriction, vehicleAt, safeExit, takeTraffic } from './vehicle-access.
 import { PlayerVehicles } from './player-vehicles.js';
 import { createVehicleSystem, blockedPose, exitOffsets } from './vehicle-system.js';
 import { createCombatSystem } from './combat-system.js';
+import { advanceKnockdown, sweepPeople } from './pedestrian-impact.js';
 // ---- perf lane: graphics quality, perf HUD / ?bench, collision buckets ----
 import { createGraphics } from './graphics.js';
 import { createPerf, benchSeconds, BENCH_SEED } from './perf-hud.js';
@@ -2218,6 +2219,18 @@ function exitVehicle(respawn = false, quiet = false) {
   if (!quiet) story.showNarrative('Exited safely. On-foot controls restored.');
   gameEvents.emit('vehicle:exit', { vehicle: v });
 }
+// Somebody ran under the car: they get up again (js/pedestrian-impact.js). Costs heat if it was seen, never money.
+function ranInto({ target, type, x, z, impact, counts }) {
+  gameEvents.emit('vehicle:person', { impact, x, z });
+  if (!counts) return;
+  const officer = !!target.police, report = assessCrime({ type }, { x, z, officerVictim: officer });
+  const outcome = applyCrimeReport(type, report, { x, z, targetId: target.id, officer });
+  state.rep.notoriety = clamp(state.rep.notoriety + 2, 0, 99);
+  story.updateRep();
+  story.showNarrative((officer ? 'You knocked down an officer. ' : 'You knocked somebody down. ') + (outcome === 'seen' ? 'The police saw it.'
+    : outcome === 'reported' ? 'A witness is calling the police.' : 'They got away with a scare.'));
+  gameEvents.emit('crime', { type, x, z, witnessed: report.seen, reported: report.reported });
+}
 function updateVehicle(dt) {
   if (!vehicleSystem || session.blocked || session.panel) return;
   // A car that was run into rolls on, also after the driver got out.
@@ -2227,12 +2240,13 @@ function updateVehicle(dt) {
   }
   if (!vehicleSystem.driving) return;
   const v = vehicleSystem.driving.vehicle;
-  const before = {x:v.x,z:v.z}, walls = solidWalls();
+  const before = {x:v.x,z:v.z,heading:v.heading,speed:v.speed}, walls = solidWalls();
   const own={forward:keys.f,back:keys.b,left:keys.l||session.held.has('ArrowLeft'),right:keys.r||session.held.has('ArrowRight'),brake:session.held.has('Space'),
     steer:-(session.axes.move.x+session.axes.look.x)}; // + is left
   const input=steerHelp(v, own, dt);
   if(input.brake && !own.brake) input.assisted=true; // the help brakes for a corner: that is no slide
   driveStep(vehicleSystem, input, dt, { walls, parked: playerVehicles.list, traffic: traffic.sim?.cars || [], bump: (...hit) => traffic.sim?.bump?.(...hit) });
+  sweepPeople(before, v, peds.list, lineOfSight, ranInto);
   if (Math.abs(v.speed) > 2 && crossedRedSignal(before, v, traffic.sim)) roadViolation = 'signal';
   player.x = v.x; player.z = v.z; playerVehicles.sync();
   chaseView(v, dt);
@@ -2368,6 +2382,7 @@ function updateCombat(dt, paused) {
   gear.update(combat,!vehicleSystem.driving && !paused,dt);
   const neighbors = [...peds.list, ...npcList, ...crew.list.filter(v => v.used)];
   for (const view of neighbors) {
+    if (view.knockdown) { if (!paused) advanceKnockdown(view, dt, collide, REDUCED.matches); continue; }
     pose(view,dt,scene);
     if(paused || view.incapacitated) continue;
     const attacking=moveActor(view,view.def || view.route,player,combat.heat,dt,collide,traffic.sim?.cars,neighbors);
