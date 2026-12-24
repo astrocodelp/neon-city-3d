@@ -347,6 +347,9 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
   function tuneRadio(step = 1) {
     if (driving && !getState().paused) radio?.tune(step);
   }
+  function cycleRadio() {
+    if (driving) radio?.cycle();
+  }
   // Touch hides the briefing card (its Skip button and the X key), so the contract card gets a chip.
   const chip = $('skip-voicemail');
   if (chip) chip.onclick = () => briefing?.close();
@@ -418,7 +421,7 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
     doc.head.append(link);
   }
 
-  const api = { audio, ready, index, dispatch, bark, playIntro, showBriefing, toggleRadio, tuneRadio, get radio() { return radio; } };
+  const api = { audio, ready, index, dispatch, bark, playIntro, showBriefing, toggleRadio, tuneRadio, cycleRadio, get radio() { return radio; } };
   if (/[?&]debug\b/.test(win.location?.search || '')) win.__ncAiMedia = api;
   return api;
 }

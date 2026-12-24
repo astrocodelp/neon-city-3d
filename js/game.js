@@ -3224,8 +3224,7 @@ async function boot() {
       }};
     }
     const radioButton = $('radio-toggle');
-    radioButton.onclick = () => { if (started && !session.blocked && !session.panel) media?.toggleRadio(); };
-    $('radio-next').onclick = () => { if (started && !session.blocked && !session.panel) media?.tuneRadio(1); };
+    radioButton.onclick = () => { if (started && !session.blocked && !session.panel) media?.cycleRadio(); };
     for(const [name,action] of Object.entries({interact,toggleWeapon,fireWeapon,reload})){
       $(name).onclick=()=>{if(started&&!session.blocked&&!session.panel&&!venues.current)action()};
     }

@@ -70,6 +70,12 @@ export function createRadioDial({ audio, storage = browserStorage(), onTune = ()
       const n = stations.length;
       return set(stations[(stations.indexOf(station) + (step < 0 ? -1 : 1) + n) % n], true);
     },
+    /** One button for everything (touch): on, through the stations, and off after the last. */
+    cycle() {
+      if (!player().on) return set(station, true);
+      const next = stations[stations.indexOf(station) + 1];
+      return set(next || stations[0], !!next);
+    },
     notify(tag) {
       let known = false;
       for (const p of players.values()) known = p.notify(tag) || known;

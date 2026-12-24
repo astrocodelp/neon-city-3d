@@ -57,6 +57,11 @@ test('the dial: four stations, one audible, both directions, and the choice is r
   later.tune(1);
   assert.equal(later.on, true, 'tuning switches it on');
   later.stop();
+  // One button: on, every station in turn, off, and round again.
+  const touch = createRadioDial({ audio, storage: null }), seen = [];
+  for (let i = 0; i < 6; i++) { touch.cycle(); seen.push(touch.on ? touch.station.id : 'off'); }
+  touch.stop();
+  assert.deepEqual(seen, ['neon', 'drift', 'apex', 'wire', 'off', 'neon']);
   assert.deepEqual(tuned.at(-1), ['drift', false]);
 });
 
