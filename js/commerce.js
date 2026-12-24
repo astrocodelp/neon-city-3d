@@ -47,11 +47,17 @@ export const BEARDS = {
 };
 export const DEALERSHIP = {
   city: {name: 'Meridian City', model: 'NormalCar1', price: 320, ...DELIVERY.city, speed: 24,
-    description: 'Compact daily driver'},
+    description: 'Sensible daily driver'},
   ridge: {name: 'Meridian Ridge', model: 'SUV', price: 750, ...DELIVERY.ridge, speed: 26,
     description: 'Utility SUV'},
   vector: {name: 'Meridian Vector', model: 'SportsCar', price: 1450, ...DELIVERY.vector, speed: 32,
     description: 'High-speed coupe'},
+  dart: {name: 'Meridian Dart', model: 'Compact', price: 240, ...DELIVERY.dart, speed: 23,
+    description: 'Small and easy to park'},
+  volt: {name: 'Meridian Volt', model: 'Bike', price: 900, ...DELIVERY.volt, speed: 31,
+    description: 'Fast motorcycle, little protection'},
+  hauler: {name: 'Meridian Hauler', model: 'BoxTruck', price: 1100, ...DELIVERY.hauler, speed: 19,
+    description: 'Slow, heavy, hard to stop', collect: 'at the kerb round the corner'},
 };
 export const EQUIPMENT = Object.fromEntries(Object.entries(WEAPONS).map(([id, weapon]) =>
   [id, {...weapon, name: weapon.label}]));
@@ -106,7 +112,7 @@ export function transact({kind, id, commerce, player, save}) {
     return {message: 'Save unavailable. Nothing was charged or used.'};
   }
   const message = kind === 'consume' ? item.name + ' used · +' + Math.round(player.health - health) + ' health'
-    : kind === 'vehicle' ? item.name + ' purchased. Collect it at the kerb outside.'
+    : kind === 'vehicle' ? item.name + ' purchased. Collect it ' + (item.collect ?? 'at the kerb outside') + '.'
     : kind === 'equipment' ? item.name + ' added to equipment slots.'
     : kind === 'supply' ? item.name + ' added to your bag.' : item.name + ' applied.';
   return {ok: true, message};

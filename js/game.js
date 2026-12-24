@@ -39,7 +39,8 @@ import { World, addSkyAndFog, loadManifest } from './world.js';
 import { Traffic, Pedestrians } from './agents.js';
 import { GeminiNano } from './gemini.js';
 import { StoryDirector, heistBriefText, restoreMemory } from './director.js';
-import { createCarRecycler } from './car-recycle.js';
+import { createCarRecycler, onTrafficLane } from './car-recycle.js';
+import { FIRST_NEW } from './car-spawns.js';
 import { createHeistSystem, heistById } from './heists.js';
 import { alarmText, failText, interruptedText, objectivePrompt, stageToast } from './heist-prompts.js';
 import { HeistMarkers } from './heist-view.js';
@@ -87,7 +88,7 @@ import { drawStreets } from './city-map.js';
 // region saves
 import { createSaveSlots, hasProgress, parseSave } from './save-slots.js';
 import { createSaveStore } from './save-store.js';
-import { captureWorld, matchCar, resumePlan } from './save-world.js';
+import { captureWorld, makeRoom, matchCar, resumePlan } from './save-world.js';
 import { createSaveUI } from './save-ui.js';
 import { edgePenalty } from './city-layout.js';
 import { starsForHeat } from './wanted-system.js';
@@ -798,12 +799,15 @@ function placeForResume() {
 // The parked cars go back where they were, and a player who saved at the wheel wakes there.
 function resumeSeat(plan) {
   if (BENCH) return;
+  // The save may be older than these: they do not count while its cars are put back, and make room afterwards.
+  const newer = playerVehicles.list.filter(c => /^car-\d+$/.test(c.id) && Number(c.id.slice(4)) >= FIRST_NEW && !plan.cars.some(s => s.id === c.id));
+  const others = playerVehicles.list.filter(c => !newer.includes(c));
   // Positions are stored to 10 cm, which can leave a car that touched a wall just inside it.
   const park = (car, saved) => {
     const old = { x: car.x, z: car.z, heading: car.heading };
     for (const [dx, dz] of [[0, 0], [.1, 0], [-.1, 0], [0, .1], [0, -.1], [.2, 0], [-.2, 0], [0, .2], [0, -.2]]) {
       Object.assign(car, { x: saved.x + dx, z: saved.z + dz, heading: saved.h, speed: 0 });
-      if (!blockedPose(car, colliders, playerVehicles.list, [])) return true;
+      if (!blockedPose(car, colliders, others, [])) return true;
     }
     Object.assign(car, old);
     return false;
@@ -815,7 +819,9 @@ function resumeSeat(plan) {
   }
   const saved = plan.seat && plan.cars.find(c => c.id === plan.seat.id);
   const car = saved && edgePenalty(saved.x, saved.z) === 0 && matchCar(playerVehicles.list, plan.seat, { seat: true });
-  if (car && park(car, saved)) {
+  const seated = car && park(car, saved);
+  for (const c of newer) if (c !== car) makeRoom(c, v => onTrafficLane(v.x, v.z, v) || blockedPose(v, colliders, playerVehicles.list, []));
+  if (seated) {
     car.occupied = false; // so that taking the seat is not reported as a theft
     camera.position.x = car.x; camera.position.z = car.z;
     enterVehicle(car);
@@ -1057,7 +1063,7 @@ function touchDriveNote() {
   const { drive, steerHelp: help, steerTold } = touchOptions.value;
   if (help && !steerTold) setTimeout(() => {
     if (!vehicleSystem.driving || session.blocked || !gps?.ahead(player).length) return;
-    story.showNarrative((drive === 'pedals' ? 'Hold Gas.' : 'Hold the stick up.') + ' The car follows the gold route.', 'dialogue', { topic: 'drive' });
+    story.showNarrative((drive === 'pedals' ? 'Hold Gas.' : 'Hold the stick up.') + ` The ${nounOf(vehicleSystem.driving.vehicle)} follows the gold route.`, 'dialogue', { topic: 'drive' });
     touchOptions.set('steerTold', true);
   }, 4500);
 }
@@ -1143,12 +1149,12 @@ function enterDistrict(name) {
   if (outer) toasts.push('objective', `${name}. ${outer.line}`);
 }
 // The city's walls plus the solid props standing now. The list is only rebuilt when a prop comes or goes.
-let wallList = null, wallsFrom = null, wallsAt = -1;
+let wallList = null, wallsFrom = null, wallsAt = -1, wallCount = 0;
 const standing = () => (jobProps ? [...jobProps.solids, ...outerViews.solids, ...(fronts?.solids ?? [])] : []);
 function solidWalls() {
   const revision = jobProps ? jobProps.revision + outerViews.revision : 0;
-  if (wallsFrom !== colliders || wallsAt !== revision) {
-    wallsFrom = colliders; wallsAt = revision;
+  if (wallsFrom !== colliders || wallCount !== colliders.length || wallsAt !== revision) {
+    wallsFrom = colliders; wallCount = colliders.length; wallsAt = revision;
     wallList = standing().length ? colliders.concat(standing()) : colliders;
   }
   return wallList;
@@ -2094,7 +2100,7 @@ function setupGameplaySystems() {
   let seized = null;
   gameEvents.on('police:busted', () => { seized = vehicleSystem.driving?.stolen ? vehicleSystem.driving.vehicle : null; });
   gameEvents.on('police:detained', () => {
-    if (seized && carRecycler?.impound(seized, player)) story.showNarrative('The police kept the stolen car.');
+    if (seized && carRecycler?.impound(seized, player)) story.showNarrative(`The police kept the stolen ${nounOf(seized)}.`);
     seized = null;
   });
   // endregion police

@@ -67,7 +67,7 @@ const IDS=['after-hours-ledger','harbor-ghost','dead-drop-frequency','heights-ra
    assert.ok(await p.evaluate(()=>__nc.wanted.stars)>=2,'the alarm raised stars');
    const car=await p.evaluate(()=>{const c=__nc.playerVehicles.list.find(c=>!c.occupied&&!c.playerDriving&&c.x<-85&&c.z<-40)||__nc.playerVehicles.list.find(c=>!c.occupied);return {x:c.x,z:c.z,id:c.id,noun:{NormalCar1:'sedan',SUV:'SUV',SportsCar:'sports car'}[c.model]}});
    parked=car;
-   await shows('#heist-stage','marked car');
+   await shows('#heist-stage','marked '+car.noun);
    await teleport(car.x,car.z-2);
    await shows('#interact-prompt','enter parked '+car.noun);
    await use('#interact');await p.waitForFunction(id=>__nc.vehicleSystem.driving?.vehicle.id===id,car.id);

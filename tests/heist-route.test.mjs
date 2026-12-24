@@ -166,6 +166,8 @@ test('getaway guidance prefers a free car, names a theft and asks for the stars 
   assert.equal(go(null, [taken, free]).action, 'Get in the marked car');
   assert.equal(go(null, [taken, { x: 200, z: 0 }]).action, 'Steal the marked car');
   assert.equal(go(null, [{ ...taken, playerOwned: true }, free]).action, 'Get in the marked car');
+  assert.equal(go(null, [{ ...taken, model: 'CityBus' }]).action, 'Steal the marked bus');
+  assert.equal(go(null, [{ ...free, model: 'Bike' }]).action, 'Get on the marked motorcycle');
   assert.equal(go({}, []).action, 'Stop in the gold ring');
   h.stars = 2;
   assert.deepEqual(go({}, []), { target: s, action: 'Lose the police first', key: '2 stars' });

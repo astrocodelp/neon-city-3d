@@ -1,5 +1,6 @@
 import { ARMORY, BARBER, BEARDS, EQUIPMENT, DEALER, DEALERSHIP, HAIR, MARKET, SALON, SHOPS, SUNBURST, SUPPLIES } from './commerce.js';
 import { drawPortrait } from './portrait.js';
+import { factsOf } from './vehicle-classes.js';
 
 function button(label, handler) {
   const result = document.createElement('button');
@@ -52,7 +53,7 @@ export function storefront(root, {commerce, balance, purchase}) {
         : kind === 'equipment' ? commerce.equipment.includes(id) : commerce[kind] === id;
       function update() {
         detail.textContent = kind === 'supply' ? '+' + item.healing + ' health when used · ' + commerce.bag[id] + ' in bag'
-          : kind === 'vehicle' ? item.description + ' · ' + item.speed + ' m/s base top speed'
+          : kind === 'vehicle' ? item.description + ' · ' + item.speed + ' m/s base top speed · ' + factsOf(item)
           : kind === 'equipment' ? (item.melee ? 'Close range · nothing to reload' : item.range + ' m arcade range') : owned() ? 'Current style' : '';
         buy.textContent = owned() ? (kind === 'vehicle' || kind === 'equipment' ? 'Owned' : 'Applied') : 'Buy for $' + item.price;
         buy.setAttribute('aria-disabled', String(owned()));

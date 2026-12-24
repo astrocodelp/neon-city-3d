@@ -53,7 +53,6 @@ export const MODELS = Object.freeze({
   SportsCar2: { cls: 'sports', noun: 'sports car' },
   Taxi: { cls: 'taxi', noun: 'taxi' },
   Cop: { cls: 'police', noun: 'police car' },
-  // No picture yet: these may only be placed once the generated bodies are in.
   Compact: { cls: 'compact', noun: 'compact' },
   Bike: { cls: 'motorcycle', noun: 'motorcycle' },
   BoxTruck: { cls: 'truck', noun: 'truck' },
@@ -78,6 +77,12 @@ const known = model => (typeof model === 'string' && Object.hasOwn(MODELS, model
 /** The class numbers of a vehicle, or of nothing at all. Never throws. */
 export const specOf = vehicle => CLASSES[known(vehicle?.model)?.cls] ?? NONE;
 export const nounOf = vehicle => known(vehicle?.model)?.noun ?? 'car';
+/** Weight and handling in words, for the dealer: "1,050 kg · quick steering". */
+export function factsOf(vehicle) {
+  const { mass, steer, tight } = specOf(vehicle);
+  const handling = tight ? 'wide turns' : steer > 12 ? 'very quick steering' : steer > 10 ? 'quick steering' : steer < 9 ? 'steady steering' : 'easy steering';
+  return `${mass.toLocaleString('en-US')} kg · ${handling}`;
+}
 /** Offsets of the collision discs along the vehicle, + is forward. Shared per class: do not change it. */
 export const discs = vehicle => specOf(vehicle).discs;
 

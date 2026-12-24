@@ -5,7 +5,7 @@ import { interactionRadius, nounOf, specOf } from './vehicle-classes.js';
 export const STOP_SPEED = 0.5; // m/s; traffic often creeps rather than reaching zero
 export function restriction(car) {
   if (car.destroyed || car.playerDriving) return 'Vehicle unavailable';
-  if (car.model === 'Cop') return 'Police vehicle locked';
+  if (car.model === 'Cop') return 'Police car locked';
   if (Math.abs(car.v ?? car.speed ?? 0) > STOP_SPEED) return `Wait for the ${nounOf(car)} to stop`;
   return '';
 }

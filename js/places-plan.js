@@ -50,7 +50,7 @@ export const MARKERS = {
 /** Cars you bought and never moved wait here, at the kerb of the dealer. The hauler stands round the corner. */
 export const DELIVERY = {
   city: { x: 89.5, z: 57, heading: 0 }, ridge: { x: 89.5, z: 64, heading: 0 }, vector: { x: 89.5, z: 71, heading: 0 },
-  dart: { x: 89.5, z: 50, heading: 0 }, volt: { x: 89.5, z: 45, heading: 0 }, hauler: { x: 102, z: 78.3, heading: -Math.PI / 2 },
+  dart: { x: 89.5, z: 50, heading: 0 }, volt: { x: 89.5, z: 45, heading: 0 }, hauler: { x: 108, z: 78.3, heading: -Math.PI / 2 },
 };
 
 // Light lines that shared a mesh with a false sign (replacedSign in js/building-names.js). The letters are gone,
