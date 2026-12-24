@@ -115,10 +115,12 @@ export function createActionPanel({ system, getTouch = () => false }) {
   }
   // The card closes under the finger when the task is done, and the browser then gives the click to what
   // was behind it (Photo, a shop button). A press that began on the card is only ever for the card, and so
-  // is one that comes down where the card was a moment ago: the finger was already on its way.
+  // is one that comes down where the card was a moment ago: the finger was already on its way. Not on the
+  // Use buttons: they start the next step, and a quick player is right to press them.
   let began = false, place = null, closedAt = -Infinity;
   const late = e => !!place && performance.now() - closedAt < 450
-    && e.clientX >= place.left && e.clientX <= place.right && e.clientY >= place.top && e.clientY <= place.bottom;
+    && e.clientX >= place.left && e.clientX <= place.right && e.clientY >= place.top && e.clientY <= place.bottom
+    && !e.target.closest?.('#interact, #service, #door');
   addEventListener('pointerdown', e => { began = card.contains(e.target) || late(e); }, true);
   // js/touch.js presses buttons itself, from the touch events: it must not hear of a late finger.
   addEventListener('touchstart', e => { if ([...e.changedTouches].some(late)) e.stopPropagation(); }, { capture: true, passive: true });

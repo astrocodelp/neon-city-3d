@@ -194,6 +194,12 @@ const fakePad = names => {
         await page.tap('#behind');
         await page.waitForFunction(() => window.__behind === 1);
         await page.evaluate(() => document.querySelector('#behind').remove());
+        // Use stays live at once: the next step starts there.
+        await page.tap('#service'); await card(page).waitFor();
+        await page.evaluate(() => document.querySelector('#task-stop').click());
+        await card(page).waitFor({ state: 'hidden' });
+        await page.tap('#service'); await card(page).waitFor();
+        await page.tap('#task-stop'); await card(page).waitFor({ state: 'hidden' });
         console.log('PASS a tap that ends a task presses nothing behind the card');
       }
       if (mode === 'pad') {
