@@ -1,4 +1,4 @@
-// GTA-style ground arrows along the GPS route: one InstancedMesh (a single draw call) of gold
+// Ground arrows along the GPS route: one InstancedMesh (a single draw call) of gold
 // chevrons laid every SPACING metres along the route ahead of the player, up to REACH metres,
 // scrolling slowly towards the goal. Sidewalks are 0.4 m high and roads ~0.05 m, so each arrow
 // sits just above whichever surface it is on.
