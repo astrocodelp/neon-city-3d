@@ -5,8 +5,10 @@ import { furnitureEditor } from './furniture-editor.js';
 import { FURNITURE } from './furniture.js';
 import { createShell } from './phone/shell.js';
 
+const SECRET_INPUT_KEY = 'neon-city-phone-input-v1';
+
 export function propertyPhone(root, {properties, destinations, shops, commerce, useItem, moveSlot, ticketHistory, balance, owned, furniture, buy, customize, navigate, navigation, drawMap, drawHomeMap, pieces, manage, loadRoom, progression, unlockPerk,
-  info, prefs, dismiss, openPhone, sound, openKey}) {
+  info, prefs, dismiss, openPhone, sound, openKey, cheats = null, activateCheat = () => ({ok: false, reason: 'Unavailable'})}) {
   const el = id => root.querySelector('#phone-' + id);
   const listings = el('listings');
   const destination = el('destination'), form = el('furniture'), status = el('status');
@@ -87,6 +89,67 @@ export function propertyPhone(root, {properties, destinations, shops, commerce, 
   });
   shell.addPage({id: 'profile', label: 'Bag', order: 8, render});
   shell.addPage({id: 'progress', label: 'Skills', order: 9, render});
+
+  // Hidden Neon Input app: revealed by tapping the build label seven times, then opened like any app.
+  const buildButton = el('build'), cheatForm = root.querySelector('#cheat-form');
+  const cheatInput = root.querySelector('#cheat-code'), cheatStatus = root.querySelector('#cheat-status');
+  const cheatList = root.querySelector('#cheat-list'), cheatCount = root.querySelector('#cheat-count');
+  let secretUnlocked = false, buildTaps = 0, lastBuildTap = 0;
+  try { secretUnlocked = localStorage.getItem(SECRET_INPUT_KEY) === '1'; } catch { /* storage optional */ }
+  function renderCheats() {
+    if (!cheatList || !cheats) return;
+    const entries = cheats.entries;
+    const found = entries.filter(entry => entry.found).length;
+    if (cheatCount) cheatCount.textContent = found + ' of ' + entries.length + ' codes found';
+    cheatList.replaceChildren(...entries.map(entry => {
+      const item = document.createElement('li');
+      item.classList.toggle('found', entry.found);
+      const title = document.createElement('strong');
+      title.textContent = entry.found ? entry.title : 'Unknown signal';
+      const code = document.createElement('code');
+      code.textContent = entry.code;
+      const hint = document.createElement('p');
+      hint.textContent = entry.hint;
+      item.append(title, code, hint);
+      return item;
+    }));
+  }
+  shell.addPage({id: 'cheats', label: 'Neon Input', icon: 'secrets', order: 10, pane: el('cheats-app'), render: renderCheats});
+  const cheatsButton = root.querySelector('#phone-cheats');
+  if (cheatsButton && !secretUnlocked) cheatsButton.remove();
+  function revealCheats() {
+    if (!cheatsButton || cheatsButton.isConnected) return;
+    const strip = root.querySelector('.phone-apps');
+    const after = [...strip.querySelectorAll('.phone-app')].find(other => Number(other.dataset.order) > 10);
+    strip.insertBefore(cheatsButton, after ?? null);
+  }
+  if (secretUnlocked) revealCheats();
+  buildButton?.addEventListener('click', () => {
+    const now = Date.now();
+    if (now - lastBuildTap > 1800) buildTaps = 0;
+    lastBuildTap = now;
+    buildTaps++;
+    if (buildTaps < 7) return;
+    buildTaps = 0;
+    secretUnlocked = true;
+    try { localStorage.setItem(SECRET_INPUT_KEY, '1'); } catch { /* storage optional */ }
+    revealCheats();
+    shell.refresh();
+    status.textContent = 'A hidden input woke up.';
+  });
+  cheatForm?.addEventListener('submit', event => {
+    event.preventDefault();
+    const result = activateCheat(cheatInput.value);
+    if (cheatStatus) cheatStatus.textContent = result.ok
+      ? 'Activated: ' + result.cheat.title
+      : result.reason;
+    if (result.ok) {
+      cheatInput.value = '';
+      renderCheats();
+    } else {
+      cheatInput.select?.();
+    }
+  });
 
   function routeTo(file) {
     destination.value = file;

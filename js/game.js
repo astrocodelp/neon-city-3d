@@ -64,6 +64,8 @@ import { activate, createGamepad } from './gamepad.js';
 import { createPadUI } from './pad-ui.js';
 import { registerPWA } from './pwa.js';
 import { createEasterEggSystem } from './easter-eggs.js';
+import { createCheatSystem } from './cheat-codes.js';
+import { createCheatBuffs } from './cheat-buffs.js';
 import { createBlackHoleScene } from './black-hole.js';
 import { versioned } from './asset-version.js';
 import { attachJoystick } from './joystick.js';
@@ -72,6 +74,9 @@ import { attachAiMedia } from './ai-media.js';
 import { CLEAR_AFTER, createWanted, detainedFine } from './wanted-system.js';
 import { assessCrime as assessWitness } from './witness-system.js';
 import { createPolice } from './police-system.js';
+import { createPoliceCombat } from './police-combat.js';
+import { createPoliceAir, createHelicopterViews } from './police-air.js';
+import { createPoliceFx } from './police-fx.js';
 import { createWantedGame } from './wanted-game.js';
 import { createWantedUI } from './wanted-ui.js';
 // core-feel: feedback channels, game-feel layer and onboarding (all logic lives in these modules)
@@ -281,6 +286,7 @@ const DESKTOP = platform.kind === 'desktop';
 registerPWA({ canReload: () => !started });
 let scene, camera, renderer, controls, world, fleet = null, traffic, peds, heistMarkers, heistUI, director, session, playerVehicles;
 let combat, vehicleSystem, policeCooldown = 0, pedestrianAccumulator = 0;
+let policeCombat = null, policeAir = null, policeFx = null, lastAirCount = 0;
 let juice = null, playStart = 0, moved = false; // core-feel
 let jobs, jobMarker; // jobs-economy
 const nano = new GeminiNano({ onStatus: updateNanoStatus });
@@ -295,7 +301,9 @@ let carRecycler = null;
 let loaded = false;
 const npcList = [];
 let dialogueOpen = false, nearby = null, started = false;
-let easterEggs = null;
+let easterEggs = null, cheats = null;
+const cheatBuffs = createCheatBuffs();
+const cheatBuff = name => cheatBuffs.active(name);
 let galaxyEnding = false;
 let galaxyScene = null;
 const keys = { f: false, b: false, l: false, r: false, sprint: false };
@@ -482,7 +490,7 @@ function updatePlayer(dt) {
   [nx, nz] = besideProps(collide(nx, nz));
   p.x = nx; p.z = nz;
   // gravity and jump
-  vy -= 22 * dt * (easterEggs?.lowGravity() ? 0.35 : 1);
+  vy -= 22 * dt * (easterEggs?.lowGravity() || cheatBuff('moonjump') ? 0.35 : 1);
   p.y += vy * dt;
   const floor = GROUND + EYE;
   if (p.y <= floor) { p.y = floor; vy = 0; }
@@ -1710,6 +1718,84 @@ function updateHint(dt) {
 function awardRep(rep) {
   for (const [k, v] of Object.entries(rep || {})) if (Number.isFinite(state.rep[k])) state.rep[k] = clamp(state.rep[k] + v, 0, 99);
 }
+function boostVehicles(enabled) {
+  for (const vehicle of playerVehicles?.list || []) {
+    if (enabled) {
+      vehicle.__cheatBaseSpeed ??= vehicle.maxSpeed || vehicle.baseMaxSpeed || 25;
+      vehicle.maxSpeed = vehicle.__cheatBaseSpeed * 1.65;
+    } else if (vehicle.__cheatBaseSpeed !== undefined) {
+      vehicle.maxSpeed = vehicle.__cheatBaseSpeed;
+      delete vehicle.__cheatBaseSpeed;
+    }
+  }
+}
+function applyCheat(cheat) {
+  switch (cheat.effect) {
+    case 'spawn-police-helicopter':
+      cheatBuffs.set('helicopter', 60);
+      policeAir?.summon?.(60);
+      break;
+    case 'max-wanted-and-weapons':
+      wanted.set(100);
+      combat?.collect('pulse');
+      combat?.equip(true);
+      break;
+    case 'restore-health':
+      state.health = 100;
+      break;
+    case 'grant-money':
+      state.money += 10000;
+      sfx.money();
+      break;
+    case 'god-mode':
+      cheatBuffs.set('ghost', cheat.duration / 1000);
+      state.health = 100;
+      break;
+    case 'low-gravity':
+      cheatBuffs.set('moonjump', cheat.duration / 1000);
+      break;
+    case 'time-freeze':
+      cheatBuffs.set('timewarp', cheat.duration / 1000);
+      break;
+    case 'rainbow':
+      cheatBuffs.set('rainbow', cheat.duration / 1000);
+      break;
+    case 'repair-and-boost-vehicle':
+      for (const vehicle of playerVehicles?.list || []) vehicle.health = 100;
+      cheatBuffs.set('speed', cheat.duration / 1000);
+      break;
+    case 'vehicle-speed-boost':
+      cheatBuffs.set('speed', cheat.duration / 1000);
+      break;
+    case 'set-wanted-3':
+      wanted.set(60);
+      break;
+    case 'clear-wanted':
+      wanted.reset('reset');
+      police?.clear();
+      wantedGame?.hush?.();
+      policeAir?.clear();
+      policeCombat?.reset();
+      lastAirCount = 0;
+      cheatBuffs.clear('helicopter');
+      break;
+    default:
+      break;
+  }
+  boostVehicles(cheatBuff('speed'));
+  updateHUD();
+  saveGame();
+}
+function activateCheat(input) {
+  if (!cheats) return { ok: false, reason: 'Neon Input is not ready yet.' };
+  const result = cheats.activate(input);
+  if (result.ok) {
+    applyCheat(result.cheat);
+    toasts.push('objective', 'Neon Input · ' + result.cheat.title);
+    gameEvents.emit('cheat:activate', { id: result.cheat.id, code: result.cheat.code, effect: result.cheat.effect });
+  }
+  return result;
+}
 function handleEasterEgg(egg) {
   toasts.push('objective', 'Secret found: ' + egg.title);
   gameEvents.emit('easter:unlock', { id: egg.id, title: egg.title });
@@ -2091,8 +2177,12 @@ function setupGameplaySystems() {
   for (const view of crew.list) combat.register(view.id, view);
   police = createPolice({ ...(fleet ? { spawn: createCruiserViews(scene, fleet).spawn } : { scene, THREE, loadModel: url => loader.loadAsync(versioned(url)), prepare: prepareCharacter }), random: policeRandom, // wanted-police
     officers: createOfficers({ random: policeRandom, views: crew, max: crew.list.length, collide }) });
+  policeCombat = createPoliceCombat();
+  const airViews = createHelicopterViews({ scene, THREE });
+  policeAir = createPoliceAir({ spawn: airViews.spawn });
+  policeFx = createPoliceFx({ scene, THREE });
   wantedGame = createWantedGame({ wanted, police, events: gameEvents, story, state, sfx, clamp, onBusted: detain, onFined: fined, incident, words,
-    ui: createPoliceUI({ words }), godMode: () => !!easterEggs?.godMode() });
+    ui: createPoliceUI({ words }), godMode: () => !!easterEggs?.godMode() || cheatBuff('ghost') });
   for (const n of npcList) {
     n.nonLethal = true; // core-feel: fixers flee and turn hostile for 3 minutes instead of dying
     n.health = 100; n.id = 'story-' + n.def.name; n.name = n.def.name; n.x = n.def.x; n.z = n.def.z;
@@ -2349,12 +2439,53 @@ function updatePolice(dt) {
     ...playerVehicles.list.filter(vehicle => !vehicle.playerDriving),
   ];
   if (performance.now() > policeNightAt) { policeNightAt = performance.now() + 500; policeNight = skyAt(state.minutes, policeSky).night; }
+  const losBlocked = (a, b) => !lineOfSight(a, b);
+  const playerSpeed = Math.hypot(vel.x, vel.z);
+  const driving = vehicleSystem.driving?.vehicle || null;
+  const air = policeAir?.update(dt, {
+    stars: wanted.stars,
+    player: { x: player.x, y: 0, z: player.z, speed: playerSpeed, driving: !!driving, health: state.health },
+    losBlocked,
+  });
+  const airCount = air?.count ?? policeAir?.count ?? 0;
+  if (airCount > lastAirCount) story.showNarrative('Police helicopter inbound · break line of sight', 'objective');
+  lastAirCount = airCount;
+  for (const shot of air?.shots || []) {
+    const from = shot.from || shot.heli || { x: player.x, y: 28, z: player.z };
+    policeFx?.spawn({ x: from.x, y: from.y ?? 26, z: from.z }, { x: player.x, y: 1.25, z: player.z }, { color: shot.hit ? 0xffe0a0 : 0xff6b4a, hit: shot.hit });
+    gameEvents.emit('police:shot', { source: 'helicopter', hit: shot.hit, damage: shot.damage });
+    if (shot.hit) { damagePlayer(shot.damage, 'Police helicopter'); if (!wanted.stars) break; }
+  }
   wantedGame?.update(dt, {
-    player, driving: vehicleSystem.driving?.vehicle || null, speed: Math.hypot(vel.x, vel.z),
-    inView, obstacles, losBlocked: (a, b) => !lineOfSight(a, b),
+    player, driving, speed: playerSpeed,
+    inView, obstacles, losBlocked, seenByAir: !!air?.seen,
     night: policeNight, armed: !!combat?.equipped && !vehicleSystem.driving, strict: policeStrict(),
     patrols: peds.list.filter(v => v.police), civilians: peds.list,
   });
+  // Ranged pulse fire: active officers with a clear view aim, then fire bursts. Surrender still
+  // works: a player standing still with the gun away is arrested, not shot.
+  if (wanted.stars >= 2 && !wantedGame?.yields) {
+    const shooters = [];
+    for (const o of police?.officers?.list || []) {
+      const down = o.state === 'down' || o.view?.incapacitated || (o.view?.health !== undefined && o.view.health <= 0);
+      o.incapacitated = down;
+      o.engage = !down && ['chase', 'cover', 'arrest', 'order', 'investigate', 'stumble'].includes(o.state);
+      if (o.engage) shooters.push(o);
+    }
+    const fire = policeCombat?.update(dt, {
+      stars: wanted.stars, officers: shooters,
+      player: { x: player.x, z: player.z, driving: !!driving, speed: playerSpeed, health: state.health },
+      losBlocked,
+    });
+    for (const shot of fire?.shots || []) {
+      const from = shot.from || shot.officer || { x: player.x, z: player.z };
+      policeFx?.spawn({ x: from.x, y: 1.35, z: from.z }, { x: player.x, y: 1.25, z: player.z }, { color: shot.hit ? 0xfff2b0 : 0xffa347, hit: shot.hit });
+      gameEvents.emit('police:shot', { source: 'officer', hit: shot.hit, damage: shot.damage });
+      if (shot.hit) { damagePlayer(shot.damage, 'Officer pulse fire'); if (!wanted.stars) break; }
+    }
+  } else {
+    policeCombat?.reset();
+  }
 }
 function updateCitations(dt) {
   // Nobody writes tickets on a timed lap; one already asked for keeps the lap from starting.
@@ -2397,7 +2528,7 @@ function detain() {
   const fine = detainedFine(state.money, wanted.stars); state.money -= fine;
   if (heists.activeId) handleHeistResult(heists.fail('Detained by police'));
   jobs?.fail('detained'); // a running street job ends as a failure before the sheet is wiped
-  wanted.reset('detained'); police.clear(); calmNpcs(npcList);
+  wanted.reset('detained'); police.clear(); policeAir?.clear(); policeCombat?.reset(); lastAirCount = 0; calmNpcs(npcList);
   if (vehicleSystem.driving) { vehicleSystem.driving.vehicle.speed = 0; exitVehicle(true, true); }
   const door = doors.find(d => d.file === 'Police_Station');
   camera.position.set(door.x, GROUND + EYE, door.z); player.x = door.x; player.z = door.z; vy = 0;
@@ -2409,10 +2540,28 @@ function detain() {
 // One star: a fine on the spot, and play goes on where it is. The officer walks off by himself.
 function fined() {
   const amount = spotFine(state.money, wantedGame?.hurt); state.money -= amount;
-  wanted.reset('reset');
+  wanted.reset('reset'); policeAir?.clear(); policeCombat?.reset(); lastAirCount = 0;
   story.showNarrative(amount ? 'Fined $' + amount + '. You are free to go.' : 'Let off with a warning. You are free to go.', 'objective');
   gameEvents.emit('police:fined', { amount }); updateHUD();
   saveGame(); // a reload must not bring the star or the fine back
+}
+function flatlinePlayer() {
+  if (heists.activeId) handleHeistResult(heists.fail('Incapacitated by police'));
+  state.health=50; state.money=Math.max(0,state.money-100); jobs?.fail('flatlined'); wanted.reset('flatlined'); police?.clear(); policeAir?.clear(); policeCombat?.reset(); lastAirCount=0; calmNpcs(npcList);
+  wantedUI.showScreen('flatlined','Medical fee $100 · you wake in a clinic'); gameEvents.emit('police:flatlined'); // wanted-police
+  if (vehicleSystem.driving) { vehicleSystem.driving.vehicle.speed=0; exitVehicle(true); }
+  camera.position.set(PLAYER_SPAWN.x,GROUND+EYE,PLAYER_SPAWN.z);
+  story.showNarrative('You wake in a clinic. Medical fee $100.');
+  saveGame(); // as in detain()
+}
+function damagePlayer(amount, label) {
+  if (!(amount > 0) || session?.blocked) return false;
+  if (easterEggs?.godMode() || cheatBuff('ghost')) return false;
+  state.health = clamp(state.health - amount, 0, 100);
+  if (label) story.showNarrative(label + ' · −' + amount + ' HP');
+  sfx.hurt();
+  if (state.health <= 0) flatlinePlayer();
+  return true;
 }
 // paused: nobody moves, reloads or cools down, but poses and the weapon's visibility stay right.
 function updateCombat(dt, paused) {
@@ -2431,18 +2580,10 @@ function updateCombat(dt, paused) {
     if (attacking && policeCooldown<=0 && !(view.police && wantedGame?.yields)) {
       const cost=view.police ? 8 : 5;
       policeCooldown=2.4; // A patrol only stuns: his pulses alone never put the player down.
-      if (!easterEggs?.godMode()) state.health=clamp(state.health-cost,view.police?Math.min(5,state.health):0,100);
+      if (!easterEggs?.godMode() && !cheatBuff('ghost')) state.health=clamp(state.health-cost,view.police?Math.min(5,state.health):0,100);
       story.showNarrative((view.police?'Patrol stun pulse':'Counterattack')+' · −'+cost+' HP'
         +(view.police && wanted.stars && !vehicleSystem.driving ? ' · To give up, stand still with the gun away' : '')); sfx.hurt();
-      if (state.health<=0) {
-        if (heists.activeId) handleHeistResult(heists.fail('Incapacitated by police'));
-        state.health=50; state.money=Math.max(0,state.money-100); jobs?.fail('flatlined'); wanted.reset('flatlined'); police?.clear(); calmNpcs(npcList);
-        wantedUI.showScreen('flatlined','Medical fee $100 · you wake in a clinic'); gameEvents.emit('police:flatlined'); // wanted-police
-        if (vehicleSystem.driving) { vehicleSystem.driving.vehicle.speed=0; exitVehicle(true); }
-        camera.position.set(PLAYER_SPAWN.x,GROUND+EYE,PLAYER_SPAWN.z);
-        story.showNarrative('You wake in a clinic. Medical fee $100.');
-        saveGame(); // as in detain()
-      }
+      if (state.health<=0) flatlinePlayer();
     }
   }
 }
@@ -2495,6 +2636,7 @@ const story = createStory({
 let easterStorage = null;
 try { easterStorage = localStorage; } catch { /* storage is optional */ }
 easterEggs = createEasterEggSystem({ storage: easterStorage, onUnlock: handleEasterEgg });
+cheats = createCheatSystem({ storage: easterStorage });
 // Dialogue reads the director lazily, so it is ready before the player enters.
 const CUR = String.fromCharCode(36);
 // core-feel: the free 1-4 work/hustle/scavenge/rest actions were removed; money comes from contracts.
@@ -2647,8 +2789,9 @@ function frame(now) {
   perf.beginFrame(now);
   hearVehicles();
   if (contextLost) return;
-  document.body.classList.toggle('easter-rainbow', Boolean(easterEggs?.rainbow()));
+  document.body.classList.toggle('easter-rainbow', Boolean(easterEggs?.rainbow() || cheatBuff('rainbow')));
   document.body.classList.toggle('easter-pixel', Boolean(easterEggs?.pixelParty()));
+  boostVehicles(cheatBuff('speed'));
   if (galaxyEnding) return;
   const dt = Math.min(clock.getDelta(), 0.1);
   // ?nogl: run every update but skip the WebGL draw (software-GL test machines).
@@ -2798,7 +2941,7 @@ function frame(now) {
     updateVehicle(dt);
     if (propertyTarget) updatePropertyRoute();
     updateCombat(dt, paused);
-    if (easterEggs?.godMode()) state.health = 100;
+    if (easterEggs?.godMode() || cheatBuff('ghost')) state.health = 100;
     if (!paused) { // paused or in a panel: police, wanted, contracts and jobs hold still
       const district = districtAt(player.x, player.z);
       if (district && progression.award('district', district.name, state.day)) { enterDistrict(district.name); saveGame(); }
@@ -2908,7 +3051,7 @@ function frame(now) {
   updateVenueTask(); // hides the line once the player is outside
   tileT += dt;
   if (tileT > 0.5) { tileT = 0; world.update(player.x, player.z); }
-  if (started && !paused && !easterEggs?.timeFrozen()) { timeAcc += dt; if (timeAcc > 1) { timeAcc = 0; advanceTime(1); } }
+  if (started && !paused && !easterEggs?.timeFrozen() && !cheatBuff('timewarp')) { timeAcc += dt; if (timeAcc > 1) { timeAcc = 0; advanceTime(1); } }
   if (started) {
     updateHUD();
     mapT += dt; if (mapT >= 1 / 15) { mapT = 0; drawMinimap(); } // minimap at 15 Hz
@@ -2992,6 +3135,7 @@ function frame(now) {
 
 
   // core-feel: shake, FOV kick and overlays wrap the world draw; the camera is restored afterwards.
+  policeFx?.update(dt);
   juice.update(dt, { started, health: state.health, driving: vehicleSystem.driving ? { speed: vehicleSystem.driving.vehicle.speed } : null });
   if (started) updateHint(dt);
   juice.beginRender(dt);
@@ -3160,6 +3304,8 @@ async function boot() {
       openPhone: () => session.openPhone(),
       openKey: () => (say() === 'pad' ? 'View' : 'P'),
       sound: () => (media?.audio?.unlocked ? media.audio.play('sfx.phone', { gain: 0.25 }) : sfx.click()),
+      cheats,
+      activateCheat,
     });
     $('phone-open').onclick = $('venue-phone').onclick = session.openPhone;
     $('phone-close').onclick = session.close;
@@ -3751,7 +3897,7 @@ async function boot() {
 
 
     // region police
-    Object.assign(window.__nc, { incident, wantedGame, jobProps, places, fronts });
+    Object.assign(window.__nc, { incident, wantedGame, jobProps, places, fronts, policeCombat, policeAir, policeFx, cheats, cheatBuffs, activateCheat });
     // endregion police
 
 

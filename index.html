@@ -360,6 +360,7 @@
         <div id="progress-skills"></div>
         <h3 id="progress-achievement-title">Achievements</h3>
         <ul id="progress-achievements" aria-labelledby="progress-achievement-title"></ul>
+        <button type="button" id="phone-build" class="phone-build" aria-label="System build">NC 1.1.1</button>
       </section>
       <section id="phone-contacts-app" aria-label="Contacts" hidden></section>
       <section id="phone-settings-app" aria-label="Settings" hidden></section>
@@ -486,6 +487,22 @@
         <p id="secrets-lifetime"></p>
       </section>
       <!-- endregion secrets -->
+
+
+
+      <!-- Hidden Neon Input app: revealed by tapping the build label seven times. -->
+      <section id="phone-cheats-app" aria-label="Neon Input" hidden>
+        <header class="phone-bar"><h3>Neon Input</h3></header>
+        <p>Old habits die hard. Type a city legend. Some codes can be used again and again.</p>
+        <form id="cheat-form" class="cheat-form">
+          <label>Code <input id="cheat-code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Enter a code"></label>
+          <button type="submit">Transmit</button>
+        </form>
+        <output id="cheat-status" aria-live="polite"></output>
+        <h3>Checklist</h3>
+        <p id="cheat-count"></p>
+        <ol id="cheat-list" class="cheat-list"></ol>
+      </section>
 
 
 

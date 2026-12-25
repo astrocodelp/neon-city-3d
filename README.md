@@ -71,6 +71,7 @@ A standard-layout gamepad is picked up when you press a button. Left stick walks
 - **Driving.** Enter parked cars or take one from traffic. Driving has chassis collision, braking,
   safe-exit checks and a chase camera. Overlapping a car or wall no longer locks the controls:
   the chassis can drive back out of the contact.
+- **Escalating police response.** From 2 stars, officers aim and fire pulse bursts with visible tracers; police helicopters with searchlights join at 4 stars and a second joins at 5. A hidden **Neon Input** app in the phone holds 12 repeatable cheat codes and a masked hint checklist — find it inside Progress.
 - **Witness-based police response.** Patrol officers and cruisers need line of sight, only a few
   officers respond at once, and cruiser pursuits follow the road grid instead of cutting through
   buildings. Vehicle theft and gunfire can be missed or called in by a civilian, so a crime does

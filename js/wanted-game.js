@@ -101,7 +101,7 @@ export function createWantedGame({ wanted, police, events, story, state, sfx = {
     // env: { player:{x,z}, driving: vehicle|null, speed (m/s, on foot), inView(x,z), armed,
     //        patrols, civilians (pedestrian views), night 0..1, strict }
     update(dt, { player, driving, speed = 0, inView = () => false, obstacles = [], losBlocked = null,
-      night = 0, armed = false, patrols = [], civilians = [], strict = false }) {
+      night = 0, armed = false, patrols = [], civilians = [], strict = false, seenByAir = false }) {
       const at = { x: player.x, z: player.z, speed: driving ? driving.speed : speed, driving: !!driving, health: state.health, heading: driving?.heading, model: driving?.model, top: driving ? specOf(driving).top : 0, armed };
       strictNow = strict; ride = driving;
       if ((crowdWait -= dt) <= 0) {
@@ -137,6 +137,7 @@ export function createWantedGame({ wanted, police, events, story, state, sfx = {
         night, crowd, armed: armed || incident.alert, patrols: observers, look, strict,
         suspect: suspect(), hold: grace > 0,
       });
+      if (seenByAir) r.seen = true;
       if (look?.done) look = null;
       // Standing at an alarm while they close in is not an escape: the unseen clock waits a while.
       const scene = police.lastKnown;

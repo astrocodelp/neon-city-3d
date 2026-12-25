@@ -266,6 +266,8 @@
 
 # Collision, pursuit and desktop release hardening
 
+- Police now escalate into a real firefight: from 2 stars, officers with line of sight aim for 0.7 s and fire pulse bursts with visible tracers and impacts; range, burst size, damage and cooldown climb through 5 stars, and a fast-moving target is harder to hit. At 4 stars a low-poly police helicopter arrives with a searchlight and fires from above; a second joins at 5 stars. Losing line of sight and the search timer still clears the stars.
+- Added a hidden San Andreas-style **Neon Input** app inside the phone: tap the small `NC 1.1.1` build label in Progress seven times to reveal it. It has 12 repeatable codes (`HELICOPTER`, `FULLSEND`, `GIMMECASH`, `GHOSTMODE`, `MOONJUMP`, `TIMEWARP`, `RAINBOWROAD`, `NIGHTRIDER`, `SPEEDDEMON`, `TRIPLEMAX`, `CLEARHEAT`, `HEALME`) with a hint checklist that keeps undiscovered codes masked and reveals each one after you find it. Works with desktop and phone keyboards; discoveries persist.
 - Bumped the Expo app to 1.1.1 (Android versionCode 3, iOS build 2) so a fresh production AAB can be uploaded to Google Play after versionCode 2 was already used.
 - Added iOS simulator support to the Expo shell: `expo prebuild` iOS project, `npm run ios`, bundle ID `com.astrocodelp.neoncity`, iPhone/iPad support, and safe-area padding on the start/loading screens. Built and launched a Release simulator app on iPhone 17 Pro (iOS 26.0); screenshots are in `screenshots/mobile/`.
 - Removed the harsh looping rain-city ambience hiss and the loud police-radio static burst; dispatch voices still use the radio FX chain. This clears the broken-radio shhhhh sound on web, Android, and iOS.
