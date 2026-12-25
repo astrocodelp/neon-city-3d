@@ -1,3 +1,12 @@
+# New songs, Esc and touch fixes (unreleased)
+
+- Four new songs on DRIFT 93.3 and APEX 101.5: Slow Exit, Rain on Platform Nine, Redline Hour and Overpass.
+- The weapon shop is called Ionworks Armory.
+- Esc in a conversation closes only the conversation. The next Esc pauses.
+- On phones, the tap that finishes a contract task no longer opens photo mode.
+
+---
+
 # Every door named, every street driven (unreleased)
 
 - Every business and home has its own name over its door. Orion Data Annex has a door you can see, and the casino door is no longer behind a tree.

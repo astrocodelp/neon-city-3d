@@ -39,7 +39,7 @@ const assert=require('node:assert/strict');
     assert.equal(samples.length,40);assert.equal(Math.max(...samples),0);
     for(const [x,z] of [[-10,35],[75.4,-62.5],[-35,62],[-10,35]]){
       await page.evaluate(([x,z])=>{__nc.camera.position.set(x,1.7,z);__nc.world.update(x,z)},[x,z]);
-      await page.waitForFunction(()=>__nc.world.pending.size===0&&__nc.world.tiles.has('0_0'));
+      await page.waitForFunction(()=>__nc.world.pending.size===0&&__nc.world.tiles.has('0_0')&&__nc.world.tileCount>1);
       const state=await page.evaluate(()=>[__nc.world.tileCount,__nc.world.failed.size,__nc.peds.list.length,__nc.npcs.length]);
       console.log('x,z,tiles,failures,pedestrians,contacts',x,z,...state);
       assert.ok(state[0]>1);assert.equal(state[1],0);assert.ok(state[2]>0);assert.equal(state[3],5);

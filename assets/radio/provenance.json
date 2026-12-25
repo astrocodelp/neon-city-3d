@@ -1,0 +1,58 @@
+[
+  {
+    "id": "music.drift-1",
+    "file": "assets/radio/drift-1.mp3",
+    "title": "Slow Exit",
+    "type": "music",
+    "tool": "ElevenLabs",
+    "model": "eleven_music_v2_5",
+    "date": "2026-12-24",
+    "seconds": 80,
+    "instrumental": true,
+    "after": "ffmpeg loudnorm I=-15 TP=-1.5 LRA=10, MP3 112 kbit/s",
+    "generationId": "n2PumQsmkXcnMxSWGiWE",
+    "prompt": "Lo-fi downtempo instrumental, 84 bpm, calm and nostalgic. Warm electric piano chords, dusty swung drums, round sub bass, soft vinyl crackle and a sparse muted synth melody. Mellow, unhurried, clean ending. No vocals."
+  },
+  {
+    "id": "music.drift-2",
+    "file": "assets/radio/drift-2.mp3",
+    "title": "Rain on Platform Nine",
+    "type": "music",
+    "tool": "ElevenLabs",
+    "model": "eleven_music_v2_5",
+    "date": "2026-12-24",
+    "seconds": 80,
+    "instrumental": true,
+    "after": "ffmpeg loudnorm I=-15 TP=-1.5 LRA=10, MP3 112 kbit/s",
+    "generationId": "7yaliDAU04taHN2fMZie",
+    "prompt": "Slow trip-hop instrumental, 76 bpm, smoky and wistful. Clean reverb guitar motif, upright bass, brushed breakbeat, distant analog pads and a lonely muted trumpet line. Late-night mood, low energy, clean ending. No vocals."
+  },
+  {
+    "id": "music.apex-1",
+    "file": "assets/radio/apex-1.mp3",
+    "title": "Redline Hour",
+    "type": "music",
+    "tool": "ElevenLabs",
+    "model": "eleven_music_v2_5",
+    "date": "2026-12-24",
+    "seconds": 80,
+    "instrumental": true,
+    "after": "ffmpeg loudnorm I=-15 TP=-1.5 LRA=10, MP3 112 kbit/s",
+    "generationId": "AZhmPzLznLIVh8o4wcfg",
+    "prompt": "Driving electro instrumental, 126 bpm, tense and confident. Punchy four-on-the-floor kick, gritty sequenced analog bassline, crisp hi-hats, sharp arpeggios and one bold lead hook. High energy from the first bars, modern club production, clean ending. No vocals."
+  },
+  {
+    "id": "music.apex-2",
+    "file": "assets/radio/apex-2.mp3",
+    "title": "Overpass",
+    "type": "music",
+    "tool": "ElevenLabs",
+    "model": "eleven_music_v2_5",
+    "date": "2026-12-24",
+    "seconds": 80,
+    "instrumental": true,
+    "after": "ffmpeg loudnorm I=-15 TP=-1.5 LRA=10, MP3 112 kbit/s",
+    "generationId": "a28buDBDHDtMCV7ZEmUt",
+    "prompt": "Fast breakbeat electro instrumental, 136 bpm, urgent and euphoric. Chopped breaks, rolling reese bass, bright detuned saw stabs, filtered risers and a short melodic drop. Relentless momentum, polished loud mix, clean ending. No vocals."
+  }
+]

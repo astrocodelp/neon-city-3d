@@ -53,7 +53,8 @@ const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8123').replace(/\/$/, ''
       enterVehicle(v);
       Object.assign(v, { x: 28, z: -20, heading: 0, speed: 12 }); await wait(700);
       Object.assign(v, { x: 28, z: -20, heading: 0, speed: 12 }); await wait(250);
-      const spin = e.pose.spin, z = v.z; await wait(500);
+      const spin = e.pose.spin, z = v.z;
+      await wait(500); for (let i = 0; i < 40 && v.z - z <= 1.5; i++) await wait(50); // a slow computer draws, and drives, slower
       const rolled = (e.pose.spin - spin) * e.spec.R, went = v.z - z;
       return { parked, driving: !!vehicleSystem.driving, near: e.near, on: e.on, same: e === v.holder.userData.fleet && fleet.entries.includes(e) && paint === e.colour.getHex(), rolled, went };
     });

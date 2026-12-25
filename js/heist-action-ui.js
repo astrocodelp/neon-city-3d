@@ -113,6 +113,21 @@ export function createActionPanel({ system, getTouch = () => false }) {
     button.addEventListener('pointerdown', e => { e.preventDefault(); button.setPointerCapture?.(e.pointerId); touch = side; });
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(type, () => { touch = 0; });
   }
+  // The card closes under the finger when the task is done, and the browser then gives the click to what
+  // was behind it (Photo, a shop button). A press that began on the card is only ever for the card, and so
+  // is one that comes down where the card was a moment ago: the finger was already on its way. Not on the
+  // Use buttons: they start the next step, and a quick player is right to press them.
+  let began = false, place = null, closedAt = -Infinity;
+  const late = e => !!place && performance.now() - closedAt < 450
+    && e.clientX >= place.left && e.clientX <= place.right && e.clientY >= place.top && e.clientY <= place.bottom
+    && !e.target.closest?.('#interact, #service, #door');
+  addEventListener('pointerdown', e => { began = card.contains(e.target) || late(e); }, true);
+  // js/touch.js presses buttons itself, from the touch events: it must not hear of a late finger.
+  addEventListener('touchstart', e => { if ([...e.changedTouches].some(late)) e.stopPropagation(); }, { capture: true, passive: true });
+  addEventListener('click', e => {
+    if (!began || !e.detail || card.contains(e.target)) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+  }, true);
   let drag = null;
   view.addEventListener('pointerdown', e => { drag = { id: e.pointerId, x: e.clientX }; view.setPointerCapture?.(e.pointerId); });
   view.addEventListener('pointermove', e => {
@@ -233,7 +248,10 @@ export function createActionPanel({ system, getTouch = () => false }) {
     // A slow frame is not a pause: hidden only after several frames and a moment without a tick.
     const live = (idle < 4 || now - beatAt < 300) && document.getElementById('start')?.hidden !== false;
     const a = live ? system.busy?.action ?? null : null;
-    if (card.hidden === !!a) { card.hidden = !a; document.body.classList.toggle('tasking', !!a); }
+    if (card.hidden === !!a) {
+      if (!a) { place = card.getBoundingClientRect(); closedAt = performance.now(); }
+      card.hidden = !a; document.body.classList.toggle('tasking', !!a);
+    }
     if (!a) { shown = null; keys.clear(); touch = 0; padHeld = null; }
     else {
       if (shown !== a) open(a);
