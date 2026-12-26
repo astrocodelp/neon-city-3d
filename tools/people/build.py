@@ -219,7 +219,7 @@ def make(name, spec, human, lic, args):
     print(f'{name}: {tall:.2f} m, {sum(len(p.tri) for p in parts)} source triangles, texel density {density:.0f}, walk {clips["Walk"]["time"]:.2f} s', flush=True)
 
 
-def write(path, name, parts, image, J, R0, clips):
+def write(path, name, parts, image, J, R0, clips, double=False):
     blob = bytearray(); views, accs = [], []
     def put(data): 
         while len(blob) % 4: blob.append(0)
@@ -247,7 +247,7 @@ def write(path, name, parts, image, J, R0, clips):
             track(ids[b], 'rotation', acc(q, 'VEC4'), len(q))
         anims.append({'name': n, 'channels': ch, 'samplers': sm})
     f = io.BytesIO(); Image.fromarray((np.clip(image, 0, 1) * 255 + .5).astype(np.uint8)).save(f, 'PNG'); img = put(f.getvalue())
-    mats = [{'name': 'Body', 'pbrMetallicRoughness': {'baseColorTexture': {'index': 0}, 'metallicFactor': 0, 'roughnessFactor': .78}},
+    mats = [{'name': 'Body', **({'doubleSided': True} if double else {}), 'pbrMetallicRoughness': {'baseColorTexture': {'index': 0}, 'metallicFactor': 0, 'roughnessFactor': .78}},
             {'name': 'HairCards', 'alphaMode': 'MASK', 'alphaCutoff': .42, 'doubleSided': True, 'pbrMetallicRoughness': {'baseColorTexture': {'index': 0}, 'metallicFactor': 0, 'roughnessFactor': .62}}]
     j = {'asset': {'version': '2.0', 'generator': 'neon-city people'}, 'scene': 0, 'scenes': [{'nodes': [len(nodes) - 1]}], 'nodes': nodes, 'meshes': [{'name': name.replace('_001', ''), 'primitives': prims}],
          'skins': [{'joints': list(range(len(BONES))), 'inverseBindMatrices': acc(ibm, 'MAT4'), 'skeleton': 0}], 'animations': anims, 'materials': mats,

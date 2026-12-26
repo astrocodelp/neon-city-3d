@@ -17,6 +17,7 @@ voice clips with speech-to-text. The game runs unchanged if `assets/ai/` is miss
 | Music | ElevenLabs Music `/v1/music`, instrumental | `assets/ai/music/*.mp3` | title theme (75 s) and 3 radio tracks (90 s each) | 4.1 MB |
 | Images | fal.ai `fal-ai/flux/dev`, 1280×720, 28 steps, fixed seeds | `assets/ai/art/*.webp` | key art, title, 5 heist cards, 4 ad and 2 casino pictures | 0.9 MB |
 | Cinematics | fal.ai `fal-ai/kling-video/v2.5-turbo/pro/image-to-video`, 5 s, from the images above | `assets/ai/video/*.mp4` and a `.webp` poster each | intro and 5 heist briefing clips | 4.6 MB |
+| People (26 Dec) | Higgsfield: Seedream 5.5 portraits, Meshy T2.5 image to 3D | `assets/models/Characters/*.glb`, see [tools/people](../tools/people/README.md) | 28 | 7.9 MB |
 | Screen ads (22 Dec) | same models as above, run through the fal MCP connector | `assets/ai/video/ad-*.mp4`, `casino-*.mp4` and posters | 4 product ads and 2 casino ads for the billboards and the casino wall | 5.7 MB |
 
 **Total: 244 assets, about 26 MB** (cap 40 MB). Voices are fetched one clip at a time, only when they play.
@@ -56,6 +57,7 @@ Charlie) share the pedestrian barks.
 | Service | Use | Cost |
 |---|---|---|
 | ElevenLabs | 16,927 TTS characters, 20 SFX, 4 music tracks (5.6 min), 2 × 195 STT transcriptions | Account quota (grant tier, 33M characters/year). The TTS used about 0.05% of it |
+| Higgsfield | 28 portraits and 28 rigged models | about 785 credits of an Ultra plan |
 | fal.ai flux/dev | 19 images at $0.025/megapixel (0.92 MP each) | about $0.45 |
 | fal.ai flux/schnell | 1 connectivity probe | under $0.01 |
 | fal.ai Kling 2.5 Turbo Pro | 12 videos × 5 s at $0.35 | $4.20 |

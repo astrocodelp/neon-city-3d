@@ -110,7 +110,7 @@ def stroll(idle, J, R0, sole, speed=2.05, lead=.225, n=25):
     flat foot, push off from the ball, swing, with the pelvis highest over the standing leg. The standing
     foot moves back at exactly `speed`, and the left heel lands at the same share of the cycle as before
     (the run clip and RUN_PHASE count on it)."""
-    leg = J['UpperLeg.L'][1] - sole; stride = 1.62 * leg; t = np.linspace(0, 1, n); tau = 2 * np.pi; X, Y, Z = np.eye(3)
+    leg = J['UpperLeg.L'][1] - sole; stride = 1.62 * leg; strike = -.36 * min(1, .09 / sole); t = np.linspace(0, 1, n); tau = 2 * np.pi; X, Y, Z = np.eye(3)
     W = {b: np.repeat(mat(np.array(idle['r'][b][0]))[None], n, 0) for b in BONES[1:]}; phase = {'.L': (t - lead) % 1, '.R': (t - lead - .5) % 1}
     pelvis = np.zeros((n, 3)); wave = lambda k, at: np.cos(tau * k * (t - lead - at))
     pelvis[:, 0] = .018 * wave(1, .30); pelvis[:, 1] = J['Hips'][1] - .035 * leg + .018 * leg * wave(2, .30); pelvis[:, 2] = J['Hips'][2] - J['UpperLeg.L'][2] + .006 * wave(2, .1)
@@ -121,12 +121,12 @@ def stroll(idle, J, R0, sole, speed=2.05, lead=.225, n=25):
     W['Neck'] = about(X, np.full(n, .06)) @ R0['Neck']; W['Head'] = about(X, .01 + .012 * wave(2, .4)) @ R0['Head']
     ankle, heelToBall = {}, .155 * leg / .9
     for s, side in ('.L', 1), ('.R', -1):
-        f = phase[s]; pitch = np.interp(f, [0, .04, .10, .34, .46, .60, .68, .80, .92, 1], [-.36, -.26, 0, .03, .30, .92, .85, .12, -.34, -.36])   # + is toes down
+        f = phase[s]; pitch = np.interp(f, [0, .04, .10, .34, .46, .60, .68, .80, .92, 1], [strike, strike * .72, 0, .03, .30, .92, .85, .12, strike * .94, strike])   # + is toes down; thick soles and heels land flatter
         flat = lambda q: stride * (.30 - q) - .015                                  # heel of the foot lying flat
         toe = about(Y, np.full(n, side * .10)); foot = toe @ about(X, pitch); z = flat(f); out = np.zeros((n, 3))
         ankleOf = lambda pit, q: (np.array([0, sole * np.cos(pit) - .035 * np.sin(pit), flat(q) + sole * np.sin(pit) + .035 * np.cos(pit)]) if pit <= 0 else
                                   np.array([0, (heelToBall - .035) * np.sin(pit) + sole * np.cos(pit), flat(q) + heelToBall - (heelToBall - .035) * np.cos(pit) + sole * np.sin(pit)]))
-        end, start = ankleOf(.92, .60), ankleOf(-.36, 1.0) + [0, 0, stride]; e = 1e-3
+        end, start = ankleOf(.92, .60), ankleOf(strike, 1.0) + [0, 0, stride]; e = 1e-3
         v0 = (ankleOf(.92, .60) - ankleOf(.92, .60 - e)) / e + [0, .55 * leg, .1]; v1 = np.array([0, -.35 * leg, -stride * .55])
         for i in range(n):
             if f[i] <= .60: out[i] = ankleOf(pitch[i], f[i])

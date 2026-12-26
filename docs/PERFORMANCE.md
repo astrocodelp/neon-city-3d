@@ -257,7 +257,7 @@ joined, flatten + join by material (BLEND meshes are left alone), weld, meshopt 
 positions, about 1 mm), textures to WebP with content-hash names (`assets/city/tex/<hash>.webp`, 91 references
 collapse to 16 files). Materials whose triangles lie within 7.5 mm of another material's surface are
 never merged: those coplanar decals depend on three's draw order. The characters are
-built separately by [tools/people](../tools/people/README.md): 7,000 to 8,900 triangles, two draw calls,
+built separately by [tools/people](../tools/people/README.md): 8,400 to 9,800 triangles, two draw calls,
 one 1024 px WebP texture and 160 to 350 KB each (4.9 MB for all 23).
 
 **Street trees.** `node tools/extract-trees.mjs <city.glb>` cuts the 36 trees the tile export lost out

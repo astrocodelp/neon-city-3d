@@ -12,7 +12,7 @@ const WORKERS = {
   Neon_Bank: ['Jo', 'Teller', '08', 'You can pay your debt here, as much or as little as you like.'],
   After_Dark_Nightclub: ['Rhea', 'Host', '07', 'Welcome to Violet Hour. Rose light or ice light tonight? You choose.'],
   Neon_Motors_Garage: ['Mateo', 'Mechanic', '02', 'Leave the car outside. Rook decides what we build into it, and what you still owe.'],
-  Police_Station: ['Dani', 'Desk officer', '04', 'Want to know where you stand with us? Ask at the desk.'],
+  Police_Station: ['Dani', 'Desk officer', '18', 'Want to know where you stand with us? Ask at the desk.'],
   Neon_Casino: ['Remy', 'Floor attendant', '04', 'Walk up to any table. The house is patient.'],
   Astrocode_HQ: ['Ellis', 'Receptionist', '03', 'The diagnostics terminal is open to visitors.'],
   Player_Apartment: ['Sal', 'Caretaker', '04', 'It is not big, but the door locks. Get some sleep.'],
@@ -27,15 +27,18 @@ const WORKERS = {
   Neon_Gym: ['Bo', 'Trainer', '02', 'Twenty dollars, one hour, no excuses.'],
   Underground_Fight_Club: ['Saskia', 'Host', '07', 'Three rounds. Gloves stay on.'],
 };
-const person = body => versioned(`assets/models/Characters/NC7_Pedestrian_${body}_001.glb`);
+// The model files are numbered through: 02-16 walk the streets, 17 and 18 are the police, 24-28 work the night.
+const person = body => versioned(`assets/models/Characters/NC7_${body > 23 ? 'Club' : body > 16 ? 'Police' : 'Pedestrian'}_${body}_001.glb`);
 const idleOf = gltf => gltf.animations.find(clip => /^idle$/i.test(clip.name)) ?? gltf.animations[0];
 
 // Guests: [body, x, z, turn, height, role]. They stand where nobody has to squeeze past.
 const GUESTS = {
-  // Two show dancers on the podiums, the DJ, five on the floor, two who talk. A role is a dance (js/club-dance.js).
-  After_Dark_Nightclub: [['07', -3.55, -3.15, .5, .52, 'show'], ['05', 2, -3.15, -.35, .52, 'show'], ['11', -.78, -4.15, 0, .4, 'groove'],
+  // Two show dancers on the podiums, the DJ, five on the floor, two who talk, the bartender and the doorman. A role is a dance (js/club-dance.js).
+  After_Dark_Nightclub: [['24', -3.55, -3.15, .5, .52, 'show'], ['25', 2, -3.15, -.35, .52, 'show'], ['11', -.78, -4.15, 0, .4, 'groove'],
     ['09', -2.1, -.7, .7, 0, 'high'], ['08', -1.0, -1.35, 2.6, 0, 'groove'], ['03', .3, -1.0, -.6, 0, 'high'], ['14', -1.9, .75, 1.9, 0, 'groove'], ['06', .75, .55, -2.2, 0, 'groove'],
-    ['02', 4.9, 2.5, -2.2], ['12', 4.2, 3.1, 1.0]],
+    ['02', 4.9, 2.5, -2.2], ['12', 4.2, 3.1, 1.0], ['26', -5.22, .5, 1.57], ['27', 2, 4.15, 3.5]],
+  // A croupier behind each table, players at the machines and the wheel, a doorman.
+  Neon_Casino: [['28', -2.7, -1.62, 0], ['26', 2.8, -1.68, 0], ['12', -4.55, -2.55, 3.3], ['13', 4.75, -.3, -1.75], ['10', 4.05, .55, -2.7], ['27', 2.3, 4.1, 3.4]],
   Underground_Fight_Club: [['11', RING.boxer.x, RING.boxer.z, 0, RING.deck, 'boxer'],
     ['05', 4.75, -.75, -1.45, .37], ['09', 5.05, .35, -1.6, .37], ['14', 4.7, 1.35, -1.75, .37], ['08', 5.0, 2.4, -1.95, .37], ['12', 3.15, 3.35, -2.1]],
 };

@@ -239,7 +239,7 @@ The hackathon window opened on 30 Nov 2026. The first commit in this repository 
   `3e5cd49`, 5 Dec 2026).
 - **The "neon-city-gl" 3D city**: 41 GLB models merged in commit `76b86a5` on 7 Dec 2026. The city
   tiles were exported by the team's "neon-split" V2.1 tile exporter.
-- **Character models**, built with `tools/people` from CC0 MakeHuman data, and **vehicle GLB models**,
+- **Character models**, generated with Higgsfield (Seedream, Meshy) and finished by `tools/people`, and **vehicle GLB models**,
   which may come from a third-party CC0 pack and are still being checked; see [CREDITS.md](CREDITS.md).
 
 Everything else was built in the window: the traffic simulation, street life, heists and

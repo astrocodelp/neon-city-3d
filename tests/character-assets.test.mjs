@@ -1,5 +1,5 @@
 // The contract of the people (built by tools/people): what the game's code looks for in them, what a
-// phone can carry, and that nothing in them was taken from a source that is not CC0.
+// phone can carry, and that every one of them is on record.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -18,7 +18,7 @@ const files = readdirSync(CHARACTERS).filter(f => f.endsWith('.glb'));
 const SIDED = ['Shoulder', 'UpperArm', 'LowerArm', 'Palm', 'MiddleHand', 'Fingers', 'Thumb1', 'Thumb2', 'UpperLeg', 'LowerLeg', 'Foot'];
 const BONES = ['Body', 'Hips', 'Abdomen', 'Torso', 'Neck', 'Head', ...SIDED.flatMap(b => [b + 'L', b + 'R'])];
 
-test('all 23 people are there', () => assert.equal(files.length, 23));
+test('all 28 people are there', () => assert.equal(files.length, 28));
 
 for (const file of files) {
   test(`${file}: whole mesh, one picture, light enough for a phone`, async () => {
@@ -57,9 +57,10 @@ for (const file of files) {
     // Shoes reach further forward of the ankle than behind it.
     assert.ok(box.max.z - at.FootL.z > .08, 'faces away from +z');
 
+    // down: how far above its lowest point the ankle still counts as standing (walking, the heel rolls in first).
     // The standing foot passes under the body as fast as the game thinks the clip walks and runs.
     const feet = ['FootL', 'FootR'].map(n => g.scene.getObjectByName(n));
-    for (const [name, speed, slack] of [['Walk', WALK_CLIP_SPEED, .08], ['Run', RUN_CLIP_SPEED, .2]]) {
+    for (const [name, speed, slack, down] of [['Walk', WALK_CLIP_SPEED, .08, .004], ['Run', RUN_CLIP_SPEED, .2, .012]]) {
       const mixer = new AnimationMixer(g.scene), clip = g.animations.find(a => a.name === name), n = 60, z = [[], []], y = [[], []];
       mixer.clipAction(clip).play();
       for (let i = 0; i <= n; i++) {
@@ -67,7 +68,7 @@ for (const file of files) {
         feet.forEach((f, k) => { const p = f.getWorldPosition(new Vector3()); z[k].push(p.z); y[k].push(p.y); });
       }
       const back = [];
-      for (const k of [0, 1]) { const low = Math.min(...y[k]); for (let i = 0; i < n; i++) if (y[k][i] < low + .012 && z[k][i + 1] < z[k][i]) back.push((z[k][i] - z[k][i + 1]) / clip.duration * n); }
+      for (const k of [0, 1]) { const low = Math.min(...y[k]); for (let i = 0; i < n; i++) if (y[k][i] < low + down && z[k][i + 1] < z[k][i]) back.push((z[k][i] - z[k][i + 1]) / clip.duration * n); }
       back.sort((a, b) => a - b); const v = back[back.length >> 1];
       assert.ok(Math.abs(v / speed - 1) < slack, `${name}: foot moves ${v?.toFixed(2)} m/s, not ${speed}`);
       mixer.stopAllAction();
@@ -75,8 +76,8 @@ for (const file of files) {
   });
 }
 
-test('the people are built from CC0 assets only, and every one is on record', () => {
-  const sources = JSON.parse(readFileSync(new URL('../tools/people/sources.json', import.meta.url)));
-  assert.ok(Object.keys(sources).length > 40);
-  for (const [asset, s] of Object.entries(sources)) assert.ok(s.license === 'CC0' && s.author && s.pack, asset);
+test('every one of the people is on record: who it is, and what made it', () => {
+  const made = JSON.parse(readFileSync(new URL('../tools/people/generated.json', import.meta.url)));
+  assert.deepEqual(Object.keys(made).map(n => n + '.glb').sort(), [...files].sort());
+  for (const [name, m] of Object.entries(made)) assert.ok(m.who && m.portrait && m.model && m.made && m.scan, name);
 });

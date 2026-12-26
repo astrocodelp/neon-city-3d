@@ -98,7 +98,7 @@ js/                   game code — game.js, game-session.js, interiors.js, venu
                       world.js, render-budget.js, material-fix.js, vehicle-system.js,
                       traffic-sim.js, combat-system.js, player-vehicles.js, street-effects.js, …
 assets/city/          37 city tile GLBs + manifest + colliders + textures
-assets/models/        Characters/ 23 · Interiors/ 8 · Vehicles/ 7 · Environment/ 2
+assets/models/        Characters/ 28 · Interiors/ 8 · Vehicles/ 7 · Environment/ 2
 tests/                node test suites and Chromium browser harnesses
 vercel.json           static config: no build, clean URLs, vendor caching
 ```

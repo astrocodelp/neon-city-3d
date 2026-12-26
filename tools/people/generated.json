@@ -1,0 +1,198 @@
+{
+ "NC7_Player_01_001": {
+  "who": "the player",
+  "portrait": "Seedream 5.5 (Higgsfield)",
+  "model": "Meshy T2.5 image to 3D (Higgsfield)",
+  "made": "2026-12-26",
+  "scan": "--lift .9 --head 4000"
+ },
+ "NC7_Pedestrian_02_001": {
+  "who": "passer-by",
+  "portrait": "Seedream 5.5 (Higgsfield)",
+  "model": "Meshy T2.5 image to 3D (Higgsfield)",
+  "made": "2026-12-26",
+  "scan": "--lift .9 --head 4000 --stands .5,.141,.92"
+ },
+ "NC7_Pedestrian_03_001": {
+  "who": "passer-by",
+  "portrait": "Seedream 5.5 (Higgsfield)",
+  "model": "Meshy T2.5 image to 3D (Higgsfield)",
+  "made": "2026-12-26",
+  "scan": "--lift .9 --head 4000"
+ },
+ "NC7_Pedestrian_04_001": {
+  "who": "passer-by",
+  "portrait": "Seedream 5.5 (Higgsfield)",
+  "model": "Meshy T2.5 image to 3D (Higgsfield)",
+  "made": "2026-12-26",
+  "scan": "--lift .9 --head 4000"
+ },
+ "NC7_Pedestrian_05_001": {
+  "who": "passer-by",
+  "portrait": "Seedream 5.5 (Higgsfield)",
+  "model": "Meshy T2.5 image to 3D (Higgsfield)",
+  "made": "2026-12-26",
+  "scan": "--lift .9 --head 4000"
+ },
+ "NC7_Pedestrian_06_001": {
+  "who": "passer-by",
+  "portrait": "Seedream 5.5 (Higgsfield)",
+  "model": "Meshy T2.5 image to 3D (Higgsfield)",
+  "made": "2026-12-26",
+  "scan": "--lift .9 --head 4000"
+ },
+ "NC7_Pedestrian_07_001": {
+  "who": "passer-by",
+  "portrait": "Seedream 5.5 (Higgsfield)",
+  "model": "Meshy T2.5 image to 3D (Higgsfield)",
+  "made": "2026-12-26",
+  "scan": "--lift .9 --head 4000 --bones Bone_021=LeftMitten"
+ },
+ "NC7_Pedestrian_08_001": {
+  "who": "passer-by",
+  "portrait": "Seedream 5.5 (Higgsfield)",
+  "model": "Meshy T2.5 image to 3D (Higgsfield)",
+  "made": "2026-12-26",
+  "scan": "--lift .9 --head 4000"
+ },
+ "NC7_Pedestrian_09_001": {
+  "who": "passer-by",
+  "portrait": "Seedream 5.5 (Higgsfield)",
+  "model": "Meshy T2.5 image to 3D (Higgsfield)",
+  "made": "2026-12-26",
+  "scan": "--lift .9 --head 4000 --bones Bone_018=drop,Bone_019=drop,Bone_020=drop,Bone_021=drop,Bone_022=drop,Bone_023=drop,Bone_024=drop"
+ },
+ "NC7_Pedestrian_10_001": {
+  "who": "passer-by",
+  "portrait": "Seedream 5.5 (Higgsfield)",
+  "model": "Meshy T2.5 image to 3D (Higgsfield)",
+  "made": "2026-12-26",
+  "scan": "--lift .9 --head 4000"
+ },
+ "NC7_Pedestrian_11_001": {
+  "who": "passer-by",
+  "portrait": "Seedream 5.5 (Higgsfield)",
+  "model": "Meshy T2.5 image to 3D (Higgsfield)",
+  "made": "2026-12-26",
+  "scan": "--lift .9 --head 4000 --stands .497,.041,.966"
+ },
+ "NC7_Pedestrian_12_001": {
+  "who": "passer-by",
+  "portrait": "Seedream 5.5 (Higgsfield)",
+  "model": "Meshy T2.5 image to 3D (Higgsfield)",
+  "made": "2026-12-26",
+  "scan": "--lift .9 --head 4000"
+ },
+ "NC7_Pedestrian_13_001": {
+  "who": "passer-by",
+  "portrait": "Seedream 5.5 (Higgsfield)",
+  "model": "Meshy T2.5 image to 3D (Higgsfield)",
+  "made": "2026-12-26",
+  "scan": "--lift .9 --head 4000"
+ },
+ "NC7_Pedestrian_14_001": {
+  "who": "passer-by",
+  "portrait": "Seedream 5.5 (Higgsfield)",
+  "model": "Meshy T2.5 image to 3D (Higgsfield)",
+  "made": "2026-12-26",
+  "scan": "--lift .9 --head 4000"
+ },
+ "NC7_Pedestrian_15_001": {
+  "who": "passer-by",
+  "portrait": "Seedream 5.5 (Higgsfield)",
+  "model": "Meshy T2.5 image to 3D (Higgsfield)",
+  "made": "2026-12-26",
+  "scan": "--lift .9 --head 4000 --bones Bone_029=RightShoulder,Bone_028=RightArm,Bone_027=RightForeArm,Bone_034=LeftShoulder,Bone_033=LeftArm,Bone_032=LeftForeArm,LeftShoulder=LeftSleeve,RightShoulder=RightSleeve"
+ },
+ "NC7_Pedestrian_16_001": {
+  "who": "passer-by",
+  "portrait": "Seedream 5.5 (Higgsfield)",
+  "model": "Meshy T2.5 image to 3D (Higgsfield)",
+  "made": "2026-12-26",
+  "scan": "--lift .9 --head 4000"
+ },
+ "NC7_Police_17_001": {
+  "who": "patrol officer",
+  "portrait": "Seedream 5.5 (Higgsfield)",
+  "model": "Meshy T2.5 image to 3D (Higgsfield)",
+  "made": "2026-12-26",
+  "scan": "--lift .9 --head 4000"
+ },
+ "NC7_Police_18_001": {
+  "who": "patrol officer",
+  "portrait": "Seedream 5.5 (Higgsfield)",
+  "model": "Meshy T2.5 image to 3D (Higgsfield)",
+  "made": "2026-12-26",
+  "scan": "--lift .9 --head 4000"
+ },
+ "NC7_BusinessOwner_19_001": {
+  "who": "Patch",
+  "portrait": "Seedream 5.5 (Higgsfield)",
+  "model": "Meshy T2.5 image to 3D (Higgsfield)",
+  "made": "2026-12-26",
+  "scan": "--lift .9 --head 4000"
+ },
+ "NC7_BusinessOwner_20_001": {
+  "who": "Victor Sato",
+  "portrait": "Seedream 5.5 (Higgsfield)",
+  "model": "Meshy T2.5 image to 3D (Higgsfield)",
+  "made": "2026-12-26",
+  "scan": "--lift .9 --head 4000"
+ },
+ "NC7_BusinessOwner_21_001": {
+  "who": "Dex",
+  "portrait": "Seedream 5.5 (Higgsfield)",
+  "model": "Meshy T2.5 image to 3D (Higgsfield)",
+  "made": "2026-12-26",
+  "scan": "--lift .9 --head 4000"
+ },
+ "NC7_BusinessOwner_22_001": {
+  "who": "Luna",
+  "portrait": "Seedream 5.5 (Higgsfield)",
+  "model": "Meshy T2.5 image to 3D (Higgsfield)",
+  "made": "2026-12-26",
+  "scan": "--lift .9 --head 4000"
+ },
+ "NC7_BusinessOwner_23_001": {
+  "who": "Mara",
+  "portrait": "Seedream 5.5 (Higgsfield)",
+  "model": "Meshy T2.5 image to 3D (Higgsfield)",
+  "made": "2026-12-26",
+  "scan": "--lift .8 --head 4000"
+ },
+ "NC7_Club_24_001": {
+  "who": "show dancer, violet jumpsuit",
+  "portrait": "Seedream 5.5 (Higgsfield)",
+  "model": "Meshy T2.5 image to 3D (Higgsfield)",
+  "made": "2026-12-26",
+  "scan": "--lift .9 --head 4000"
+ },
+ "NC7_Club_25_001": {
+  "who": "show dancer, gold jacket",
+  "portrait": "Seedream 5.5 (Higgsfield)",
+  "model": "Meshy T2.5 image to 3D (Higgsfield)",
+  "made": "2026-12-26",
+  "scan": "--lift .9 --head 4000"
+ },
+ "NC7_Club_26_001": {
+  "who": "bartender",
+  "portrait": "Seedream 5.5 (Higgsfield)",
+  "model": "Meshy T2.5 image to 3D (Higgsfield)",
+  "made": "2026-12-26",
+  "scan": "--lift .9 --head 4000"
+ },
+ "NC7_Club_27_001": {
+  "who": "doorman",
+  "portrait": "Seedream 5.5 (Higgsfield)",
+  "model": "Meshy T2.5 image to 3D (Higgsfield)",
+  "made": "2026-12-26",
+  "scan": "--lift .9 --head 4000"
+ },
+ "NC7_Club_28_001": {
+  "who": "croupier",
+  "portrait": "Seedream 5.5 (Higgsfield)",
+  "model": "Meshy T2.5 image to 3D (Higgsfield)",
+  "made": "2026-12-26",
+  "scan": "--lift .9 --head 4000"
+ }
+}
