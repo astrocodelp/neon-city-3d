@@ -1,4 +1,4 @@
-# Gunshots and a calmer start screen (unreleased)
+# Gunshots and a calmer start screen (desktop 1.1.3)
 
 - Every gun has its own shot: a crack, a punch and an echo down the street. Reloads, empty guns and hits have new sounds too.
 - Shots leave a bright trail and sparks where they land, with a stronger flash and recoil.
@@ -8,7 +8,7 @@
 
 ---
 
-# Smoother on Windows (unreleased)
+# Smoother on Windows (desktop 1.1.3)
 
 - The desktop app uses the fast graphics card on Windows laptops that have two.
 - On Auto, a computer that drops to 30 fps or less gets a lighter picture during play, without a pause first.
