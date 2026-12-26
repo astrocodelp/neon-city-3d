@@ -1,5 +1,5 @@
 import { bearing } from './case-file.js';
-import { ARMORY, CARRY_LIMIT, EQUIPMENT, SUPPLIES, carry, isShop, nextCarried, readCommerce, transact } from './commerce.js';
+import { ARMORY, CARRY_LIMIT, EQUIPMENT, SUPPLIES, awardWeapon, carry, isShop, nextCarried, readCommerce, transact } from './commerce.js';
 import { storefront } from './storefront.js';
 import { createTickets, crossedRedSignal, readTickets, ticketLabel } from './traffic-tickets.js';
 import { limitAt } from './street-type.js';
@@ -22,7 +22,7 @@ import { createServices, GYM, isService, PIT, RING } from './services.js';
 import { createBoutBar } from './bout-bar.js';
 import { createGear } from './arcade-gear.js';
 import { createGunPickups, pickupText } from './gun-pickups.js';
-import { createInjections, emptied } from './injections.js';
+import { createInjections } from './injections.js';
 import { createVitals } from './vitals.js';
 import { createTouchMenu } from './touch-menu.js';
 let gear;
@@ -1588,6 +1588,7 @@ function loadGame(text) {
     Object.assign(homes, readApartments(data.homes));
     progression.restore(data.progression);
     Object.assign(commerce, readCommerce(data.commerce)); vitals.reset();
+    gunPickups?.reset(); injections?.reset();
     citations = readTickets(data.citations);
     tickets.clear();
     combat?.select(commerce.selected);
@@ -1973,12 +1974,14 @@ function handleHeistResult(result) {
     progression.award('contract', result.heist.id, state.day);
     const after = caseState.settle(result); // null if this contract already had its say
     state.money += result.reward + result.bonus + (after?.cash || 0);
+    const prize = awardWeapon(commerce); // saved below, with the pay
+    const gift = prize && `${EQUIPMENT[prize.id].name} · ${prize.carried ? 'with you' : 'waits at ' + buildingName(ARMORY)}`;
     awardRep(result.heist.rep);
     awardRep(after?.rep);
     toasts.drop('contract');
-    story.showNarrative('HEIST COMPLETE: ' + result.heist.title + ' +' + money(result.reward), 'money'); // the next lead calls by itself
+    story.showNarrative('HEIST COMPLETE: ' + result.heist.title + ' +' + money(result.reward) + (gift ? ' · ' + gift : ''), 'money'); // the next lead calls by itself
     sfx.money();
-    heistUI.showResult(result, { rep: result.heist.rep, moneyTotal: state.money, found: after }); // the frame loop opens it
+    heistUI.showResult(result, { rep: result.heist.rep, moneyTotal: state.money, found: after, weapon: gift }); // the frame loop opens it
     showDebtStep();
     if (director) {
       director.remember('heist', 'Completed ' + result.heist.title + '.');
@@ -2384,7 +2387,7 @@ function setupGameplaySystems() {
 
 
 
-  if (DEBUG) window.__ncGameplay = { vehicleSystem, combat, playerVehicles, heists, peds, player, state, enterVehicle, exitVehicle, updateVehicle, updateCombat, fireWeapon, toggleWeapon, vitals, vitalsStep, inject, commerce };
+  if (DEBUG) window.__ncGameplay = { vehicleSystem, combat, playerVehicles, heists, peds, player, state, enterVehicle, exitVehicle, updateVehicle, updateCombat, fireWeapon, toggleWeapon, vitals, vitalsStep, inject, commerce, gunPickups, injections, lookForGuns };
 }
 function resetMotion() {
   session.held.clear();
@@ -2616,19 +2619,20 @@ let gunHere = null; // at the player's feet while the hands are full
 /** Guns lying about: walking over one keeps it, in the hand if a gun is out already. The fourth one is a swap, so that asks first. */
 function lookForGuns(dt) {
   // The tip waits for the first steps and while a hint shows: on a phone it would cover the way to the first contract.
-  const found = gunPickups?.update(dt, player, commerce.equipment, started && !vehicleSystem.driving && !venues.current && !venues.loading && !crewNet?.riding && !crewNet?.down, moved && $('narrative').hidden && $('hint-line').hidden);
+  const found = gunPickups?.update(dt, player, commerce, started && !vehicleSystem.driving && !venues.current && !venues.loading && !crewNet?.riding && !crewNet?.down, moved && $('narrative').hidden && $('hint-line').hidden);
   if (found?.near) story.showNarrative('Something is glowing nearby. Someone left a weapon.');
   findInjection(dt);
   gunHere = found?.taken && commerce.carried.length >= CARRY_LIMIT ? found.taken : null;
   if (found?.taken && !gunHere) takeGun(found.taken);
 }
 function findInjection(dt) {
-  const room = commerce.bag.shot < SUPPLIES.shot.limit, found = injections?.update(dt, player, emptied(commerce.shots, state.day),
+  const room = commerce.bag.shot < SUPPLIES.shot.limit, found = injections?.update(dt, player, {},
     room && started && !vehicleSystem.driving && !venues.current && !venues.loading && !crewNet?.riding && !crewNet?.down, false);
   if (!found?.taken) return;
-  const { bag, shots } = commerce;
-  commerce.bag = { ...bag, shot: bag.shot + 1 }; commerce.shots = { ...shots, [found.taken]: state.day };
-  if (!saveGame()) { Object.assign(commerce, { bag, shots }); return; }
+  const { bag } = commerce;
+  commerce.bag = { ...bag, shot: bag.shot + 1 };
+  if (!saveGame()) { commerce.bag = bag; return; }
+  injections.take(found.taken);
   sfx.money(); updateHUD();
   story.showNarrative('Adrenaline injection found. ' + words('Press J', 'Tap Inject', 'Pull LT') + ' and nothing hurts you for 30 seconds.');
 }
@@ -2645,12 +2649,12 @@ function vitalsStep(dt) {
   if (was && !vitals.immune) story.showNarrative('The injection wears off.');
   showHealth();
 }
-function takeGun(id) {
-  const { equipment, selected, carried } = commerce;
+function takeGun(view) {
+  const { id } = view, { equipment, selected, carried } = commerce;
   commerce.equipment = Object.keys(combat.weapons).filter(w => w === id || equipment.includes(w));
   const left = carry(commerce, id); commerce.selected = id; gunHere = null;
   if (!saveGame()) { Object.assign(commerce, { equipment, selected, carried }); return; }
-  combat.select(id); sfx.money(); updateHUD();
+  gunPickups.take(view); combat.select(id); sfx.money(); updateHUD();
   story.showNarrative(pickupText(id) + (left ? ` Your ${combat.weapons[left].label} is kept at ${buildingName(ARMORY)}.` : '') + (combat.equipped ? '' : words(' Press Q to take it out.', ' Tap Equip to take it out.', ' Press Y to take it out.')));
 }
 let trigger = false; // held down (on touch: by which finger), the automatic guns go on
@@ -2950,7 +2954,7 @@ function promptText() {
   if (place) { const { action, price } = places.offer(place.id, state.day, wanted); return `${use} to ${action}${price ? ` · $${price}` : ''}`; }
   const hidden = !block && secretHere();
   if (hidden) return use + (hidden.type === 'chalk' ? ' to read the chalk' : ' to press the button');
-  if (gunHere) return `${use} to swap your ${combat.weapons[commerce.selected].label} for the ${combat.weapons[gunHere].label}`;
+  if (gunHere) return `${use} to swap your ${combat.weapons[commerce.selected].label} for the ${combat.weapons[gunHere.id].label}`;
   const { target, reason } = carAccess();
   if (target) return use+(target.occupied?' to steal occupied ':' to enter parked ')+nounOf(target);
   if (block) return ringPrompt(block);

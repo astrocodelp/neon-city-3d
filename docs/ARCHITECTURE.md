@@ -155,7 +155,7 @@ Two things the map shows that are worth knowing:
 
 - Every module, `PointerLockControls.js` included, imports the single `js/three.module.js`. (An
   older copy under `vendor/` used to be loaded as well; the render-performance lane removed it.)
-- Guns: `arcade-weapons.js` is the table, `gun-models.js` the shapes, `arcade-gear.js` the one in the player's hands, `sidearm.js` the one in an officer's, `gun-pickups.js` those lying in the city, `gunshot.js` the sounds and `police-fx.js` every flash, streak, spark and bullet mark (two draw calls).
+- Guns: `arcade-weapons.js` is the table, `gun-models.js` the shapes, `arcade-gear.js` the one in the player's hands, `sidearm.js` the one in an officer's, `gun-pickups.js` those lying in the city (random pavement spots, restocked every three minutes, not saved), `gunshot.js` the sounds and `police-fx.js` every flash, streak, spark and bullet mark (two draw calls).
 - `game.js` talks to the AI media layer through one call, `attachAiMedia({ events, sfx,
   getState })`, plus `emit()` calls on the `game-events.js` bus. `ai-media.js` observes
   everything else (dialogue DOM, a 4 Hz state poll), so a missing `assets/ai/` or a throwing

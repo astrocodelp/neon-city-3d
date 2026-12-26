@@ -1,11 +1,8 @@
-// Adrenaline injections lying about the city: walk over one to take it along (three at most). Each place has
-// a new one the next day; commerce.shots remembers the day it was emptied.
-import { PLACES } from './secrets-pool.js';
+// Adrenaline injections lying about the city: walk over one to take it along (three at most). They turn up
+// like the guns do (js/gun-pickups.js): at random, and again every three minutes for those taken.
 import { createGunPickups } from './gun-pickups.js';
 import { syringe } from './gun-models.js';
 
-const SPOTS = ['center', 'kettle', 'precinct', 'heights', 'noodles', 'scanner', 'repairs', 'kerbS'];
-export const SHOTS = Object.freeze(SPOTS.map(id => Object.freeze({ id, x: PLACES[id].x, z: PLACES[id].z })));
-export const emptied = (shots, day) => Object.keys(shots).filter(id => shots[id] === day);
-export const createInjections = ({ scene, ground, reduced }) =>
-  createGunPickups({ scene, ground, reduced, items: SHOTS, shape: syringe, size: 2.4, color: 0x5dffb0, name: 'injection ' });
+export const OUT_SHOTS = 16;
+export const createInjections = ({ scene, ground, reduced, random }) =>
+  createGunPickups({ scene, ground, reduced, random, count: OUT_SHOTS, next: () => 'shot', shape: syringe, size: 2.4, color: 0x5dffb0, name: 'injection ' });

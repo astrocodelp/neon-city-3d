@@ -25,8 +25,9 @@ const assert = require('node:assert/strict');
     assert.deepEqual(heard, ['true pulse', 'true nova', 'true dusk', 'true pulse', 'true dusk'], 'the first turn takes the weapon out');
     console.log('PASS the wheel goes round the three weapons');
 
-    await desk.evaluate(async () => {
-      const { PICKUPS } = await import('/js/gun-pickups.js'), at = PICKUPS.find(p => p.id === 'marshal');
+    await desk.waitForFunction(() => __ncGameplay.gunPickups.views.some(v => v.id === 'marshal'));
+    await desk.evaluate(() => {
+      const at = __ncGameplay.gunPickups.views.find(v => v.id === 'marshal');
       __nc.camera.position.set(at.x, __nc.camera.position.y, at.z);
     });
     await desk.evaluate(() => {

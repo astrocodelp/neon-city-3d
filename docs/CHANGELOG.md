@@ -1,3 +1,8 @@
+# Unreleased
+
+- Guns and injections turn up at random on the pavements: 18 guns and 16 injections. Every three minutes whatever was taken lies somewhere else.
+- Every finished contract pays a weapon you do not own yet. With full hands it waits at the armory.
+
 # Motorcycles, radio and big words (1.2.1)
 
 - Motorcycles handle like motorcycles: they lean over first and then turn, run wide at speed, brake worse while leaning and lift a wheel.

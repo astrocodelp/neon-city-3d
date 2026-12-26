@@ -2,27 +2,68 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from '../js/three.module.js';
 import { WEAPONS } from '../js/arcade-weapons.js';
-import { PICKUPS, createGunPickups, pickupAt } from '../js/gun-pickups.js';
+import { AHEAD, APART, OUT, REFILL, SPOTS, START, createGunPickups } from '../js/gun-pickups.js';
+import { awardWeapon, readCommerce } from '../js/commerce.js';
 import { hands, model, weaponShape } from '../js/gun-models.js';
 import { giveSidearm } from '../js/sidearm.js';
 
-test('every weapon but the first lies somewhere, each in its own place', () => {
-  assert.deepEqual(new Set(PICKUPS.map(p => p.id)), new Set(Object.keys(WEAPONS).filter(id => id !== 'pulse')));
-  for (const a of PICKUPS) for (const b of PICKUPS) assert.ok(a === b || Math.hypot(a.x - b.x, a.z - b.z) > 20, a.id + ' ' + b.id);
+const seeded = (n = 1) => () => (n = (n * 48271) % 2147483647) / 2147483647;
+const HELD = { carried: ['pulse'], equipment: ['pulse'] }, away = { x: 0, z: 0 };
+
+test('every weapon but the first lies somewhere, on pavement and apart, and there are spares', () => {
+  const guns = createGunPickups({ scene: new THREE.Scene(), ground: .4, random: seeded() });
+  guns.update(.1, away, HELD, true);
+  assert.equal(guns.views.length, OUT);
+  assert.deepEqual(new Set(guns.views.map(v => v.id)), new Set(Object.keys(WEAPONS).filter(id => id !== 'pulse')));
+  for (const a of guns.views) {
+    assert.ok(SPOTS.some(s => s.x === a.x && s.z === a.z) && Math.hypot(a.x, a.z) >= START);
+    for (const b of guns.views) assert.ok(a === b || Math.hypot(a.x - b.x, a.z - b.z) >= APART, a.id + ' ' + b.id);
+  }
 });
 
-test('walking over one takes it, driving over it does not, and an owned one is gone', () => {
-  const scene = new THREE.Scene(), guns = createGunPickups({ scene, ground: .4 }), spot = PICKUPS.find(p => p.id === 'breaker');
-  const near = { x: spot.x + 10, z: spot.z }, view = guns.views.find(v => v.id === 'breaker');
-  assert.equal(guns.update(.1, near, ['pulse'], true, false).near, null, 'waits while something else is being said');
-  assert.deepEqual(guns.update(.1, near, ['pulse'], true), { taken: null, near: 'breaker' });
-  assert.equal(guns.update(.1, near, ['pulse'], true).near, null, 'said once');
+test('walking over one takes it, driving over it does not, and another one comes after three minutes', () => {
+  const guns = createGunPickups({ scene: new THREE.Scene(), ground: .4, random: seeded(7) });
+  guns.update(.1, away, HELD, true);
+  const view = guns.views[0], was = { x: view.x, z: view.z }, near = { x: view.x + 10, z: view.z };
+  assert.equal(guns.update(.1, near, HELD, true, false).near, null, 'waits while something else is being said');
+  assert.equal(guns.update(.1, near, HELD, true).near, view.id);
+  assert.equal(guns.update(.1, near, HELD, true).near, null, 'said once');
   assert.equal(view.group.visible, true);
-  assert.equal(guns.update(.1, spot, ['pulse'], false).taken, null);
-  assert.equal(guns.update(.1, spot, ['pulse'], true).taken, 'breaker');
-  assert.equal(guns.update(.1, spot, ['pulse', 'breaker'], true).taken, null);
+  assert.equal(guns.update(.1, was, HELD, false).taken, null);
+  assert.equal(guns.update(.1, was, HELD, true).taken, view);
+  guns.take(view);
+  assert.equal(guns.update(.1, was, HELD, true).taken, null);
   assert.equal(view.group.visible, false);
-  assert.equal(pickupAt(spot, ['breaker']), null);
+  guns.update(REFILL - 1, was, HELD, false);
+  assert.equal(view.gone, true, 'not yet');
+  const still = guns.views.slice(1).map(v => [v.id, v.x, v.z]);
+  guns.update(1, was, HELD, false);
+  assert.equal(view.gone, false);
+  assert.ok(Math.hypot(view.x - was.x, view.z - was.z) >= AHEAD, 'somewhere else, not at the feet');
+  assert.deepEqual(guns.views.slice(1).map(v => [v.id, v.x, v.z]), still, 'what was left alone stays');
+});
+
+test('a gun carried does not lie out, and is replaced at the next restock', () => {
+  const guns = createGunPickups({ scene: new THREE.Scene(), ground: .4, random: seeded(3) });
+  guns.update(.1, away, HELD, true);
+  const view = guns.views[0], id = view.id, carried = ['pulse', id];
+  assert.equal(guns.update(.1, view, { carried, equipment: carried }, true).taken, null);
+  assert.equal(view.group.visible, false);
+  guns.update(REFILL, away, { carried, equipment: carried }, false);
+  assert.ok(guns.views.every(v => v.id !== id));
+});
+
+test('a finished heist pays with a gun never owned, in hand only if one is free', () => {
+  const commerce = readCommerce();
+  const first = awardWeapon(commerce, () => 0);
+  assert.deepEqual(first, { id: 'nova', carried: true });
+  awardWeapon(commerce, () => 0);
+  const third = awardWeapon(commerce, () => 0);
+  assert.equal(third.carried, false);
+  assert.deepEqual([commerce.carried.length, commerce.selected, commerce.equipment.includes(third.id)], [3, 'pulse', true]);
+  while (awardWeapon(commerce)) ;
+  assert.deepEqual(commerce.equipment, Object.keys(WEAPONS));
+  assert.deepEqual(readCommerce(commerce).equipment, commerce.equipment);
 });
 
 test('weapon models: one mesh, true to size, muzzle in front, triangles in budget', () => {
