@@ -145,7 +145,7 @@ COLOR.brick = COLOR.wall.replace(/ {2}\/\/ cladding joints[\s\S]*?(?= {2}\/\/ so
   .replace('NC_FACE', `diffuseColor.rgb *= 0.35 + 1.25 * texture2D(ncSurface, ${BRICK_AT}).r;`);
 COLOR.wall = COLOR.wall.replace('NC_FACE', `diffuseColor.rgb *= max(0.2, 1.0 + 1.1 * (texture2D(ncSurface, ${WALL_AT}).b - 0.5));`);
 const ROUGHNESS = {
-  road: '\n  roughnessFactor = mix(roughnessFactor, 0.34, ncWeather.x);\n  roughnessFactor = mix(roughnessFactor, 0.07, ncPuddle);\n',
+  road: '\n  roughnessFactor = max(roughnessFactor, 0.86);   // dry stones do not glitter\n  roughnessFactor = mix(roughnessFactor, 0.34, ncWeather.x);\n  roughnessFactor = mix(roughnessFactor, 0.07, ncPuddle);\n',
   pavement: '\n  roughnessFactor = mix(roughnessFactor, 0.42, ncWeather.x);\n  roughnessFactor = mix(roughnessFactor, 0.09, ncPuddle);\n',
 };
 const NORMAL = {
@@ -159,10 +159,10 @@ const NORMAL = {
   vec3 ncWave = normalize(vec3(ncRipple.x * 0.30 * ncCalm, 1.0, ncRipple.y * 0.30 * ncCalm));
   normal = normalize((viewMatrix * vec4(ncWave, 0.0)).xyz);
 `,
-  wall: relief(WALL_AT, 'b', '0.020'),
+  wall: relief(WALL_AT, 'b', '0.012'),
   brick: relief(BRICK_AT, 'r', '0.022'),
-  road: relief(ROAD_AT, 'g', '0.016') + '\n  normal = normalize(mix(normal, nonPerturbedNormal, max(ncPuddle, ncWeather.x * 0.35)));\n',
-  pavement: relief(PAVEMENT_AT, 'b', '0.010') + '\n  normal = normalize(mix(normal, nonPerturbedNormal, max(ncPuddle, ncWeather.x * 0.35)));\n',
+  road: relief(ROAD_AT, 'g', '0.0045') + '\n  normal = normalize(mix(normal, nonPerturbedNormal, max(ncPuddle, ncWeather.x * 0.35)));\n',
+  pavement: relief(PAVEMENT_AT, 'b', '0.006') + '\n  normal = normalize(mix(normal, nonPerturbedNormal, max(ncPuddle, ncWeather.x * 0.35)));\n',
 };
 
 // A wet floor mirrors a sign at height h from a point `h * distance / eye height` further on. Four
