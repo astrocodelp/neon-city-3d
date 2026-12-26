@@ -155,7 +155,7 @@ Run `node tools/gen_city_lights.mjs` after changing neon in the city models.
 ### Auto
 
 1. **The name** (`js/gpu-profile.js`). The graphics chip's name gives the first preset, so the game can
-   start at once. Hidden or grouped names start on Medium, on a phone on Low. A software renderer, a phone
+   start at once. Hidden or grouped names start on Medium, on a phone on Low. Without a graphics chip it is Very low. A software renderer, a phone
    and a phone with little memory have a highest preset that nothing below may pass.
 2. **The test** (`js/auto-quality.js`). While the start or pause screen is open, about 16 frames of the
    real city are drawn behind it, at full and at 0.6 size, and `readPixels` waits for the GPU after each.
@@ -166,13 +166,19 @@ Run `node tools/gen_city_lights.mjs` after changing neon in the city models.
 3. **Play** (`createGovernor` in `js/frame-governor.js`). When frames come late, the resolution goes down
    first. Then the wet mirror, half the rain, two of three shadow updates and the billboards go, then part
    of the crowd. If the processor is the slow part, the crowd goes first and the resolution stays. A phone
-   that still cannot hold 60 is held at a steady 30, any other device gets a lower preset at the next pause.
+   that still cannot hold 60 is held at a steady 30, any other device gets a lower preset: at the next pause, or at once
+   when a computer shows 30 fps or less (a phone: under 17).
    What was taken comes back after ten good seconds, or later each time that proves too early.
 
 The result is kept per chip and per `RENDER_VERSION`, in `neon-city-graphics-auto-v1`. Raise the first number
 of `RENDER_VERSION` when a frame gets clearly cheaper or dearer, and everyone is measured again.
 "Test my device again" does the same by hand. `COST` is an estimate until a phone and a laptop have run
 `/?bench` on two presets each: replace it with the ratios of their frame times.
+
+**Windows laptops with two graphics chips.** Browsers there ignore WebGL's `powerPreference` and may use the
+slow chip. The desktop app forces the fast one (`force_high_performance_gpu` in `desktop/main.cjs`;
+`NEON_LOW_POWER_GPU=1` turns that off). In a browser the Graphics box says which Windows setting to change
+when a built-in chip struggles (`maybeWrongGpu` in `js/gpu-profile.js`).
 
 A chosen preset is never changed by itself; only dynamic resolution works there, if it is on.
 

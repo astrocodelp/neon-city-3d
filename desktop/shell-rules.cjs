@@ -14,6 +14,11 @@ function wantSteamOverlay(env, platform) {
   return platform === 'win32' && Boolean(env.SteamAppId) && env.NEON_NO_STEAM !== '1';
 }
 
+// The fast chip on Windows laptops that have two. NEON_LOW_POWER_GPU=1 leaves the choice to Windows.
+function wantFastGpu(env, platform) {
+  return platform === 'win32' && env.NEON_LOW_POWER_GPU !== '1';
+}
+
 const positiveId = value => {
   const text = String(value ?? '').trim();
   return /^\d+$/.test(text) && Number(text) > 0 ? Number(text) : 0;
@@ -21,7 +26,9 @@ const positiveId = value => {
 
 // Returns 0 when a packaged game has no valid AppID: it then skips Steam instead of using 480.
 function steamAppId({ env, fileText, packaged }) {
-  return positiveId(env.STEAM_APP_ID) || positiveId(env.SteamAppId) || positiveId(fileText)
+  // A "non-Steam game" shortcut gets a made-up id with the top bit set, which is no app.
+  const launched = positiveId(env.SteamAppId);
+  return positiveId(env.STEAM_APP_ID) || (launched < 2 ** 31 ? launched : 0) || positiveId(fileText)
     || (packaged ? 0 : 480);
 }
 
@@ -67,5 +74,5 @@ function crashLoop(times, now) {
 
 module.exports = {
   MIN_WIDTH, MIN_HEIGHT, DEFAULT_BOUNDS,
-  wantSteamOverlay, steamAppId, isGamePage, restoreWindowState, crashLoop,
+  wantSteamOverlay, wantFastGpu, steamAppId, isGamePage, restoreWindowState, crashLoop,
 };

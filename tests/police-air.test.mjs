@@ -149,6 +149,31 @@ test('seen requires clear LOS within 45 m and searchlight follows the player', (
   assert.equal(result.seen, false);
 });
 
+test('out of sight, the helicopter searches where it last saw the player and does not follow', () => {
+  const air = createPoliceAir({ random: () => 0 }), start = playerAt();
+  advance(air, 6, { stars: 4, player: start });
+  const player = playerAt(80, 0); // walked off behind buildings
+  let lost = 0, seen = 0;
+  for (let t = 0; t < 12; t += 0.05) { const r = air.update(0.05, { stars: 4, player, losBlocked: () => true }); lost += r.lost ? 1 : 0; seen += r.seen ? 1 : 0; }
+  const [heli] = air.helicopters;
+  assert.equal(seen, 0);
+  assert.equal(lost, 1, 'said once');
+  assert.ok(horizontalDistance(heli, start) < 40 && horizontalDistance(heli, player) > 40);
+  assert.ok(horizontalDistance(heli.searchlight, start) < 10, 'the light is off the player too');
+  // Officers on the ground see the player: the crew comes along.
+  advance(air, 8, { stars: 4, player, losBlocked: () => true, radio: true });
+  assert.ok(horizontalDistance(heli, player) < 25);
+});
+
+test('while it searches, a glimpse between two walls gives nobody away', () => {
+  const air = createPoliceAir({ random: () => 0 }), player = playerAt();
+  advance(air, 6, { stars: 4, player });
+  advance(air, 3, { stars: 4, player, losBlocked: () => true });
+  assert.equal(advance(air, 0.5, { stars: 4, player }).result.seen, false);
+  advance(air, 0.5, { stars: 4, player, losBlocked: () => true });
+  assert.equal(advance(air, 0.9, { stars: 4, player }).result.seen, true, 'standing in the open does');
+});
+
 test('a shot follows the full 1.2 s aim telegraph and reports damage, hit and origin', () => {
   const air = createPoliceAir({ random: () => 0 });
   const player = playerAt();

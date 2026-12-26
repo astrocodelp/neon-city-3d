@@ -51,7 +51,8 @@ export function createCrewPolice({ wanted, police, combat, air, hit, bust, tell 
       armed, yields: stars > 0 && !armed && Math.abs(p.v) < 0.5 };
     // Cars arrive where none of the crew is looking.
     const visible = (x, z) => players.some(q => { const d = far(q, { x, z }); return d < 90 && ((x - q.x) * Math.sin(q.yaw) + (z - q.z) * Math.cos(q.yaw)) / (d || 1) > 0.4; });
-    const sky = air.update(dt, { stars, player: at, losBlocked });
+    const sky = air.update(dt, { stars, player: at, losBlocked, radio: !!police.seen });
+    if (sky.lost) tell(p.id, 'The helicopter lost you. Get away from the light and stay out of sight.');
     const r = police.update(dt, { stars, player: at, visible, losBlocked, obstacles, night, armed, patrols, hold: grace > 0 });
     wanted.update(dt, { seenByPolice: r.seen || sky.seen });
     arrest = r.arrest || 0;

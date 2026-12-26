@@ -17,6 +17,14 @@ The desktop implementation lives in `desktop/local-ai.cjs`, `desktop/local-ai-co
 `desktop/model-catalog.cjs`. No model weights are checked into this repository. Windows/Linux
 packaging and real Steam depot delivery are still release tasks.
 
+## Test builds without DLCs
+
+Valve's test AppID 480 cannot have DLCs. A package built with it (and `npm run desktop`) therefore shows
+**Download** buttons for the same packs: `desktop/ai-download.cjs` fetches the file named in
+`model-catalog.cjs` into the player's data folder (`models/`), goes on after a broken connection, checks
+the size and SHA-256, and offers a restart. With a real AppID the buttons open the free Steam DLC instead,
+once `STEAM_DLC_APP_ID_*` is set as described in `STEAM.md`.
+
 ## Local proof of concept
 
 Verified on macOS arm64 (Electron `45.8.2`, `node-llama-cpp` `3.22.4`):

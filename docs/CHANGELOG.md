@@ -1,3 +1,12 @@
+# Smoother on Windows (unreleased)
+
+- The desktop app uses the fast graphics card on Windows laptops that have two.
+- On Auto, a computer that drops to 30 fps or less gets a lighter picture during play, without a pause first.
+- Built-in Radeon Vega graphics no longer start on High. Every device is tested again once.
+- The Graphics box says how to switch to the faster card when a browser uses the slow one.
+
+---
+
 # Crew rooms (unreleased)
 
 - Up to three players in one city: quick match, or a private room that opens only with its code.
@@ -5,6 +14,8 @@
 - Friendly fire is always on. A friend can get you back up. Whoever stands at the fixer shares the pay.
 - Ride in a friend's car. Works between computers, phones and the Steam version.
 - Police helicopters now reach the outer streets.
+- Helicopters can be shaken off: out of sight they search where they last saw you, and a short glimpse gives nobody away. Their light no longer blinds you.
+- The test desktop build downloads the AI packs itself. A Steam release offers them as free DLCs.
 
 ---
 

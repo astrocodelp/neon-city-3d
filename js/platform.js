@@ -46,12 +46,14 @@ function readAIPacks(ai) {
       if (!pack || typeof pack !== 'object') continue;
       const id = typeof pack.id === 'string' ? pack.id.trim().slice(0, 32) : '';
       const dlcAppId = String(pack.dlcAppId || '');
-      if (!id || !/^\d+$/.test(dlcAppId)) continue;
+      const download = pack.download === true;
+      if (!id || !(download || /^\d+$/.test(dlcAppId))) continue;
       packs.push({
         id,
         name: typeof pack.name === 'string' && pack.name.trim() ? pack.name.trim().slice(0, 64) : 'AI Pack',
         size: typeof pack.size === 'string' ? pack.size.trim().slice(0, 16) : '',
         dlcAppId,
+        ...(download ? { download } : {}),
       });
     }
   }

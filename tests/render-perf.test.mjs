@@ -40,8 +40,8 @@ test('Medium keeps the counts the browser harnesses rely on', () => {
 });
 
 test('the GPU string gives a sensible first guess', () => {
-  assert.equal(guessPreset('ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)), SwiftShader driver)'), 'low');
-  assert.equal(guessPreset('llvmpipe (LLVM 15.0.7, 256 bits)'), 'low');
+  assert.equal(guessPreset('ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)), SwiftShader driver)'), 'very-low');
+  assert.equal(guessPreset('llvmpipe (LLVM 15.0.7, 256 bits)'), 'very-low');
   assert.equal(guessPreset('ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Direct3D11 vs_5_0 ps_5_0)'), 'high');
   assert.equal(guessPreset('Apple M2 Pro'), 'high');
   assert.equal(guessPreset('ANGLE (Intel, Intel(R) Iris(R) Xe Graphics Direct3D11)'), 'medium');

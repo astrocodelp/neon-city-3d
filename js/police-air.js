@@ -7,10 +7,16 @@ export const WORLD_LIMIT = 175;
 export const AIM_TIME = 1.2;
 export const SIGHT_RANGE = 45;
 export const SHOT_RANGE = 42;
+// Hiding: a crew needs a moment to pick somebody out, and it only knows where it last saw them. After
+// LOSE_AFTER unseen seconds it circles that place, wider and wider, and sees less far.
+export const NOTICE_TIME = 0.7;
+export const LOSE_AFTER = 1.5;
+export const SEARCH_RANGE = 32;
 
 const SPAWN_DISTANCE = 70;
 const ORBIT_SPEED = 22;
 const LEAVE_SPEED = 25;
+const BEAM = 0.12;               // radius of the light on the ground for each metre of beam
 const TAU = Math.PI * 2;
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const wrap = angle => Math.atan2(Math.sin(angle), Math.cos(angle));
@@ -25,6 +31,8 @@ export function createPoliceAir({ spawn = null, random = Math.random } = {}) {
   let summonTimer = 0;
   let lastPlayer = null;
   let lastStars = 0;
+  let known = null;   // where the crews last saw the player
+  let unseen = 0;
 
   function spawnHelicopter(player, slot) {
     // Opposing initial bearings keep the two-ship flight from stacking. At a world edge, try
@@ -53,7 +61,7 @@ export function createPoliceAir({ spawn = null, random = Math.random } = {}) {
       searchlight: { x: player.x, y: player.y || 0, z: player.z },
       phase: Math.atan2(point.z - player.z, point.x - player.x),
       turn: slot % 2 === 0 ? 1 : -1,
-      age: 0, leaveFor: 0, away: null, view: null,
+      age: 0, glimpse: 0, leaveFor: 0, away: null, view: null,
     };
     heli.view = spawn ? spawn(heli) : null;
     helicopters.push(heli);
@@ -112,7 +120,7 @@ export function createPoliceAir({ spawn = null, random = Math.random } = {}) {
   }
 
   function moveOrbit(heli, player, stars, dt) {
-    const radius = stars >= 5 ? 16 : 20;
+    const radius = (stars >= 5 ? 16 : 20) + clamp((unseen - LOSE_AFTER) * 1.5, 0, 18);
     heli.phase += heli.turn * (stars >= 5 ? 0.55 : 0.45) * dt;
     const target = {
       x: clamp(player.x + Math.cos(heli.phase) * radius, -WORLD_LIMIT, WORLD_LIMIT),
@@ -145,7 +153,8 @@ export function createPoliceAir({ spawn = null, random = Math.random } = {}) {
     return clamp(0.45 + (speed < 2 ? 0.2 : 0) - (speed > 9 ? 0.3 : 0), 0.1, 0.9);
   }
 
-  function update(dt, { stars = 0, player, losBlocked = null } = {}) {
+  // `radio`: officers on the ground can see the player and tell the crews where.
+  function update(dt, { stars = 0, player, losBlocked = null, radio = false } = {}) {
     dt = Math.max(0, Number.isFinite(dt) ? dt : 0);
     if (!player) return { seen: false, shots: [], count: helicopters.length, state: 'clear' };
     lastPlayer = player;
@@ -155,9 +164,8 @@ export function createPoliceAir({ spawn = null, random = Math.random } = {}) {
     maintain(stars, player);
 
     const active = stars >= 4;
-    for (const heli of helicopters) {
-      heli.searchlight = { x: player.x, y: player.y || 0, z: player.z };
-    }
+    if (!known || !active || radio) { known = { x: player.x, z: player.z }; unseen = 0; }
+    const searching = unseen > LOSE_AFTER;
 
     const result = { seen: false, shots: [], count: helicopters.length, state: 'clear' };
     for (const heli of [...helicopters]) {
@@ -167,14 +175,15 @@ export function createPoliceAir({ spawn = null, random = Math.random } = {}) {
         moveAway(heli, player, dt);
         continue;
       }
-      moveOrbit(heli, player, stars, dt);
+      moveOrbit(heli, known, stars, dt);
       const horizontal = distance(heli, player);
-      const clearLOS = horizontal <= SIGHT_RANGE && !(losBlocked && losBlocked(heli, player));
-      if (active && clearLOS) result.seen = true;
+      const clearLOS = horizontal <= (searching ? SEARCH_RANGE : SIGHT_RANGE) && !(losBlocked && losBlocked(heli, player));
+      heli.glimpse = clamp(heli.glimpse + (clearLOS ? dt : -2 * dt), 0, NOTICE_TIME);
+      if (active && clearLOS && (!searching || heli.glimpse >= NOTICE_TIME)) result.seen = true;
 
       const previousCooldown = heli.cooldown;
       heli.cooldown = Math.max(0, heli.cooldown - dt);
-      const canShoot = active && horizontal <= SHOT_RANGE && clearLOS;
+      const canShoot = active && horizontal <= SHOT_RANGE && clearLOS && (!searching || result.seen);
       if (!canShoot || heli.cooldown > 0) {
         heli.aim = 0;
         continue;
@@ -193,7 +202,13 @@ export function createPoliceAir({ spawn = null, random = Math.random } = {}) {
       }
     }
 
+    if (result.seen) { known = { x: player.x, z: player.z }; unseen = 0; } else if (active) unseen += dt;
+    const lost = unseen > LOSE_AFTER;
+    result.lost = lost && !searching && helicopters.length > 0;
     for (const heli of helicopters) {
+      // The light shows what the crew looks at: the player, or a slow sweep round the last sighting.
+      const sweep = lost ? 9 : 0, angle = time * 0.7 * heli.turn;
+      heli.searchlight = { x: known.x + Math.cos(angle) * sweep, y: 0, z: known.z + Math.sin(angle) * sweep };
       heli.x = clamp(heli.x, -WORLD_LIMIT, WORLD_LIMIT);
       heli.z = clamp(heli.z, -WORLD_LIMIT, WORLD_LIMIT);
       heli.y = Math.max(MIN_ALTITUDE, heli.y);
@@ -218,6 +233,8 @@ export function createPoliceAir({ spawn = null, random = Math.random } = {}) {
     summonTimer = 0;
     lastPlayer = null;
     lastStars = 0;
+    known = null;
+    unseen = 0;
   }
 
   function reset() {
@@ -250,9 +267,12 @@ export function createHelicopterViews({ scene, THREE, size = MAX_HELICOPTERS }) 
   const redMaterial = new THREE.MeshBasicMaterial({ color: 0xff2038, toneMapped: false });
   const blueMaterial = new THREE.MeshBasicMaterial({ color: 0x2670ff, toneMapped: false });
   const coneMaterial = new THREE.MeshBasicMaterial({
-    color: 0xc9e8ff, transparent: true, opacity: 0.12, depthWrite: false,
-    side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    color: 0xc9e8ff, transparent: true, opacity: 0.035, depthWrite: false,
+    side: THREE.FrontSide, blending: THREE.AdditiveBlending, // from inside the beam there is nothing to see through
   });
+  const poolGeometry = new THREE.CircleGeometry(1, 24);
+  poolGeometry.rotateX(-Math.PI / 2);
+  const poolMaterial = new THREE.MeshBasicMaterial({ color: 0xc9e8ff, transparent: true, opacity: 0.018, depthWrite: false, blending: THREE.AdditiveBlending });
 
   function box(parent, name, material, scale, position) {
     const mesh = new THREE.Mesh(boxGeometry, material);
@@ -326,10 +346,13 @@ export function createHelicopterViews({ scene, THREE, size = MAX_HELICOPTERS }) 
     searchlight.name = 'searchlight_cone';
     searchlight.renderOrder = 2;
     holder.add(searchlight);
+    const lit = new THREE.Mesh(poolGeometry, poolMaterial);
+    lit.name = 'searchlight_ground';
+    holder.add(lit);
     holder.visible = false;
     scene.add(holder);
     pool.push({
-      holder, craft, mainRotor, tailRotor, red, blue, searchlight, used: false,
+      holder, craft, mainRotor, tailRotor, red, blue, searchlight, lit, used: false,
       direction: new THREE.Vector3(), down: new THREE.Vector3(0, -1, 0),
     });
   }
@@ -352,8 +375,10 @@ export function createHelicopterViews({ scene, THREE, size = MAX_HELICOPTERS }) 
         slot.direction.set(target.x - current.x, target.y - current.y, target.z - current.z);
         const length = Math.max(0.1, slot.direction.length());
         slot.searchlight.quaternion.setFromUnitVectors(slot.down, slot.direction.normalize());
-        slot.searchlight.scale.set(length * 0.16, length, length * 0.16);
-        slot.searchlight.visible = current.mode === 'orbit';
+        slot.searchlight.scale.set(length * BEAM, length, length * BEAM);
+        slot.lit.position.set(target.x - current.x, 0.46 - current.y, target.z - current.z); // just over the pavement
+        slot.lit.scale.setScalar(length * BEAM);
+        slot.searchlight.visible = slot.lit.visible = current.mode === 'orbit';
       },
       dispose() {
         slot.used = false;

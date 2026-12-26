@@ -27,7 +27,7 @@ export function createPoliceMirror({ officers, car, heli }) {
     cruisers, helicopters, officers: { list }, lastKnown: null, unseenFor: 0,
     get count() { return cruisers.length; },
     read(m, hunted) {
-      target = hunted;
+      if (hunted && m.unseen < 1.5) target = { x: hunted.x, z: hunted.z }; // the light stays where the crew last saw them
       match(cruisers, m.cars, ([key, x, z, heading]) => { const c = { key, id: key, x, z, heading, speed: 0, mode: 'chase' }; c.view = car(c); return c; }, c => c.view?.dispose());
       match(list, m.cops, officer, o => officers.free(o.view));
       match(helicopters, m.helis, ([key, x, y, z, heading]) => { const h = { key, id: key, x, y, z, heading, rotor: 0, mode: 'orbit' }; h.view = heli(h); return h; }, h => h.view?.dispose());
