@@ -53,13 +53,13 @@ CREW_URL=ws://127.0.0.1:8787 node --test tests/crew-network.test.mjs
 
 ## Go live
 
-The room server is online for testing at `wss://neon-city-crew.neon-city-3d.workers.dev`. The public game
-does not use it yet. It allows 60 new connections a minute from one address, so wait a minute between
+The room server is online at `wss://neon-city-crew.neon-city-3d.workers.dev` and the public game uses it.
+It allows 60 new connections a minute from one address, so wait a minute between
 test runs. `CREW_URL=wss://... npm run test:e2e -- crew-browser` plays the browser test on it.
 
 1. `npx wrangler deploy -c server/wrangler.jsonc` after a change in `server/` or `js/net/protocol.js`.
 2. Put it in `CREW_SERVER` in `js/net/link.js` (`wss://...`) and in `connect-src` in `vercel.json`.
-   A test checks that both agree. Until then the live game hides the crew box.
+   A test checks that both agree. Without an address the game hides the crew box.
 3. `CREW_URL=wss://... node --test tests/crew-network.test.mjs` against the live server.
 4. Deploy the site. Expo loads the site; the Capacitor and Steam builds carry their own files and need a
    new build. Bump `VERSION` in `protocol.js` when messages change: older games are told to update.

@@ -3,8 +3,8 @@
 import { VERSION } from './protocol.js';
 import { isNativeShell } from '../pwa.js';
 
-// The live room server (server/README.md). Empty: the crew menu stays hidden.
-export const CREW_SERVER = '';
+// The live room server (docs/MULTIPLAYER.md). Empty: the crew menu stays hidden.
+export const CREW_SERVER = 'wss://neon-city-crew.neon-city-3d.workers.dev';
 
 /** ws:// or wss:// address, or '' when there is no server for this build. */
 export function crewServer({ location = globalThis.location, root = globalThis, live = CREW_SERVER } = {}) {
