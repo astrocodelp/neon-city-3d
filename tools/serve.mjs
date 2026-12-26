@@ -73,7 +73,7 @@ async function resolveFile(root, pathname) {
   return null;
 }
 
-export async function startServer({ port = 0, root = ROOT, quiet = true } = {}) {
+export async function startServer({ port = 0, root = ROOT, quiet = true, crew = false } = {}) {
   const rules = await loadHeaderRules(root);
   const server = createServer(async (req, res) => {
     try {
@@ -93,13 +93,15 @@ export async function startServer({ port = 0, root = ROOT, quiet = true } = {}) 
       res.end(String(error.message));
     }
   });
+  // Crew rooms on the same port, where a local game looks for them.
+  const rooms = crew ? (await import('../server/local.mjs')).attachCrew(server, { prefix: '/crew', ...(crew === true ? {} : crew) }) : null;
   await new Promise(resolve => server.listen(port, '127.0.0.1', resolve));
   const url = `http://127.0.0.1:${server.address().port}`;
-  return { server, url, close: () => new Promise(resolve => server.close(resolve)) };
+  return { server, url, rooms, close: () => { rooms?.close(); return new Promise(resolve => server.close(resolve)); } };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   const port = Number(process.argv[2] ?? process.env.PORT ?? 8123);
-  const { url } = await startServer({ port, quiet: false });
+  const { url } = await startServer({ port, quiet: false, crew: await import('ws').then(() => true, () => false) });
   console.log(`Neon City is being served at ${url}/  (Ctrl+C to stop)`);
 }

@@ -66,6 +66,14 @@ import { registerPWA } from './pwa.js';
 import { createEasterEggSystem } from './easter-eggs.js';
 import { createCheatSystem } from './cheat-codes.js';
 import { createCheatBuffs } from './cheat-buffs.js';
+import { crewServer, REASONS } from './net/link.js';
+import { COLORS, readCode, readName } from './net/protocol.js';
+import { createCrew } from './net/crew.js';
+import { createCrewBank } from './net/crew-bank.js';
+import { createCrewPolice } from './net/crew-police.js';
+import { createPoliceMirror } from './net/police-mirror.js';
+import { createCrewViews } from './net/crew-views.js';
+import { CREW_NAME, crewBox, crewHud, crewName, crewPage, roomUrl } from './net/crew-ui.js';
 import { createBlackHoleScene } from './black-hole.js';
 import { versioned } from './asset-version.js';
 import { attachJoystick } from './joystick.js';
@@ -74,7 +82,7 @@ import { attachAiMedia } from './ai-media.js';
 import { CLEAR_AFTER, createWanted, detainedFine } from './wanted-system.js';
 import { assessCrime as assessWitness } from './witness-system.js';
 import { createPolice } from './police-system.js';
-import { createPoliceCombat } from './police-combat.js';
+import { createPoliceCombat, shootersOf } from './police-combat.js';
 import { createPoliceAir, createHelicopterViews } from './police-air.js';
 import { createPoliceFx } from './police-fx.js';
 import { createWantedGame } from './wanted-game.js';
@@ -220,6 +228,11 @@ import { crashDamage, dent, driveStep, roomFor, stepShoves } from './vehicle-con
 const BENCH = benchSeconds(location.search) != null;
 const NOGL = /[?&]nogl\b/.test(location.search);
 const DEBUG = /[?&]debug\b/.test(location.search);
+// A crew room (js/net/crew.js) lasts as long as the page: joining and leaving load it again.
+const CREW_AT = crewServer(), ROOM = CREW_AT ? readCode(new URLSearchParams(location.search).get('room')) : null;
+const crewBank = createCrewBank(localStorageOrNull());
+function localStorageOrNull() { try { return localStorage; } catch { return null; } }
+let crewNet = null, crewViews = null, crewSteam = null, crewHudUI = null, crewPageUI = null, crewStart = null, realPolice = null;
 const COARSE = matchMedia('(pointer: coarse)');
 let pad = null, padUI = null;
 // Whose words a prompt uses: the pad while it was the last device used, else touch or keyboard.
@@ -467,7 +480,7 @@ function besideProps([x, z]) {
 }
 const EYE = 1.7;
 function updatePlayer(dt) {
-  if (!started || dialogueOpen || window.__nc?.freeze || vehicleSystem?.driving) return;
+  if (!started || dialogueOpen || window.__nc?.freeze || vehicleSystem?.driving || crewNet?.down || crewNet?.riding) return;
   const speed = keys.sprint ? 8.5 * (progression.has('conditioning') ? 1.1 : 1) : 4.2;
   // A stick gives its angle; keys give eight directions. Speed is the same for both.
   const stick = session?.blocked ? null : session?.axes.move;
@@ -514,7 +527,7 @@ let gps = null, mapLayer = null, chevrons = null;
 const heistContext = () => ({ inVehicle: !!vehicleSystem?.driving, speed: vehicleSystem?.driving?.vehicle.speed || 0 });
 const outdoors = () => !venues?.current && !venues?.loading;
 function streetTask() {
-  return outdoors() && !heists.stage()?.room && heists.canInteract(player.x, player.z, heistContext());
+  return outdoors() && !crewNet?.gathering && !heists.stage()?.room && heists.canInteract(player.x, player.z, heistContext());
 }
 // A door is not an escape: hiding starts only once no officer is watching.
 const policeAtDoor = () => wanted.stars >= 2 || (wanted.stars > 0 && !!police?.seen);
@@ -568,6 +581,17 @@ mapLayers.add({ id: 'route', order: 40, where: 'city', draw: propertyRoute, lege
 // Officers, police cars and the place they are searching (js/police-ui.js).
 mapLayers.add({ id: 'police', order: 80, legend: { label: 'Police', color: POLICE_RED }, draw: (g, T, { full }) =>
   drawPolice(g, T, police, peds, { player, stars: wanted.stars, full }) });
+mapLayers.add({ id: 'crew', order: 88, legend: { label: 'Crew', color: COLORS[0] }, draw(g, T, { full }) {
+  let marks = 0;
+  for (const p of crewNet?.peers ?? []) {
+    const s = crewNet.where(p.id);
+    if (!s) continue;
+    const [x, y] = T(s.x, s.z);
+    g.fillStyle = COLORS[p.id - 1]; g.strokeStyle = '#0b1120'; g.lineWidth = 2;
+    g.beginPath(); g.arc(x, y, full ? 8 : 6, 0, Math.PI * 2); g.fill(); g.stroke(); marks++;
+  }
+  return marks;
+} });
 mapLayers.add({ id: 'fixers', order: 50, where: 'mini', draw(g, T) {
   for (const n of NPCS) {
     g.fillStyle = '#' + n.color.toString(16).padStart(6, '0');
@@ -1252,7 +1276,7 @@ function lessonFacts() {
 }
 // One call at a time, and never on top of a panel, a chase, a card or a fast wheel.
 function tickCalls(dt, paused) {
-  if (!calls || !started) return;
+  if (!calls || !started || ROOM) return;
   if (wanted.stars > 0) callFacts.peak = Math.max(callFacts.peak, wanted.stars);
   else { if (callFacts.peak >= 3) callFacts.escaped = true; callFacts.peak = 0; }
   const busy = paused || session?.blocked || session?.panel || heistUI?.isOpen() || venues?.current || venues?.loading;
@@ -1420,7 +1444,7 @@ let streetGame;
 
 // region feel
 let feel = null, haptics = null, lockAt = 0;
-const aimTargets = () => [...npcList, ...peds.list, ...crew.list.filter(v => v.used)].filter(n => !n.incapacitated).map(n => {
+const aimTargets = () => [...npcList, ...peds.list, ...crew.list.filter(v => v.used), ...(crewViews?.people.values() ?? [])].filter(n => !n.incapacitated).map(n => {
   const pos=(n.holder || n.obj).position; n.x=pos.x; n.z=pos.z;
   return n;
 });
@@ -1444,6 +1468,7 @@ function showLock(dt) {
 
 function saveGame(showNotice = false) {
   if (!loaded || leaving) return false;
+  if (ROOM) { if (showNotice) story.showNarrative('Heist pay is kept. Nothing else from a room changes your own game.'); return true; }
   if (saveLocked) {
     if (showNotice) story.showNarrative(NEWER);
     return false;
@@ -1787,6 +1812,7 @@ function applyCheat(cheat) {
   saveGame();
 }
 function activateCheat(input) {
+  if (ROOM) return { ok: false, reason: 'Codes are off in a crew room.' };
   if (!cheats) return { ok: false, reason: 'Neon Input is not ready yet.' };
   const result = cheats.activate(input);
   if (result.ok) {
@@ -1884,6 +1910,11 @@ function showUfo() {
 }
 function handleHeistResult(result) {
   if (!result) return;
+  if (ROOM) {
+    if (result.type === 'stage-complete') crewNet.finished();
+    else if (result.type === 'interrupted') contractNote('You walked off. Go back and start again.');
+    return onHeistChange();
+  }
   gameEvents.emit('heist:' + result.type, result);
   if (result.type === 'interrupted') {
     contractNote(venues?.current ? `You walked off. Go back to ${ROOM_TASKS[venues.current.door.file]?.thing ?? 'the task'} and start again.` : interruptedText(say()));
@@ -1930,6 +1961,7 @@ function showDebtStep() {
   if (garage) setWaypoint({ name: 'Torque Works', x: garage.x, z: garage.z });
 }
 function openHeists() {
+  if (ROOM) { if (!venues?.current && !session.panel && !session.blocked) { session.openPhone(); phoneUI?.openAt('crew'); } return false; }
   if (venues?.current || venues?.loading) return;
   return session?.openHeists() ?? false;
 }
@@ -1946,7 +1978,8 @@ function carAccess() {
   return vehicleAt(camera.position, playerVehicles.list, traffic.sim?.cars || []);
 }
 function interact() {
-  if (!started || session?.blocked || session?.panel || heists.isBusy()) return;
+  if (!started || session?.blocked || session?.panel || heists.isBusy() || crewNet?.down) return;
+  if (crewNet?.riding) { if (Math.abs(crewNet.lift?.speed || 0) < 3) crewNet.stepOut(); else story.showNarrative('Wait for the car to stop.'); return; }
   if (venues.canExit) return venues.interact();
   if (venues.station) return venues.activate();
   if (venues.current) return venues.interact();
@@ -1955,6 +1988,7 @@ function interact() {
   // A chase must not throw the driver out of the car. At the handover E still exits.
   else if (block && vehicleSystem?.driving && heists.stage().kind === 'getaway') contractNote(ringPrompt(block));
   else if (vehicleSystem?.driving) exitVehicle();
+  else if (crewNet?.offer(camera.position)) { resetMotion(); crewNet.getIn(crewNet.offer(camera.position)); }
   else if (venues?.near) return venues.interact();
   else if (!block && outerPlace()) usePlace(outerPlace());
   else if (!block && secretHere()) useSecret(secretHere());
@@ -2183,6 +2217,7 @@ function setupGameplaySystems() {
   policeFx = createPoliceFx({ scene, THREE });
   wantedGame = createWantedGame({ wanted, police, events: gameEvents, story, state, sfx, clamp, onBusted: detain, onFined: fined, incident, words,
     ui: createPoliceUI({ words }), godMode: () => !!easterEggs?.godMode() || cheatBuff('ghost') });
+  if (ROOM) setupCrew(airViews);
   for (const n of npcList) {
     n.nonLethal = true; // core-feel: fixers flee and turn hostile for 3 minutes instead of dying
     n.health = 100; n.id = 'story-' + n.def.name; n.name = n.def.name; n.x = n.def.x; n.z = n.def.z;
@@ -2391,12 +2426,17 @@ function fireWeapon() {
   if (venues?.current || venues?.loading) return;
   if (!started || session?.blocked || dialogueOpen || heistUI.isOpen()) return;
   if (!combat.equipped) { const held = combat.weapons[combat.active].label.toLowerCase(); story.showNarrative(words(`Press Q to equip the ${held} first.`, 'Tap Equip first.', `Press Y to equip the ${held} first.`)); return; }
-  if (vehicleSystem.driving) { story.showNarrative('Holster while driving. Exit the vehicle to aim.'); return; }
+  if (crewNet?.down) return;
+  if (vehicleSystem.driving || crewNet?.riding) { story.showNarrative('Holster while driving. Exit the vehicle to aim.'); return; }
   const everyone = aimTargets();
   const { yaw, targets } = helpsAim() ? helpAim(everyone) : { yaw: camera.rotation.y, targets: everyone };
   const result = combat.fire({ x: player.x, z: player.z, yaw, targets, blocked: session.blocked,
     losBlocked: target => !lineOfSight(player, target, 0.4) });
   const { tone, cooldown } = combat.weapons[combat.active];
+  if (crewNet && result.ok) {
+    crewNet.fired(combat.active, yaw + Math.PI, result.peer);
+    if (result.hit && !result.peer) crewNet.hitOfficer(result.id, combat.weapons[combat.active].damage);
+  }
   if (combat.melee) gameEvents.emit('weapon:swing', { ...result, weight: cooldown });
   else {
     gameEvents.emit('weapon:fire', { ...result, tone });
@@ -2407,7 +2447,8 @@ function fireWeapon() {
     const report = lastCrimeReport?.id === result.id ? lastCrimeReport.report : null;
     const policeNote = !report ? '' : report.seen ? ' Police are responding.'
       : report.reported ? ' A witness is calling the police.' : ' No police report.';
-    story.showNarrative((result.incapacitated ? 'Target down.'
+    if (result.peer) story.showNarrative('You hit ' + crewNet.nameOf(result.peer) + '.');
+    else story.showNarrative((result.incapacitated ? 'Target down.'
       : result.nonLethal ? (result.melee ? 'You hit' : 'You shot') + ' a contact. They run, then hunt you for three minutes.'
       : 'Hit confirmed · target health '+result.health) + policeNote);
   } else if (!result.ok && result.reason !== 'Recharging') story.showNarrative(result.reason !== 'R · Reload' ? result.reason
@@ -2465,13 +2506,7 @@ function updatePolice(dt) {
   // Ranged pulse fire: active officers with a clear view aim, then fire bursts. Surrender still
   // works: a player standing still with the gun away is arrested, not shot.
   if (wanted.stars >= 2 && !wantedGame?.yields) {
-    const shooters = [];
-    for (const o of police?.officers?.list || []) {
-      const down = o.state === 'down' || o.view?.incapacitated || (o.view?.health !== undefined && o.view.health <= 0);
-      o.incapacitated = down;
-      o.engage = !down && ['chase', 'cover', 'arrest', 'order', 'investigate', 'stumble'].includes(o.state);
-      if (o.engage) shooters.push(o);
-    }
+    const shooters = shootersOf(police?.officers?.list || []);
     const fire = policeCombat?.update(dt, {
       stars: wanted.stars, officers: shooters,
       player: { x: player.x, z: player.z, driving: !!driving, speed: playerSpeed, health: state.health },
@@ -2526,9 +2561,11 @@ function updateCitations(dt) {
 }
 function detain() {
   const fine = detainedFine(state.money, wanted.stars); state.money -= fine;
-  if (heists.activeId) handleHeistResult(heists.fail('Detained by police'));
+  if (ROOM) heists.cancel(); // the crew carries on
+  else if (heists.activeId) handleHeistResult(heists.fail('Detained by police'));
   jobs?.fail('detained'); // a running street job ends as a failure before the sheet is wiped
-  wanted.reset('detained'); police.clear(); policeAir?.clear(); policeCombat?.reset(); lastAirCount = 0; calmNpcs(npcList);
+  if (!ROOM) { wanted.reset('detained'); police.clear(); policeAir?.clear(); policeCombat?.reset(); lastAirCount = 0; }
+  calmNpcs(npcList);
   if (vehicleSystem.driving) { vehicleSystem.driving.vehicle.speed = 0; exitVehicle(true, true); }
   const door = doors.find(d => d.file === 'Police_Station');
   camera.position.set(door.x, GROUND + EYE, door.z); player.x = door.x; player.z = door.z; vy = 0;
@@ -2540,12 +2577,13 @@ function detain() {
 // One star: a fine on the spot, and play goes on where it is. The officer walks off by himself.
 function fined() {
   const amount = spotFine(state.money, wantedGame?.hurt); state.money -= amount;
-  wanted.reset('reset'); policeAir?.clear(); policeCombat?.reset(); lastAirCount = 0;
+  if (!ROOM) { wanted.reset('reset'); policeAir?.clear(); policeCombat?.reset(); lastAirCount = 0; }
   story.showNarrative(amount ? 'Fined $' + amount + '. You are free to go.' : 'Let off with a warning. You are free to go.', 'objective');
   gameEvents.emit('police:fined', { amount }); updateHUD();
   saveGame(); // a reload must not bring the star or the fine back
 }
 function flatlinePlayer() {
+  if (crewNet) return crewNet.goDown();
   if (heists.activeId) handleHeistResult(heists.fail('Incapacitated by police'));
   state.health=50; state.money=Math.max(0,state.money-100); jobs?.fail('flatlined'); wanted.reset('flatlined'); police?.clear(); policeAir?.clear(); policeCombat?.reset(); lastAirCount=0; calmNpcs(npcList);
   wantedUI.showScreen('flatlined','Medical fee $100 · you wake in a clinic'); gameEvents.emit('police:flatlined'); // wanted-police
@@ -2555,7 +2593,7 @@ function flatlinePlayer() {
   saveGame(); // as in detain()
 }
 function damagePlayer(amount, label) {
-  if (!(amount > 0) || session?.blocked) return false;
+  if (!(amount > 0) || (session?.blocked && !ROOM) || crewNet?.down) return false;
   if (easterEggs?.godMode() || cheatBuff('ghost')) return false;
   state.health = clamp(state.health - amount, 0, 100);
   if (label) story.showNarrative(label + ' · −' + amount + ' HP');
@@ -2599,6 +2637,7 @@ const story = createStory({
   getStoryDirector: () => director,
   getHeistStatus: id => heists.get(id)?.status,
   onHeist: id => {
+    if (ROOM) { story.showNarrative('In a crew room the host picks the contract: phone, Crew.'); return; }
     if (heists.get(id)?.status === 'complete') { story.showNarrative('Already paid. Another fixer has work.'); return; }
     if (!heists.accept(id)) { contractNote('Finish or abandon your active contract first.', 'dialogue'); return; }
     const h = heistById(id);
@@ -2646,6 +2685,8 @@ const CUR = String.fromCharCode(36);
 function promptText() {
   if (!started || session.blocked || session.panel || dialogueOpen || heistUI.isOpen()) return null;
   if (heists.isBusy()) return null; // the heist HUD owns progress
+  if (crewNet?.down) return null;
+  if (crewNet?.riding) return Math.abs(crewNet.lift?.speed || 0) < 3 ? words('Press E', 'Tap Use / Car', 'Press A') + ' to get out' : null;
   const driving = !!vehicleSystem.driving, block = ringBlock();
   if (streetTask()) return ringPrompt(null);
   if (block && driving) return ringPrompt(block);
@@ -2655,6 +2696,8 @@ function promptText() {
     if (say() === true && Math.abs(v.speed) > 4) return null; // on a phone the line would sit there all drive
     return Math.abs(v.speed)>1 ? 'Brake before exiting' : exitPoint(v) ? use+' to exit' : 'Move to a clear spot to exit';
   }
+  const ride = crewNet?.offer(camera.position);
+  if (ride) return `${use} to ride with ${ride.name}`;
   if (venues.near) return null; // the venue panel speaks at a door
   const place = !block && outerPlace();
   if (place) { const { action, price } = places.offer(place.id, state.day, wanted); return `${use} to ${action}${price ? ` · $${price}` : ''}`; }
@@ -2672,6 +2715,119 @@ function updatePrompt() {
   if (prompt.hidden !== !text) prompt.hidden = !text;
   // Touch: Use lights up when it would do something (a door counts).
   document.body.classList.toggle('can-use', (!!text?.startsWith('Tap') && !(vehicleSystem.driving && wanted.stars)) || (!!venues.near && !vehicleSystem.driving));
+}
+
+// ---- crew rooms (js/net/) ----
+function setupCrew(airViews) {
+  realPolice = police;
+  const cars = fleet ? createCruiserViews(scene, fleet) : { spawn: c => realPolice.views?.spawn(c) ?? null };
+  const mirror = createPoliceMirror({ officers: crew, car: cars.spawn, heli: airViews.spawn });
+  const hunt = createCrewPolice({ wanted, police: realPolice, combat: policeCombat, air: policeAir,
+    hit: (...a) => crewNet.police.hit(...a), bust: (...a) => crewNet.police.bust(...a), tell: (...a) => crewNet.police.tell(...a) });
+  const models = peds.peopleModels || [];
+  crewViews = createCrewViews({ scene, models, vehicles: playerVehicles, me: () => crewNet?.me });
+  police = mirror; // until the room says who is the host
+  heists.restore({ progress: Object.fromEntries(HEISTS.map(h => [h.id, { status: 'available', stage: 0 }])) });
+  let seat = null;
+  try { seat = sessionStorage; } catch { /* the seat is lost with the page */ }
+  crewNet = createCrew({ server: CREW_AT, code: ROOM, name: crewName(localStorageOrNull()), session: seat, bank: crewBank, views: crewViews, hunt, mirror, wanted, heists,
+    onChange: () => { if (session?.panel === 'phone' && phoneUI?.page === 'crew') crewPageUI?.render(); },
+    game: {
+      say: (text, kind = 'objective') => story.showNarrative(text, kind),
+      refused(reason) {
+        const text = REASONS[reason] ?? REASONS.server;
+        crewStart?.say(text); story.showNarrative(text);
+        if (started) session.pause();
+      },
+      seated(id) { if (!started) { camera.position.x = PLAYER_SPAWN.x + (id - 2) * 1.6; player.x = camera.position.x; } },
+      setPolice: mine => { police = mine ? realPolice : mirror; },
+      where: () => ({ x: player.x, z: player.z }),
+      self() {
+        const v = vehicleSystem.driving?.vehicle, held = session.blocked || !!session.panel;
+        return { x: player.x, z: player.z, y: v || crewNet.riding || venues.current ? 0 : Math.max(0, camera.position.y - GROUND - EYE), yaw: camera.rotation.y + Math.PI,
+          v: held ? 0 : v ? v.speed : Math.hypot(vel.x, vel.z), hp: state.health, gun: combat.equipped && !v ? combat.active : null,
+          in: venues.current?.door.file ?? null, car: v ? { id: v.id, model: v.model || 'NormalCar1', h: v.heading, hp: v.health ?? 100 } : null };
+      },
+      target: v => combat.register(v.id, v),
+      tracer: (from, to, hit, color = 0xffe6a0) => policeFx.spawn(from, to, { color, hit }),
+      damage: damagePlayer,
+      slow: k => { if (vehicleSystem.driving) vehicleSystem.driving.vehicle.speed *= k; },
+      bust: fine => { if (fine) fined(); else detain(); },
+      pay(money_, rep) { state.money += money_; awardRep(rep); sfx.money(); story.updateRep(); updateHUD(); },
+      jobChanged: () => onHeistChange(),
+      fell(friends) {
+        state.health = 0; combat.equip(false); resetMotion();
+        if (vehicleSystem.driving) stepOutHere();
+        camera.position.y = GROUND + 0.5;
+        $('crew-down').hidden = false;
+        $('crew-down').lastElementChild.textContent = friends ? 'A friend who stays close gets you back up.' : 'You wake at the clinic in a moment.';
+        updateHUD();
+      },
+      woke(clinic) {
+        state.health = 50; vy = 0;
+        camera.position.y = GROUND + EYE;
+        if (clinic) { camera.position.set(PLAYER_SPAWN.x, GROUND + EYE, PLAYER_SPAWN.z); story.showNarrative('You wake in a clinic.'); }
+        $('crew-down').hidden = true;
+        updateHUD();
+      },
+      leftLift(car) {
+        const at = (car && exitPoint(car)) || { x: player.x, z: player.z }, [x, z] = collide(at.x, at.z);
+        resetMotion(); camera.position.set(x, GROUND + EYE, z);
+        if (car) camera.lookAt(car.x, GROUND + EYE, car.z);
+      },
+    } });
+  crewHudUI = crewHud($('crew-hud'), { crew: crewNet });
+  crewPageUI = crewPage($('phone-crew-app'), { crew: crewNet, leave: leaveCrew, steam: { on: () => !!crewSteam, invite: () => crewSteam?.invite() } });
+}
+// Out of the car where it stands, even with no clear spot beside it.
+function stepOutHere() {
+  const v = vehicleSystem.driving.vehicle;
+  v.speed = 0;
+  exitVehicle(false, true);
+  if (!vehicleSystem.driving) return;
+  vehicleSystem.reset();
+  camera.position.set(v.x, GROUND + EYE, v.z);
+}
+// Before anything in frame() can return early: a crew's city never stands still.
+function crewTick(dt) {
+  if (!crewNet) return;
+  const mine = vehicleSystem.driving?.vehicle;
+  // Two took the same car at once: the lower seat has it.
+  if (mine && crewNet.peers.some(p => p.id < crewNet.me && p.track.last?.car?.id === mine.id)) stepOutHere();
+  crewNet.tick(dt, { playing: started, inside: !!venues?.current,
+    obstacles: [...(traffic.sim?.cars || []), ...playerVehicles.list.filter(v => !v.playerDriving && !v.net)],
+    losBlocked: (a, b) => !lineOfSight(a, b), night: policeNight, patrols: peds.list.filter(v => v.police) });
+  if (!started) return;
+  wantedGame.indoor(dt, player, crewNet.arrest);
+  crewHudUI.update({ health: state.health });
+}
+function leaveCrew() { crewNet?.leave(); leaving = true; location.assign(roomUrl(null)); }
+function setupCrewBox() {
+  if (!CREW_AT) return;
+  const go = code => { if (started) saveGame(); location.assign(roomUrl(code)); };
+  const store = localStorageOrNull();
+  const show = () => { crewStart = crewBox($('crew-box'), { server: CREW_AT, storage: store, room: ROOM, go, leave: leaveCrew, steam: crewSteam }); };
+  show();
+  const steam = globalThis.neonDesktop?.steam;
+  if (steam?.inviteCrew) steam.available().then(async on => {
+    if (!on) return;
+    crewSteam = { invite: async () => { if (!await steam.inviteCrew(ROOM)) { crewStart.say('Steam could not open the invitation. Share the code instead.'); if (started) story.showNarrative('Steam could not open the invitation. Share the code instead: ' + ROOM); } } };
+    if (!ROOM) steam.leaveCrew();
+    else show();
+    if (crewName(store) === 'Player') { try { store.setItem(CREW_NAME, readName(await steam.name())); if (!ROOM) show(); } catch { /* optional */ } }
+    crewPageUI?.render();
+  }).catch(() => {});
+  if (crewNet?.refused) crewStart.say(REASONS[crewNet.refused] ?? REASONS.server);
+}
+// What crews earned since this game was last played.
+function payCrew() {
+  const due = crewBank.read();
+  if (!due.money) return;
+  state.money += due.money; awardRep(due.rep);
+  if (!saveGame()) { state.money -= due.money; return; }
+  crewBank.clear();
+  story.updateRep(); updateHUD();
+  story.showNarrative(`Crew pay: +$${due.money.toLocaleString('en-US')} from ${due.jobs} heist${due.jobs === 1 ? '' : 's'}.`, 'money');
 }
 
 // ---- controller and desktop ----
@@ -2798,6 +2954,7 @@ function frame(now) {
   const draw = !NOGL && gfx.shouldDraw(!$('start').hidden); // graphics: nothing behind the menu
   // Debug freeze applies only to the 3D world draw; the real player loop still runs.
   pixelArena?.update(dt, Boolean(session.blocked || session.panel || document.hidden));
+  crewTick(dt);
   const listening = venues.current && !session.blocked && !session.panel && !document.hidden;
   tvAudio.update(listening ? venues.poweredTvs : [], camera.position);
   if (session.panel === 'photo') {
@@ -2807,7 +2964,7 @@ function frame(now) {
   }
   if (venues.loading) return;
   // One answer per frame for the clock, police, contracts, jobs and combat.
-  const paused = simulationPaused({ blocked: session.blocked, panel: session.panel, dialogueOpen, startVisible: !$('start').hidden });
+  const paused = !ROOM && simulationPaused({ blocked: session.blocked, panel: session.panel, dialogueOpen, startVisible: !$('start').hidden });
   gfx.setPlaying(started && !paused); // city-look: video screens hold while paused
   syncPlayerInput(dt);
   updatePlayer(dt);
@@ -2849,8 +3006,8 @@ function frame(now) {
     if (!paused) {
       const {door} = venues.current;
       // Hiding indoors runs the normal search and clear clock; nobody waits frozen at the door.
-      wanted.update(dt, { seenByPolice: false });
-      if (police?.count || police?.officers.list.length) police.clear();
+      if (!ROOM) wanted.update(dt, { seenByPolice: false });
+      if (!ROOM && (police?.count || police?.officers.list.length)) police.clear();
       // A street job's clock keeps running; a tail needs moving traffic, which holds still indoors.
       if (jobs?.active && jobs.runner.job?.template !== 'tail') jobs.tick(dt);
       const here = venues.atTask(1) ? door.x : door.x + 99; // walking off breaks the task, as in the street
@@ -2876,7 +3033,7 @@ function frame(now) {
 
 
       // region police
-      wantedGame?.indoor(dt, door);
+      if (!ROOM) wantedGame?.indoor(dt, door);
       // endregion police
 
 
@@ -2935,19 +3092,19 @@ function frame(now) {
   chevrons?.mesh.material.color.setHex(propertyTarget ? 0x5cc8ff : 0xffd23f); // blue on the street as on the map; gold is the job
   chevrons?.update(routeGps?.ahead(player) || [], performance.now() / 1000);
   if (started) {
-    player.x = vehicleSystem?.driving ? vehicleSystem.driving.vehicle.x : camera.position.x;
-    player.z = vehicleSystem?.driving ? vehicleSystem.driving.vehicle.z : camera.position.z;
+    const seat = vehicleSystem?.driving?.vehicle ?? crewNet?.lift ?? camera.position;
+    player.x = seat.x; player.z = seat.z;
     roadViolation = null;
     updateVehicle(dt);
+    if (crewNet?.lift) chaseView(crewNet.lift, dt);
     if (propertyTarget) updatePropertyRoute();
     updateCombat(dt, paused);
     if (easterEggs?.godMode() || cheatBuff('ghost')) state.health = 100;
     if (!paused) { // paused or in a panel: police, wanted, contracts and jobs hold still
       const district = districtAt(player.x, player.z);
       if (district && progression.award('district', district.name, state.day)) { enterDistrict(district.name); saveGame(); }
-      updateCitations(dt);
-      updatePolice(dt); // wanted-police
-      handleHeistResult(heists.tick(dt, { x: player.x, z: player.z, inVehicle: !!vehicleSystem?.driving, playerHealth: state.health, incapacitated: state.health <= 0 }));
+      if (!ROOM) { updateCitations(dt); updatePolice(dt); } // wanted-police; a crew's police: crewTick()
+      handleHeistResult(heists.tick(dt, { x: player.x, z: player.z, inVehicle: !!vehicleSystem?.driving, playerHealth: ROOM ? 100 : state.health, incapacitated: !ROOM && state.health <= 0 }));
       onHeistChange();
       jobTick(dt); // jobs-economy
       // Abandoned cars leave the traffic lanes where the player cannot see it happen.
@@ -3174,7 +3331,7 @@ async function boot() {
     session = createGameSession({
       usingPad: () => !!pad?.active,
       controls, canvas: renderer.domElement, story, heists: heistUI,
-      start: $('start'), casino: $('casino'), shop: $('shop'), phone: $('phone'), photo: $('photo'), help: $('keyboard-help'),
+      start: $('start'), casino: $('casino'), shop: $('shop'), phone: $('phone'), photo: ROOM ? null : $('photo'), help: $('keyboard-help'),
       onPhoto: () => photo?.open(), onPhotoClose: () => photo?.close(), photoKey: (...args) => photo?.key(...args),
       onPhone: () => { updatePropertyRoute(); phoneUI?.open(); comms.open(() => phoneStep()); },
       onPhoneClose: () => { comms.close(); phoneUI?.close(); },
@@ -3184,7 +3341,11 @@ async function boot() {
       stats: () => perf.toggle(),
       interact, talk, tvRemote, arcadeKey: (...args) => pixelArena?.key(...args), indoor: () => venues?.current || venues?.loading, notice: text => story.showNarrative(text), service: () => venues.activate(), jump, save: () => saveGame(true), toggleWeapon, fireWeapon, reload,
       // A code typed on the loading screen would be spent on a game that is not there yet.
-      onKey: event => { if (loaded) easterEggs?.key(event.code, event.key); },
+      onKey: event => {
+        const n = /^Digit([1-4])$/.exec(event.code)?.[1];
+        if (ROOM) { if (n && !event.repeat && started && !session.panel && !session.blocked) crewNet?.signal(n - 1); return; }
+        if (loaded) easterEggs?.key(event.code, event.key);
+      },
       onHardEscape: () => hideGalaxyEnding(true),
       street: () => streetGame?.act(),
     });
@@ -3254,7 +3415,7 @@ async function boot() {
     for (const n of npcList) characterBounds(n.obj); // so the fixers cost nothing behind the player
     setP(90, 'Almost there...');
     setupGameplaySystems();
-    await police.init().catch(e => console.warn('police', e)); // wanted-police
+    await (realPolice ?? police).init().catch(e => console.warn('police', e)); // wanted-police
     const casinoScreen = casinoPanel($('casino'), casino, () => state.money, {
       stage: () => venues?.current?.model.userData.stage, eyes: camera, audio: () => media?.audio});
     $('casino-close').onclick = () => session.close();
@@ -3475,7 +3636,7 @@ async function boot() {
 
 
     // region police
-    police.officers.setNav(walk); // the same paths the walking route uses
+    (realPolice ?? police).officers.setNav(walk); // the same paths the walking route uses
     // endregion police
 
 
@@ -3526,6 +3687,7 @@ async function boot() {
       back: phoneFeed.back, leave: phoneFeed.leave, unread: () => comms.feed.unread() });
     phoneStep = () => { phoneMessages.update(); phoneFeed.update(); phoneUI.refresh(); };
     gameEvents.on('*', (detail, name) => comms.event(name, detail));
+    if (ROOM) phoneUI.addPage({ id: 'crew', label: 'Crew', order: 1.5, render: () => crewPageUI?.render() });
     phoneUI.addPage({ id: 'contacts', label: 'Contacts', order: 6, render: contacts.render });
     const phoneSettings = settingsPhone($('phone-settings-app'), {
       prefs: phonePrefs,
@@ -3732,6 +3894,7 @@ async function boot() {
   }
   freshText = JSON.stringify(basePayload()); // before anything is loaded: what a new game is
   saveLocked = found.newer;
+  if (ROOM) document.body.classList.add('in-crew');
   if (!applySave(found.text) && found.text && !found.newer) saveStore.keepBroken(found.text);
   if (saveLocked) setText('start-hint', NEWER);
   loaded = true; // also for a new player: there was nothing to read
@@ -3743,6 +3906,7 @@ async function boot() {
   if (BENCH) $('start').hidden = true; // the benchmark measures the city, not the menu
   const btn = $('startBtn');
   btn.disabled = false; // core-feel: one button, PLAY or Continue
+  setupCrewBox();
   saveUI = createSaveUI({
     root: $('saves'), slots, damaged: found.damaged, words: { unsaved: UNSAVED, newer: NEWER },
     actions: {
@@ -3820,6 +3984,7 @@ async function boot() {
   // A run that has had its opening is not new, even before anything counts as progress.
   function isFresh() { return !caseState.data.prologue && !hasProgress({ ...savePayload(), playtime: slots.playtime }); }
   function wantsNow() {
+    if (ROOM) return false;
     return wantsPrologue({ fresh: true, seen: prologueSeen() && !slots.run.claim, // New game always opens with it
        force: /[?&]prologue=1\b/.test(location.search), debug: DEBUG, nogl: NOGL,
       bench: BENCH, skip: false });
@@ -3857,6 +4022,8 @@ async function boot() {
     if (first) {
       playStart = performance.now(); // core-feel
       const blank = !hasProgress({ ...savePayload(), playtime: slots.playtime });
+      if (ROOM) { resume = null; $('crew-hud').hidden = false; return; }
+      payCrew();
       const plan = resume;
       if (plan) resumeSeat(plan);
       resume = null; // from here the city is what gets saved
@@ -3897,7 +4064,7 @@ async function boot() {
 
 
     // region police
-    Object.assign(window.__nc, { incident, wantedGame, jobProps, places, fronts, policeCombat, policeAir, policeFx, cheats, cheatBuffs, activateCheat });
+    Object.assign(window.__nc, { incident, wantedGame, jobProps, places, fronts, policeCombat, policeAir, policeFx, cheats, cheatBuffs, activateCheat, crewNet, crewViews, realPolice, crewBank, crewPolice: () => police, damagePlayer, fireWeapon, enterVehicle, exitVehicle });
     // endregion police
 
 

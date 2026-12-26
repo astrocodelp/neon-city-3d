@@ -48,6 +48,10 @@ contextBridge.exposeInMainWorld('neonDesktop', {
   steam: {
     available: () => ipcRenderer.invoke('steam:available'),
     unlock: id => ipcRenderer.invoke('steam:unlock', String(id)),
+    name: () => ipcRenderer.invoke('steam:name'),
+    // Invites Steam friends to a crew room, or stops offering it.
+    inviteCrew: code => ipcRenderer.invoke('steam:crew-invite', String(code)),
+    leaveCrew: () => ipcRenderer.send('steam:crew-leave'),
     setRichPresence: text => ipcRenderer.invoke('steam:rich-presence', String(text)),
   },
 });

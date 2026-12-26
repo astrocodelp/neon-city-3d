@@ -20,9 +20,9 @@
 <body>
 <main>
   <h1>Neon City Privacy Policy</h1>
-  <p class="updated">Effective December 19, 2026</p>
+  <p class="updated">Effective December 26, 2026</p>
   <div class="card">
-    <p><strong>Neon City</strong> is a single-player game available as a website/PWA and as an Android app
+    <p><strong>Neon City</strong> is a single-player game with optional rooms for up to three players, available as a website/PWA and as an Android app
     (package <code>com.astrocodelp.neoncity</code>). It does not require an account and does not ask for
     personal information.</p>
   </div>
@@ -43,9 +43,18 @@
   browser user agent and the requested URL, which the hosting provider processes to deliver the files
   and protect the service. We do not use this information to identify or profile players.</p>
 
+  <h2>Playing together</h2>
+  <p>Crew rooms are optional. While you are in one, the game sends the name you typed, your position and
+  actions in the game and the room code to our room server, which passes them on to the other players in
+  that room. They are kept in memory only while the room is open; nothing is stored afterwards except
+  the code of an empty room, for up to an hour. There is no voice and no text chat, only four fixed
+  signals. The room server's host (Cloudflare) processes your IP address to make the connection. Do not
+  use your real name.</p>
+
   <h2>Third parties</h2>
   <ul>
     <li><strong>Vercel</strong> hosts the static game files.</li>
+    <li><strong>Cloudflare</strong> hosts the room server, used only when you play together.</li>
     <li><strong>Google Play</strong> distributes the Android app and processes any data related to your
       Play Store account under Google's own privacy policy.</li>
     <li><strong>Expo EAS</strong> builds the Android package; it is not part of the game runtime.</li>

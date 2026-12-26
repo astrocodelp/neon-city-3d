@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from '../js/three.module.js';
-import { createPoliceAir, createHelicopterViews } from '../js/police-air.js';
+import { createPoliceAir, createHelicopterViews, WORLD_LIMIT } from '../js/police-air.js';
 
 const playerAt = (x = 0, z = 0, speed = 0) => ({ x, y: 0, z, speed });
 const horizontalDistance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -102,14 +102,14 @@ test('five-star orbits tighten from their spawn distance to a 16 m radius', () =
 
 test('five-star orbits near the world corner stay bounded', () => {
   const air = createPoliceAir({ random: () => 0.8 });
-  const player = playerAt(92, -93);
+  const player = playerAt(WORLD_LIMIT - 3, -WORLD_LIMIT + 2);
   advance(air, 10, { stars: 5, player });
   const radii = [];
   for (let i = 0; i < 40; i++) {
     air.update(0.05, { stars: 5, player });
     for (const heli of air.helicopters) {
-      assert.ok(heli.x >= -95 && heli.x <= 95);
-      assert.ok(heli.z >= -95 && heli.z <= 95);
+      assert.ok(heli.x >= -WORLD_LIMIT && heli.x <= WORLD_LIMIT);
+      assert.ok(heli.z >= -WORLD_LIMIT && heli.z <= WORLD_LIMIT);
       assert.ok(heli.y >= 18 && heli.y <= 30.001);
       radii.push(horizontalDistance(heli, player));
     }
@@ -125,8 +125,8 @@ test('five-star orbits near the world corner stay bounded', () => {
   }
   air.update(0, { stars: 5, player });
   for (const heli of air.helicopters) {
-    assert.equal(heli.x, 95);
-    assert.equal(heli.z, -95);
+    assert.equal(heli.x, WORLD_LIMIT);
+    assert.equal(heli.z, -WORLD_LIMIT);
     assert.equal(heli.y, 18);
   }
 });

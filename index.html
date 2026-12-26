@@ -25,6 +25,7 @@
 <link rel="stylesheet" href="secrets.css">
 <link rel="stylesheet" href="street.css">
 <link rel="stylesheet" href="map.css">
+<link rel="stylesheet" href="crew.css">
 <link rel="stylesheet" href="touch.css">
 </head>
 <body>
@@ -58,6 +59,23 @@
     <button type="button" id="settings-jump" class="desktop-btn" hidden>Settings</button>
     <button type="button" id="desktop-quit" class="desktop-btn" hidden>Quit to desktop</button>
   </div>
+  <section class="gfx-box" id="crew-box" aria-labelledby="crew-title" hidden>
+    <h2 id="crew-title">Play together · up to 3</h2>
+    <div id="crew-find">
+      <div class="crew-row"><label for="crew-name">Name</label><input id="crew-name" maxlength="16" autocomplete="nickname" placeholder="Player"></div>
+      <div class="crew-row">
+        <button type="button" id="crew-quick">Quick match</button>
+        <button type="button" id="crew-private">New private room</button>
+        <button type="button" id="crew-cancel" hidden>Cancel</button>
+      </div>
+      <form id="crew-join" class="crew-row"><label for="crew-code">Friend’s code</label><input id="crew-code" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false"><button type="submit">Join</button></form>
+    </div>
+    <div id="crew-room" hidden>
+      <div class="crew-row"><span>Room</span><b id="crew-room-code"></b></div>
+      <div class="crew-row"><button type="button" id="crew-share">Invite</button><button type="button" id="crew-steam" hidden>Steam friends</button><button type="button" id="crew-leave">Leave the room</button></div>
+    </div>
+    <p id="crew-note" role="status" aria-live="polite"></p>
+  </section>
   <section class="case-file" id="prologue" aria-labelledby="case-title">
     <h2 id="case-title">The fourth signature</h2>
     <p>Someone bought your debt. Five people know where the money went.</p>
@@ -252,6 +270,8 @@
   <button type="button" class="action-btn" id="save-game" aria-keyshortcuts="M"><kbd>M</kbd> Save</button>
   <button type="button" class="action-btn" id="pause-game" aria-keyshortcuts="Escape"><kbd>Esc</kbd> Pause</button>
 </div>
+<div id="crew-hud" role="group" aria-label="Crew" hidden></div>
+<div id="crew-down" role="status" hidden><b>DOWN</b><span></span></div>
 <div id="narrative" role="status" aria-live="polite" hidden></div>
 <div id="news-ticker" aria-live="off" hidden></div>
 <div id="hint-line" role="status" aria-live="polite" hidden></div>
@@ -489,6 +509,8 @@
       <!-- endregion secrets -->
 
 
+
+      <section id="phone-crew-app" aria-label="Crew" hidden><header class="phone-bar"><h3>Crew</h3></header></section>
 
       <!-- Hidden Neon Input app: revealed by tapping the build label seven times. -->
       <section id="phone-cheats-app" aria-label="Neon Input" hidden>

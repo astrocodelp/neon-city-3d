@@ -37,6 +37,18 @@ function rulesForStars(stars) {
   return POLICE_COMBAT.byStars[Math.min(5, Math.floor(stars))];
 }
 
+/** The officers who may fire, marked the way update() reads them. */
+export function shootersOf(list) {
+  const shooters = [];
+  for (const o of list) {
+    const down = o.state === 'down' || o.view?.incapacitated || (o.view?.health !== undefined && o.view.health <= 0);
+    o.incapacitated = down;
+    o.engage = !down && ['chase', 'cover', 'arrest', 'order', 'investigate', 'stumble'].includes(o.state);
+    if (o.engage) shooters.push(o);
+  }
+  return shooters;
+}
+
 export function createPoliceCombat({ random = Math.random } = {}) {
   const trackedOfficers = new Set();
 

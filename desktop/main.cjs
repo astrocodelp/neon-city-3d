@@ -11,6 +11,7 @@ const { SAVE_IDS, savePath, pathFor, readSave, writeSave, removeSave } = require
 const {
   MIN_WIDTH, MIN_HEIGHT, wantSteamOverlay, steamAppId, isGamePage, restoreWindowState, crashLoop,
 } = require('./shell-rules.cjs');
+const { createSteamCrew, lobbyFrom } = require('./steam-crew.cjs');
 
 const packaged = () => app.isPackaged;
 const gameRoot = () => (packaged() ? path.join(__dirname, 'game') : path.join(__dirname, '..'));
@@ -26,6 +27,7 @@ if (gotLock && wantSteamOverlay(process.env, process.platform)) {
 }
 
 let steam = null;
+let steamCrew = null;
 function initSteam() {
   // Steamworks is only meaningful when Steam launched the game. Outside Steam the native
   // SteamAPI can quit the process while trying to relaunch it, so make desktop dev safe.
@@ -40,8 +42,10 @@ function initSteam() {
     // steamworks.js is an optional native dependency; a normal desktop build can omit it.
     const steamworks = require('steamworks.js');
     steam = steamworks.init(appId);
+    steamCrew = createSteamCrew({ steam, open: openRoom, warn: console.warn });
+    steamCrew.listen();
   } catch (error) {
-    steam = null;
+    steam = null; steamCrew = null;
     console.warn('Steam unavailable; continuing without Steamworks:', error?.message || error);
   }
 }
@@ -95,6 +99,20 @@ async function onRendererGone(win, details) {
   app.quit();
 }
 
+function loadGame(win, room = null) {
+  const search = [process.env.NEON_DEBUG === '1' && 'debug', room && 'room=' + room].filter(Boolean).join('&');
+  win.loadFile(indexFile(), search ? { search: '?' + search } : {});
+}
+
+// A Steam friend's invitation was accepted: their room, in the window that is open.
+function openRoom(code) {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  loadGame(mainWindow, code);
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
+
 function createWindow(aiHandler) {
   const webPreferences = {
     preload: path.join(__dirname, 'preload.cjs'),
@@ -143,8 +161,7 @@ function createWindow(aiHandler) {
       event.preventDefault();
     }
   });
-  if (process.env.NEON_DEBUG === '1') win.loadFile(indexFile(), { search: '?debug' });
-  else win.loadFile(indexFile());
+  loadGame(win);
   return win;
 }
 
@@ -200,6 +217,9 @@ ipcMain.handle('steam:unlock', (_event, id) => {
   if (!steam || typeof id !== 'string' || !/^[A-Z0-9_]{1,64}$/.test(id)) return false;
   try { return steam.achievement.activate(id) !== false; } catch { return false; }
 });
+ipcMain.handle('steam:name', () => { try { return steam ? String(steam.localplayer.getName()) : ''; } catch { return ''; } });
+ipcMain.handle('steam:crew-invite', (_event, code) => (steamCrew ? steamCrew.invite(code) : false));
+ipcMain.on('steam:crew-leave', () => { steamCrew?.leave(); });
 ipcMain.handle('steam:rich-presence', (_event, text) => {
   if (!steam || typeof text !== 'string') return false;
   try { steam.localplayer.setRichPresence('status', text.slice(0, 128)); return true; } catch { return false; }
@@ -329,7 +349,9 @@ ipcMain.handle('ai:install-dlc', async (_event, requestedId) => {
   try { await shell.openExternal(`steam://install/${pack.dlcAppId}`); return true; } catch { return false; }
 });
 
-app.on('second-instance', () => {
+app.on('second-instance', (_event, argv) => {
+  const lobby = lobbyFrom(argv);
+  if (lobby && steamCrew) steamCrew.join(lobby);
   if (!mainWindow || mainWindow.isDestroyed()) return;
   if (mainWindow.isMinimized()) mainWindow.restore();
   mainWindow.show();
@@ -347,6 +369,8 @@ app.whenReady().then(() => {
   applyAiEnv();
   aiHandler = startLocalAI();
   createWindow(aiHandler);
+  const lobby = lobbyFrom(process.argv);
+  if (lobby && steamCrew) steamCrew.join(lobby);
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow(aiHandler);
   });
@@ -354,6 +378,7 @@ app.whenReady().then(() => {
 
 app.on('before-quit', () => {
   quitting = true;
+  steamCrew?.stop();
   try { aiHandler?.kill(); } catch { /* already stopped */ }
   aiHandler = null;
 });

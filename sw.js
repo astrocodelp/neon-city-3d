@@ -20,6 +20,7 @@ const SHELL = [
   './secrets.css',
   './street.css',
   './map.css',
+  './crew.css',
   './touch.css',
   './ai-media.css',
   './jobs.css',

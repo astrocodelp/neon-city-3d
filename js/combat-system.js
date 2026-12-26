@@ -19,7 +19,7 @@ export function createCombatSystem({ onCrime = () => {}, onDefeated = () => {}, 
   const npcs = new Map();
   let active = 'pulse';
   const weapons = WEAPONS;
-  function register(id, npc) { if (!npcs.has(id)) npcs.set(id, npc); }
+  function register(id, npc) { if (npc.peer || !npcs.has(id)) npcs.set(id, npc); }
   function equip(value = !equipped) { equipped = !!value; return equipped; }
   function tick(dt) {
     if(remaining && (remaining=Math.max(0,remaining-dt))===0) charge[active]=8;
@@ -63,6 +63,7 @@ export function createCombatSystem({ onCrime = () => {}, onDefeated = () => {}, 
   }
   function damage(id, amount, source = {}) {
     const npc = npcs.get(id);
+    if (npc?.peer) return { ok: true, id, peer: npc.peer }; // another player: their own game takes the hit
     if (!npc || npc.incapacitated) return { ok: false, reason: 'Target is already incapacitated' };
     const repeat = npc.nonLethal && npc.health <= 1 && npc.hostile > 0; // a fixer already at 1 HP is running or hostile: more hits are no new crime
     npc.health = Math.max(npc.nonLethal ? 1 : 0, npc.health - Math.max(0, amount));

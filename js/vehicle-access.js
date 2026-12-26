@@ -4,7 +4,7 @@ import { interactionRadius, nounOf, specOf } from './vehicle-classes.js';
 // The same decision is used after the simulation tick and again on E / tap.
 export const STOP_SPEED = 0.5; // m/s; traffic often creeps rather than reaching zero
 export function restriction(car) {
-  if (car.destroyed || car.playerDriving) return 'Vehicle unavailable';
+  if (car.destroyed || car.playerDriving || car.net) return 'Vehicle unavailable';
   if (car.model === 'Cop') return 'Police car locked';
   if (Math.abs(car.v ?? car.speed ?? 0) > STOP_SPEED) return `Wait for the ${nounOf(car)} to stop`;
   return '';

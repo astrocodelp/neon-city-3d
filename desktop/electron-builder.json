@@ -20,6 +20,7 @@
     "model-catalog.cjs",
     "save-file.cjs",
     "shell-rules.cjs",
+    "steam-crew.cjs",
     "ai-config.json",
     "game/**/*",
     "!node_modules/node-llama-cpp/bins/**/*",

@@ -45,6 +45,10 @@ export default [
     languageOptions: { ecmaVersion: 2023, sourceType: 'module', globals: { ...globals.node } },
   },
   {
+    files: ['server/**'],
+    languageOptions: { ecmaVersion: 2023, sourceType: 'module', globals: { ...globals.node, WebSocketPair: 'readonly' } },
+  },
+  {
     rules: {
       'no-unused-vars': ['warn', { args: 'none', caughtErrors: 'none' }],
       'no-empty': ['error', { allowEmptyCatch: true }],

@@ -3,7 +3,7 @@
 export const MAX_HELICOPTERS = 2;
 export const ORBIT_ALTITUDE = 30;
 export const MIN_ALTITUDE = 18;
-export const WORLD_LIMIT = 95;
+export const WORLD_LIMIT = 175;
 export const AIM_TIME = 1.2;
 export const SIGHT_RANGE = 45;
 export const SHOT_RANGE = 42;

@@ -1,0 +1,45 @@
+/* Crew rooms: the box on the start screen, the phone page and the list of players in the city. */
+#crew-box input { min-height: 44px; min-width: 0; padding: 6px 10px; font-size: 16px; color: var(--text); background: #0d1730; border: 1px solid var(--line); border-radius: 6px; }
+#crew-box button { min-height: 44px; padding: 8px 14px; border: 1px solid var(--blue); border-radius: 6px; background: #102741; }
+#crew-box button:disabled { opacity: 0.5; cursor: default; }
+#crew-box .crew-row > button { flex: 1 1 130px; }
+#crew-find, #crew-room { display: grid; gap: 10px; }
+#crew-find[hidden], #crew-room[hidden] { display: none; }
+#crew-name { flex: 1; }
+#crew-code { flex: 1 1 110px; text-transform: uppercase; letter-spacing: 0.12em; }
+#crew-room-code { font-size: 26px; letter-spacing: 0.16em; color: var(--yellow); user-select: text; }
+#crew-note:empty { display: none; }
+#crew-note { color: var(--yellow); }
+.crew-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.in-crew :is(#photo-open, #venue-photo, #new-game, #saves-open, #story-start, #prologue, #continue-line, #continue-step, #previously, #premise, #prologue-toggle) { display: none !important; }
+
+#phone-crew-app .crew-body, #phone-crew-app .crew-line { padding: 0 16px 24px; margin: 0; }
+#phone-crew-app .crew-line { padding-bottom: 0; }
+#phone-crew-app .crew-body p { margin: 0 0 12px; }
+#phone-crew-app h4 { margin: 14px 0 6px; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: #9fb4d6; }
+#phone-crew-app ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+#phone-crew-app li { display: flex; align-items: center; gap: 8px; }
+#phone-crew-app li span { flex: 1; overflow-wrap: anywhere; }
+#phone-crew-app i, #crew-hud i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+#phone-crew-app button { min-height: 44px; }
+#phone-crew-app .crew-jobs button { width: 100%; text-align: left; }
+#phone-crew-app .crew-row b { font-size: 20px; letter-spacing: 0.14em; user-select: text; }
+#phone-crew-app .crew-line:empty { display: none; }
+#phone-crew-app .crew-warn { border-color: #ff5470; }
+
+#crew-hud { position: fixed; z-index: 99; display: grid; gap: 3px; right: 14px; bottom: 176px; width: 150px; padding: 7px 9px; font-size: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; pointer-events: none; }
+#crew-hud[hidden], .inside #crew-hud { display: none; }
+.crew-hud-row { display: grid; grid-template-columns: auto 1fr 44px; align-items: center; gap: 2px 6px; }
+.crew-hud-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crew-hud-row meter { width: 44px; height: 8px; }
+.crew-hud-row small { grid-column: 1 / -1; color: var(--yellow); }
+.crew-hud-row small:empty { display: none; }
+#crew-hud p { margin: 2px 0 0; color: var(--muted); }
+#crew-down { position: fixed; inset: 0; z-index: 98; display: grid; place-content: center; text-align: center; background: rgba(60, 0, 14, 0.45); pointer-events: none; font-size: 18px; }
+#crew-down[hidden] { display: none; }
+#crew-down b { font-size: 34px; letter-spacing: 0.1em; }
+@media (pointer: coarse) {
+  #crew-hud { top: calc(env(safe-area-inset-top, 0px) + 152px); right: calc(8px + env(safe-area-inset-right, 0px)); bottom: auto; width: 128px; padding: 5px 7px; font-size: 11px; gap: 2px; }
+  .crew-hud-row { grid-template-columns: auto 1fr 32px; }
+  .crew-hud-row meter { width: 32px; }
+}

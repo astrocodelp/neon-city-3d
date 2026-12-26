@@ -1,3 +1,13 @@
+# Crew rooms (unreleased)
+
+- Up to three players in one city: quick match, or a private room that opens only with its code.
+- One contract, one police force and one wanted level for the whole crew. Two tasks can be done at once.
+- Friendly fire is always on. A friend can get you back up. Whoever stands at the fixer shares the pay.
+- Ride in a friend's car. Works between computers, phones and the Steam version.
+- Police helicopters now reach the outer streets.
+
+---
+
 # New songs, Esc and touch fixes (unreleased)
 
 - Four new songs on DRIFT 93.3 and APEX 101.5: Slow Exit, Rain on Platform Nine, Redline Hour and Overpass.

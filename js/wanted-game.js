@@ -94,9 +94,9 @@ export function createWantedGame({ wanted, police, events, story, state, sfx = {
     get yields() { return yields; },
     hush: () => incident.hush(),
     /** Behind a door: a call that was running still ends. Nobody can see in. */
-    indoor(dt, player) {
+    indoor(dt, player, arrest = 0) {
       for (const event of incident.update(dt, { stars: wanted.stars, player })) apply(event);
-      draw(player);
+      draw(player, arrest);
     },
     // env: { player:{x,z}, driving: vehicle|null, speed (m/s, on foot), inView(x,z), armed,
     //        patrols, civilians (pedestrian views), night 0..1, strict }

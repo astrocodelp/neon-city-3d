@@ -88,8 +88,10 @@ export function createWanted({ now = () => 0, onChange = () => {} } = {}) {
     lastStars = stars(); lastState = state(); // restoring is silent: no dispatch call for old crimes
     return true;
   }
+  /** The level somebody else keeps: in a crew room the host's game does. */
+  function mirror(data) { heat = Math.max(0, Math.min(MAX_HEAT, Number(data.heat) || 0)); unseen = heat ? Math.max(0, Number(data.unseen) || 0) : 0; notify('mirror'); }
   return {
-    addCrime, addHeat, update, reset, serialize, restore,
+    mirror, addCrime, addHeat, update, reset, serialize, restore,
     // Lower heat without counting it as a crime or touching the unseen clock (e.g. cover after a heist stage).
     reduce(amount) { heat = Math.max(0, heat - Math.max(0, Number(amount) || 0)); notify('reduce'); },
     set(value) { heat = Math.max(0, Math.min(MAX_HEAT, Number(value) || 0)); if (heat > 0) unseen = 0; notify('set'); },
