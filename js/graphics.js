@@ -7,7 +7,7 @@ import {
 } from './settings.js';
 import { percentile } from './perf-stats.js';
 import { baseRatio } from './render-budget.js';
-import { classifyGpu, friendlyGpu, readHints, maxTier } from './gpu-profile.js';
+import { classifyGpu, friendlyGpu, maybeWrongGpu, readHints, maxTier } from './gpu-profile.js';
 import { createProbe, chooseQuality, readAuto, writeAuto } from './auto-quality.js';
 import { createPacer, createCoverGate, createGovernor, halvesTo60 } from './frame-governor.js';
 import { createContextGuard, afterCrash } from './context-guard.js';
@@ -15,7 +15,9 @@ import { createGraphicsPanel } from './graphics-panel.js';
 
 const WARMUP_SKIP = 45;      // frames of shader compiles and first uploads, not representative
 const WARMUP_MS = 2000;      // then about two seconds of frames decide the auto preset
-const UNPLAYABLE_MS = 60;    // slower than this, a change of preset cannot wait for the next pause
+// Slower than this, a lower preset cannot wait for the next pause. A phone is held at 30 on purpose; on a
+// computer 30 or less is slow enough that one short hitch is the better deal.
+const UNPLAYABLE_MS = { mobile: 60, desktop: 30 };
 const MENU_FPS = 30;         // the menu covers the city; the phone may cool down meanwhile
 const SETTLE_MS = 2000;      // frames after a pause, a door or a hidden page do not count
 const SLOW_SCREEN_MS = 30;   // a screen this slow is held back by the device, as in a phone's power saving mode
@@ -33,6 +35,7 @@ export function gpuName(gl) {
 export function createGraphics({ search = location.search, storage = safeStorage(), webdriver = !!navigator.webdriver, fixed = false } = {}) {
   const settings = readSettings({ search, storage, webdriver: webdriver || fixed });
   const hints = readHints(), { mobile } = hints;
+  const unplayable = mobile ? UNPLAYABLE_MS.mobile : UNPLAYABLE_MS.desktop;
   const nogl = /[?&]nogl\b/.test(search);
   const mayProbe = !fixed && !nogl && (!webdriver || /[?&]probe=1\b/.test(search));
   const dyn = createDynamicResolution(mobile ? { min: 0.8, floor: 0.6 } : {});
@@ -109,10 +112,16 @@ export function createGraphics({ search = location.search, storage = safeStorage
       const lower = stepPreset(base.id, -1);
       if (lower === base.id) return;
       remember({ preset: lower });
-      picked = lower;                      // a new preset compiles everything again: better behind the menu
-      if (dyn.typical > UNPLAYABLE_MS) use(lower);
+      picked = lower;                      // a new preset compiles everything again: better behind the menu, see hurry()
     } else applyTrims();
     notify();
+  }
+
+  // A lower preset is waiting for a pause, but play is too slow to wait for one.
+  function hurry(now) {
+    if (!picked || !(dyn.typical > unplayable) || PRESET_ORDER.indexOf(picked) >= PRESET_ORDER.indexOf(base.id)) return;
+    use(picked);
+    governor.hold(SETTLE_MS, now);                    // the new shaders compile now
   }
 
   // Shaders are made ready behind the menu, so that nothing hitches when it first comes into view.
@@ -265,12 +274,13 @@ export function createGraphics({ search = location.search, storage = safeStorage
             saveSettings(storage, settings);
             api.lastWarmup = { guess, picked: choice };
             // A new preset compiles every material again: that second is better spent behind the menu.
-            if (choice !== base.id) { picked = choice; if (median > UNPLAYABLE_MS) use(choice); }
+            if (choice !== base.id) { picked = choice; if (median > unplayable) use(choice); }
           }
         }
       }
       if (fixed || !governor.frame(frameMs, api.cpuMs, now)) return;
       if (dyn.update(frameMs, now) != null) { applyPixelRatio(); notify(); }
+      hurry(now);
     },
 
     // ---- a lost context --------------------------------------------------------------------------
@@ -296,7 +306,7 @@ export function createGraphics({ search = location.search, storage = safeStorage
       const waiting = wantsProbe() && !probe ? (inRoom ? 'outside' : 'menu') : null;
       return {
         gpu, name: friendlyGpu(gpu), choice: settings.choice, preset, fps: capped ? 30 : governor.target,
-        software: chip.software, measured: Boolean(record.preset), probing: Boolean(probe), waiting,
+        software: chip.software, wrongGpu: maybeWrongGpu(gpu), measured: Boolean(record.preset), probing: Boolean(probe), waiting,
         trims: governor.trims, lighter: governor.trims.length > 0 || governor.target < aimed, scale: dyn.scale, capped, started,
         dynamic: settings.dynamic, overrides: own,
         needsReload: playerChanged && built.cars != null && (built.cars !== full.cars || built.peds !== full.peds),

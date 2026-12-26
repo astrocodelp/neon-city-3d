@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyGpu, friendlyGpu, guessPreset, maxTier, readHints } from '../js/gpu-profile.js';
+import { classifyGpu, friendlyGpu, maybeWrongGpu, guessPreset, maxTier, readHints } from '../js/gpu-profile.js';
 
 const CHIPS = [
   ['ANGLE (Qualcomm, Adreno (TM) 740, OpenGL ES 3.2)', 'medium', 'Adreno 740'],
@@ -27,6 +27,10 @@ const CHIPS = [
   ['ANGLE (AMD, AMD Radeon RX 6800 XT (radeonsi, navi21, LLVM 15.0.7), OpenGL 4.6)', 'high', 'Radeon RX 6800 XT'],
   ['ANGLE (AMD, AMD Custom GPU 0405 (radeonsi, vangogh, LLVM 17), OpenGL 4.6)', 'medium', 'Steam Deck'],
   ['ANGLE (AMD, AMD Radeon(TM) Graphics Direct3D11 vs_5_0 ps_5_0)', 'medium', 'Radeon Graphics'],
+  ['ANGLE (AMD, AMD Radeon(TM) RX Vega 10 Graphics (0x000015D8) Direct3D11 vs_5_0 ps_5_0, D3D11)', 'low', 'Radeon RX Vega 10 Graphics'],
+  ['ANGLE (AMD, AMD Radeon(TM) Vega 8 Graphics (0x000015D8) Direct3D11 vs_5_0 ps_5_0, D3D11)', 'low', 'Radeon Vega 8 Graphics'],
+  ['ANGLE (AMD, AMD Radeon(TM) R5 Graphics (0x000098E4) Direct3D11 vs_5_0 ps_5_0, D3D11)', 'low', 'Radeon R5 Graphics'],
+  ['ANGLE (AMD, Radeon RX Vega 56 (0x0000687F) Direct3D11 vs_5_0 ps_5_0, D3D11)', 'high', 'Radeon RX Vega 56'],
 ];
 
 test('a chip name gives a first preset and a readable name', () => {
@@ -34,6 +38,14 @@ test('a chip name gives a first preset and a readable name', () => {
     assert.deepEqual([classifyGpu(name).tier, friendlyGpu(name), classifyGpu(name).exact], [tier, friendly, true], name);
     assert.doesNotMatch(friendlyGpu(name), /ANGLE|0x|\(/, name);
   }
+});
+
+test('only a built-in chip on Windows may hide a faster one', () => {
+  const d3d = name => maybeWrongGpu(`ANGLE (X, ${name} (0x00001234) Direct3D11 vs_5_0 ps_5_0, D3D11)`);
+  for (const name of ['Intel(R) UHD Graphics 620', 'Intel(R) Iris(R) Xe Graphics', 'AMD Radeon(TM) Graphics', 'AMD Radeon(TM) RX Vega 10 Graphics']) assert.equal(d3d(name), true, name);
+  for (const name of ['NVIDIA GeForce RTX 3060', 'AMD Radeon RX 6800 XT', 'Radeon RX Vega 56', 'Intel(R) Arc(TM) A770 Graphics']) assert.equal(d3d(name), false, name);
+  assert.equal(maybeWrongGpu('ANGLE (Intel, Mesa Intel(R) UHD Graphics 620 (KBL GT2), OpenGL 4.6)'), false, 'not Windows');
+  assert.equal(maybeWrongGpu(), false);
 });
 
 test('grouped, hidden and unknown names are only a start', () => {

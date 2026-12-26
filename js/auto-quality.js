@@ -6,7 +6,7 @@ import { ASSET_VERSION } from './asset-version.js';
 
 export const AUTO_KEY = 'neon-city-graphics-auto-v1';
 // Raise the first number when a frame gets cheaper or dearer to draw: everyone is measured again.
-export const RENDER_VERSION = '1.' + ASSET_VERSION;
+export const RENDER_VERSION = '2.' + ASSET_VERSION;
 
 const SLOW_FRAME_MS = 250;   // two frames this long say enough
 const MIN_SAMPLES = 3;

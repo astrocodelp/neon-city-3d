@@ -19,7 +19,7 @@ const scratch = t => {
 };
 
 function fakeElectron({ userData, lock = true, packaged = false, answers = [] }) {
-  const log = { windows: [], menus: [], spell: [], dialogs: [], appEvents: new Map(), ipc: new Map(), quits: 0 };
+  const log = { windows: [], menus: [], switches: [], spell: [], dialogs: [], appEvents: new Map(), ipc: new Map(), quits: 0 };
   const emitter = () => {
     const map = new Map();
     return {
@@ -58,6 +58,7 @@ function fakeElectron({ userData, lock = true, packaged = false, answers = [] })
       isPackaged: packaged,
       requestSingleInstanceLock: () => lock,
       quit: () => { log.quits++; },
+      commandLine: { appendSwitch: name => log.switches.push(name) },
       on: (name, fn) => log.appEvents.set(name, fn),
       whenReady: () => ({ then: fn => { log.ready = fn; } }),
       getPath: () => userData,
@@ -104,6 +105,16 @@ const press = (win, input) => {
   win.webContents.emit('before-input-event', { preventDefault: () => { prevented = true; } }, { type: 'keyDown', ...input });
   return prevented;
 };
+
+test('Windows is asked for the fast graphics chip, unless the player says no', t => {
+  assert.equal(rules.wantFastGpu({}, 'win32'), true);
+  assert.equal(rules.wantFastGpu({ NEON_LOW_POWER_GPU: '1' }, 'win32'), false);
+  assert.equal(rules.wantFastGpu({}, 'linux'), false);
+  const was = Object.getOwnPropertyDescriptor(process, 'platform');
+  Object.defineProperty(process, 'platform', { ...was, value: 'win32' });
+  t.after(() => Object.defineProperty(process, 'platform', was));
+  assert.deepEqual(startMain(t).log.switches, ['force_high_performance_gpu']);
+});
 
 test('a second copy quits and starts nothing', t => {
   const { log } = startMain(t, { lock: false });

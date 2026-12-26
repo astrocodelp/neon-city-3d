@@ -14,6 +14,11 @@ function wantSteamOverlay(env, platform) {
   return platform === 'win32' && Boolean(env.SteamAppId) && env.NEON_NO_STEAM !== '1';
 }
 
+// The fast chip on Windows laptops that have two. NEON_LOW_POWER_GPU=1 leaves the choice to Windows.
+function wantFastGpu(env, platform) {
+  return platform === 'win32' && env.NEON_LOW_POWER_GPU !== '1';
+}
+
 const positiveId = value => {
   const text = String(value ?? '').trim();
   return /^\d+$/.test(text) && Number(text) > 0 ? Number(text) : 0;
@@ -67,5 +72,5 @@ function crashLoop(times, now) {
 
 module.exports = {
   MIN_WIDTH, MIN_HEIGHT, DEFAULT_BOUNDS,
-  wantSteamOverlay, steamAppId, isGamePage, restoreWindowState, crashLoop,
+  wantSteamOverlay, wantFastGpu, steamAppId, isGamePage, restoreWindowState, crashLoop,
 };

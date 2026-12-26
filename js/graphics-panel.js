@@ -1,6 +1,6 @@
 // The Graphics box on the start and pause screen. It shows what `gfx` (js/graphics.js) reports and
 // hands the player's choices back. Tested in tests/graphics-panel.test.mjs.
-import { PRESETS, PRESET_ORDER } from './settings.js';
+import { PRESETS, PRESET_ORDER, isLowEnd } from './settings.js';
 
 // Every row starts with Auto, which means what the chosen quality says.
 export const ADVANCED = [
@@ -24,6 +24,7 @@ export function describe(status) {
   else text = `Detected: ${name}. Picked ${preset.label}${status.measured ? `, ${fps} fps` : ''}.`;
   if (status.choice === 'auto' && status.lighter) more.push('Running a little lighter to stay smooth.');
   if (status.capped) more.push('Your device limits the screen to 30 fps, maybe to save power.');
+  if (status.wrongGpu && (status.lighter || isLowEnd(preset.id))) more.push('If this PC has a second, faster graphics card, choose High performance for this app in Windows Settings, System, Display, Graphics, and start it again.');
   if (status.needsReload) more.push('Traffic and people change after a reload.');
   return [text, ...more].join(' ');
 }
