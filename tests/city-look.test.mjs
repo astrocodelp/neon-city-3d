@@ -88,16 +88,17 @@ test('city materials are recognised and spliced without losing a line of the sto
   assert.equal(surfaceKind('NC14 Pavement'), 'pavement');
   assert.equal(surfaceKind('NC4 Warm Window'), 'window');
   assert.equal(surfaceKind('NC4 Dark Glass'), 'glass');
-  assert.equal(surfaceKind('Tower Grey.001'), 'wall');
+  assert.equal(surfaceKind('Tower Grey.001'), 'brick');
+  assert.equal(surfaceKind('Tower Blue.001'), 'wall');
   assert.equal(surfaceKind('White.007'), 'paint');
   assert.equal(surfaceKind('Skin'), 'plain');
   const stock = THREE.ShaderLib.standard, includes = s => s.match(/#include <\w+>/g).sort();
-  for (const kind of ['road', 'pavement', 'window', 'wall', 'glass', 'shopglass', 'neon', 'paint', 'plain']) {
+  for (const kind of ['road', 'pavement', 'window', 'wall', 'brick', 'glass', 'shopglass', 'neon', 'paint', 'plain']) {
     const out = spliceShader(stock, kind);
     assert.deepEqual(includes(out.vertexShader), includes(stock.vertexShader));
     // Fog is the one stock part replaced, by the haze.
     assert.deepEqual(includes(out.fragmentShader), includes(stock.fragmentShader).filter(i => i !== '#include <fog_fragment>'));
-    assert.ok(!/NC_POOL_GAIN|NC_FILL/.test(out.fragmentShader));
+    assert.ok(!/NC_POOL_GAIN|NC_FILL|NC_FACE|undefined/.test(out.fragmentShader));
   }
 });
 

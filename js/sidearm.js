@@ -3,7 +3,8 @@ import * as THREE from './three.module.js';
 import { model, weaponShape } from './gun-models.js';
 import { createArmPose } from './street/pose.js';
 
-const DOWN = -1.25, GRIP = new THREE.Vector3(0, -.045, .072), at = new THREE.Vector3();
+const DOWN = -1.25, CLEAR = .055, // the lowered gun keeps this far out from the palm, clear of the thigh
+  GRIP = new THREE.Vector3(0, -.045, .072), at = new THREE.Vector3();
 
 /** Gives `view` (holder, mixer) a gun. view.aiming is true while it should be raised. */
 export function giveSidearm(view, id = 'pulse') {
@@ -25,6 +26,7 @@ export function giveSidearm(view, id = 'pulse') {
       gun.rotation.set(DOWN * (1 - raised), Math.PI, 0);
       view.holder.worldToLocal(palm.getWorldPosition(gun.position));
       gun.position.sub(at.copy(GRIP).multiplyScalar(gun.scale.x).applyEuler(gun.rotation));
+      gun.position.x -= CLEAR * (1 - raised);
     },
     muzzle(out) {
       const [y, forward] = weaponShape(id).muzzle;

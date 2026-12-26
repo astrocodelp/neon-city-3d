@@ -251,7 +251,7 @@ export function createClubRoom({ quality = 'medium' } = {}) {
       sky.color.set(0x8f7cff); sky.groundColor.set(0x5a1c4c); sky.intensity = .75;
       key = first; key.intensity = 26; key.distance = 9; key.position.set(-.8, 2.9, -1.6);
       fill.color.set(0xffc08a); fill.intensity = 13; fill.distance = 6.5; fill.position.set(-3.9, 2.4, 1.6);
-      wash = new THREE.PointLight(0x7a4dff, 20, 8); wash.position.set(2.9, 2.35, .4);
+      wash = new THREE.PointLight(0x8a5cff, 26, 8); wash.position.set(2.9, 2.35, 1.3); // reaches the VIP corner and the doorman
       scene.add(wash);
     },
     /** Everyone with a dance for a role moves; the others stand and talk. */

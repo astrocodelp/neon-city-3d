@@ -3,6 +3,8 @@
 - Twelve modelled weapons, each with its own magazine. Eleven of them lie about the city: walk over one to keep it.
 - Shots are flashes, fast bullets, sparks and marks on the walls, no longer lines of light.
 - Officers carry pistols and raise them to fire. They drive a two-door coupe.
+- The city has real surfaces: brick, cast concrete and cracked asphalt with relief, instead of plain colour.
+- Shop windows show real shops with depth behind the glass: an arcade, a ramen bar, a record shop and five more.
 - Health is a bar, on the street and indoors.
 - All people are new: 28 lifelike adults with their own faces, clothes, stance, walk and run.
 - Violet Hour has its own show dancers, a bartender and a doorman. Croupiers and players stand at the casino tables.

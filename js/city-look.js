@@ -12,6 +12,7 @@ import { createPost } from './post.js';
 import { createCityScreens, createRoomScreen, ROOM_SCREEN } from './video-screens.js';
 import { createStreetTrees } from './street-trees.js';
 import { createCarBodies } from './car-body.js';
+import { versioned } from './asset-version.js';
 
 const DETAIL = /window frame|window sill|dark equipment|drain|cast iron|utility|^nc17 (wood|black rubber|brushed steel)/i;   // small parts, most of the triangles
 const SOLID = /tower|facade panel|residential|commercial blue|industrial steel|concrete(?! window)|roof/i;
@@ -55,13 +56,17 @@ export function createCityLook(scene, renderer, makeRoomEnvironment) {
   const color = () => ({ value: new THREE.Color() });
   const uniforms = {
     ncZenith: color(), ncHorizon: color(), ncGlow: color(), ncGlowDir: v4(1, 0, 0, 0.5),
-    ncSky: v4(), ncSun: v3(), ncKey: color(), ncNoise: { value: null }, ncLights: { value: null },
+    ncSky: v4(), ncSun: v3(), ncKey: color(), ncNoise: { value: null }, ncSurface: { value: null }, ncShops: { value: null }, ncLights: { value: null },
     ncAir: v4(0.0062, 0.03, 1, 1), ncWeather: v4(),
   };
   const blank = new THREE.DataTexture(new Uint8Array(4), 1, 1);
   blank.needsUpdate = true;
   uniforms.ncLights.value = blank;
   uniforms.ncNoise.value = blank;
+  const even = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1);
+  even.needsUpdate = true;
+  uniforms.ncSurface.value = even;
+  uniforms.ncShops.value = blank;
 
   const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const tierState = { tier: 0, mirror: false, uniforms };
@@ -87,6 +92,7 @@ export function createCityLook(scene, renderer, makeRoomEnvironment) {
   let fleet = null;                   // js/vehicle-fleet.js draws the vehicles
   let room = null, roomScreen = null, lost = false, start = 0, last = 0, slow = 0, firstFrames = 0;
   let noise = null, lightMap = null, disposed = false, active = true;
+  const pictures = [];                // real surfaces and shop interiors, for the shaders
   const materials = new Set(), seen = new WeakSet(), vehicles = [], people = [], details = [], carBodies = createCarBodies(surfaceKind);
   const box = new THREE.Box3(), size = new THREE.Vector3(), point = new THREE.Vector3();
 
@@ -202,6 +208,15 @@ export function createCityLook(scene, renderer, makeRoomEnvironment) {
   function buildLights() {
     noise ??= noiseTexture();
     uniforms.ncNoise.value = noise;
+    if (options.shaders && !pictures.length) {
+      for (const [name, uniform] of [['surfaces', uniforms.ncSurface], ['shops', uniforms.ncShops]]) {
+        const picture = new THREE.TextureLoader().load(versioned(`assets/city/${name}.webp`), t => { if (!disposed) uniform.value = t; },
+          undefined, () => console.warn('City picture not loaded', name));
+        if (name === 'surfaces') picture.wrapS = picture.wrapT = THREE.RepeatWrapping;
+        picture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+        pictures.push(picture);
+      }
+    }
     if (!lamps.length) return;
     if (options.shaders && !lightMap) {
       lightMap = lightMapTexture([...lamps, ...signLights(signSpots)]);
@@ -550,7 +565,7 @@ export function createCityLook(scene, renderer, makeRoomEnvironment) {
       glows?.dispose();
       rain?.dispose();
       if (signs) { signs.geometry.dispose(); signs.material.map.dispose(); signs.material.dispose(); }
-      for (const t of [noise, lightMap, blank, cityEnv, roomEnv]) t?.dispose();
+      for (const t of [noise, ...pictures, even, lightMap, blank, cityEnv, roomEnv]) t?.dispose();
       key.shadow.map?.dispose();
       dome.geometry.dispose();
       dome.material.dispose();
