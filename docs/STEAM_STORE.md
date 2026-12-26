@@ -82,7 +82,8 @@ Additional notes: the AI packs need 16 GB of memory and 3.4 GB (Gemma) or 4.7 GB
 | Community icon | `community_icon.jpg` | 184x184 |
 | Windows client icon | `icons/icon.ico` | 16 to 256 |
 
-Screenshots, in this order, are in `steam/store/screenshots/` (1920x1080, all from the game). Mark all of
+Screenshots, in this order, are in `steam/store/screenshots/` (1920x1080, all from the game). Take them again after a
+change to the graphics: `node tools/store-shots.mjs steam/store/screenshots`. Mark all of
 them except `03-police.jpg` as suitable for all ages; leave `04-casino.jpg` out too if a reviewer objects.
 There is no trailer yet.
 
@@ -108,7 +109,7 @@ Mature content description:
 
 **Pre-generated**
 
-> We used AI tools to make some of the content that ships with the game. Character voices, most sound effects and the music were generated with ElevenLabs. The key art, heist cards and short briefing videos were generated with FLUX and Kling through fal.ai. The 3D models were made by our team and polished with AI tools. Our team wrote the prompts and selected and edited the results. The store and library artwork is based on the same key art.
+> We used AI tools to make some of the content that ships with the game. Character voices, most sound effects and the music were generated with ElevenLabs. The key art, heist cards and short briefing videos were generated with FLUX and Kling through fal.ai. The people were generated with Higgsfield (Seedream portraits of invented people, turned into 3D models with Meshy) and then adapted by our team. Wall and road surfaces and the shop window pictures were generated with Higgsfield (Nano Banana). The other 3D models were made by our team and polished with AI tools. Our team wrote the prompts and selected and edited the results. The store and library artwork is based on the same key art.
 
 **Live-generated**
 
@@ -118,7 +119,7 @@ Mature content description:
 
 ## Check before you submit
 
-- [ ] Say whether the characters and vehicles started from a Quaternius pack, and which AI tools polished the 3D models
+- [ ] Say whether the vehicles started from a Quaternius pack, and which AI tools polished the other 3D models
       (`CREDITS.md`). Add the tools to the pre-generated text above.
 - [x] Commercial use of ElevenLabs and fal.ai: paid accounts, confirmed by the team.
 - [ ] Play the Windows build on a real PC and correct the system requirements.
