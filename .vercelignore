@@ -12,6 +12,7 @@
 /release
 /play
 /docs
+/server
 /vendor
 /browser-check
 /.vercel

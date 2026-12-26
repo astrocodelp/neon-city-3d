@@ -235,7 +235,8 @@ const fakePad = names => {
             await page.evaluate(async () => { window.__watched = (await import('/js/heist-actions.js')).watched; });
             await page.waitForFunction(type => {
               const a = __nc.heists.busy.action;
-              return a.lock <= 0 && (type === 'gap' ? window.__watched(a) : true);
+              // Still watched a moment later too: the key may land a few frames after this.
+              return a.lock <= 0 && (type === 'gap' ? window.__watched(a) && window.__watched(a, .4) : true);
             }, type);
             await page.keyboard.press('e');
           }
