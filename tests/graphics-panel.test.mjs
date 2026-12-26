@@ -17,6 +17,8 @@ test('the line under the settings, state by state', () => {
   assert.equal(describe({ ...auto, lighter: true, fps: 30 }), 'Detected: Adreno 740. Picked Medium, 30 fps. Running a little lighter to stay smooth.');
   assert.equal(describe({ ...auto, choice: 'high', preset: PRESETS.high, needsReload: true }), 'High: 56 people, 28 cars, 400 m view. Traffic and people change after a reload.');
   assert.match(describe({ ...auto, capped: true, fps: 30 }), /30 fps\. Your device limits the screen to 30 fps/);
+  assert.doesNotMatch(describe({ ...auto, wrongGpu: true }), /Windows/, 'not while the game runs well');
+  assert.match(describe({ ...auto, wrongGpu: true, preset: PRESETS.low }), /High performance/);
   assert.match(describe({ ...auto, software: true }), /^No graphics chip found/);
 });
 
@@ -133,4 +135,30 @@ test('the choices of the player: quality, a fixed resolution, a new test', () =>
   a.gfx.retest();
   assert.equal(JSON.parse(a.storage.getItem(AUTO_KEY)).preset, null);
   assert.deepEqual([a.gfx.settings.choice, a.gfx.status.waiting], ['auto', 'menu']);
+});
+
+test('a computer that plays far too slowly gets a lower preset without waiting for a pause, a phone at 30 does not', () => {
+  const run = (touch, gpu, ms) => {
+    const { gfx } = boot({ gpu, touch });
+    const first = gfx.preset.id;
+    let now = performance.now();
+    for (let i = 0; i < 60000 / ms; i++) { now += ms; gfx.pace(now, false); gfx.onFrame(ms, now); }
+    return [first, gfx.preset.id];
+  };
+  const pc = 'ANGLE (NVIDIA, NVIDIA GeForce GTX 1650 (0x00001F82) Direct3D11 vs_5_0 ps_5_0, D3D11)';
+  assert.deepEqual(run(false, pc, 40), ['high', 'very-low'], '25 fps');
+  assert.deepEqual(run(false, pc, 16.7), ['high', 'high'], '60 fps');
+  assert.deepEqual(run(true, undefined, 40), ['medium', 'medium'], 'a phone waits for the menu');
+});
+
+test('a remembered preset that is too heavy now is left within half a minute, and the lower one is kept', () => {
+  const storage = memory();
+  const { gfx } = boot({ gpu: 'ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002504) Direct3D11 vs_5_0 ps_5_0, D3D11)', touch: false, storage });
+  writeAuto(storage, { gpu: gfx.gpu, preset: 'high', fps: 60, at: 1, drops: 0, open: false });
+  const again = boot({ gpu: gfx.gpu, touch: false, storage }).gfx;
+  let now = performance.now(), seconds = 0;
+  while (again.preset.id === 'high' && seconds < 60) { now += 45; seconds += 0.045; again.pace(now, false); again.onFrame(45, now); }
+  assert.equal(again.preset.id, 'medium');
+  assert.ok(seconds < 30, `${seconds} s`);
+  assert.equal(readAuto(storage, gfx.gpu).preset, 'medium', 'and it is remembered');
 });

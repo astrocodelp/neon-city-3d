@@ -9,7 +9,7 @@ const { resolveLocalAIConfig } = require('./local-ai-core.cjs');
 const { MODELS, MODEL_ORDER } = require('./model-catalog.cjs');
 const { SAVE_IDS, savePath, pathFor, readSave, writeSave, removeSave } = require('./save-file.cjs');
 const {
-  MIN_WIDTH, MIN_HEIGHT, wantSteamOverlay, steamAppId, isGamePage, restoreWindowState, crashLoop,
+  MIN_WIDTH, MIN_HEIGHT, wantSteamOverlay, wantFastGpu, steamAppId, isGamePage, restoreWindowState, crashLoop,
 } = require('./shell-rules.cjs');
 const { createModelDownload } = require('./ai-download.cjs');
 const { createSteamCrew, lobbyFrom } = require('./steam-crew.cjs');
@@ -21,6 +21,9 @@ const indexFile = () => path.join(gameRoot(), 'index.html');
 // A second copy would get empty in-memory storage and silently lose everything played in it.
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) app.quit();
+
+// A laptop with two graphics chips gives a page the slow one, whatever WebGL's powerPreference asks for.
+if (gotLock && wantFastGpu(process.env, process.platform)) app.commandLine.appendSwitch('force_high_performance_gpu');
 
 // Steam overlay hooks are optional and must be installed before the app is ready.
 if (gotLock && wantSteamOverlay(process.env, process.platform)) {

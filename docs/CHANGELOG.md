@@ -1,3 +1,12 @@
+# Smoother on Windows (unreleased)
+
+- The desktop app uses the fast graphics card on Windows laptops that have two.
+- On Auto, a computer that drops to 30 fps or less gets a lighter picture during play, without a pause first.
+- Built-in Radeon Vega graphics no longer start on High. Every device is tested again once.
+- The Graphics box says how to switch to the faster card when a browser uses the slow one.
+
+---
+
 # Crew rooms (unreleased)
 
 - Up to three players in one city: quick match, or a private room that opens only with its code.
