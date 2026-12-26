@@ -14,6 +14,7 @@ test('every weapon but the first lies somewhere, each in its own place', () => {
 test('walking over one takes it, driving over it does not, and an owned one is gone', () => {
   const scene = new THREE.Scene(), guns = createGunPickups({ scene, ground: .4 }), spot = PICKUPS.find(p => p.id === 'breaker');
   const near = { x: spot.x + 10, z: spot.z }, view = guns.views.find(v => v.id === 'breaker');
+  assert.equal(guns.update(.1, near, ['pulse'], true, false).near, null, 'waits while something else is being said');
   assert.deepEqual(guns.update(.1, near, ['pulse'], true), { taken: null, near: 'breaker' });
   assert.equal(guns.update(.1, near, ['pulse'], true).near, null, 'said once');
   assert.equal(view.group.visible, true);

@@ -2505,8 +2505,8 @@ function showShotAt(from, hit, gun, nth) {
 }
 /** Guns lying about: walking over one keeps it, in the hand if a gun is out already. */
 function lookForGuns(dt) {
-  const found = gunPickups?.update(dt, player, commerce.equipment, started && !vehicleSystem.driving && !venues.current && !venues.loading && !crewNet?.riding && !crewNet?.down);
-  if (found?.near) story.showNarrative('Something is glowing nearby. Someone left a weapon.', 'objective');
+  const found = gunPickups?.update(dt, player, commerce.equipment, started && !vehicleSystem.driving && !venues.current && !venues.loading && !crewNet?.riding && !crewNet?.down, $('narrative').hidden);
+  if (found?.near) story.showNarrative('Something is glowing nearby. Someone left a weapon.');
   if (!found?.taken) return;
   const { equipment, selected } = commerce, id = found.taken;
   commerce.equipment = Object.keys(combat.weapons).filter(w => w === id || equipment.includes(w)); commerce.selected = id;

@@ -32,8 +32,9 @@ export function createGunPickups({ scene, ground, reduced = false }) {
   let time = 0;
   return {
     views,
-    /** owned: ids the player has. Returns { taken } or { near } the first time one is close. */
-    update(dt, player, owned, onFoot) {
+    /** owned: ids the player has. quiet: nothing else is being said.
+     *  Returns { taken } or { near } the first time one is close and it is quiet. */
+    update(dt, player, owned, onFoot, quiet = true) {
       time += dt;
       const out = { taken: null, near: null };
       for (const v of views) {
@@ -43,7 +44,7 @@ export function createGunPickups({ scene, ground, reduced = false }) {
         if (!reduced) { v.gun.rotation.y = time * 1.1; v.gun.position.y = .95 + .05 * Math.sin(time * 2); }
         if (!onFoot) continue;
         if (far <= REACH) out.taken ??= v.id;
-        else if (far < NOTICED && !told.has(v.id)) { told.add(v.id); out.near ??= v.id; }
+        else if (quiet && far < NOTICED && !told.has(v.id)) { told.add(v.id); out.near ??= v.id; }
       }
       return out;
     },
