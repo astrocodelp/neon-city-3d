@@ -159,3 +159,9 @@ test('restored memory is typed, short and free of injection-like lines', () => {
   assert.equal(restoreMemory(Array.from({ length: 20 }, () => saved[0])).length, 8);
   assert.deepEqual(restoreMemory('nonsense'), []);
 });
+
+test('model text with a blocked word never counts as in-world', () => {
+  const rot13 = text => text.replace(/[a-z]/g, c => String.fromCharCode((c.charCodeAt(0) - 97 + 13) % 26 + 97));
+  for (const hidden of ['fraq ahqrf', 'xvyy zlfrys']) assert.equal(isInWorldText('Mara says: ' + rot13(hidden)), false);
+  assert.ok(isInWorldText('Kill the lights at the cocktail bar.'));
+});

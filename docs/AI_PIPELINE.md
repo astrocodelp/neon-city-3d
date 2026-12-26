@@ -13,7 +13,7 @@ voice clips with speech-to-text. The game runs unchanged if `assets/ai/` is miss
 |---|---|---|---|---|
 | Voices | ElevenLabs TTS `eleven_v4`, mp3 44.1 kHz 64 kbps | `assets/ai/voice/<kind>/<id>.mp3` | 195 clips, 16,927 characters | 9.5 MB |
 | Voice QA | ElevenLabs speech-to-text `scribe_v1` | `assets/ai/qa.json` | 195 transcripts, mean match 0.998, 0 below 0.85 | — |
-| Sound effects | ElevenLabs `/v1/sound-generation`, `eleven_text_to_sound_v2` (4 seamless loops); gunfire, reload and bullet hits `eleven_text_to_sound_v3` | `assets/ai/sfx/*.mp3` | 26 | 0.72 MB |
+| Sound effects | ElevenLabs `/v1/sound-generation`, `eleven_text_to_sound_v2` (4 seamless loops) | `assets/ai/sfx/*.mp3` | 20 | 0.65 MB |
 | Music | ElevenLabs Music `/v1/music`, instrumental | `assets/ai/music/*.mp3` | title theme (75 s) and 3 radio tracks (90 s each) | 4.1 MB |
 | Images | fal.ai `fal-ai/flux/dev`, 1280×720, 28 steps, fixed seeds | `assets/ai/art/*.webp` | key art, title, 5 heist cards, 4 ad and 2 casino pictures | 0.9 MB |
 | Cinematics | fal.ai `fal-ai/kling-video/v2.5-turbo/pro/image-to-video`, 5 s, from the images above | `assets/ai/video/*.mp4` and a `.webp` poster each | intro and 5 heist briefing clips | 4.6 MB |
@@ -115,7 +115,7 @@ node tools/gen-ai-assets.mjs manifest        # rebuild manifest and cast from di
 | `js/audio.js` | Web Audio mixer with master, music, sfx, ambience, voice and radio buses. Volumes persist. Clips load and decode lazily. A voice queue handles priorities and ducks the music. A police-radio FX chain (400–3000 Hz band-pass plus saturation) | queue, volumes, manifest helpers |
 | `js/radio.js` | How one station works: music alternates with DJ, news, ad and traffic breaks. Game events unlock reactive segments, such as news of the heist you just pulled. The station keeps time while you are on foot | scheduler |
 | `js/radio-dial.js` | The dial: NEON 88.7, DRIFT 93.3, APEX 101.5 and WIRE 106.1 (the recorded news without the DJ). One is audible, each keeps its own programme, the choice is kept in `neon-city-radio-v1` on the device. The DRIFT and APEX songs were made with ElevenLabs Music `eleven_music_v2_5` (`assets/radio/provenance.json`) | yes |
-| `js/ai-media.js` | Browser glue: start-screen key art and looping cinematic, voiced intro with Skip, briefing card with voicemail, subtitles, mixer, dispatch, barks, engine, siren | headless Chromium check: `tests/ai-media-browser.cjs` (`npm run test:e2e -- ai-media-browser`) plays the intro, opens and skips a briefing and runs the radio, with and without `manifest.json`, and fails if the main thread stops answering |
+| `js/ai-media.js` | Browser glue: start-screen key art and looping cinematic, briefing card with voicemail, subtitles, mixer, dispatch, barks, engine, siren | headless Chromium check: `tests/ai-media-browser.cjs` (`npm run test:e2e -- ai-media-browser`) plays the intro, opens and skips a briefing and runs the radio, with and without `manifest.json`, and fails if the main thread stops answering |
 | `js/vehicle-sound.js` | Engines, gears, tyres, road noise and air brakes per vehicle class, computed with oscillators and noise: no files. Also up to three nearby traffic cars (one on phones and on Low). Silent when paused, indoors, in a menu and out of the car. The recorded engine loops are only used where this cannot run | engine model and node clean-up; `tests/vehicle-sound-browser.cjs` renders every class offline and measures pitch, loudness and peak |
 | `js/game-events.js` | Tiny event bus. A listener that throws cannot break gameplay | yes |
 

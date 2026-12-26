@@ -7,7 +7,6 @@ import { createCombatSystem } from '../js/combat-system.js';
 import { EQUIPMENT, INVENTORY_SLOTS, readCommerce, transact } from '../js/commerce.js';
 import { createWanted } from '../js/wanted-system.js';
 import { KICK } from '../js/fx/juice.js';
-import { createTrigger } from '../js/trigger.js';
 import { whoosh } from '../js/whoosh.js';
 
 const NEW = ['bat', 'pipe', 'brass', 'courier', 'breaker', 'longshot', 'marshal', 'bulwark'];
@@ -118,18 +117,4 @@ test('a magazine holds what the table says, and a reload fills it', () => {
     for (let i = 0; i < mag; i++) { assert.equal(fire().ok, true, id); combat.tick(cooldown + .01); }
     assert.equal(fire().ok, false); assert.equal(combat.reload(), true); combat.tick(1.1); assert.equal(combat.ammo, mag);
   }
-});
-
-test('only automatic guns go on while the trigger is held, and only after a real shot', () => {
-  const on = {}, trigger = createTrigger({ target: { addEventListener: (type, run) => { on[type] = run; } }, pads: () => [] });
-  const { combat, fire } = armed('breaker'), auto = id => WEAPONS[id].auto;
-  on.keydown({ code: 'KeyF' });
-  assert.equal(trigger.again(combat), false, 'nothing was fired yet');
-  fire(); trigger.fired(auto('breaker'));
-  assert.equal(trigger.again(combat), false, 'still cooling down');
-  combat.tick(.2); assert.equal(trigger.again(combat), true);
-  on.keyup({ code: 'KeyF' }); assert.equal(trigger.again(combat), false);
-  on.keydown({ code: 'KeyF' }); combat.select('courier'); fire(); trigger.fired(auto('courier')); combat.tick(1);
-  assert.equal(trigger.again(combat), false);
-  on.blur(); combat.select('breaker'); combat.tick(1); assert.equal(trigger.again(combat), false);
 });

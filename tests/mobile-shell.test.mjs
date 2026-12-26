@@ -106,13 +106,12 @@ test('Back closes a panel first, then pauses, and only then leaves the app', () 
   assert.deepEqual(back({}).posted, ['exit'], 'a page that is not the game');
 });
 
-test('Back closes the voiced intro instead of leaving the app', async () => {
-  // The intro opens over the title screen, which stays visible.
+test('Back skips the prologue instead of leaving the app', async () => {
   const elements = { start: { hidden: false }, loading: { hidden: true }, '.ai-cine-full': {} };
   const result = runScript(shell.BACK_SCRIPT, { elements });
   assert.equal(result.events[0]?.key, 'Escape');
   assert.deepEqual(result.posted, []);
-  assert.match(await read('js/ai-media.js'), /'ai-cine ai-cine-full'/);
+  assert.match(await read('js/prologue.js'), /'ai-cine-full prologue-play'/);
   const activity = await read('android/app/src/main/java/com/astrocodelp/neoncity/MainActivity.java');
   for (const selector of shell.PANEL_SELECTORS) assert.ok(activity.includes(selector), selector);
 });

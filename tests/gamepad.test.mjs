@@ -57,7 +57,7 @@ test('on foot the sticks and buttons drive the same actions as touch', () => {
     ['start', 'pause'], ['view', 'phone'], ['r3', 'photo'], ['up', 'heists']]) {
     t.set({}); t.step(); t.take();
     t.set({ down: [button] }); t.step(); t.step();
-    assert.deepEqual(t.take(), [call], `${button} is edge triggered`);
+    assert.deepEqual(t.take(), button === 'rt' ? ['fire', 'firing'] : [call], `${button} is edge triggered`); // held, an automatic gun goes on
   }
   assert.ok(!t.held.has('ShiftLeft'));
 });

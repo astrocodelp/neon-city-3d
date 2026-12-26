@@ -1,4 +1,4 @@
-import { brief, film, bearing } from './case-file.js';
+import { bearing } from './case-file.js';
 import { ARMORY, EQUIPMENT, isShop, readCommerce, transact } from './commerce.js';
 import { storefront } from './storefront.js';
 import { createTickets, crossedRedSignal, readTickets, ticketLabel } from './traffic-tickets.js';
@@ -22,7 +22,6 @@ import { createServices, GYM, isService, PIT, RING } from './services.js';
 import { createBoutBar } from './bout-bar.js';
 import { createGear } from './arcade-gear.js';
 import { createGunPickups, pickupText } from './gun-pickups.js';
-import { createTrigger } from './trigger.js';
 let gear;
 import { guidance, router } from './heist-route.js';
 import { createGps, footprintLayer, drawRoute } from './gps.js';
@@ -92,6 +91,7 @@ import { createWantedUI } from './wanted-ui.js';
 // core-feel: feedback channels, game-feel layer and onboarding (all logic lives in these modules)
 import { createToasts } from './ui/toasts.js';
 import { createJuice } from './fx/juice.js';
+import { heard } from './gunshot.js';
 import { autoAcceptTarget, hintFor, renderHint } from './onboarding.js';
 // jobs-economy: street jobs, garage upgrades and the debt goal (js/jobs.js, js/garage.js, js/jobs-ui.js)
 import { createJobsGame, money } from './jobs-ui.js';
@@ -1655,7 +1655,6 @@ function onHeistChange() {
   if (jobs?.active && heists.active()) jobs.abandon(); // jobs-economy: a contract replaces a running street job
   if (!$('heist-hud')) return;
   const h = heists.active(), s = heists.stage();
-  if (!started || !$('start').hidden) setText('lead', brief(heists));
   const box = $('heist-hud'), show = !!(h && s);
   if (box.hidden === show) box.hidden = !show;
   box.classList.toggle('active-phone', show);
@@ -2471,30 +2470,39 @@ function shotEnd(from, way, range, step = .2) {
   }
   return { at: { x: from.x + way.x * range, y: from.y + way.y * range, z: from.z + way.z * range }, wall: null };
 }
-/** The player's own shot: from the muzzle in the picture to the person hit, or on to a wall. */
-function showShot(result, yaw, people, range) {
-  const from = gear.muzzle(_muzzle), target = result.hit && people.find(p => p.id === (result.id ?? result.peer));
-  if (!from || !policeFx) return;
-  if (target) { policeFx.spawn(from, { x: target.x, y: 1.35, z: target.z }, { hit: true, flash: false }); return; }
+/** The player's own shot: from the muzzle in the picture to the person hit, or on to a wall. Returns how that wall sounds. */
+function showShot(target, yaw, range) {
+  const from = gear.muzzle(_muzzle);
+  if (!from) return null;
+  if (target) { policeFx?.spawn(from, { x: target.x, y: 1.35, z: target.z }, { hit: true, flash: false }); return null; }
   const pitch = camera.rotation.x, pellets = combat.active === 'dusk' ? 5 : 1;
+  let sound = null;
   for (let i = 0; i < pellets; i++) {
     const spread = pellets > 1 ? .07 : .008, y = yaw + (Math.random() - .5) * spread, p = pitch + (Math.random() - .5) * spread;
     _aim.set(-Math.sin(y) * Math.cos(p), Math.sin(p), -Math.cos(y) * Math.cos(p));
     const { at, wall } = shotEnd(camera.position, _aim, range);
-    policeFx.spawn(from, at, { wall, flash: false });
+    policeFx?.spawn(from, at, { wall, flash: false });
+    if (wall && at.y < 9) sound ??= heard(at, player, camera.rotation.y); // roofs: no height known
   }
+  return sound;
+}
+/** Somebody else's shot: what is seen of it, and the bang from there. A burst comes in one frame and is heard one by one. */
+function shotSeen(from, to, { hit = false, wall = null, gun = 'officer', nth = 0 } = {}) {
+  policeFx?.spawn(from, to, { hit, wall });
+  const where = heard(from, player, camera.rotation.y);
+  where.delay += nth * .1;
+  gameEvents.emit('shot:heard', { gun, where });
 }
 /** Someone fires at the player. A miss goes past and hits what is behind. */
-function showShotAt(from, hit) {
-  if (hit) { policeFx?.spawn(from, { x: player.x, y: 1.2, z: player.z }); return; }
+function showShotAt(from, hit, gun, nth) {
+  if (hit) return shotSeen(from, { x: player.x, y: 1.2, z: player.z }, { hit, gun, nth });
   const side = Math.random() < .5 ? -1 : 1, off = .6 + Math.random() * .8;
   _aim.set(player.x - from.x, 1.3 + Math.random() * .5 - from.y, player.z - from.z);
   const flat = Math.hypot(_aim.x, _aim.z) || 1, x = _aim.x, z = _aim.z;
   _aim.x += side * off * -z / flat; _aim.z += side * off * x / flat; _aim.normalize();
   const { at, wall } = shotEnd(from, _aim, flat + 30);
-  policeFx?.spawn(from, at, { wall });
+  shotSeen(from, at, { wall, gun, nth });
 }
-const trigger = createTrigger(); // held down, an automatic gun goes on firing
 /** Guns lying about: walking over one keeps it, in the hand if a gun is out already. */
 function lookForGuns(dt) {
   const found = gunPickups?.update(dt, player, commerce.equipment, started && !vehicleSystem.driving && !venues.current && !venues.loading && !crewNet?.riding && !crewNet?.down);
@@ -2506,6 +2514,13 @@ function lookForGuns(dt) {
   combat.select(id); sfx.money(); updateHUD();
   story.showNarrative(pickupText(id) + (combat.equipped ? '' : words(' Press Q to take it out.', ' Tap Equip to take it out.', ' Press Y to take it out.')));
 }
+let trigger = false; // held down (on touch: by which finger), the automatic guns go on
+for (const type of ['mouseup', 'pointerup', 'pointercancel', 'blur']) addEventListener(type, event => { if (trigger === true || event.pointerId === trigger || type === 'blur') trigger = false; });
+addEventListener('keyup', event => { if (event.code === 'KeyF') trigger = false; });
+function pullTrigger(finger = true) { trigger = finger; fireWeapon(); }
+function keepFiring() {
+  if (combat?.equipped && combat.weapons[combat.active].auto && !combat.cooldown && !combat.remaining && !vehicleSystem.driving) fireWeapon();
+}
 function fireWeapon() {
   if (venues?.current || venues?.loading) return;
   if (!started || session?.blocked || dialogueOpen || heistUI.isOpen()) return;
@@ -2516,16 +2531,16 @@ function fireWeapon() {
   const { yaw, targets } = helpsAim() ? helpAim(everyone) : { yaw: camera.rotation.y, targets: everyone };
   const result = combat.fire({ x: player.x, z: player.z, yaw, targets, blocked: session.blocked,
     losBlocked: target => !lineOfSight(player, target, 0.4) });
-  const { tone, cooldown, sound, auto, range } = combat.weapons[combat.active];
-  if (result.ok) trigger.fired(auto);
-  if (result.ok && !combat.melee) showShot(result, yaw, everyone, range);
+  const { cooldown, range } = combat.weapons[combat.active];
   if (crewNet && result.ok) {
     crewNet.fired(combat.active, yaw + Math.PI, result.peer);
     if (result.hit && !result.peer) crewNet.hitOfficer(result.id, combat.weapons[combat.active].damage);
   }
   if (combat.melee) gameEvents.emit('weapon:swing', { ...result, weight: cooldown });
   else {
-    gameEvents.emit('weapon:fire', { ...result, tone, sound });
+    const target = result.hit && everyone.find(p => p.id === (result.id ?? result.peer));
+    const wall = result.ok ? showShot(target, yaw, range) : null;
+    gameEvents.emit('weapon:fire', { ...result, gun: combat.active, wall });
     if (result.ok) wantedGame.shot(); // after the crime it may have caused; a miss is heard too
   }
   if (result.hit) {
@@ -2537,8 +2552,8 @@ function fireWeapon() {
     else story.showNarrative((result.incapacitated ? 'Target down.'
       : result.nonLethal ? (result.melee ? 'You hit' : 'You shot') + ' a contact. They run, then hunt you for three minutes.'
       : 'Hit confirmed · target health '+result.health) + policeNote);
-  } else if (!result.ok && result.reason !== 'Recharging') story.showNarrative(result.reason !== 'R · Reload' ? result.reason
-    : words(result.reason, 'Empty. Tap Reload.', 'Empty. Press X to reload.'));
+  } else if (result.reason === 'R · Reload') { gameEvents.emit('weapon:empty'); reload(); } // an empty gun reloads itself
+  else if (!result.ok && result.reason !== 'Recharging') story.showNarrative(result.reason);
 }
 // ---- wanted-police: chase step and DETAINED ----
 const _fwd = new THREE.Vector3();
@@ -2578,9 +2593,10 @@ function updatePolice(dt) {
   const airCount = air?.count ?? policeAir?.count ?? 0;
   if (airCount > lastAirCount) story.showNarrative('Police helicopter inbound · break line of sight', 'objective');
   lastAirCount = airCount;
+  let nth = 0;
   for (const shot of air?.shots || []) {
     const from = shot.from || shot.heli || { x: player.x, y: 28, z: player.z };
-    showShotAt({ x: from.x, y: from.y ?? 26, z: from.z }, shot.hit);
+    showShotAt({ x: from.x, y: from.y ?? 26, z: from.z }, shot.hit, 'helicopter', nth++);
     gameEvents.emit('police:shot', { source: 'helicopter', hit: shot.hit, damage: shot.damage });
     if (shot.hit) { damagePlayer(shot.damage, 'Police helicopter'); if (!wanted.stars) break; }
   }
@@ -2599,10 +2615,11 @@ function updatePolice(dt) {
       player: { x: player.x, z: player.z, driving: !!driving, speed: playerSpeed, health: state.health },
       losBlocked,
     });
+    let nth = 0;
     for (const shot of fire?.shots || []) {
       const from = shot.from || shot.officer || { x: player.x, z: player.z };
-      showShotAt(shot.officer?.view?.sidearm?.muzzle(new THREE.Vector3()) ?? { x: from.x, y: 1.35, z: from.z }, shot.hit);
-      gameEvents.emit('police:shot', { source: 'officer', hit: shot.hit, damage: shot.damage, distance: Math.hypot(from.x - player.x, from.z - player.z) });
+      showShotAt(shot.officer?.view?.sidearm?.muzzle(new THREE.Vector3()) ?? { x: from.x, y: 1.35, z: from.z }, shot.hit, 'officer', nth++);
+      gameEvents.emit('police:shot', { source: 'officer', hit: shot.hit, damage: shot.damage });
       if (shot.hit) { damagePlayer(shot.damage, 'Officer gunfire'); if (!wanted.stars) break; }
     }
   } else {
@@ -2691,7 +2708,8 @@ function damagePlayer(amount, label) {
 // paused: nobody moves, reloads or cools down, but poses and the weapon's visibility stay right.
 function updateCombat(dt, paused) {
   if (!combat) return;
-  if (!paused) { combat.tick(dt); policeCooldown = Math.max(0, policeCooldown-dt); if (trigger.again(combat)) fireWeapon(); lookForGuns(dt); }
+  if (!paused) { combat.tick(dt); policeCooldown = Math.max(0, policeCooldown-dt); lookForGuns(dt); }
+  if (paused) trigger = false; else if (trigger) keepFiring();
   gear.update(combat,!vehicleSystem.driving && !paused,dt);
   const neighbors = [...peds.list, ...npcList, ...crew.list.filter(v => v.used)];
   for (const view of neighbors) {
@@ -2836,7 +2854,7 @@ function setupCrew(airViews) {
           in: venues.current?.door.file ?? null, car: v ? { id: v.id, model: v.model || 'NormalCar1', h: v.heading, hp: v.health ?? 100 } : null };
       },
       target: v => combat.register(v.id, v),
-      tracer: (from, to, hit) => policeFx.spawn(from, to, { hit }),
+      tracer: (from, to, hit, color, gun) => shotSeen(from, to, { hit, gun }),
       damage: damagePlayer,
       slow: k => { if (vehicleSystem.driving) vehicleSystem.driving.vehicle.speed *= k; },
       bust: fine => { if (fine) fined(); else detain(); },
@@ -2984,7 +3002,7 @@ function startGamepad() {
       reload: () => (venues?.current ? venues.activate() : reload()),
       // indoors Y is the street action first: the till
       equip: () => { if (!(venues?.current && streetGame?.act())) toggleWeapon(); },
-      street: () => !!streetGame?.act(), fire: fireWeapon, jump,
+      street: () => !!streetGame?.act(), fire: fireWeapon, firing: keepFiring, jump,
       pause: () => session.pause(), phone: () => session.openPhone(), photo: () => session.openPhoto(),
       heists: openHeists, radio: step => (step ? media?.tuneRadio(step) : media?.toggleRadio()),
       skip() {
@@ -3432,7 +3450,7 @@ async function boot() {
       onMap: toggleFullMap,
       saves: $('saves'), savesBack: () => saveUI?.back() ?? false,
       stats: () => perf.toggle(),
-      interact, talk, tvRemote, arcadeKey: (...args) => pixelArena?.key(...args), indoor: () => venues?.current || venues?.loading, notice: text => story.showNarrative(text), service: () => venues.activate(), jump, save: () => saveGame(true), toggleWeapon, fireWeapon, reload,
+      interact, talk, tvRemote, arcadeKey: (...args) => pixelArena?.key(...args), indoor: () => venues?.current || venues?.loading, notice: text => story.showNarrative(text), service: () => venues.activate(), jump, save: () => saveGame(true), toggleWeapon, fireWeapon: () => pullTrigger(), reload,
       // A code typed on the loading screen would be spent on a game that is not there yet.
       onKey: event => {
         const n = /^Digit([1-4])$/.exec(event.code)?.[1];
@@ -3711,7 +3729,11 @@ async function boot() {
     }
     const radioButton = $('radio-toggle');
     radioButton.onclick = () => { if (started && !session.blocked && !session.panel) media?.cycleRadio(); };
-    for(const [name,action] of Object.entries({interact,toggleWeapon,fireWeapon,reload})){
+    // Fires when it is pressed, not when it is let go; a keyboard click has no pointer.
+    const mayFire = () => started && !session.blocked && !session.panel && !venues.current;
+    $('fireWeapon').onpointerdown = e => { if (e.button === 0 && mayFire()) pullTrigger(e.pointerId); };
+    $('fireWeapon').onclick = e => { if (!e.detail && mayFire()) fireWeapon(); };
+    for(const [name,action] of Object.entries({interact,toggleWeapon,reload})){
       $(name).onclick=()=>{if(started&&!session.blocked&&!session.panel&&!venues.current)action()};
     }
     const reloadGame = () => { if (started) saveGame(); location.reload(); }; // graphics
@@ -3786,7 +3808,7 @@ async function boot() {
       prefs: phonePrefs,
       followers: () => comms.feed.best,
       onChange: () => phoneUI.setWall(),
-      pauseMenu: () => session.swap(session.pause),
+      pauseMenu: () => { session.swap(session.pause); if ($('settings').hidden) $('settings-jump').click(); },
     });
     phoneUI.addPage({ id: 'camera', label: 'Camera', order: 11, run: () => session.swap(session.openPhoto) });
     phoneUI.addPage({ id: 'settings', label: 'Settings', order: 12, render: phoneSettings.render });
@@ -3886,7 +3908,7 @@ async function boot() {
         setText('previously-goal', lines.at(-1));
       }
     };
-    $('prologue-toggle').onclick = () => enter(false, { prologue: !wantsNow() });
+    $('prologue-toggle').onclick = () => enter({ prologue: !wantsNow() });
     // save-ui.js writes this line every time it redraws the menu.
     new MutationObserver(startStory).observe($('continue-line'), { attributes: true, childList: true });
     startStory();
@@ -3967,10 +3989,13 @@ async function boot() {
     $('pad-aim').checked = touchOptions.value.aimHelp;
     $('pad-aim').addEventListener('change', () => { $('touch-aim').checked = $('pad-aim').checked; touchOptions.set('aimHelp', $('pad-aim').checked); });
     $('touch-aim').addEventListener('change', () => { $('pad-aim').checked = touchOptions.value.aimHelp; }); // a phone with a controller shows both
-    // Settings sit under the story on the pause screen: one button goes there.
-    gameEvents.on('game:start', () => { $('settings-jump').hidden = false; });
+    // One button opens and closes the settings; they are closed again at the next pause.
+    const showSettings = on => { $('settings').hidden = !on; $('settings-jump').setAttribute('aria-expanded', on); };
+    gameEvents.on('game:start', () => showSettings(false));
     $('settings-jump').addEventListener('click', () => {
-      $('gfx-box').scrollIntoView({ block: 'start', behavior: REDUCED.matches ? 'auto' : 'smooth' });
+      showSettings($('settings').hidden);
+      if ($('settings').hidden) return;
+      $('settings').scrollIntoView({ block: 'start', behavior: REDUCED.matches ? 'auto' : 'smooth' });
       $('gfx-quality').focus({ preventScroll: true });
     });
     // endregion feel
@@ -4012,7 +4037,7 @@ async function boot() {
         if (started) return reloadInto(saved);
         if (!applySave(saved)) { applySave(slots.read('live')); return 'This save could not be read.'; }
         saveGame(); // it is the current game from here on
-        session.closeSaves(); enter(false);
+        session.closeSaves(); enter();
         return null;
       },
       // claim false: the player chose "Start without a slot". replace: the slot given up for it.
@@ -4027,7 +4052,7 @@ async function boot() {
         applySave(null);
         slots.run.claim = claim;
         if (!claim) saveGame();
-        session.closeSaves(); enter(false);
+        session.closeSaves(); enter();
         return null;
       },
       open: () => session.openSaves(),
@@ -4048,13 +4073,6 @@ async function boot() {
     if (started && !$('start').hidden && dirty) saveGame();
     saveUI.title();
   }).observe($('start'), { attributes: true, attributeFilter: ['hidden'] });
-  const prologue = film($('prologue'), 0, 'Silent aerial over Neon City descending to the club district.');
-  prologue.hidden = true;
-  $('watch').onclick = () => {
-    prologue.hidden = false;
-    prologue.play().catch(() => {});
-    prologue.scrollIntoView({block:'nearest'});
-  };
   // The screen stays on while the city is in play, not on the menu.
   const awake = keepAwake(() => started && $('start').hidden);
   // The privacy link leaves the page: an old app shell has no way back from it. A current shell
@@ -4063,16 +4081,13 @@ async function boot() {
   shellLink();
   setTimeout(shellLink, 2000);
   new MutationObserver(() => { awake(); shellLink(); }).observe($('start'), { attributes: true, attributeFilter: ['hidden'] });
-  $('story-start').disabled = false;
-  $('story-start').onclick = () => enter(true);
-  btn.addEventListener('click', () => enter(false));
-  function enter(journal, { prologue: play } = {}) {
+  btn.addEventListener('click', () => enter());
+  function enter({ prologue: play } = {}) {
     if (cine) return;
-    prologue.pause();
     try { sfx.unlock(); } catch (e) { /* sound is optional */ }
     const fresh = !started && isFresh();
-    if (!journal && fresh && (play ?? wantsNow())) return openPrologue(fresh);
-    begin(journal, null, fresh);
+    if (fresh && (play ?? wantsNow())) return openPrologue(fresh);
+    begin(null, fresh);
   }
   // A run that has had its opening is not new, even before anything counts as progress.
   function isFresh() { return !caseState.data.prologue && !hasProgress({ ...savePayload(), playtime: slots.playtime }); }
@@ -4095,10 +4110,10 @@ async function boot() {
         try { localStorage.setItem(PROLOGUE_SEEN, '1'); } catch { /* storage is optional */ }
         camera.position.set(PLAYER_SPAWN.x, GROUND + EYE, PLAYER_SPAWN.z);
         faceMara();
-        begin(false, reason, fresh);
+        begin(reason, fresh);
       } });
   }
-  function begin(journal, reason, fresh) { // reason: how the prologue ended
+  function begin(reason, fresh) { // reason: how the prologue ended
     if (reason) caseState.data.prologue = reason === 'done' ? 'played' : 'skipped';
     else if (fresh && !DEBUG && !NOGL && !BENCH) caseState.data.prologue = 'skipped';
     const first = !started;
@@ -4110,8 +4125,7 @@ async function boot() {
     $('pause-save').hidden = false;
     for (const id of ['hud', 'reputation', 'story-panel', 'actions', 'minimap', 'crosshair']) $(id).hidden = false;
     onHeistChange();
-    session.resume(!journal, !!reason); // Esc, or a film that ends alone, is no gesture for the mouse
-    if (journal) session.openHeists();
+    session.resume(true, !!reason); // Esc, or a film that ends alone, is no gesture for the mouse
     if (first) {
       playStart = performance.now(); // core-feel
       const blank = !hasProgress({ ...savePayload(), playtime: slots.playtime });
@@ -4121,7 +4135,7 @@ async function boot() {
       if (plan) resumeSeat(plan);
       resume = null; // from here the city is what gets saved
       if (plan?.heat) wanted.addHeat(plan.heat, 'resume'); // loading wiped the sheet
-      const open = journal ? null : autoAcceptTarget({ get: heists.get, activeId: heists.active()?.id });
+      const open = autoAcceptTarget({ get: heists.get, activeId: heists.active()?.id });
       // After the prologue the job is taken from Mara herself: a route to her, not a contract.
       const meet = !!open && caseState.data.prologue === 'played';
       if (meet) setWaypoint({ name: MARA.name, x: MARA.x, z: MARA.z });
@@ -4129,9 +4143,9 @@ async function boot() {
       const chased = wanted.stars > 0 && plan?.heat >= 10;
       if (auto && heists.accept(auto.id)) contractAccepted(auto, 'Contract accepted: ' + auto.title + '. Follow the gold route to the marker.');
       // In a contract, the first thing said after Continue is that contract and its step.
-      else if (!journal && contractLine()) contractNote(contractLine());
+      else if (contractLine()) contractNote(contractLine());
       // Said in unvoiced words: a recorded lead played again on every Continue.
-      else if (!journal && !meet && !chased && !plan?.droppedJob) story.showNarrative(nextStep() + words(' · H / Heists', ' · Open Heists', ' · D-pad up / Heists'));
+      else if (!meet && !chased && !plan?.droppedJob) story.showNarrative(nextStep() + words(' · H / Heists', ' · Open Heists', ' · D-pad up / Heists'));
       if (chased) story.showNarrative('The police are still after you. Break line of sight.', 'objective');
       if (plan?.droppedJob) story.showNarrative('Your street job was dropped. Open Heists to start it again.', 'objective');
       // An older save has no stars in it: a saved getaway must not become a free one.

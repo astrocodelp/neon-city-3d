@@ -11,6 +11,8 @@
 //   weapon:fire         result      combat.fire() result ({ ok, hit, incapacitated })
 //   weapon:swing        result      the same for a bat, a pipe or brass knuckles, plus weight. Not a shot: nobody hears it
 //   weapon:reload
+//   weapon:empty        the trigger on an empty gun
+//   shot:heard          { gun, where }  somebody else fired; where: heard() in js/gunshot.js
 //   vehicle:collision   { type, impact, zone, vehicle, car? }   impact speed in m/s; zone front, rear, left or right; car is the other one, if any
 //   vehicle:person      { impact, x, z }    the player's car ran into somebody, who will get up again (js/pedestrian-impact.js)
 //   wanted:change      { stars, prev, state, prevState, heat, reason }  stars or pursuit/search/clear state moved

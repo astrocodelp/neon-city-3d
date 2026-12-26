@@ -1,4 +1,24 @@
-# Smoother on Windows (unreleased)
+# New guns, armed police and PULSE (unreleased)
+
+- Twelve modelled weapons, each with its own magazine. Eleven of them lie about the city: walk over one to keep it.
+- Shots are flashes, fast bullets, sparks and marks on the walls, no longer lines of light.
+- Officers carry pistols and raise them to fire. They drive a two-door coupe.
+- Health is a bar, on the street and indoors.
+- Violet Hour has a new main room, PULSE: DJ stage, LED floor, bar, VIP corner and dancers.
+
+---
+
+# Gunshots and a calmer start screen (desktop 1.1.3)
+
+- Every gun has its own shot: a crack, a punch and an echo down the street. Reloads, empty guns and hits have new sounds too.
+- Shots leave a bright trail and sparks where they land, with a stronger flash and recoil.
+- You now hear the police, the helicopter and your crew shoot, from the right side and distance.
+- Nova and Breaker keep firing while you hold the trigger. An empty gun reloads by itself. On a phone, Fire shoots when you press it.
+- The start screen shows PLAY, playing together and Settings. Everything else is behind Settings.
+
+---
+
+# Smoother on Windows (desktop 1.1.3)
 
 - The desktop app uses the fast graphics card on Windows laptops that have two.
 - On Auto, a computer that drops to 30 fps or less gets a lighter picture during play, without a pause first.

@@ -54,21 +54,16 @@
   <section id="previously" aria-labelledby="previously-title" hidden><h2 id="previously-title">Previously in Neon City</h2><p id="previously-text"></p><p id="previously-goal"></p></section>
   <button type="button" id="prologue-toggle" class="link-btn" hidden></button>
   <!-- endregion story -->
-  <div class="desktop-actions">
-    <button type="button" id="desktop-fullscreen" class="desktop-btn" hidden>Fullscreen</button>
-    <button type="button" id="settings-jump" class="desktop-btn" hidden>Settings</button>
-    <button type="button" id="desktop-quit" class="desktop-btn" hidden>Quit to desktop</button>
-  </div>
   <section class="gfx-box" id="crew-box" aria-labelledby="crew-title" hidden>
     <h2 id="crew-title">Play together · up to 3</h2>
     <div id="crew-find">
-      <div class="crew-row"><label for="crew-name">Name</label><input id="crew-name" maxlength="16" autocomplete="nickname" placeholder="Player"></div>
+      <div class="crew-row"><label for="crew-name">Your name</label><input id="crew-name" maxlength="16" autocomplete="nickname" placeholder="Player"></div>
       <div class="crew-row">
         <button type="button" id="crew-quick">Quick match</button>
-        <button type="button" id="crew-private">New private room</button>
+        <button type="button" id="crew-private">Private room</button>
         <button type="button" id="crew-cancel" hidden>Cancel</button>
       </div>
-      <form id="crew-join" class="crew-row"><label for="crew-code">Friend’s code</label><input id="crew-code" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false"><button type="submit">Join</button></form>
+      <form id="crew-join" class="crew-row"><input id="crew-code" aria-label="Friend’s code" placeholder="Friend’s code" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false"><button type="submit">Join</button></form>
     </div>
     <div id="crew-room" hidden>
       <div class="crew-row"><span>Room</span><b id="crew-room-code"></b></div>
@@ -76,55 +71,15 @@
     </div>
     <p id="crew-note" role="status" aria-live="polite"></p>
   </section>
-  <section class="case-file" id="prologue" aria-labelledby="case-title">
-    <h2 id="case-title">The fourth signature</h2>
-    <p>Someone bought your debt. Five people know where the money went.</p>
-    <p id="lead"></p>
-    <div class="case-actions">
-      <button type="button" id="story-start" disabled>Open story heists</button>
-      <button type="button" id="watch">Watch prologue · 8s</button>
-    </div>
-  </section>
   <p class="tip-line keyboard-only">Walk with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> · <kbd>E</kbd> to interact · <kbd>F1</kbd> shows every control. A gold route shows where to go.</p>
   <p class="tip-line touch-only">Touch: left stick moves (push fully to run), right stick looks and steers, Use / Car interacts, Jump / Brake works on foot and in a car.</p>
   <p class="tip-line pad-only">Controller: left stick walks, right stick looks, A interacts, D-pad up opens contracts, Start pauses.</p>
-  <details class="controls pad-only">
-    <summary>All controller buttons</summary>
-    <p>Left stick walk · right stick look · RB or L3 sprint · LB jump · A interact or confirm · B back</p>
-    <p>Driving: left stick steers · RT accelerate · LT brake and reverse · LB handbrake · D-pad left radio, right next station</p>
-    <p>Y equip · RT fire · X reload or room task · D-pad up contracts · D-pad down skip voicemail · View phone · R3 photo · Start pause</p>
-  </details>
-  <details class="controls keyboard-only">
-    <summary>All controls</summary>
-    <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>Shift</kbd> sprint · <kbd>Space</kbd> jump</p>
-    <p><kbd>Mouse</kbd> or <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> look</p>
-    <p><kbd>E</kbd> enter / exit a car, talk, do the objective · W/S drive · A/D steer · Space brake</p>
-    <p><kbd>Q</kbd> equip · <kbd>F</kbd> fire · <kbd>R</kbd> reload</p>
-    <p><kbd>H</kbd> contracts · <kbd>M</kbd> save · <kbd>F1</kbd> help · <kbd>Esc</kbd> pause · <kbd>Enter</kbd> start / resume</p>
-  </details>
-  <details class="controls touch-only">
-    <summary>All touch controls</summary>
-    <p>The move stick walks and drives; push it fully to run. The other stick looks and steers. You can also drag the view to look. Change hand, sticks or pedals under Touch controls.</p>
-    <p>The lit button does the next thing, and you can tap the prompt too. Other buttons equip, fire, pause and open the phone, contracts and photo mode.</p>
-  </details>
-  <section class="nano-box" aria-labelledby="nano-title">
-    <h2 id="nano-title">AI story director</h2>
-    <p id="nano-status-start" role="status" aria-live="polite">Gemini Nano: checking Chrome…</p>
-    <button id="nano-enable-start" class="nano-btn" type="button" hidden>Enable on-device AI</button>
-    <div id="nano-install-start" class="nano-install" hidden></div>
-    <details class="nano-help">
-      <summary>How to turn on Gemini Nano in Chrome</summary>
-      <ol>
-        <li>Use desktop Chrome 148 or later on Windows 10/11, macOS 13+, Linux or a Chromebook Plus. Phones are not supported. Check the version at <code>chrome://settings/help</code>.</li>
-        <li>You need about 22 GB free disk space and either a GPU with more than 4 GB memory or 16 GB RAM with 4+ CPU cores.</li>
-        <li>Make sure on-device AI is on: Chrome Settings, System, "On-device AI".</li>
-        <li>On Chrome 147 or older, open <code>chrome://flags</code>, set <code>#prompt-api-for-gemini-nano</code> to Enabled and <code>#optimization-guide-on-device-model</code> to "Enabled BypassPerfRequirement", then Relaunch.</li>
-        <li>Reload this page and press <strong>Enable on-device AI</strong>. The first download is a few GB and the status shows the percent.</li>
-        <li>Still not available? Open <code>chrome://on-device-internals</code>, check the Model status tab for errors, and press <strong>Check Gemini Nano again</strong>.</li>
-      </ol>
-      <p>Without Gemini Nano the game still runs with a scripted story.</p>
-    </details>
-  </section>
+  <div class="desktop-actions start-foot">
+    <button type="button" id="desktop-fullscreen" class="desktop-btn" hidden>Fullscreen</button>
+    <button type="button" id="settings-jump" class="desktop-btn" aria-expanded="false" aria-controls="settings">Settings</button>
+    <button type="button" id="desktop-quit" class="desktop-btn" hidden>Quit to desktop</button>
+  </div>
+  <div id="settings" role="group" aria-label="Settings" hidden>
   <section class="gfx-box" id="gfx-box" aria-labelledby="gfx-title">
     <h2 id="gfx-title">Graphics</h2>
     <p id="gfx-note" role="status" aria-live="polite"></p>
@@ -211,9 +166,44 @@
     <p>Pulls shots to anyone fighting you and away from bystanders.</p>
   </section>
   <!-- endregion feel -->
-
-
-
+  <section class="nano-box" aria-labelledby="nano-title">
+    <h2 id="nano-title">AI story director</h2>
+    <p id="nano-status-start" role="status" aria-live="polite">Gemini Nano: checking Chrome…</p>
+    <button id="nano-enable-start" class="nano-btn" type="button" hidden>Enable on-device AI</button>
+    <div id="nano-install-start" class="nano-install" hidden></div>
+    <details class="nano-help">
+      <summary>How to turn on Gemini Nano in Chrome</summary>
+      <ol>
+        <li>Use desktop Chrome 148 or later on Windows 10/11, macOS 13+, Linux or a Chromebook Plus. Phones are not supported. Check the version at <code>chrome://settings/help</code>.</li>
+        <li>You need about 22 GB free disk space and either a GPU with more than 4 GB memory or 16 GB RAM with 4+ CPU cores.</li>
+        <li>Make sure on-device AI is on: Chrome Settings, System, "On-device AI".</li>
+        <li>On Chrome 147 or older, open <code>chrome://flags</code>, set <code>#prompt-api-for-gemini-nano</code> to Enabled and <code>#optimization-guide-on-device-model</code> to "Enabled BypassPerfRequirement", then Relaunch.</li>
+        <li>Reload this page and press <strong>Enable on-device AI</strong>. The first download is a few GB and the status shows the percent.</li>
+        <li>Still not available? Open <code>chrome://on-device-internals</code>, check the Model status tab for errors, and press <strong>Check Gemini Nano again</strong>.</li>
+      </ol>
+      <p>Without Gemini Nano the game still runs with a scripted story.</p>
+    </details>
+  </section>
+  <details class="controls pad-only">
+    <summary>All controller buttons</summary>
+    <p>Left stick walk · right stick look · RB or L3 sprint · LB jump · A interact or confirm · B back</p>
+    <p>Driving: left stick steers · RT accelerate · LT brake and reverse · LB handbrake · D-pad left radio, right next station</p>
+    <p>Y equip · RT fire · X reload or room task · D-pad up contracts · D-pad down skip voicemail · View phone · R3 photo · Start pause</p>
+  </details>
+  <details class="controls keyboard-only">
+    <summary>All controls</summary>
+    <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>Shift</kbd> sprint · <kbd>Space</kbd> jump</p>
+    <p><kbd>Mouse</kbd> or <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> look</p>
+    <p><kbd>E</kbd> enter / exit a car, talk, do the objective · W/S drive · A/D steer · Space brake</p>
+    <p><kbd>Q</kbd> equip · <kbd>F</kbd> fire · <kbd>R</kbd> reload</p>
+    <p><kbd>H</kbd> contracts · <kbd>M</kbd> save · <kbd>F1</kbd> help · <kbd>Esc</kbd> pause · <kbd>Enter</kbd> start / resume</p>
+  </details>
+  <details class="controls touch-only">
+    <summary>All touch controls</summary>
+    <p>The move stick walks and drives; push it fully to run. The other stick looks and steers. You can also drag the view to look. Change hand, sticks or pedals under Touch controls.</p>
+    <p>The lit button does the next thing, and you can tap the prompt too. Other buttons equip, fire, pause and open the phone, contracts and photo mode.</p>
+  </details>
+  </div>
   <p class="hint" id="start-hint">The city loads the streets around you as you walk. Progress saves in this browser.</p>
   <button type="button" id="graphics-reload" hidden>Reload the game</button>
   <p class="start-links"><a id="privacy-link" href="https://neon-city-3d-khaki.vercel.app/privacy" target="_blank" rel="noopener">Privacy policy</a></p>
