@@ -738,7 +738,7 @@ with at(14.75, 6.15, 0, -.50):          # faces local -Y, turned toward the danc
     DJF = [MARB, emit('dj_m', MAG, .42), MARB, emit('dj_v', VIO, .75), MARB, emit('dj_c', CYA, .42)]
     for j, t in enumerate(tri):
         c = sum((Vector(p) for p in t), Vector())/3
-        mesh('facet', [tuple(c+(Vector(p)-c)*.90) for p in t], [(0, 1, 2)], MARB if j < 6 else DJF[1+2*((j-6) % 3)])
+        mesh('facet', [tuple(c+(Vector(p)-c)*.90) for p in t], [(0, 1, 2)], MARB if j < 6 else DJF[1 if (j-6) % 2 == 0 else 5])
         tube([tuple(Vector(p)+Vector((0, -.012, 0))) for p in t], .011, GOLD if j < 6 else FLOW, True)
     for s in (-1, 1): box((s*1.27, -.06, .71), (.05, .74, .96), GOLD, .008)
     box((0, -.08, zt_+.025), (2.72, .92, .05), MARB, .01); box((0, -.545, zt_+.025), (2.72, .012, .035), GOLD)
@@ -772,7 +772,7 @@ with at(14.75, 6.15, 0, -.50):          # faces local -Y, turned toward the danc
             box((0, 0, 1.13), (.44, .42, .80), PLASTIC, .015); box((0, -.213, .74), (.44, .008, .012), GOLD)
             lathe([(0, .04), (.07, .025), (.155, 0), (.175, 0), (.175, .012)], (0, -.213, 1.0), BLACK, 40, Matrix.Rotation(pi/2, 4, 'X'))
             box((0, -.212, 1.36), (.28, .01, .16), BLACK, .02)
-            tube(circle(.275, 0, 48), .006, E_VIO, True).matrix_world = M @ Matrix.Translation((0, -.316, .36)) @ Matrix.Rotation(pi/2, 4, 'X')
+            tube(circle(.275, 0, 48), .008, E_CYA, True).matrix_world = M @ Matrix.Translation((0, -.316, .36)) @ Matrix.Rotation(pi/2, 4, 'X')
     club(-1.98, .1, .15); club(1.98, .1, -.15)
     for x, e in ((-1.45, E_MAG), (1.45, E_CYA)):       # LED totems behind the DJ
         box((x, 1.62, .27), (.16, .16, .08), BLACK, .01); cyl((x, 1.62, .28), .022, 2.25, e, 20); cyl((x, 1.62, 2.52), .028, .04, GOLD, 20)
@@ -798,6 +798,25 @@ for r, z, tx, ty, px in ((1.75, 7.10, .16, .10, 0), (1.25, 7.38, -.20, .12, .25)
     for k in range(3):
         a = k*2*pi/3+r; p = m @ Vector((r*math.cos(a), r*math.sin(a), .07)); tube([tuple(p), (CX+px*.3, 7.9, H)], .0035, GOLD)
 light('AREA', (CX, 7.9, 6.9), (CX, 7.9, 0), 330, WARM, 2.6)
+
+# ------------------------------------------------------------------ PULSE neon signage
+def neon(text, m, size, tube_mat, wash, r=.017):
+    """Neon outline lettering with a heartbeat line; local X runs along the text, local Z faces the viewer."""
+    global M
+    old = M; M = M @ m
+    d = bpy.data.curves.new('neon', 'FONT'); d.body = text; d.size = size; d.align_x = 'CENTER'; d.space_character = 1.22
+    d.fill_mode = 'NONE'; d.bevel_depth = r; d.bevel_resolution = 3
+    put(d, None, tube_mat)
+    w = size * 1.75
+    beat = [(-w, 0), (-w*.32, 0), (-w*.25, .10), (-w*.18, 0), (-w*.10, 0), (-w*.05, -.10), (w*.02, .34), (w*.09, -.20), (w*.14, 0), (w*.24, 0), (w*.31, .12), (w*.38, 0), (w, 0)]
+    tube([(x, y*size*.9 - size*.42, 0) for x, y in beat], r*.8, E_CYA)
+    light('AREA', (0, size*.2, .30), (0, size*.2, -1), wash, MAG, w*1.6, size*1.3)
+    M = old
+E_NEON = emit('e_neon', (1.0, .04, .30), 7)
+RX = Matrix.Rotation(pi/2, 4, 'X')
+neon('PULSE', Matrix.Translation((12.22, D-.16, 1.95)) @ RX, .80, E_NEON, 28)
+with at(STX, STY, 0, pi/2 - .30):                            # over the singers, on the velvet
+    neon('PULSE', Matrix.Translation((0, 2.02, 2.95)) @ RX, .80, E_NEON, 24)
 
 # ------------------------------------------------------------------ ground-floor tables (6)
 for x, c in ((12.05, BURG), (15.85, EMER)):                       # two booths under the mezzanine
@@ -842,6 +861,7 @@ elif A.view == 'plan':
 elif A.view == 'mezz': aim((19.2, 15.4, 5.6), (6.0, 3.6, 1.7), 19)
 elif A.view == 'stage': aim((9.6, 1.6, 2.4), (2.6, 7.0, 2.2), 26)
 elif A.view == 'dj': aim((10.6, 1.9, 2.5), (15.0, 6.6, 1.4), 28)
+elif A.view == 'sign': aim((12.6, 6.6, 1.9), (12.3, 16, 2.1), 24)
 elif A.view == 'bar': aim((11.3, 5.2, 2.2), (4.6, 14.6, 3.2), 22)
 R = S.render; R.engine = 'CYCLES'; R.resolution_x = A.width; R.resolution_y = round(A.width*asp/2)*2
 C = S.cycles; C.device = 'CPU'; C.samples = A.samples; C.use_adaptive_sampling = True; C.adaptive_threshold = .012
