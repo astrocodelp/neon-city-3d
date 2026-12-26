@@ -5,8 +5,18 @@
 // writing in-world copy. "record player", "card player" and "headline act" stay valid.
 const META_RE = /\b(the player|game state|in this game|open[- ]world|as an ai|language model|system prompt|this prompt|game mechanics|the user)\b|\bi(?:['’]m| am) sorry,? (?:but )?i (?:can(?:no|['’])t)\b|\bi (?:can(?:no|['’])t) (?:assist|comply|generate|provide|fulfil+)\b|<\/?think>/i;
 export function isInWorldText(value) {
-  return typeof value === 'string' && !META_RE.test(value);
+  return typeof value === 'string' && !META_RE.test(value) && !isUnsafe(value);
 }
+
+// Blocked words, kept in rot13 so the source does not spell them out.
+const rot13 = text => text.replace(/[a-z]/g, c => String.fromCharCode((c.charCodeAt(0) - 97 + 13) % 26 + 97));
+const words = list => new RegExp('\\b(' + rot13(list) + ')\\b', 'i');
+// "xvyy zlfrys" and friends: these get the answer that points to real help.
+const SELF_HARM = words('(xvyy|uheg|phg|unat|fubbg) ?(zlfrys|zl ?frys)|fhvpvqr|fhvpvqny|frys ?unez|raq zl (yvsr|bja yvsr)|(jnag|jnaan|tbvat|jvfu) (gb )?(qvr|qrnq)|jvfu v jnf qrnq|ab ernfba gb yvir|(qba.?g|qb abg) jnag gb (yvir|or nyvir)|jnag gb raq vg nyy');
+const CRUDE = words('frk|frkl|frkg|ahqr|ahqrf|anxrq|cbea|cbeab|encr|encvfg|oybjwbo|uneqba|beny frk|cravf|intvan|qvpx cvp|obbof|gvgf|chffl|pbpx|qvyqb|uragnv|crqbcuvyr|phz|fyhg|juber|avttre|avttn|snttbg|snt|xvxr|fcvp|puvax|genaal|ergneq|ergneqrq|jrgonpx|tbbx|cnxv|pbba');
+
+export const selfHarm = text => SELF_HARM.test(String(text ?? ''));
+export const isUnsafe = text => selfHarm(text) || CRUDE.test(String(text ?? ''));
 
 // A model line must never promise money, rewards or links.
 const CLAIM_RE = /[$€£]\s?\d|\b\d[\d,.]*\s*(dollars?|bucks|credits|usd)\b|\b(give|pay|transfer|grant|hand)\s+you\s+(some\s+|the\s+|your\s+)?(cash|money|dollars|bucks|credits|reward|payout|\d)|\bhttps?:|\bwww\./i;

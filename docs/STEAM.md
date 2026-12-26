@@ -1,5 +1,7 @@
 # Desktop and Steam release guide
 
+The store page (text, images, survey answers, AI disclosure) is in [STEAM_STORE.md](STEAM_STORE.md).
+
 Neon City stays a static browser game. The optional Steam package is an Electron shell around the
 same `index.html`, `js/` and `assets/` files; there is no game build step and the Vercel deployment
 is unchanged.
@@ -92,8 +94,9 @@ The icon is `icons/icon-512.png`. `desktop/pack.cjs` gives the build the version
 The base package leaves out the CUDA builds of llama.cpp to keep the download small. Local AI
 runs on the CPU or through Vulkan. Check it once on an NVIDIA machine before release.
 
-Build each operating system on that operating system (or a CI runner for it). Steamworks is a
-native module, so a Windows depot needs a Windows build, a macOS depot a macOS build, and so on.
+`npm run dist:windows` builds `release/win-unpacked` on a Mac or Linux without wine: it fetches the
+Windows parts of the local AI and sets the icon and names itself (`desktop/windows.cjs`). The result
+still has to be tried on a real Windows PC. Build the other systems on their own operating system.
 macOS distribution additionally needs a Developer ID signature and notarization; Windows needs a
 code-signing certificate for a clean SmartScreen reputation.
 
