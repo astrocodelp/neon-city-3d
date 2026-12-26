@@ -18,8 +18,8 @@ one 1024 px WebP picture, clips Idle, Walk and Run.
 | `body.py` | Base mesh, body targets, clothes laid on the body, skin weights, licence check |
 | `extras.py` | Dyes, brows and lashes painted on the skin, police cap, vest and belt |
 | `build.py` | Puts one person together: hidden skin removed, one picture packed, glTF written |
-| `retarget.py` | The skeleton (old bone names) and its clips. The walk is drawn here |
-| `clips.py`, `clips.json` | Idle and Run of the earlier rig, as world rotations |
+| `retarget.py` | The skeleton (old bone names) and its clips: standing, walk, run and the curl of the fingers are drawn here |
+| `clips.py`, `clips.json` | Idle and Run of the earlier rig, as world rotations. Only the hang of the arms and the length of the run are still used |
 | `finish.mjs` | Triangle budget per part, joining, WebP, meshopt |
 | `sources.json` | Every asset used, with author and pack (written by a full build) |
 

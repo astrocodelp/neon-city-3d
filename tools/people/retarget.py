@@ -1,15 +1,15 @@
-"""Puts the sampled clips on a skeleton of other proportions.
+"""Puts the clips on a skeleton of other proportions.
 
-Every bone keeps the world orientation it has in the old rig, so code that turns bones in their own
-axes works as before; the bind pose carries the difference between the old T-pose and the new A-pose.
-Legs are solved for the scaled path of the heels, and a clip gets longer with the legs, so the feet still
-cover WALK_CLIP_SPEED and RUN_CLIP_SPEED metres a second.
+The bind pose carries the difference between the old T-pose and the new A-pose, so a bone hanging down has the
+orientation it had in the old rig and code that turns bones in their own axes works as before. Standing, walking
+and running are drawn here; of the old clips only the hang of the arms, and the length of the run, are left.
+Legs are solved for the path of the feet, which cover WALK_CLIP_SPEED and RUN_CLIP_SPEED metres a second.
 """
 import numpy as np
 from body import BONES, PARENT, rotation
 from clips import arc, mat, quat
 
-HIP, HEEL = .81, .02   # metres above the ground in the old rig
+HIP, HEEL = .81, .02   # metres above the ground in the old rig: a clip gets longer with the legs
 DROP = .17             # the collar bones sink when the arms hang (radians)
 AIMED = {'UpperArm': 'LowerArm', 'LowerArm': 'Palm', 'Palm': 'MiddleHand', 'MiddleHand': 'Fingers', 'UpperLeg': 'LowerLeg', 'LowerLeg': 'Foot', 'Thumb1': 'Thumb2'}
 
@@ -24,6 +24,9 @@ def bind(J, T, clips):
     return R
 
 
+INNER = np.array([0, 0, -1.])   # the palm side of a hand in the axes of its bone: it faced the ground in the old T-pose
+
+
 def unit(v): return v / np.linalg.norm(v, axis=-1, keepdims=True)
 
 
@@ -31,6 +34,75 @@ def turn(R, frm, to): return np.stack([arc(a, b) @ r for r, a, b in zip(R, frm, 
 
 
 def about(axis, angles): return np.stack([rotation(axis, a) for a in np.atleast_1d(angles)])
+
+
+def hands(W, R0, s, knuckle, middle):
+    """Fingers bent to the palm by so many radians (whatever bend the mesh was made with), the thumb lying along."""
+    side = R0['Palm' + s] @ INNER; along = R0['Palm' + s] @ [0, 1, 0]; axis = unit(np.cross(along, side)); hold = W['Palm' + s] @ R0['Palm' + s].T
+    bent = {b: np.arctan2(d @ side, d @ along) for b in ('MiddleHand', 'Fingers') for d in [R0[b + s] @ [0, 1, 0]]}
+    W['MiddleHand' + s] = hold @ rotation(axis, knuckle - bent['MiddleHand']) @ R0['MiddleHand' + s]; W['Fingers' + s] = hold @ rotation(axis, knuckle + middle - bent['Fingers']) @ R0['Fingers' + s]
+    lay = hold @ rotation(axis, .15); W['Thumb1' + s] = lay @ R0['Thumb1' + s]; W['Thumb2' + s] = lay @ rotation(axis, .2) @ R0['Thumb2' + s]
+
+
+def arm(W, s, up, low, face, wrist=.07):
+    """Points upper arm and forearm along up and low (n x 3), the palm to `face`; the forearm takes half of that twist."""
+    n = len(up); up, low = unit(up), unit(low); y = np.array([0, 1, 0]); W['UpperArm' + s] = turn(W['UpperArm' + s], W['UpperArm' + s] @ y, up)
+    fore = turn(W['LowerArm' + s], W['LowerArm' + s] @ y, low); hand = turn(W['Palm' + s], W['Palm' + s] @ y, unit(low + wrist * face)); axis = hand @ y
+    now = hand @ INNER; to = np.broadcast_to(face, (n, 3)); to = to - (to * axis).sum(1)[:, None] * axis; a = np.arctan2((np.cross(now, to) * axis).sum(1), (now * to).sum(1))
+    W['Palm' + s] = np.stack([rotation(k, x) @ r for k, x, r in zip(axis, a, hand)]); W['LowerArm' + s] = np.stack([rotation(k, x / 2) @ r for k, x, r in zip(low, a, fore)])
+
+
+def stand(idle, J, R0, sole, lean=1, n=33, time=8.0):
+    """Standing at ease: the weight on one leg (lean 1: the left), hip out over it, shoulders tilted the other way,
+    the free knee soft and its foot turned out. Two breaths, one slow shift of weight and a look around a cycle."""
+    leg = J['UpperLeg.L'][1] - sole; wide = J['UpperLeg.L'][0]; t = np.linspace(0, 1, n); X, Y, Z = np.eye(3); wave = lambda k, at=0: np.sin(2 * np.pi * (k * t - at)); one = np.ones(n)
+    W = {b: np.repeat(mat(np.array(idle['r'][b][0]))[None], n, 0) for b in BONES[1:]}; breath, sway = wave(2), wave(1, .1); pelvis = np.zeros((n, 3))
+    pelvis[:, 0] = lean * (.040 + .007 * sway); pelvis[:, 1] = J['Hips'][1] - .004 + .0015 * breath; pelvis[:, 2] = J['Hips'][2] - J['UpperLeg.L'][2] + .004 * wave(1, .35)
+    hip = about(Y, lean * (-.07 + .012 * sway)) @ about(Z, lean * (.065 + .010 * sway))
+    for b in 'Body', 'Hips': W[b] = hip @ R0[b]
+    W['Abdomen'] = about(Y, -.03 * lean * one) @ about(Z, lean * (.012 + .003 * sway)) @ about(X, .02 - .006 * breath) @ R0['Abdomen']
+    chest = about(Y, lean * (.035 - .014 * sway)) @ about(Z, lean * (-.036 - .008 * sway)) @ about(X, .015 - .014 * breath); W['Torso'] = chest @ R0['Torso']
+    look = .085 * wave(1, .3) + .045 * wave(2, .62) + .02 * wave(3, .1)
+    W['Neck'] = about(Y, look * .45) @ about(Z, lean * (.004 + .004 * sway)) @ about(X, .05 - .006 * breath) @ R0['Neck']
+    W['Head'] = about(Y, look) @ about(Z, lean * (.030 + .010 * wave(1, .55))) @ about(X, .015 + .016 * wave(1, .7) + .008 * wave(3, .4)) @ R0['Head']; ankle, poles = {}, {}
+    for s, side in ('.L', 1), ('.R', -1):
+        held = side == lean; out = side * (.13 if held else .34); W['Foot' + s] = np.repeat((rotation(Y, out) @ R0['Foot' + s])[None], n, 0)
+        ankle[s] = np.outer(one, [lean * .040 + side * wide * .62 if held else side * (wide + .035), sole, .02 if held else .10]); poles[s] = np.outer(one, [np.sin(out), 0, np.cos(out)])
+        W['Shoulder' + s] = chest @ about(Z, side * (-DROP + .018 * breath)) @ R0['Shoulder' + s]; swing = .012 * wave(1, .2 if held else .45)
+        arm(W, s, np.stack([side * (.15 if held else .19) * one, -one, -.03 + swing + (0 if held else .05)], 1), np.stack([side * (.02 if held else .05) * one, -one, (.16 if held else .27) + swing * 1.6], 1), np.array([-side, 0, -.35]))
+        hands(W, R0, s, *((.34, .52) if held else (.28, .44)))
+    return {'time': time, 'W': W, 'pelvis': pelvis, 'ankle': ankle, 'poles': poles}
+
+
+def sprint(old, J, R0, sole, speed=5.4, lead=.63, share=.24, n=29):
+    """The run, upright: the foot lands under a bent knee, the heel folds up behind, the arms swing from the shoulder
+    with bent elbows. lead: when the left foot lands, as in the old clip (RUN_PHASE counts on it); share: of the cycle on the ground."""
+    leg = J['UpperLeg.L'][1] - sole; time = old['time'] * leg / (HIP - HEEL) * .94; step = speed * time; t = np.linspace(0, 1, n); tau = 2 * np.pi; X, Y, Z = np.eye(3); one = np.ones(n)
+    wave = lambda k, at: np.cos(tau * k * (t - lead - at)); W = {}; pelvis = np.zeros((n, 3))
+    pelvis[:, 0] = .010 * wave(1, share / 2); pelvis[:, 1] = J['Hips'][1] - .055 * leg - .030 * leg * wave(2, share / 2 + .02); pelvis[:, 2] = J['Hips'][2] - J['UpperLeg.L'][2]
+    turnY, list_ = -.13 * wave(1, -.04), .04 * wave(1, share / 2); base = about(Y, turnY) @ about(Z, list_) @ about(X, .07 * one)
+    for b in 'Body', 'Hips': W[b] = base @ R0[b]
+    W['Abdomen'] = about(Y, turnY * .2) @ about(X, .10 * one) @ R0['Abdomen']; chest = about(Y, -turnY * 1.1) @ about(Z, -list_ * .4) @ about(X, .13 + .015 * wave(2, .1)); W['Torso'] = chest @ R0['Torso']
+    W['Neck'] = about(Y, -turnY * .3) @ about(X, .10 * one) @ R0['Neck']; W['Head'] = about(X, .03 + .012 * wave(2, .3)) @ R0['Head']; ankle = {}; ball = .155 * leg / .9
+    front = .42 * share * step; ground = lambda f: front - .035 - step * f                                    # heel of the foot lying flat
+    def held(f, pit):                                                                                          # the ankle while the ball is on the ground
+        r = ball - .035; return np.array([sole * np.cos(pit) + r * np.sin(pit), ground(f) + ball - r * np.cos(pit) + sole * np.sin(pit)])
+    tilts = [0, .10, .17, share, .36, .50, .66, .82, .94, 1], [0, 0, .28, .92, 1.45, 1.25, .55, .02, -.06, 0]
+    land = held(0, 0)                                                                                          # the foot is already on its way back when it lands
+    path = np.array([[share, *held(share, .92)], [.36, .50 * leg, -.50 * leg], [.50, .58 * leg, -.20 * leg], [.66, .44 * leg, .24 * leg], [.82, sole + .17 * leg, .47 * leg], [.93, sole + .07 * leg, land[1] + .11], [1, *land]])
+    slope = np.gradient(path[:, 1:], path[:, 0], axis=0); slope[0] = (held(share, .92) - held(share - .01, .82)) / .01; slope[-1] = [-.8 * leg, -step]
+    for s, side in ('.L', 1), ('.R', -1):
+        f = (t - lead - (0 if side == 1 else .5)) % 1; pitch = np.interp(f, *tilts); out = np.zeros((n, 3)); out[:, 0] = J['UpperLeg' + s][0] * .5 + side * .02
+        for i in range(n):
+            if f[i] <= share: out[i, 1:] = held(f[i], pitch[i]); continue
+            k = min(np.searchsorted(path[:, 0], f[i], 'right') - 1, len(path) - 2); h = path[k + 1, 0] - path[k, 0]; u = (f[i] - path[k, 0]) / h
+            out[i, 1:] = path[k, 1:] * (2 * u ** 3 - 3 * u * u + 1) + slope[k] * h * (u ** 3 - 2 * u * u + u) + path[k + 1, 1:] * (3 * u * u - 2 * u ** 3) + slope[k + 1] * h * (u ** 3 - u * u)
+        ankle[s] = out; W['Foot' + s] = about(Y, side * .06 * one) @ about(X, pitch) @ R0['Foot' + s]; W['Shoulder' + s] = chest @ about(Z, side * -DROP * one) @ R0['Shoulder' + s]
+        ahead = -np.cos(tau * (f - .02)); lift = -.20 + .68 * ahead; bend = lift + 1.50 + .22 * ahead            # the arm comes forward with the other leg
+        for b in 'UpperArm', 'LowerArm', 'Palm', 'UpperLeg', 'LowerLeg': W[b + s] = np.repeat(R0[b + s][None], n, 0)
+        frame = lambda v: (chest @ v[..., None])[..., 0]; arm(W, s, frame(np.stack([side * .20 * one, -np.cos(lift), np.sin(lift)], 1)), frame(np.stack([-side * (.14 + .16 * ahead), -np.cos(bend), np.sin(bend)], 1)), np.array([-side, -.25, 0]))
+        hands(W, R0, s, .75, 1.0)
+    return {'time': time, 'W': W, 'pelvis': pelvis, 'ankle': ankle}
 
 
 def stroll(idle, J, R0, sole, speed=2.05, lead=.225, n=25):
@@ -64,38 +136,21 @@ def stroll(idle, J, R0, sole, speed=2.05, lead=.225, n=25):
         out[:, 0] = J['UpperLeg' + s][0] * .62 + side * .035; ankle[s] = out; W['Foot' + s] = foot @ R0['Foot' + s]
         # arms swing against the legs; the elbow bends as the arm comes forward
         swing = np.cos(tau * (f - .5 - .03)); lift = -.03 - .36 * swing; W['Shoulder' + s] = chest @ about(Z, -side * DROP) @ R0['Shoulder' + s]
-        rest = {b: W[b + s][0] for b in ('UpperArm', 'LowerArm', 'Palm', 'MiddleHand', 'Fingers', 'Thumb1', 'Thumb2')}
+        one = np.ones(n); arm(W, s, np.stack([side * .13 * one, -one, 0 * one], 1), np.stack([side * .03 * one, -one, .10 * one], 1), np.array([-side, 0, -.35])); rest = {b: W[b + s][0] for b in ('UpperArm', 'LowerArm', 'Palm')}
         up = about(Y, -turnY * .75) @ about(X, lift); low = up @ about(X, -.16 - .16 * (1 + swing))
         W['UpperArm' + s] = up @ about(X, np.full(n, .10)) @ rest['UpperArm']
         for b in list(rest)[1:]: W[b + s] = low @ rest[b]
+        hands(W, R0, s, .36, .55)
     return {'time': stride / speed, 'W': W, 'pelvis': pelvis, 'ankle': ankle}
 
 
 def clip(c, J, R0, sole, tuck, wide, stride=None):
-    """{'time', rotations {bone: n x 4}, hips n x 3} for one clip. sole: height of the ankle over the ground."""
-    if stride: c = {**stroll(c, J, R0, sole), 'drawn': True}; return solve(c['time'], c['W'], c['pelvis'], c['ankle'], J, R0, None)
-    n = len(c['p']['Body']); W = {b: mat(np.array(c['r'][b])) for b in BONES[1:]}
-    for s, side in ('.L', 1), ('.R', -1):          # real shoulders are narrower than the old barrel chests
-        a = W['UpperArm' + s] @ np.array([0, 1, 0]); d = a.copy(); d[:, 0] = a[:, 0] * tuck + side * .035
-        W['UpperArm' + s] = turn(W['UpperArm' + s], unit(a), unit(d))
-        W['Shoulder' + s] = about(np.array([0, 0, 1.]), -side * DROP) @ W['Shoulder' + s]
-    hip = J['UpperLeg.L'][1]; k = (hip - sole) / (HIP - HEEL)
-    up = np.array(c['p']['Body']); hipsOld = {s: np.array(c['p']['UpperLeg' + s]) for s in ('.L', '.R')}
-    centre = (hipsOld['.L'] + hipsOld['.R']) / 2
-    # Pelvis: the old path, scaled, from the new standing height.
-    pelvis = np.zeros((n, 3)); pelvis[:, 0] = (centre[:, 0] - centre[:, 0].mean()) * k * .7; pelvis[:, 1] = J['Hips'][1] + (centre[:, 1] - HIP) * k; pelvis[:, 2] = (centre[:, 2] - centre[:, 2].mean()) * k + J['Hips'][2] - J['UpperLeg.L'][2]
-    ankle = {}
-    for s in '.L', '.R':
-        heel = np.array(c['p']['Foot' + s]) - [centre[:, 0].mean(), 0, centre[:, 2].mean()]
-        # feet below the hips, not as wide apart as the old thick legs needed
-        flat = heel * k; flat[:, 0] = J['UpperLeg' + s][0] * wide
-        flat[:, 1] = np.maximum(0, (heel[:, 1] - HEEL) * k)
-        lift = W['Foot' + s] @ R0['Foot' + s].T
-        ankle[s] = flat + lift @ np.array([0, sole, .035])
-        # toes must not go through the ground when the heel is up
-        toe = flat + lift @ np.array([0, 0, .035 + .17]); ankle[s][:, 1] += np.maximum(0, -toe[:, 1] - .0)
-    poles = {s: np.array(c['p']['LowerLeg' + s]) - hipsOld[s] for s in ('.L', '.R')}
-    return solve(c['time'] * k, W, pelvis, ankle, J, R0, poles)
+    """{'time', rotations {bone: n x 4}, hips n x 3} for one clip. sole: height of the ankle over the ground. stride: the
+    walk, for which c is the idle clip. c may hold 'lean' (1 or -1): the leg a person rests on. tuck and wide shaped the
+    sampled clips; the drawn ones do not need them, callers still pass them."""
+    still = np.ptp(np.array(c['p']['Foot.L'])[:, 2]) < .1
+    d = stroll(c, J, R0, sole) if stride else stand(c, J, R0, sole, c.get('lean', 1)) if still else sprint(c, J, R0, sole)
+    return solve(d['time'], d['W'], d['pelvis'], d['ankle'], J, R0, d.get('poles'))
 
 
 def solve(time, W, pelvis, ankle, J, R0, poles):
