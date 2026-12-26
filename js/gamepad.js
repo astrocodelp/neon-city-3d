@@ -102,6 +102,7 @@ export function createGamepad({ getPads, held, axes, context, actions, onActive 
     if (!driving && (state.move.x || state.move.y)) actions.walk();
     if (pressed.has('lb') && !driving) actions.jump();
     if (pressed.has('rt') && !driving) actions.fire();
+    else if (down.has('rt') && !driving) actions.firing?.();
     if (pressed.has('x')) actions.reload();
     if (pressed.has('y')) actions.equip();
     if (pressed.has('a')) actions.interact();

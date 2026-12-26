@@ -2037,22 +2037,6 @@
    "speaker": "dj",
    "text": "Clear roads across the city right now. Rare. Enjoy it while it lasts."
   },
-  "sfx.body-hit": {
-   "type": "sfx",
-   "file": "assets/ai/sfx/body-hit.mp3",
-   "bytes": 6941,
-   "dur": 0.55,
-   "hash": "602b0f450799684b",
-   "loop": false
-  },
-  "sfx.bullet-hit": {
-   "type": "sfx",
-   "file": "assets/ai/sfx/bullet-hit.mp3",
-   "bytes": 6314,
-   "dur": 0.5,
-   "hash": "732646b0847ae725",
-   "loop": false
-  },
   "sfx.car-door": {
    "type": "sfx",
    "file": "assets/ai/sfx/car-door.mp3",
@@ -2100,38 +2084,6 @@
    "dur": 4.05,
    "hash": "fef56cfc4639dcbc",
    "loop": true
-  },
-  "sfx.gun-boom": {
-   "type": "sfx",
-   "file": "assets/ai/sfx/gun-boom.mp3",
-   "bytes": 29511,
-   "dur": 2.43,
-   "hash": "e24ebf5372dbab84",
-   "loop": false
-  },
-  "sfx.gun-reload": {
-   "type": "sfx",
-   "file": "assets/ai/sfx/gun-reload.mp3",
-   "bytes": 11016,
-   "dur": 0.89,
-   "hash": "cc8d6561855e863e",
-   "loop": false
-  },
-  "sfx.gun-rifle": {
-   "type": "sfx",
-   "file": "assets/ai/sfx/gun-rifle.mp3",
-   "bytes": 10389,
-   "dur": 0.84,
-   "hash": "e46eb5f9ce834199",
-   "loop": false
-  },
-  "sfx.gun-shot": {
-   "type": "sfx",
-   "file": "assets/ai/sfx/gun-shot.mp3",
-   "bytes": 11643,
-   "dur": 0.94,
-   "hash": "ea76da7e45f027a2",
-   "loop": false
   },
   "sfx.heist-sting": {
    "type": "sfx",
@@ -2419,8 +2371,8 @@
    "bytes": 4141107
   },
   "sfx": {
-   "count": 26,
-   "bytes": 724311
+   "count": 20,
+   "bytes": 648497
   },
   "video": {
    "count": 12,

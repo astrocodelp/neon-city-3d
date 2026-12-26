@@ -322,7 +322,7 @@ export function createGameSession({ controls, canvas, story, heists, start, help
     const activity = active && (active === casino || active === shop || active === phone || active === photo || active === saves);
     if (activity && event.code === 'F1') { event.preventDefault(); return; }
     if (active && event.key === 'Tab') { trapTab(event, active); return; }
-    if (isTypingTarget(event.target) && !(activity && event.key === 'Escape')) return;
+    if (isTypingTarget(event.target) && !((activity || visible(start)) && event.key === 'Escape')) return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     onKey(event);
     if (event.code === 'F1' || (event.key === '?' && !active)) {

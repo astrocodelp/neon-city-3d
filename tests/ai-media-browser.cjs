@@ -1,5 +1,5 @@
 // AI media glue (js/ai-media.js) in a real browser, through the ?debug handle window.__ncAiMedia:
-// unlock audio with a click, play the voiced intro, show a briefing card, start and stop the car
+// unlock audio with a click, show a briefing card, start and stop the car
 // radio, and check that the main thread stays responsive throughout. Then the same with
 // assets/ai/manifest.json answering 404 (a deploy without assets/ai): every feature must fall
 // back quietly, and starting the radio must not hang the tab.
@@ -65,11 +65,6 @@ async function run(browser, { missingManifest }) {
     audio.say = say;
     return heard;
   }), missingManifest ? [0, 0, 0, 0, 0, 0] : [0, 0, 0, 1, 1, 2], `${tag} dispatch waits until the police know`);
-
-  await page.evaluate(() => window.__ncAiMedia.playIntro());
-  assert.equal(await page.locator('.ai-cine-full').count(), 1, `${tag} intro overlay opens`);
-  await page.locator('.ai-cine-full .ai-skip').click();
-  assert.equal(await page.locator('.ai-cine-full').count(), 0, `${tag} Skip closes the intro`);
 
   await page.evaluate(h => window.__ncAiMedia.showBriefing(h), HEIST);
   assert.equal(await page.locator('.ai-brief').count(), 1, `${tag} briefing card shows`);

@@ -92,6 +92,7 @@ const AUTO = 'neon-city-graphics-auto-v1';
     await page.waitForTimeout(4000);
     const again = await status(page);
     assert.deepEqual([again.preset, again.last, again.waiting], [record.preset, null, null]);
+    await page.locator('#settings-jump').click();
     await page.locator('#gfx-test').click();
     await page.waitForFunction(() => __nc.gfx.status.probing);
     await tested(page);
@@ -129,6 +130,7 @@ const AUTO = 'neon-city-graphics-auto-v1';
 
     // ---- the ends of the range ----------------------------------------------------------------------
     await page.keyboard.press('Escape');
+    await page.locator('#settings-jump').click();
     for (const id of ['very-low', 'ultra']) {
       await page.selectOption('#gfx-quality', id);
       visible(await picture(page), id);
@@ -142,7 +144,8 @@ const AUTO = 'neon-city-graphics-auto-v1';
     // ---- the box, by keyboard and by touch ------------------------------------------------------------
     const keys = await context('laptop', { viewport: { width: 1280, height: 720 } });
     page = await open(keys, 'nogl');
-    await page.locator('#gfx-quality').focus();
+    await page.locator('#settings-jump').press('Enter');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'gfx-quality');
     const order = ['gfx-quality'];
     for (let i = 0; i < 3; i++) { await page.keyboard.press('Tab'); order.push(await page.evaluate(() => document.activeElement.id || document.activeElement.parentElement.id)); }
     assert.deepEqual(order, ['gfx-quality', 'gfx-fps', 'gfx-test', 'gfx-more']);
@@ -158,6 +161,7 @@ const AUTO = 'neon-city-graphics-auto-v1';
 
     const phone = await context('good', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     page = await open(phone, 'nogl&quality=auto');
+    await page.locator('#settings-jump').tap();
     await page.locator('#gfx-more summary').tap();
     await page.selectOption('#gfx-shadow', 'on');
     assert.equal(await page.evaluate(() => __nc.gfx.preset.look.shadowRange), 46);
