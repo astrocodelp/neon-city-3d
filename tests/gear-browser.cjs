@@ -120,7 +120,7 @@ const fakePad = names => {
         assert.equal(await page.evaluate(() => __nc.combat.ammo), melee ? null : await page.evaluate(() => __nc.combat.mag) - 1);
         if (way === 'touch') {
           assert.match(await page.locator('#fireWeapon').textContent(), melee ? /^Swing$/ : /^Fire \d+$/);
-          assert.equal(await page.locator('#reload').isVisible(), !melee);
+          await page.locator('#reload').waitFor({ state: melee ? 'hidden' : 'visible' });
           if (id === 'bat' || id === 'courier') await shot(page, `touch-${id}`);
         }
       }

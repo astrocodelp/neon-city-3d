@@ -32,7 +32,7 @@ const assert = require('node:assert/strict');
       await use();assert.equal(await driving(),'car-4');
       await p.keyboard.press('F1');await p.keyboard.press('e');
       assert.equal(await driving(),'car-4');await p.keyboard.press('Escape');
-      await hint('to exit');
+      await hint(touch?'Tap Exit to get out':'to exit');
       if(touch) {
         const rect=await p.locator('#stick-move').boundingBox();
         const cx=rect.x+rect.width/2, cy=rect.y+rect.height/2;
@@ -45,14 +45,14 @@ const assert = require('node:assert/strict');
         await p.keyboard.down('w'); await hint('Brake'); await p.keyboard.press('e');
         assert.equal(await driving(),'car-4');await p.keyboard.up('w');
       }
-      await hint('to exit');await use();assert.equal(await driving(),null);
+      await hint(touch?'Tap Exit to get out':'to exit');await use();assert.equal(await driving(),null);
       assert.ok(await p.evaluate(()=>__nc.playerVehicles.list[4].x>-65 && !__nc.session.held.size));
       await p.evaluate(()=>{
         Object.assign(__nc.npcs[0].def,oldNPC);
         __nc.camera.position.set(89.6,2.1,-63);
       });
       await hint('enter parked'); await p.waitForTimeout(850);assert.notDeepEqual(await tiles(),first);
-      await use();assert.equal(await driving(),'car-5');await hint('to exit');await use();
+      await use();assert.equal(await driving(),'car-5');await hint(touch?'Tap Exit to get out':'to exit');await use();
       assert.equal(await driving(),null);
       // Put each actual GLB in the same clear lane, then resume AI after adoption.
       for(const [i,model] of ['Cop','Taxi','NormalCar2','SUV','SportsCar2'].entries()) {
@@ -64,7 +64,9 @@ const assert = require('node:assert/strict');
           holder.position.set(c.x,0,c.z);camera.position.set(c.x,2.1,c.z-2);
           return c.id;
         },{model,i});
-        console.log(model);await hint(i?'Wait for':'locked');await use();assert.equal(await driving(),null);
+        console.log(model);await hint(i?'Wait for':'locked');
+        if(touch) assert.equal(await p.locator('#interact').isVisible(),false); else await use(); // no Use where it does nothing
+        assert.equal(await driving(),null);
         await p.evaluate(()=>{car.v=0}); if(!i)continue;
         await hint('steal occupied');await use();assert.equal(await driving(),'traffic-'+id);
         assert.ok(await p.evaluate(()=>{
@@ -75,8 +77,8 @@ const assert = require('node:assert/strict');
             !traffic.cars.some(c=>c.holder===holder) && scene.children.filter(o=>o===holder).length===1 &&
             playerVehicles.list.length+traffic.cars.length===38; // 18 parked (four of them on the ring) and 20 in traffic
         }));
-        await hint('to exit');await use();assert.equal(await driving(),null);
-        await hint('enter parked');await use();assert.equal(await driving(),"traffic-"+id);await hint("to exit");await use();assert.equal(await driving(),null);
+        await hint(touch?'Tap Exit to get out':'to exit');await use();assert.equal(await driving(),null);
+        await hint('enter parked');await use();assert.equal(await driving(),"traffic-"+id);await hint(touch?'Tap Exit to get out':'to exit');await use();assert.equal(await driving(),null);
       }
       await p.evaluate(()=>{
         const {camera,heists,playerVehicles}=__nc;
