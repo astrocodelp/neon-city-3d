@@ -68,7 +68,7 @@ export class Queue {
 
 export class Room {
   constructor(state, env) {
-    this.state = state; this.env = env; this.room = null; this.timer = 0; this.said = -1; this.saidAt = 0;
+    this.state = state; this.env = env; this.room = null; this.timer = 0; this.said = -1; this.saidAt = 0; this.telling = false;
   }
   async fetch(request) {
     if (request.method === 'POST') {
@@ -100,11 +100,13 @@ export class Room {
     if (!this.room.size) { clearInterval(this.timer); this.timer = 0; }
   }
   report() {
-    const n = this.room.size;
-    if (!this.open.isPublic || (n === this.said && Date.now() - this.saidAt < REPORT_EVERY)) return;
+    const n = this.room.taken;
+    if (!this.open.isPublic || this.telling || (n === this.said && Date.now() - this.saidAt < REPORT_EVERY)) return;
     this.said = n; this.saidAt = Date.now();
+    this.telling = true; // one at a time: two on their way could overtake each other and leave an old count
     this.env.QUEUE.get(this.env.QUEUE.idFromName('main'))
-      .fetch('https://queue/report', { method: 'POST', body: JSON.stringify({ code: this.open.code, seats: n }) }).catch(() => { this.said = -1; });
+      .fetch('https://queue/report', { method: 'POST', body: JSON.stringify({ code: this.open.code, seats: n }) }).then(res => { if (!res.ok) this.said = -1; }, () => { this.said = -1; })
+      .finally(() => { this.telling = false; if (this.said !== -1) this.report(); }); // a failed one goes with the next tick
   }
   // The code stays good for half an hour after the last player, then the room is forgotten.
   async alarm() {

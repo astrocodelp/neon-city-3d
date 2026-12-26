@@ -52,13 +52,35 @@ test('quick match puts three together, who then see each other', async t => {
   assert.equal((await fourth.next('refused')).reason, 'full');
 });
 
+test('quick match never leads into a full room or one everybody has left', async t => {
+  const { url } = await server(t);
+  for (let round = 0; round < 3; round++) {
+    const waiting = await Promise.all([1, 2, 3].map(() => queued(t, url, 'quick')));
+    const code = (await Promise.all(waiting.map(c => c.next('match'))))[0].code;
+    const crew = await Promise.all([1, 2, 3].map(() => seated(t, url, code)));
+    await Promise.all(crew.map(c => c.next('welcome')));
+    await new Promise(done => setTimeout(done, 700)); // the count is on its way
+    const late = await queued(t, url, 'quick');
+    assert.notEqual((await late.next('match', () => true, 1500).catch(() => null))?.code, code, 'full');
+    late.close();
+    for (const c of crew) c.close();
+    await new Promise(done => setTimeout(done, 700));
+    const last = await queued(t, url, 'quick');
+    assert.notEqual((await last.next('match', () => true, 1500).catch(() => null))?.code, code, 'empty');
+    last.close();
+  }
+});
+
 test('a private room opens by its code only, and quick match never lands in it', async t => {
   const { url } = await server(t);
   const { code, public: isPublic } = await (await queued(t, url, 'private')).next('match');
   assert.equal(isPublic, false);
   await (await seated(t, url, code)).next('welcome');
   const stranger = await queued(t, url, 'quick');
-  await assert.rejects(stranger.next('match', () => true, 2500));
+  // On a live server somebody else's public room may be open; this one never is.
+  const other = await stranger.next('match', () => true, 2500).catch(() => null);
+  if (!REMOTE) assert.equal(other, null);
+  assert.notEqual(other?.code, code);
   stranger.close();
   await (await seated(t, url, code)).next('welcome');
   const wrong = await seated(t, url, 'ZZZZZZ');

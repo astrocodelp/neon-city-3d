@@ -7,6 +7,7 @@ const { chromium } = require('playwright');
 const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8123').replace(/\/$/, '');
 const executablePath = process.env.CHROME_PATH || process.env.CHROME_BIN || undefined;
 const SHOTS = process.env.SHOTS || '';
+const LIVE = process.env.CREW_URL ? '&crew=' + process.env.CREW_URL : ''; // another room server than the one beside the game
 const DELAY = Number(process.env.CREW_DELAY) || 0;
 const done = text => console.log('PASS ' + text);
 
@@ -14,7 +15,7 @@ const done = text => console.log('PASS ' + text);
   const browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox', '--enable-unsafe-swiftshader'] });
   const errors = [];
   async function player(name, options = {}) {
-    const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, ...options });
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, bypassCSP: !!LIVE, ...options });
     // Each way late by DELAY and a half more at random, in order.
     if (DELAY) await context.addInitScript(ms => {
       const Real = WebSocket;
@@ -63,7 +64,7 @@ const done = text => console.log('PASS ' + text);
   async function quick(a) {
     // ---- quick match, one of them on a phone ----
     const phone = await player('phone', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
-    await Promise.all([a, phone].map(async p => { await p.goto(BASE + '/?debug&nogl'); await ready(p); }));
+    await Promise.all([a, phone].map(async p => { await p.goto(BASE + '/?debug&nogl' + LIVE); await ready(p); }));
     await phone.locator('#crew-quick').scrollIntoViewIfNeeded(); await shot(phone, 'phone-start');
     await a.click('#crew-quick'); await until(a, () => /first one here/.test(document.querySelector('#crew-note').textContent), null, 'waiting');
     await phone.tap('#crew-quick');
@@ -82,7 +83,7 @@ const done = text => console.log('PASS ' + text);
   try {
     // ---- a private room: one makes it, one types the code, one opens the link ----
     const [a, b, c] = await Promise.all(['a', 'b', 'c'].map(n => player(n)));
-    await Promise.all([a, b].map(async p => { await p.goto(BASE + '/?debug&nogl'); await ready(p); }));
+    await Promise.all([a, b].map(async p => { await p.goto(BASE + '/?debug&nogl' + LIVE); await ready(p); }));
     await shot(a, 'start');
     await a.fill('#crew-name', 'Ada'); await a.click('#crew-private');
     await a.waitForURL(/room=/);
@@ -93,14 +94,14 @@ const done = text => console.log('PASS ' + text);
     await b.fill('#crew-name', 'Bo'); await b.fill('#crew-code', code.toLowerCase()); await b.click('#crew-join button');
     await b.waitForURL(/room=/);
     await play(b);
-    await c.goto(`${BASE}/?debug&nogl&room=${code}`); await play(c);
+    await c.goto(`${BASE}/?debug&nogl${LIVE}&room=${code}`); await play(c);
     const crew = [a, b, c];
     for (const p of crew) await until(p, () => __nc.crewNet.roster.length === 3 && __nc.crewNet.peers.every(q => q.track.last), null, 'three in the room');
     assert.deepEqual(await Promise.all(crew.map(me)), [1, 2, 3]);
     const d = await player('d');
-    await d.goto(`${BASE}/?debug&nogl&room=${code}`); await ready(d);
+    await d.goto(`${BASE}/?debug&nogl${LIVE}&room=${code}`); await ready(d);
     await until(d, () => /full/.test(document.querySelector('#crew-note').textContent), null, 'a fourth is refused');
-    await d.goto(`${BASE}/?debug&nogl&room=ZZZZZZ`); await ready(d);
+    await d.goto(`${BASE}/?debug&nogl${LIVE}&room=ZZZZZZ`); await ready(d);
     await until(d, () => /No room/.test(document.querySelector('#crew-note').textContent), null, 'a wrong code is refused');
     done('private room by code and by link; a fourth and a wrong code are refused');
 
@@ -267,7 +268,7 @@ const done = text => console.log('PASS ' + text);
     done('the whole contract is paid out');
 
     // ---- the pay arrives in the player's own game, once ----
-    await c.goto(BASE + '/?debug&nogl'); await ready(c); const old = await c.evaluate(() => __nc.state.money);
+    await c.goto(BASE + '/?debug&nogl' + LIVE); await ready(c); const old = await c.evaluate(() => __nc.state.money);
     await c.click('#startBtn'); await until(c, () => __nc.crewBank.read().money === 0, null, 'the pay is collected');
     assert.equal(await c.evaluate(() => __nc.state.money), old + 1600);
     assert.equal(await c.evaluate(() => __nc.crewNet), null, 'solo play has no crew');

@@ -221,5 +221,8 @@ export function createRoom({ code, send, close = () => {}, token = () => crypto.
   }
 
   function leave(conn, at) { now = at; const p = by(conn); if (p) drop(p, false); }
-  return { join, message, tick, leave, get size() { return seats.size; }, get online() { return online().length; }, get host() { return host; }, get job() { return jobView(); } };
+  return { join, message, tick, leave, get size() { return seats.size; },
+    /** What matchmaking may know: a room whose players are all away counts as full, not as company. */
+    get taken() { return seats.size && !online().length ? MAX_PLAYERS : seats.size; },
+    get online() { return online().length; }, get host() { return host; }, get job() { return jobView(); } };
 }

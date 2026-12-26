@@ -34,7 +34,7 @@ export function attachCrew(http, { prefix = '', delay = 0, jitter = 0 } = {}) {
     rooms.set(code, { room: createRoom({ code, send, close }), isPublic, said: -1, usedAt: now(), saidAt: 0 });
   }
   function report(code, r) {
-    const n = r.room.size;
+    const n = r.room.taken;
     if (r.room.online) r.usedAt = now();
     if (r.isPublic && (n !== r.said || now() - r.saidAt > 20_000)) { r.said = n; r.saidAt = now(); queue.report(code, n, now()); }
   }
