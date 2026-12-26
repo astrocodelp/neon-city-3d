@@ -109,7 +109,7 @@ export function advanceKnockdown(actor, dt, collide, reduced = false) {
   const tilt = (reduced ? 1 : smooth(t)) * (1 - rise);
   const arc = reduced ? 0 : 4 * t * (1 - t) * (.12 + .58 * k.energy);
   root.rotation.set(-Math.PI / 2 * tilt, k.yaw + k.turn * (reduced ? 1 : smooth(t * 2)), 0, 'YXZ');
-  pos.y = ground + .2 * tilt + arc;
+  pos.y = ground + .115 * tilt + arc;
   root.userData.impactGround = ground; // where the soft shadow under them belongs
   for (const { bone, rest, x, z } of k.joints) bone.quaternion.copy(rest), bone.rotateX(x * tilt), bone.rotateZ(z * tilt);
   if (rise < 1) return;

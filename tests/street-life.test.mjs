@@ -267,15 +267,12 @@ test('glTF rule matches the V2.1 character exports: MASK with alpha 0 and no tex
   assert.equal(gltfMaterialNeedsOpaqueFix(foliage), false);
 });
 
-test('V2.1 character GLBs: every person has at least one renderable material after the fix', () => {
-  const files = readdirSync('assets/models/Characters').filter(n => n.endsWith('.glb')).slice(0, 12);
+test('character GLBs: every material of every person draws, without the fix for the old exports', () => {
+  const files = readdirSync('assets/models/Characters').filter(n => n.endsWith('.glb'));
   for (const f of files) {
     const b = readFileSync('assets/models/Characters/' + f);
     const len = b.readUInt32LE(12), j = JSON.parse(b.slice(20, 20 + len));
-    const before = j.materials.filter(m => gltfMaterialRenders(m)).length;
-    const after = j.materials.filter(m => gltfMaterialRenders(m) || gltfMaterialNeedsOpaqueFix(m)).length;
-    assert.equal(after, j.materials.length, f + ' has materials neither drawn nor fixed');
-    assert.ok(before < after, f + ' had no invisible material to fix; test data stale');
+    for (const m of j.materials) assert.ok(gltfMaterialRenders(m) && !gltfMaterialNeedsOpaqueFix(m), `${f}: ${m.name}`);
   }
 });
 

@@ -248,7 +248,7 @@ The remaining draw calls were mostly the city tiles themselves. The asset pipeli
 
 ## Asset pipeline (lane asset-pipeline)
 
-`node tools/optimize-assets.mjs` rewrites `assets/city`, `assets/models/characters|vehicles|interiors|environment`
+`node tools/optimize-assets.mjs` rewrites `assets/city`, `assets/models/vehicles|interiors|environment`
 in place (idempotent: optimized files carry `asset.extras.ncOptimized` and are skipped; pass
 `--from-git <rev>` to rebuild from the originals in history, `--dry` to preview, `--no-bake` to
 skip the vertex-colour merge). Per tile: remove baked signal meshes the game hides anyway, dedup,
@@ -256,9 +256,9 @@ merge equivalent materials, bake flat base colours into `COLOR_0` so one shared 
 joined, flatten + join by material (BLEND meshes are left alone), weld, meshopt (16-bit
 positions, about 1 mm), textures to WebP with content-hash names (`assets/city/tex/<hash>.webp`, 91 references
 collapse to 16 files). Materials whose triangles lie within 7.5 mm of another material's surface are
-never merged: those coplanar decals depend on three's draw order. Characters keep only the Idle, Walk
-and Run clips (the game plays nothing else; Run adds about 8.5 KB a model), constant animation tracks
-are baked into the nodes and all skinned parts are merged into body + hair cards.
+never merged: those coplanar decals depend on three's draw order. The characters are
+built separately by [tools/people](../tools/people/README.md): 7,000 to 8,900 triangles, two draw calls,
+one 1024 px WebP texture and 160 to 350 KB each (4.9 MB for all 23).
 
 **Street trees.** `node tools/extract-trees.mjs <city.glb>` cuts the 36 trees the tile export lost out
 of the full city model into `assets/models/Environment/Street_Trees.glb` (365 KB: six shapes, four
@@ -300,4 +300,4 @@ colliders needs the original tiles: `git archive 7ec3c8b assets/city | tar -x -C
 `/tmp/orig/assets/city` as the city directory. `colliders.json` and `footprints-truth.json` are unchanged.
 
 Not done: mesh simplification (nothing was visually safe to drop), sharing one rig across the
-23 characters (about 50 KB each), the remaining non-tile draw calls (peds, props).
+23 characters, the remaining non-tile draw calls (peds, props).

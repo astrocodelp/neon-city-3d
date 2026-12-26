@@ -89,7 +89,7 @@ export function createCrewViews({ scene, models, vehicles, me }) {
         v.tag.position.y = riding ? specOf(v.car ?? lift ?? { model: 'NormalCar1' }).H + (s.ride ? 1.1 : 0.6) : p.down ? 0.9 : 2.25;
         if (riding) continue;
         h.rotation.y = s.yaw;
-        v.body.rotation.x = p.down ? -Math.PI / 2 : 0; v.body.position.y = p.down ? 0.25 : 0;
+        v.body.rotation.x = p.down ? -Math.PI / 2 : 0; v.body.position.y = p.down ? 0.15 : 0;
         setGait(v, Math.abs(s.v), !p.down && Math.abs(s.v) > 0.3, dt);
         v.mixer?.update(dt);
       }

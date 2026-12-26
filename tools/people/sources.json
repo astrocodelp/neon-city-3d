@@ -1,0 +1,347 @@
+{
+ "clothes/fedora01": {
+  "author": "makehuman_system",
+  "pack": "makehuman_system_assets",
+  "license": "CC0"
+ },
+ "clothes/female_casualsuit01": {
+  "author": "makehuman_system",
+  "pack": "makehuman_system_assets",
+  "license": "CC0"
+ },
+ "clothes/female_elegantsuit01": {
+  "author": "makehuman_system",
+  "pack": "makehuman_system_assets",
+  "license": "CC0"
+ },
+ "clothes/male_casualsuit01": {
+  "author": "makehuman_system",
+  "pack": "makehuman_system_assets",
+  "license": "CC0"
+ },
+ "clothes/male_casualsuit03": {
+  "author": "makehuman_system",
+  "pack": "makehuman_system_assets",
+  "license": "CC0"
+ },
+ "clothes/male_casualsuit04": {
+  "author": "makehuman_system",
+  "pack": "makehuman_system_assets",
+  "license": "CC0"
+ },
+ "clothes/male_casualsuit05": {
+  "author": "makehuman_system",
+  "pack": "makehuman_system_assets",
+  "license": "CC0"
+ },
+ "clothes/male_casualsuit06": {
+  "author": "makehuman_system",
+  "pack": "makehuman_system_assets",
+  "license": "CC0"
+ },
+ "clothes/male_worksuit01": {
+  "author": "makehuman_system",
+  "pack": "makehuman_system_assets",
+  "license": "CC0"
+ },
+ "clothes/namuhekam_male_polo_shirt": {
+  "author": "namuhekam",
+  "pack": "shirts01",
+  "license": "CC0"
+ },
+ "clothes/shoes01": {
+  "author": "makehuman_system",
+  "pack": "makehuman_system_assets",
+  "license": "CC0"
+ },
+ "clothes/shoes02": {
+  "author": "makehuman_system",
+  "pack": "makehuman_system_assets",
+  "license": "CC0"
+ },
+ "clothes/shoes03": {
+  "author": "makehuman_system",
+  "pack": "makehuman_system_assets",
+  "license": "CC0"
+ },
+ "clothes/shoes05": {
+  "author": "makehuman_system",
+  "pack": "makehuman_system_assets",
+  "license": "CC0"
+ },
+ "clothes/shoes06": {
+  "author": "makehuman_system",
+  "pack": "makehuman_system_assets",
+  "license": "CC0"
+ },
+ "clothes/spamrakuen_tbm_glasses_frames_01": {
+  "author": "spamrakuen",
+  "pack": "glasses01",
+  "license": "CC0"
+ },
+ "clothes/toigo_ankle_boots_female": {
+  "author": "MargaretToigo",
+  "pack": "shoes01",
+  "license": "CC0"
+ },
+ "clothes/toigo_ballet_flats": {
+  "author": "MargaretToigo",
+  "pack": "shoes01",
+  "license": "CC0"
+ },
+ "clothes/toigo_basic_tucked_t-shirt": {
+  "author": "MargaretToigo",
+  "pack": "shirts01",
+  "license": "CC0"
+ },
+ "clothes/toigo_female_double-breasted_suit": {
+  "author": "MargaretToigo",
+  "pack": "suits01",
+  "license": "CC0"
+ },
+ "clothes/toigo_female_suit_2": {
+  "author": "MargaretToigo",
+  "pack": "suits01",
+  "license": "CC0"
+ },
+ "clothes/toigo_fisherman_sweater": {
+  "author": "MargaretToigo",
+  "pack": "shirts01",
+  "license": "CC0"
+ },
+ "clothes/toigo_halter_dress_knee_length": {
+  "author": "MargaretToigo",
+  "pack": "dress01",
+  "license": "CC0"
+ },
+ "clothes/toigo_long_full_skirt": {
+  "author": "MargaretToigo",
+  "pack": "skirts01",
+  "license": "CC0"
+ },
+ "clothes/toigo_maga_hat": {
+  "author": "MargaretToigo",
+  "pack": "hats01",
+  "license": "CC0"
+ },
+ "clothes/toigo_male_double-breasted_suit": {
+  "author": "MargaretToigo",
+  "pack": "suits01",
+  "license": "CC0"
+ },
+ "clothes/toigo_male_suit_3": {
+  "author": "MargaretToigo",
+  "pack": "suits01",
+  "license": "CC0"
+ },
+ "clothes/toigo_shift_dress": {
+  "author": "MargaretToigo",
+  "pack": "dress01",
+  "license": "CC0"
+ },
+ "clothes/toigo_stiletto_booties": {
+  "author": "MargaretToigo",
+  "pack": "shoes01",
+  "license": "CC0"
+ },
+ "clothes/toigo_wool_pants": {
+  "author": "MargaretToigo",
+  "pack": "pants01",
+  "license": "CC0"
+ },
+ "eyebrows/eyebrow001": {
+  "author": "makehuman_system",
+  "pack": "makehuman_system_assets",
+  "license": "CC0"
+ },
+ "eyebrows/eyebrow009": {
+  "author": "makehuman_system",
+  "pack": "makehuman_system_assets",
+  "license": "CC0"
+ },
+ "eyelashes/eyelashes01": {
+  "author": "makehuman_system",
+  "pack": "makehuman_system_assets",
+  "license": "CC0"
+ },
+ "eyes/low-poly": {
+  "author": "makehuman_system",
+  "pack": "makehuman_system_assets",
+  "license": "CC0"
+ },
+ "eyes/materials": {
+  "author": "makehuman_system",
+  "pack": "makehuman_system_assets",
+  "license": "CC0"
+ },
+ "hair/afro01": {
+  "author": "makehuman_system",
+  "pack": "makehuman_system_assets",
+  "license": "CC0"
+ },
+ "hair/long01": {
+  "author": "makehuman_system",
+  "pack": "makehuman_system_assets",
+  "license": "CC0"
+ },
+ "hair/ponytail01": {
+  "author": "makehuman_system",
+  "pack": "makehuman_system_assets",
+  "license": "CC0"
+ },
+ "hair/short01": {
+  "author": "makehuman_system",
+  "pack": "makehuman_system_assets",
+  "license": "CC0"
+ },
+ "hair/short02": {
+  "author": "makehuman_system",
+  "pack": "makehuman_system_assets",
+  "license": "CC0"
+ },
+ "hair/short04": {
+  "author": "makehuman_system",
+  "pack": "makehuman_system_assets",
+  "license": "CC0"
+ },
+ "hair/toigo_blunt_bob": {
+  "author": "MargaretToigo",
+  "pack": "hair01",
+  "license": "CC0"
+ },
+ "hair/toigo_blunt_bob_with_bangs": {
+  "author": "MargaretToigo",
+  "pack": "hair01",
+  "license": "CC0"
+ },
+ "hair/toigo_curled_under_bob": {
+  "author": "MargaretToigo",
+  "pack": "hair01",
+  "license": "CC0"
+ },
+ "hair/toigo_curled_under_bob_with_bangs": {
+  "author": "MargaretToigo",
+  "pack": "hair01",
+  "license": "CC0"
+ },
+ "hair/toigo_inverted_bob": {
+  "author": "MargaretToigo",
+  "pack": "hair01",
+  "license": "CC0"
+ },
+ "hair/toigo_inverted_bob_with_bangs": {
+  "author": "MargaretToigo",
+  "pack": "hair01",
+  "license": "CC0"
+ },
+ "skins/cutoff3d_indian_female_skin": {
+  "author": "CutOff3D",
+  "pack": "skins01",
+  "license": "CC0"
+ },
+ "skins/jartur69_middleage_slavic_male_with_genitals_and_beard": {
+  "author": "jartur69",
+  "pack": "skins02",
+  "license": "CC0"
+ },
+ "skins/jartur69_old_slavic_male_with_genitals_and_beard": {
+  "author": "jartur69",
+  "pack": "skins02",
+  "license": "CC0"
+ },
+ "skins/middleage_african_female": {
+  "author": "makehuman_system",
+  "pack": "makehuman_system_assets",
+  "license": "CC0"
+ },
+ "skins/middleage_african_male": {
+  "author": "makehuman_system",
+  "pack": "makehuman_system_assets",
+  "license": "CC0"
+ },
+ "skins/middleage_asian_female": {
+  "author": "makehuman_system",
+  "pack": "makehuman_system_assets",
+  "license": "CC0"
+ },
+ "skins/middleage_asian_male": {
+  "author": "makehuman_system",
+  "pack": "makehuman_system_assets",
+  "license": "CC0"
+ },
+ "skins/middleage_caucasian_male": {
+  "author": "makehuman_system",
+  "pack": "makehuman_system_assets",
+  "license": "CC0"
+ },
+ "skins/mindfront_skin_male_african_middleage": {
+  "author": "Mindfront",
+  "pack": "skins02",
+  "license": "CC0"
+ },
+ "skins/old_caucasian_female": {
+  "author": "makehuman_system",
+  "pack": "makehuman_system_assets",
+  "license": "CC0"
+ },
+ "skins/old_caucasian_male": {
+  "author": "makehuman_system",
+  "pack": "makehuman_system_assets",
+  "license": "CC0"
+ },
+ "skins/toigo_light_skin_female_bronze": {
+  "author": "MargaretToigo",
+  "pack": "skins01",
+  "license": "CC0"
+ },
+ "skins/toigo_light_skin_female_bronze_with_makeup": {
+  "author": "MargaretToigo",
+  "pack": "skins01",
+  "license": "CC0"
+ },
+ "skins/toigo_light_skin_female_ginger_with_makeup": {
+  "author": "MargaretToigo",
+  "pack": "skins01",
+  "license": "CC0"
+ },
+ "skins/toigo_light_skin_male_bronze": {
+  "author": "MargaretToigo",
+  "pack": "skins02",
+  "license": "CC0"
+ },
+ "skins/toigo_light_skin_with_natural_makeup": {
+  "author": "MargaretToigo",
+  "pack": "skins01",
+  "license": "CC0"
+ },
+ "skins/young_african_female": {
+  "author": "makehuman_system",
+  "pack": "makehuman_system_assets",
+  "license": "CC0"
+ },
+ "skins/young_african_male": {
+  "author": "makehuman_system",
+  "pack": "makehuman_system_assets",
+  "license": "CC0"
+ },
+ "skins/young_asian_female": {
+  "author": "makehuman_system",
+  "pack": "makehuman_system_assets",
+  "license": "CC0"
+ },
+ "skins/young_asian_male": {
+  "author": "makehuman_system",
+  "pack": "makehuman_system_assets",
+  "license": "CC0"
+ },
+ "skins/young_caucasian_male": {
+  "author": "makehuman_system",
+  "pack": "makehuman_system_assets",
+  "license": "CC0"
+ },
+ "skins/young_caucasian_male2": {
+  "author": "makehuman_system",
+  "pack": "makehuman_system_assets",
+  "license": "CC0"
+ }
+}
