@@ -4,6 +4,7 @@
 - Shots are flashes, fast bullets, sparks and marks on the walls, no longer lines of light.
 - Officers carry pistols and raise them to fire. They drive a two-door coupe.
 - Health is a bar, on the street and indoors.
+- All 23 people are new: textured adults of different age, build, hair and clothes instead of blocky figures.
 - Violet Hour has a new main room, PULSE: DJ stage, LED floor, bar, VIP corner and dancers.
 
 ---
