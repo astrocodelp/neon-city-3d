@@ -1,11 +1,11 @@
-// Changing the station with the mouse wheel, and by swiping on the radio button on a phone.
+// The mouse wheel and swipes on a button: the car radio's station, and on foot the weapon in hand.
 
-const NOTCH = 60;   // pixels of scrolling for one station; a wheel's notch is about 100
-const REST = 0.22;  // seconds between two stations, so a trackpad's long roll does not race through them
+const NOTCH = 60;   // pixels of scrolling for one step; a wheel's notch is about 100
+const REST = 0.22;  // seconds between two steps, so a trackpad's long roll does not race through them
 const SWIPE = 24;   // pixels a finger moves before it is a swipe and no longer a tap
 
-/** (event, seconds) -> 1 next station (scrolled down), -1 the one before, 0 nothing yet. */
-export function createWheelTuner() {
+/** (event, seconds) -> 1 the next one (scrolled down), -1 the one before, 0 nothing yet. */
+export function createWheelSteps() {
   let sum = 0, last = -Infinity, stepped = -Infinity;
   return ({ deltaY = 0, deltaMode = 0 }, now) => {
     const d = deltaY * (deltaMode ? 33 : 1);
@@ -18,8 +18,8 @@ export function createWheelTuner() {
   };
 }
 
-/** A finger drawn to the left is the next station, to the right the one before; a tap is onTap. */
-export function bindRadioButton(button, { onTap, onSwipe }) {
+/** A finger drawn to the left is the next one, to the right the one before; a tap is onTap. */
+export function bindSwipeButton(button, { onTap, onSwipe }) {
   let from = null, swiped = false;
   const move = e => {
     if (!from || e.pointerId !== from.id || swiped) return;

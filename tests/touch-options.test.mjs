@@ -40,10 +40,10 @@ test('one thumb walks and turns; with pedals the stick only steers', () => {
 });
 
 test('lines name the stick and the buttons that are on the screen', () => {
-  const seat = 'Driver seat. Left stick drives · right stick steers · Jump / Brake brakes · Use / Car to exit.';
+  const seat = 'Driver seat. Left stick drives · right stick steers · Jump / Brake brakes · Exit gets you out.';
   const walk = 'Left stick moves, push fully to run · right stick looks · follow the gold route';
   assert.equal(touchWords(seat, DEFAULTS), seat);
-  assert.equal(touchWords(seat, { ...DEFAULTS, drive: 'pedals' }), 'Driver seat. The stick steers · Gas drives · Brake brakes · Use / Car to exit.');
+  assert.equal(touchWords(seat, { ...DEFAULTS, drive: 'pedals' }), 'Driver seat. The stick steers · Gas drives · Brake brakes · Exit gets you out.');
   assert.equal(touchWords('Follow the gold chevrons · tap Jump / Brake', { ...DEFAULTS, drive: 'pedals' }), 'Follow the gold chevrons · hold Brake');
   assert.equal(touchWords(walk, { ...DEFAULTS, hand: 'left' }), 'Right stick moves, push fully to run · left stick looks · follow the gold route');
   assert.equal(touchWords(walk, { ...DEFAULTS, walk: 'one' }), 'The stick walks and turns, push fully to run · drag the view to look · follow the gold route');

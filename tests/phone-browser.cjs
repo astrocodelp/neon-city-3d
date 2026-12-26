@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+const openTray = require('./lib/tray.cjs');
 const assert = require('node:assert/strict');
 
 (async () => {
@@ -14,7 +15,7 @@ const assert = require('node:assert/strict');
       });
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
-      const click = selector => page.locator(selector)[touch ? 'tap' : 'click']();
+      const click = async selector => { await openTray(page, selector); await page.locator(selector)[touch ? 'tap' : 'click'](); };
       const action = (id, key) => touch ? click(id) : page.keyboard.press(key);
       const boot = async () => {
         await page.goto(process.env.BASE_URL + '/?debug&nogl');

@@ -103,6 +103,7 @@ export function createGamepad({ getPads, held, axes, context, actions, onActive 
     if (pressed.has('lb') && !driving) actions.jump();
     if (pressed.has('rt') && !driving) actions.fire();
     else if (down.has('rt') && !driving) actions.firing?.();
+    if (pressed.has('lt') && !driving && !indoor) actions.inject?.();
     if (pressed.has('x')) actions.reload();
     if (pressed.has('y')) actions.equip();
     if (pressed.has('a')) actions.interact();
@@ -115,6 +116,8 @@ export function createGamepad({ getPads, held, axes, context, actions, onActive 
     else if (pressed.has('down') && actions.skip()) return;
     // D-pad right is the street action while there is one; otherwise it moves the focus as ever.
     else if (!driving && !indoor && pressed.has('right') && actions.street?.()) return;
+    // With a weapon out D-pad left is the next one of those carried.
+    else if (!driving && !indoor && pressed.has('left') && actions.nextWeapon?.()) return;
     // Outdoors a door panel can be open beside the player; indoors the venue panel is the menu.
     else if (!driving) navigate(pressed, down, dt);
   }

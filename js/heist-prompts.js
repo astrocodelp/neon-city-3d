@@ -3,7 +3,7 @@
 
 export const lowerFirst = s => (s ? s[0].toLowerCase() + s.slice(1) : '');
 // `touch` is true for touch controls, 'pad' for a controller, false for a keyboard.
-export const useLabel = touch => (touch === 'pad' ? 'Press A' : touch ? 'Tap Use / Car' : 'Press E');
+export const useLabel = touch => (touch === 'pad' ? 'Press A' : touch ? 'Tap Use' : 'Press E');
 
 // The prompt for a player inside the objective ring. `block` comes from heists.block().
 export function objectivePrompt({ stage, block = null, touch = false, driving = false, wantedState, clearIn, fixer } = {}) {

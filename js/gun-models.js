@@ -170,11 +170,25 @@ export function weaponShape(id) {
   return made.get(id);
 }
 let metal = null;
+const metalOf = () => (metal ??= new T.MeshStandardMaterial({ vertexColors: true, metalness: .5, roughness: .42 }));
 /** One weapon as one mesh. Never dispose its geometry or material: every copy shares them. */
 export function model(id) {
-  metal ??= new T.MeshStandardMaterial({ vertexColors: true, metalness: .5, roughness: .42 });
-  const mesh = new T.Mesh(weaponShape(id).geometry, metal);
+  const mesh = new T.Mesh(weaponShape(id).geometry, metalOf());
   mesh.name = id;
+  return mesh;
+}
+
+/** An auto-injector, needle forward. */
+export function syringe() {
+  if (!made.has('syringe')) {
+    const k = kit(), WHITE = 0xe8ecef, GREEN = 0x2fe08a;
+    k.bar(-.075, .02, 0, .0135, WHITE); k.bar(.02, .062, 0, .0125, GREEN); k.bar(.062, .074, 0, .0135, WHITE, { r2: .006 });
+    k.bar(.074, .112, 0, .0014, BRIGHT, { sides: 6 }); k.bar(-.112, -.075, 0, .0045, STEEL); k.bar(-.118, -.112, 0, .013, GREEN);
+    k.box(0, 0, -.074, .052, .012, .005, WHITE); for (let i = 0; i < 4; i++) k.box(0, .0133, -.055 + i * .018, .012, .0015, .003, DARK);
+    made.set('syringe', { geometry: k.build(), muzzle: null });
+  }
+  const mesh = new T.Mesh(made.get('syringe').geometry, metalOf());
+  mesh.name = 'syringe';
   return mesh;
 }
 

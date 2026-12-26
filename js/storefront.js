@@ -1,4 +1,4 @@
-import { ARMORY, BARBER, BEARDS, EQUIPMENT, DEALER, DEALERSHIP, HAIR, MARKET, SALON, SHOPS, SUNBURST, SUPPLIES } from './commerce.js';
+import { ARMORY, BARBER, BEARDS, EQUIPMENT, DEALER, DEALERSHIP, GROCERIES, HAIR, MARKET, SALON, SHOPS, SUNBURST, SUPPLIES } from './commerce.js';
 import { drawPortrait } from './portrait.js';
 import { factsOf } from './vehicle-classes.js';
 
@@ -11,8 +11,8 @@ function button(label, handler) {
 }
 
 const shopCatalog = {
-  [MARKET]: ['supply', SUPPLIES],
-  [SUNBURST]: ['supply', SUPPLIES],
+  [MARKET]: ['supply', GROCERIES],
+  [SUNBURST]: ['supply', GROCERIES],
   [SALON]: ['hair', HAIR],
   [BARBER]: ['beard', BEARDS],
   [ARMORY]: ['equipment', EQUIPMENT],
@@ -50,12 +50,13 @@ export function storefront(root, {commerce, balance, purchase}) {
       const buttons = document.createElement('div');
       buttons.className = 'shop-actions';
       const owned = () => kind === 'vehicle' ? commerce.garage.includes(id)
-        : kind === 'equipment' ? commerce.equipment.includes(id) : commerce[kind] === id;
+        : kind === 'equipment' ? commerce.carried.includes(id) : commerce[kind] === id;
       function update() {
         detail.textContent = kind === 'supply' ? '+' + item.healing + ' health when used · ' + commerce.bag[id] + ' in bag'
           : kind === 'vehicle' ? item.description + ' · ' + (item.speed + ' m/s base top speed · ' + factsOf(item)).replace(/(\d) (?=kg|m\/s)/g, '$1\u00a0')
           : kind === 'equipment' ? (item.melee ? 'Close range · nothing to reload' : item.range + ' m arcade range') : owned() ? 'Current style' : '';
-        buy.textContent = owned() ? (kind === 'vehicle' || kind === 'equipment' ? 'Owned' : 'Applied') : 'Buy for $' + item.price;
+        const waits = kind === 'equipment' && !owned() && commerce.equipment.includes(id);
+        buy.textContent = owned() ? (kind === 'equipment' ? 'With you' : kind === 'vehicle' ? 'Owned' : 'Applied') : waits ? 'Yours · take along' : 'Buy for $' + item.price;
         buy.setAttribute('aria-disabled', String(owned()));
       }
       const buy = button('', () => {
@@ -104,12 +105,12 @@ export function commerceProfile(root, {commerce, useItem, moveSlot, ticketHistor
     for (const [index, id] of commerce.order.entries()) {
       const item = SUPPLIES[id] ?? EQUIPMENT[id];
       const supply = Boolean(SUPPLIES[id]);
-      const available = supply ? commerce.bag[id] > 0 : commerce.equipment.includes(id);
+      const available = supply ? commerce.bag[id] > 0 : commerce.carried.includes(id);
       const row = document.createElement('div');
       row.className = 'shop-item';
       const label = document.createElement('strong');
       label.textContent = (index + 1) + ' · ' + item.name +
-        (supply ? ' ×' + commerce.bag[id] : commerce.selected === id ? ' · Selected' : available ? ' · Owned' : ' · Locked');
+        (supply ? ' ×' + commerce.bag[id] : commerce.selected === id ? ' · Selected' : available ? ' · With you' : commerce.equipment.includes(id) ? ' · At the armory' : ' · Locked');
       const controls = document.createElement('div');
       controls.className = 'shop-actions';
       function run(callback, refocus) {

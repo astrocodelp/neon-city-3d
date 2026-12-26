@@ -1,6 +1,7 @@
 // The six things of the armory by keys, touch (360 px) and controller: buy, select in the bag, equip, use.
 // Usage: npm run test:e2e -- gear-browser   (SHOT_DIR=... adds pictures; the ones in the hand need WebGL)
 const { chromium } = require('playwright');
+const openTray = require('./lib/tray.cjs');
 const assert = require('node:assert/strict');
 
 const ITEMS = [['bat', 'Baseball bat', true], ['pipe', 'Steel pipe', true], ['brass', 'Brass knuckles', true],
@@ -51,7 +52,7 @@ const fakePad = names => {
         }
         assert.fail('the D-pad never reached ' + locator);
       }
-      const act = (key, id, button) => (way === 'touch' ? page.locator(id).tap() : way === 'keys' ? page.keyboard.press(key) : press(button));
+      const act = async (key, id, button) => (way === 'touch' ? (await openTray(page, id), await page.locator(id).tap()) : way === 'keys' ? page.keyboard.press(key) : press(button));
       const fits = selector => page.evaluate(sel => {
         const list = document.querySelector(sel), w = innerWidth;
         return [...list.querySelectorAll('button, strong')].filter(el => { const r = el.getBoundingClientRect(); return r.width && (r.left < 0 || r.right > w + .5 || el.scrollWidth > el.clientWidth + 1 && el.tagName === 'BUTTON'); })
@@ -97,7 +98,7 @@ const fakePad = names => {
 
       for (const [id, label, melee] of ITEMS) {
         // calm streets, and the swing before this one is over
-        await page.evaluate(() => { __nc.wanted.reset('load'); __nc.state.health = 100; __nc.combat.tick(2); if (__nc.combat.equipped) __ncGameplay.toggleWeapon(); });
+        await page.evaluate(id => { __ncGameplay.commerce.carried = ['pulse', id]; __nc.wanted.reset('load'); __nc.state.health = 100; __nc.combat.tick(2); if (__nc.combat.equipped) __ncGameplay.toggleWeapon(); }, id);
         await act('p', '#phone-open', 'view');
         await page.waitForFunction(() => __nc.session.panel === 'phone');
         if (!(await page.locator('#profile-bag').isVisible())) await choose(page.locator('#phone-profile'), 'right'); // icon by icon

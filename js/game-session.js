@@ -1,7 +1,7 @@
 import { cycleFocus, focusFirst, isTypingTarget, trapTab } from './input.js';
 
 // Single owner for gameplay keyboard input, modal focus and pointer-lock recovery.
-export function createGameSession({ controls, canvas, story, heists, start, help, casino, shop, phone, photo, onPhoto = () => {}, onPhotoClose = () => {}, photoKey = () => {}, onPhone = () => {}, onPhoneClose = () => {}, onPhoneBack = () => false, onMap = () => {}, saves = null, savesBack = () => false, interact, talk = () => {}, indoor = () => false, service = () => {}, tvRemote = () => {}, notice = () => {}, arcadeKey = () => {}, jump, save, reload = () => {}, toggleWeapon = () => {}, fireWeapon = () => {}, stats = () => {}, street = () => {}, onKey = () => {}, onHardEscape = () => {}, usingPad = () => false, now = () => performance.now() }) {
+export function createGameSession({ controls, canvas, story, heists, start, help, casino, shop, phone, photo, onPhoto = () => {}, onPhotoClose = () => {}, photoKey = () => {}, onPhone = () => {}, onPhoneClose = () => {}, onPhoneBack = () => false, onMap = () => {}, saves = null, savesBack = () => false, interact, talk = () => {}, indoor = () => false, service = () => {}, tvRemote = () => {}, notice = () => {}, arcadeKey = () => {}, jump, save, reload = () => {}, toggleWeapon = () => {}, fireWeapon = () => {}, stats = () => {}, street = () => {}, inject = () => {}, onKey = () => {}, onHardEscape = () => {}, usingPad = () => false, now = () => performance.now() }) {
   const held = new Set();
   // Analogue sticks (-1..1 after the dead zone). Cleared wherever the held keys are.
   const axes = { move: { x: 0, y: 0 }, look: { x: 0, y: 0 } };
@@ -403,6 +403,7 @@ export function createGameSession({ controls, canvas, story, heists, start, help
     else if (event.code === 'KeyE') { event.preventDefault(); interact(); }
     else if (event.code === 'KeyT') { event.preventDefault(); talk(); }
     else if (event.code === 'KeyG') { event.preventDefault(); street(); }
+    else if (event.code === 'KeyJ') { event.preventDefault(); inject(); }
     else if (event.code === 'KeyM') { event.preventDefault(); save(); }
     // core-feel: digits only choose options inside open panels (handled above); the 1-4 money/heal actions are gone.
   }, true);

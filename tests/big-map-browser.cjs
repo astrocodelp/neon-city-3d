@@ -2,6 +2,7 @@
 // work and maps reach it, and the new corners stay inside the draw-call budget on Medium.
 // Usage: BASE_URL=http://127.0.0.1:8123 node tests/big-map-browser.cjs   (npm run test:e2e -- big-map-browser)
 const { chromium } = require('playwright');
+const openTray = require('./lib/tray.cjs');
 const assert = require('node:assert/strict');
 
 const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8123').replace(/\/$/, '');
@@ -126,7 +127,7 @@ async function drive(page, from, done, name) {
     const phone = await open(browser, '&nogl', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     await phone.evaluate(() => __nc.camera.position.set(0, 2.1, -137));
     await phone.waitForTimeout(500);
-    await phone.tap('#phone-open');
+    await openTray(phone, '#phone-open'); await phone.tap('#phone-open');
     await phone.locator('#phone-lock').waitFor({ state: 'hidden' });
     await phone.tap('#phone-gps');
     await phone.locator('#phone-map-app').waitFor();

@@ -2,6 +2,7 @@
 // face, a skip by button, key and tap, Continue naming the step, and results that fit the answer.
 // Usage: BASE_URL=http://127.0.0.1:8099 [CHROME_PATH=...] [SHOT_DIR=...] node tests/story-case-browser.cjs
 const { chromium } = require('playwright');
+const openTray = require('./lib/tray.cjs');
 const assert = require('node:assert/strict');
 const base = (process.env.BASE_URL || 'http://127.0.0.1:8123').replace(/\/$/, '');
 const shots = process.env.SHOT_DIR;
@@ -18,7 +19,7 @@ const shots = process.env.SHOT_DIR;
       page.on('pageerror', e => errors.push(e.message));
       const shot = async name => { if (shots) await page.screenshot({ path: `${shots}/${name}-${width}.png` }); };
       const ready = () => page.waitForFunction(() => window.__nc?.playerVehicles?.ready && !document.querySelector('#startBtn').disabled);
-      const press = async selector => (touch ? page.locator(selector).tap() : page.locator(selector).click());
+      const press = async selector => (await openTray(page, selector), touch ? page.locator(selector).tap() : page.locator(selector).click());
       const choice = text => press(`#dialogue-choices button:has-text("${text}")`);
       const open = () => page.waitForFunction(() => __nc.session.panel === 'dialogue');
       const shut = () => page.waitForFunction(() => document.querySelector('#dialogue').hidden && !__nc.session.blocked);

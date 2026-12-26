@@ -1,6 +1,7 @@
 // Mobile touch playability: start, move, look (including pitch), jump, drive, fight and menus.
 // Usage: BASE_URL=http://127.0.0.1:8123 node tests/browser-mobile.cjs
 const { chromium } = require('playwright');
+const openTray = require('./lib/tray.cjs');
 const assert = require('node:assert/strict');
 
 const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8123').replace(/\/$/, '');
@@ -37,7 +38,7 @@ const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8123').replace(/\/$/, ''
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       await page.waitForTimeout(90);
     };
-    const tap = selector => page.locator(selector).tap();
+    const tap = async selector => { await openTray(page, selector); await page.locator(selector).tap(); };
 
     await page.goto(`${BASE}/?debug&nogl`);
     await page.waitForFunction(() => !document.querySelector('#startBtn').disabled, null, { timeout: 120000 });

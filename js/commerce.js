@@ -32,7 +32,10 @@ export const SUPPLIES = {
   water: {name: 'Mineral water', price: 4, healing: 8},
   meal: {name: 'Rice bowl', price: 14, healing: 22},
   kit: {name: 'First-aid kit', price: 36, healing: 45},
+  shot: {name: 'Adrenaline injection', healing: 25, limit: 3, immunity: true}, // found in the city, never sold (js/injections.js)
 };
+/** What the markets sell. */
+export const GROCERIES = Object.fromEntries(Object.entries(SUPPLIES).filter(([, item]) => item.price));
 export const HAIR = {
   crop: {name: 'Clean Crop', price: 22},
   sweep: {name: 'Copper Sweep', price: 34},
@@ -63,57 +66,81 @@ export const EQUIPMENT = Object.fromEntries(Object.entries(WEAPONS).map(([id, we
   [id, {...weapon, name: weapon.label}]));
 export const INVENTORY_SLOTS = [...Object.keys(SUPPLIES), ...Object.keys(EQUIPMENT)];
 export const BAG_LIMIT = 8;
+export const CARRY_LIMIT = 3; // weapons on you; the others you own wait at the armory
 export const shopName = buildingName;
 
 const current = id => (typeof id === 'string' && Object.hasOwn(RENAMED, id) ? RENAMED[id] : id);
+/** Takes an owned weapon along. Hands full: it takes the place of the one in use, whose id is returned. */
+export function carry(commerce, id) {
+  if (commerce.carried.includes(id)) return null;
+  if (commerce.carried.length < CARRY_LIMIT) { commerce.carried = [...commerce.carried, id]; return null; }
+  const left = commerce.selected;
+  commerce.carried = commerce.carried.map(w => (w === left ? id : w));
+  commerce.selected = id;
+  return left;
+}
+/** The carried weapon after (or before) the one in use. */
+export const nextCarried = ({ carried, selected }, step = 1) => carried[(carried.indexOf(selected) + (step < 0 ? -1 : 1) + carried.length) % carried.length];
 const list = value => (Array.isArray(value) ? value.map(current) : []);
+// Where an injection was taken, and on which day: the next day another one lies there.
+const readShots = value => Object.fromEntries(Object.entries(value && typeof value === 'object' ? value : {}).filter(([id, day]) => /^[a-zA-Z]{1,20}$/.test(id) && Number.isInteger(day)).slice(0, 20));
 export function readCommerce(value) {
-  const owned = list(value?.equipment), selected = current(value?.selected);
+  const owned = list(value?.equipment), chosen = current(value?.selected);
+  const equipment = Object.keys(EQUIPMENT).filter(id => id === 'pulse' || owned.includes(id));
+  const selected = equipment.includes(chosen) ? chosen : 'pulse';
+  // A save from before the limit has no list: the one in use and the first others come along.
+  const carried = [...new Set(Array.isArray(value?.carried) ? list(value.carried) : [selected, ...equipment])].filter(id => equipment.includes(id)).slice(0, CARRY_LIMIT);
+  if (!carried.includes(selected)) carried.splice(CARRY_LIMIT - 1, 1, selected);
   return {
     bag: Object.fromEntries(Object.keys(SUPPLIES).map(id => {
       const count = value?.bag?.[id];
-      return [id, Number.isInteger(count) ? Math.max(0, Math.min(BAG_LIMIT, count)) : 0];
+      return [id, Number.isInteger(count) ? Math.max(0, Math.min(SUPPLIES[id].limit ?? BAG_LIMIT, count)) : 0];
     })),
     hair: Object.hasOwn(HAIR, value?.hair) ? value.hair : 'crop',
     beard: Object.hasOwn(BEARDS, value?.beard) ? value.beard : 'shave',
-    equipment: Object.keys(EQUIPMENT).filter(id => id === 'pulse' || owned.includes(id)),
-    selected: Object.hasOwn(EQUIPMENT, selected) && owned.includes(selected) ? selected : 'pulse',
+    equipment, selected, carried,
+    shots: readShots(value?.shots),
     order: [...new Set([...list(value?.order).filter(id => INVENTORY_SLOTS.includes(id)), ...INVENTORY_SLOTS])],
     garage: Object.keys(DEALERSHIP).filter(id => Array.isArray(value?.garage) && value.garage.includes(id)),
   };
 }
 
 export function transact({kind, id, commerce, player, save}) {
-  const catalog = {supply: SUPPLIES, hair: HAIR, beard: BEARDS, vehicle: DEALERSHIP, equipment: EQUIPMENT, consume: SUPPLIES}[kind];
+  const catalog = {supply: GROCERIES, hair: HAIR, beard: BEARDS, vehicle: DEALERSHIP, equipment: EQUIPMENT, consume: SUPPLIES}[kind];
   if (!catalog || !Object.hasOwn(catalog, id)) return {message: 'Choose an available item or service.'};
   const item = catalog[id];
   if (kind === 'supply' && commerce.bag[id] >= BAG_LIMIT) return {message: 'Your bag is full for this item.'};
-  if (kind === 'equipment' && commerce.equipment.includes(id)) return {message: 'You already own this equipment.'};
+  if (kind === 'equipment' && commerce.carried.includes(id)) return {message: 'You already own this equipment.'};
+  const kept = kind === 'equipment' && commerce.equipment.includes(id); // yours, waiting at the armory
   if (kind === 'vehicle' && commerce.garage.includes(id)) return {message: 'You already own this vehicle.'};
   if ((kind === 'hair' || kind === 'beard') && commerce[kind] === id) return {message: 'You already have this style.'};
   if (kind === 'consume' && !commerce.bag[id]) return {message: 'You do not have this item.'};
-  if (kind === 'consume' && player.health >= 100) return {message: 'You are already at full health.'};
-  if (kind !== 'consume' && player.money < item.price) return {message: 'You need $' + item.price + ' in-game cash.'};
+  if (kind === 'consume' && player.health >= 100 && !item.immunity) return {message: 'You are already at full health.'};
+  if (kind !== 'consume' && !kept && player.money < item.price) return {message: 'You need $' + item.price + ' in-game cash.'};
 
   const previous = {...commerce};
   const {money, health} = player;
+  let left = null;
   if (kind === 'supply' || kind === 'consume') {
     commerce.bag = {...commerce.bag, [id]: commerce.bag[id] + (kind === 'consume' ? -1 : 1)};
   }
-  if (kind === 'equipment') commerce.equipment = [...commerce.equipment, id];
+  if (kind === 'equipment') {
+    if (!kept) commerce.equipment = [...commerce.equipment, id];
+    left = carry(commerce, id);
+  }
   if (kind === 'vehicle') commerce.garage = [...commerce.garage, id];
   if (kind === 'hair' || kind === 'beard') commerce[kind] = id;
   if (kind === 'consume') player.health = Math.min(100, player.health + item.healing);
-  else player.money -= item.price;
+  else if (!kept) player.money -= item.price;
 
   if (!save()) {
     Object.assign(commerce, previous);
     Object.assign(player, {money, health});
     return {message: 'Save unavailable. Nothing was charged or used.'};
   }
-  const message = kind === 'consume' ? item.name + ' used · +' + Math.round(player.health - health) + ' health'
+  const message = kind === 'consume' ? item.name + ' used · +' + Math.round(player.health - health) + ' health' + (item.immunity ? ' · nothing hurts you for 30 seconds' : '')
     : kind === 'vehicle' ? item.name + ' purchased. Collect it ' + (item.collect ?? 'at the kerb outside') + '.'
-    : kind === 'equipment' ? item.name + ' added to equipment slots.'
+    : kind === 'equipment' ? item.name + (left ? ' taken. Your ' + EQUIPMENT[left].name + ' stays here.' : ' added to equipment slots.')
     : kind === 'supply' ? item.name + ' added to your bag.' : item.name + ' applied.';
   return {ok: true, message};
 }

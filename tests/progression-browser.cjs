@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+const openTray = require('./lib/tray.cjs');
 const assert = require('node:assert/strict');
 
 (async () => {
@@ -12,7 +13,7 @@ const assert = require('node:assert/strict');
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
       const press = locator => locator[touch ? 'tap' : 'click']();
-      const click = selector => press(page.locator(selector));
+      const click = async selector => { if (touch) await openTray(page, selector); await press(page.locator(selector)); };
       const action = (selector, key) => touch ? click(selector) : page.keyboard.press(key);
       const currentSave = () => page.evaluate(() => JSON.parse(localStorage.getItem('neon-city-save-v1')));
       await page.addInitScript(() => {

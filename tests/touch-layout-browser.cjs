@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 
 const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8123').replace(/\/$/, '');
 const SIZES = [[320, 640], [390, 844], [568, 320], [844, 390], [820, 1180]];
-const STATES = ['foot', 'armed', 'driving', 'pedals', 'pedalsLeft', 'hunted', 'left', 'large'];
+const STATES = ['foot', 'armed', 'driving', 'pedals', 'pedalsLeft', 'hunted', 'left', 'large', 'menu'];
 
 // Runs in the page, all in one task, so the game loop cannot undo the state being measured.
 function measure([state, line]) {
@@ -20,16 +20,21 @@ function measure([state, line]) {
   body.classList.toggle('pedals', pedals);
   body.classList.toggle('armed', armed);
   body.classList.toggle('hunted', state === 'hunted');
+  $('wanted').dataset.state = state === 'hunted' ? 'chase' : 'clear';
+  $('actions').classList.toggle('open', state === 'menu');
+  $('heist-open').toggleAttribute('data-next', state !== 'menu'); $('phone-open').toggleAttribute('data-unread', state !== 'menu');
   body.classList.toggle('hand-left', state === 'left' || state === 'pedalsLeft');
   body.classList.toggle('text-large', state === 'large');
   body.classList.add('can-use');
+  body.classList.add('can-reload');
+  body.classList.add('has-shot'); $('inject').textContent = 'Inject ×3';
   $('fireWeapon').hidden = $('reload').hidden = !armed;
   $('toggleWeapon').hidden = driving;
   $('radio-toggle').hidden = !driving;
   if ($('fx-speedo')) $('fx-speedo').hidden = !driving;
   $('fx-flow').hidden = !driving;
   $('fx-flow').textContent = 'Close call · x4';
-  $('interact-prompt').textContent = driving ? 'Tap Use / Car to exit' : 'Tap Use / Car to enter parked vehicle';
+  $('interact-prompt').textContent = driving ? 'Tap Use to exit' : 'Tap Use to enter parked vehicle';
   $('interact-prompt').hidden = false;
   $('narrative').textContent = 'Mara Chen: Lift the ledger before the club closes, then let the city argue over who was robbed.';
   // One line at a time: the message, or the longest hint when no message shows.
@@ -50,6 +55,7 @@ function measure([state, line]) {
     '#actions button', '#interact-prompt', '#narrative', '#hint-line'].flatMap(q => [...document.querySelectorAll(q)]).filter(shown);
   const boxes = parts.map(el => ({ name: name(el), el, r: el.getBoundingClientRect() }));
   const problems = shown($(line)) ? [] : [`${line} is not shown`];
+  const over = n => state === 'menu' && n.closest('#actions'); // the open menu lies over the map on purpose
   for (let i = 0; i < boxes.length; i++) {
     const a = boxes[i];
     if (a.r.left < -0.5 || a.r.top < -0.5 || a.r.right > innerWidth + 0.5 || a.r.bottom > innerHeight + 0.5) problems.push(`${a.name} is off screen`);
@@ -57,7 +63,7 @@ function measure([state, line]) {
       problems.push(`${a.name} is ${Math.round(a.r.width)}x${Math.round(a.r.height)}`);
     }
     for (const b of boxes.slice(i + 1)) {
-      if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
+      if (a.el.contains(b.el) || b.el.contains(a.el) || !over(a.el) !== !over(b.el)) continue;
       const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
       const h = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
       if (w > 1 && h > 1) problems.push(`${a.name} overlaps ${b.name} by ${Math.round(w)}x${Math.round(h)}`);

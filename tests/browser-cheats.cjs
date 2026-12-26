@@ -1,5 +1,6 @@
 // Hidden phone Neon Input: unlock via the build label, masked checklist, repeatable codes and effects.
 const assert = require('node:assert/strict');
+const openTray = require('./lib/tray.cjs');
 const { chromium } = require('playwright');
 
 const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8123').replace(/\/$/, '');
@@ -84,7 +85,7 @@ const executablePath = process.env.CHROME_PATH || process.env.CHROME_BIN || unde
     await phone.waitForFunction(() => window.__nc?.cheats && !document.querySelector('#startBtn').disabled, null, { timeout: 180000 });
     await phone.locator('#startBtn').tap();
     await phone.waitForFunction(() => document.querySelector('#start').hidden);
-    await phone.locator('#phone-open').tap();
+    await openTray(phone, '#phone-open'); await phone.locator('#phone-open').tap();
     await phone.waitForFunction(() => !document.querySelector('#phone').hidden);
     await phone.waitForTimeout(600);
     await phone.locator('#phone-progress').tap();

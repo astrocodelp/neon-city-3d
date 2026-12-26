@@ -11,7 +11,7 @@ test('small helpers', () => {
   assert.equal(lowerFirst('Return to Mara Chen'), 'return to Mara Chen');
   assert.equal(lowerFirst(''), '');
   assert.equal(useLabel(false), 'Press E');
-  assert.equal(useLabel(true), 'Tap Use / Car');
+  assert.equal(useLabel(true), 'Tap Use');
   assert.deepEqual(['ghost', 'clean', 'loud'].map(ratingLabel), ['Ghost', 'Clean', 'Loud']);
   assert.equal(formatTime(0), '0:00');
   assert.equal(formatTime(312.9), '5:12');
@@ -20,7 +20,7 @@ test('small helpers', () => {
 
 test('objective prompts keep names and explain each block', () => {
   assert.equal(objectivePrompt({ stage: prepare }), 'Press E to go over the plan with Mara Chen');
-  assert.equal(objectivePrompt({ stage: handover, touch: true }), 'Tap Use / Car to hand the ledger to Mara Chen');
+  assert.equal(objectivePrompt({ stage: handover, touch: true }), 'Tap Use to hand the ledger to Mara Chen');
   assert.equal(objectivePrompt({ stage: getaway, block: 'need-car' }), 'You need a car for the getaway');
   assert.equal(objectivePrompt({ stage: getaway, block: 'moving' }), 'Brake to a stop in the gold ring');
   assert.equal(objectivePrompt({ stage: getaway, block: 'wanted', wantedState: 'pursuit', driving: true }),
@@ -38,7 +38,7 @@ test('stage toasts say what happened, what is next and how, per device', () => {
   assert.match(toast(prepare, photo, true), /Go inside and tap Task\.$/);
   // The loop step is played by hand now, so it is started, not sat out; timed steps are unchanged.
   assert.match(toast(photo, loop, false), /Press E in the ring to start\.$/);
-  assert.match(toast(photo, loop, true), /Tap Use \/ Car in the ring to start\.$/);
+  assert.match(toast(photo, loop, true), /Tap Use in the ring to start\.$/);
   const timed = HEISTS[1].stages[1];
   assert.match(toast(prepare, timed, false), /Press E in the ring and hold your ground\.$/);
   assert.ok(toast(loop, getaway, false).endsWith(getaway.text));

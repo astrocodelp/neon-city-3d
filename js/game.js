@@ -1,5 +1,5 @@
 import { bearing } from './case-file.js';
-import { ARMORY, EQUIPMENT, isShop, readCommerce, transact } from './commerce.js';
+import { ARMORY, CARRY_LIMIT, EQUIPMENT, SUPPLIES, carry, isShop, nextCarried, readCommerce, transact } from './commerce.js';
 import { storefront } from './storefront.js';
 import { createTickets, crossedRedSignal, readTickets, ticketLabel } from './traffic-tickets.js';
 import { limitAt } from './street-type.js';
@@ -22,6 +22,9 @@ import { createServices, GYM, isService, PIT, RING } from './services.js';
 import { createBoutBar } from './bout-bar.js';
 import { createGear } from './arcade-gear.js';
 import { createGunPickups, pickupText } from './gun-pickups.js';
+import { createInjections, emptied } from './injections.js';
+import { createVitals } from './vitals.js';
+import { createTouchMenu } from './touch-menu.js';
 let gear;
 import { guidance, router } from './heist-route.js';
 import { createGps, footprintLayer, drawRoute } from './gps.js';
@@ -81,7 +84,7 @@ import { versioned } from './asset-version.js';
 import { attachJoystick } from './joystick.js';
 import { attachAiMedia } from './ai-media.js';
 // wanted-police: stars, cruisers, BUSTED / WASTED (js/wanted-system.js, police-system.js, wanted-game.js, wanted-ui.js)
-import { bindRadioButton, createWheelTuner } from './radio-controls.js';
+import { bindSwipeButton, createWheelSteps } from './step-controls.js';
 import { CLEAR_AFTER, createWanted, detainedFine } from './wanted-system.js';
 import { assessCrime as assessWitness } from './witness-system.js';
 import { createPolice } from './police-system.js';
@@ -303,7 +306,7 @@ const DESKTOP = platform.kind === 'desktop';
 registerPWA({ canReload: () => !started });
 let scene, camera, renderer, controls, world, fleet = null, traffic, peds, heistMarkers, heistUI, director, session, playerVehicles;
 let combat, vehicleSystem, policeCooldown = 0, pedestrianAccumulator = 0;
-let policeCombat = null, policeAir = null, policeFx = null, gunPickups = null, lastAirCount = 0;
+let policeCombat = null, policeAir = null, policeFx = null, gunPickups = null, injections = null, lastAirCount = 0;
 let juice = null, playStart = 0, moved = false; // core-feel
 let jobs, jobMarker; // jobs-economy
 const nano = new GeminiNano({ onStatus: updateNanoStatus });
@@ -321,6 +324,9 @@ let dialogueOpen = false, nearby = null, started = false;
 let easterEggs = null, cheats = null;
 const cheatBuffs = createCheatBuffs();
 const cheatBuff = name => cheatBuffs.active(name);
+const vitals = createVitals();
+/** Nothing takes health now: a cheat or an injection. */
+const untouchable = () => !!easterEggs?.godMode() || cheatBuff('ghost') || vitals.immune;
 let galaxyEnding = false;
 let galaxyScene = null;
 const keys = { f: false, b: false, l: false, r: false, sprint: false };
@@ -717,15 +723,22 @@ function updateTouchHud() {
   if (!combat) return;
   document.body.classList.toggle('armed', !!combat.equipped);
   if (!COARSE.matches) return;
-  setText('toggleWeapon', combat.equipped ? 'Holster' : 'Equip');
+  const more = commerce.carried.length > 1; // swiping on it changes the weapon
+  setText('toggleWeapon', more ? (combat.equipped ? '‹ Holster ›' : '‹ Equip ›') : combat.equipped ? 'Holster' : 'Equip');
   document.body.classList.toggle('melee', combat.melee); // nothing to reload
   setText('fireWeapon', combat.melee ? 'Swing' : combat.ammo ? 'Fire ' + combat.ammo : 'Empty');
   setText('reload', combat.remaining ? 'Reloading' : 'Reload');
+  document.body.classList.toggle('can-reload', !combat.melee && combat.ammo < combat.mag);
 }
 // Two bars, the HUD's and the one indoors, both straight from state.health.
 let healthShown = null;
 function showHealth() {
-  const hp = Math.round(state.health);
+  const hp = Math.round(state.health), shots = commerce.bag.shot;
+  document.body.classList.toggle('immune', vitals.immune);
+  document.body.classList.toggle('mending', vitals.mending);
+  document.body.classList.toggle('has-shot', shots > 0 && !vitals.immune);
+  setText('health-note', vitals.immune ? vitals.left + ' s' : shots && !COARSE.matches ? (say() === 'pad' ? 'LT' : 'J') + ' ×' + shots : '');
+  setText('inject', 'Inject ×' + shots);
   if (hp === healthShown) return;
   const lost = healthShown !== null && hp < healthShown;
   healthShown = hp;
@@ -1517,6 +1530,8 @@ function shopPurchase(kind, id) {
   const result = transact({kind, id, commerce, player: state, save: saveGame});
   if (result.ok) {
     if (kind === 'vehicle') restoreOwnedVehicles();
+    if (kind === 'equipment') combat?.select(commerce.selected);
+    if (kind === 'consume' && SUPPLIES[id].immunity) vitals.inject();
     if (kind === 'hair' || kind === 'beard') venues?.current?.model.userData.showAppearance?.(commerce);
     updateHUD();
     sfx.money();
@@ -1526,6 +1541,7 @@ function shopPurchase(kind, id) {
 function useInventory(id) {
   if (!EQUIPMENT[id]) return shopPurchase('consume', id);
   if (!commerce.equipment.includes(id)) return {message: `Buy this equipment at ${buildingName(ARMORY)}.`};
+  if (!commerce.carried.includes(id)) return {message: `Your ${EQUIPMENT[id].name} is at ${buildingName(ARMORY)}. You carry ${CARRY_LIMIT} at a time.`};
   if (vehicleSystem.driving) return {message: 'Stop and exit the vehicle before changing equipment.'};
   const previous = commerce.selected;
   commerce.selected = id;
@@ -1571,7 +1587,7 @@ function loadGame(text) {
     Object.assign(venueState, readVenueState(data.venueState, state.day));
     Object.assign(homes, readApartments(data.homes));
     progression.restore(data.progression);
-    Object.assign(commerce, readCommerce(data.commerce));
+    Object.assign(commerce, readCommerce(data.commerce)); vitals.reset();
     citations = readTickets(data.citations);
     tickets.clear();
     combat?.select(commerce.selected);
@@ -2024,6 +2040,7 @@ function interact() {
   else if (venues?.near) return venues.interact();
   else if (!block && outerPlace()) usePlace(outerPlace());
   else if (!block && secretHere()) useSecret(secretHere());
+  else if (gunHere) takeGun(gunHere);
   else {
     const {target, reason} = carAccess();
     if (target) enterVehicle(target);
@@ -2155,7 +2172,7 @@ function jobCollision(impact = 0) {
     if (note) story.showNarrative(note);
   }
   jobs?.addDamage(hit);
-  if (impact > 12 && jobs) state.health = Math.max(1, state.health - jobs.absorb(crashDamage(v, impact - 9) * 0.5));
+  if (impact > 12 && jobs && !vitals.immune) state.health = Math.max(1, state.health - jobs.absorb(crashDamage(v, impact - 9) * 0.5));
 }
 // ---- crime witnesses ----
 // A crime is no longer an automatic wanted level. Police or bystanders must actually see it;
@@ -2248,8 +2265,9 @@ function setupGameplaySystems() {
   policeAir = createPoliceAir({ spawn: airViews.spawn });
   policeFx = createPoliceFx({ scene, camera });
   gunPickups = createGunPickups({ scene, ground: GROUND, reduced: REDUCED.matches });
+  injections = createInjections({ scene, ground: GROUND, reduced: REDUCED.matches });
   wantedGame = createWantedGame({ wanted, police, events: gameEvents, story, state, sfx, clamp, onBusted: detain, onFined: fined, incident, words,
-    ui: createPoliceUI({ words }), godMode: () => !!easterEggs?.godMode() || cheatBuff('ghost') });
+    ui: createPoliceUI({ words }), godMode: untouchable });
   if (ROOM) setupCrew(airViews);
   for (const n of npcList) {
     n.nonLethal = true; // core-feel: fixers flee and turn hostile for 3 minutes instead of dying
@@ -2366,7 +2384,7 @@ function setupGameplaySystems() {
 
 
 
-  if (DEBUG) window.__ncGameplay = { vehicleSystem, combat, playerVehicles, heists, peds, player, state, enterVehicle, exitVehicle, updateVehicle, updateCombat, fireWeapon, toggleWeapon };
+  if (DEBUG) window.__ncGameplay = { vehicleSystem, combat, playerVehicles, heists, peds, player, state, enterVehicle, exitVehicle, updateVehicle, updateCombat, fireWeapon, toggleWeapon, vitals, vitalsStep, inject, commerce };
 }
 function resetMotion() {
   session.held.clear();
@@ -2392,7 +2410,7 @@ function enterVehicle(vehicle) {
   updateHUD();
   story.showNarrative((result.stolen ? `You stole the ${nounOf(vehicle)}. ` : 'Driver seat. ') +
     words('W/S accelerate/reverse · A/D steer · Space brake · E exit.',
-      'Left stick drives · right stick steers · Jump / Brake brakes · Use / Car to exit.',
+      'Left stick drives · right stick steers · Jump / Brake brakes · Exit gets you out.',
       'RT accelerates · LT brakes and reverses · left stick steers · LB handbrake · A exits.'));
   gameEvents.emit('vehicle:enter', { vehicle, stolen: result.stolen });
 }
@@ -2484,7 +2502,7 @@ function fallOff({ heading, speed }, impact) {
   camera.lookAt(spot.x + fx, GROUND + EYE - .25, spot.z + fz);
   tumble = { t: 0, side };
   const hurt = jobs ? jobs.absorb(fallDamage(impact)) : fallDamage(impact);
-  if (!easterEggs?.godMode() && !cheatBuff('ghost')) state.health = Math.max(1, state.health - hurt);
+  if (!untouchable()) state.health = Math.max(1, state.health - hurt);
   sfx.hurt(); updateHUD();
   story.showNarrative('You came off the motorcycle. ' + words('E gets you back on.', 'Tap Use to get back on.', 'A gets you back on.'));
   gameEvents.emit('vehicle:exit', { vehicle: v });
@@ -2584,17 +2602,56 @@ function showShotAt(from, hit, gun, nth) {
   const { at, wall } = shotEnd(from, _aim, flat + 30);
   shotSeen(from, at, { wall, gun, nth });
 }
-/** Guns lying about: walking over one keeps it, in the hand if a gun is out already. */
+/** The mouse wheel, a swipe on Equip, or the pad's left: the next of the weapons carried, taken out if none is. */
+function switchWeapon(step) {
+  if (!started || session?.blocked || session?.panel || dialogueOpen || heistUI.isOpen() || heists.isBusy() || vehicleSystem.driving
+    || venues?.current || venues?.loading || crewNet?.riding || crewNet?.down || tumble) return false;
+  if (!combat.equipped) return toggleWeapon(), true;
+  if (commerce.carried.length < 2) return false;
+  commerce.selected = nextCarried(commerce, step); // saved with the next save
+  combat.select(commerce.selected); trigger = false; sfx.click(); updateHUD();
+  return true;
+}
+let gunHere = null; // at the player's feet while the hands are full
+/** Guns lying about: walking over one keeps it, in the hand if a gun is out already. The fourth one is a swap, so that asks first. */
 function lookForGuns(dt) {
   // The tip waits for the first steps and while a hint shows: on a phone it would cover the way to the first contract.
   const found = gunPickups?.update(dt, player, commerce.equipment, started && !vehicleSystem.driving && !venues.current && !venues.loading && !crewNet?.riding && !crewNet?.down, moved && $('narrative').hidden && $('hint-line').hidden);
   if (found?.near) story.showNarrative('Something is glowing nearby. Someone left a weapon.');
+  findInjection(dt);
+  gunHere = found?.taken && commerce.carried.length >= CARRY_LIMIT ? found.taken : null;
+  if (found?.taken && !gunHere) takeGun(found.taken);
+}
+function findInjection(dt) {
+  const room = commerce.bag.shot < SUPPLIES.shot.limit, found = injections?.update(dt, player, emptied(commerce.shots, state.day),
+    room && started && !vehicleSystem.driving && !venues.current && !venues.loading && !crewNet?.riding && !crewNet?.down, false);
   if (!found?.taken) return;
-  const { equipment, selected } = commerce, id = found.taken;
-  commerce.equipment = Object.keys(combat.weapons).filter(w => w === id || equipment.includes(w)); commerce.selected = id;
-  if (!saveGame()) { Object.assign(commerce, { equipment, selected }); return; }
+  const { bag, shots } = commerce;
+  commerce.bag = { ...bag, shot: bag.shot + 1 }; commerce.shots = { ...shots, [found.taken]: state.day };
+  if (!saveGame()) { Object.assign(commerce, { bag, shots }); return; }
+  sfx.money(); updateHUD();
+  story.showNarrative('Adrenaline injection found. ' + words('Press J', 'Tap Inject', 'Pull LT') + ' and nothing hurts you for 30 seconds.');
+}
+function inject() {
+  if (!started || session?.blocked || session?.panel || dialogueOpen || crewNet?.down || !commerce.bag.shot) return;
+  if (vitals.immune) return story.showNarrative('The last injection still works.');
+  story.showNarrative(shopPurchase('consume', 'shot').message);
+}
+// Once a frame while the game runs.
+function vitalsStep(dt) {
+  if (crewNet?.down) return vitals.reset();
+  const was = vitals.immune;
+  state.health += vitals.update(dt, state.health);
+  if (was && !vitals.immune) story.showNarrative('The injection wears off.');
+  showHealth();
+}
+function takeGun(id) {
+  const { equipment, selected, carried } = commerce;
+  commerce.equipment = Object.keys(combat.weapons).filter(w => w === id || equipment.includes(w));
+  const left = carry(commerce, id); commerce.selected = id; gunHere = null;
+  if (!saveGame()) { Object.assign(commerce, { equipment, selected, carried }); return; }
   combat.select(id); sfx.money(); updateHUD();
-  story.showNarrative(pickupText(id) + (combat.equipped ? '' : words(' Press Q to take it out.', ' Tap Equip to take it out.', ' Press Y to take it out.')));
+  story.showNarrative(pickupText(id) + (left ? ` Your ${combat.weapons[left].label} is kept at ${buildingName(ARMORY)}.` : '') + (combat.equipped ? '' : words(' Press Q to take it out.', ' Tap Equip to take it out.', ' Press Y to take it out.')));
 }
 let trigger = false; // held down (on touch: by which finger), the automatic guns go on
 for (const type of ['mouseup', 'pointerup', 'pointercancel', 'blur']) addEventListener(type, event => { if (trigger === true || event.pointerId === trigger || type === 'blur') trigger = false; });
@@ -2774,7 +2831,7 @@ function flatlinePlayer() {
   standUp();
   if (crewNet) return crewNet.goDown();
   if (heists.activeId) handleHeistResult(heists.fail('Incapacitated by police'));
-  state.health=50; state.money=Math.max(0,state.money-100); jobs?.fail('flatlined'); wanted.reset('flatlined'); police?.clear(); policeAir?.clear(); policeCombat?.reset(); lastAirCount=0; calmNpcs(npcList);
+  vitals.reset(); state.health=50; state.money=Math.max(0,state.money-100); jobs?.fail('flatlined'); wanted.reset('flatlined'); police?.clear(); policeAir?.clear(); policeCombat?.reset(); lastAirCount=0; calmNpcs(npcList);
   wantedUI.showScreen('flatlined','Medical fee $100 · you wake in a clinic'); gameEvents.emit('police:flatlined'); // wanted-police
   if (vehicleSystem.driving) { vehicleSystem.driving.vehicle.speed=0; exitVehicle(true); }
   camera.position.set(PLAYER_SPAWN.x,GROUND+EYE,PLAYER_SPAWN.z);
@@ -2783,7 +2840,7 @@ function flatlinePlayer() {
 }
 function damagePlayer(amount, label) {
   if (!(amount > 0) || (session?.blocked && !ROOM) || crewNet?.down) return false;
-  if (easterEggs?.godMode() || cheatBuff('ghost')) return false;
+  if (untouchable()) return false;
   state.health = clamp(state.health - amount, 0, 100);
   if (label) story.showNarrative(label + ' · −' + amount + ' HP');
   sfx.hurt();
@@ -2808,7 +2865,7 @@ function updateCombat(dt, paused) {
     if (attacking && policeCooldown<=0 && !(view.police && wantedGame?.yields)) {
       const cost=view.police ? 8 : 5;
       policeCooldown=2.4; // A patrol only stuns: his pulses alone never put the player down.
-      if (!easterEggs?.godMode() && !cheatBuff('ghost')) state.health=clamp(state.health-cost,view.police?Math.min(5,state.health):0,100);
+      if (!untouchable()) state.health=clamp(state.health-cost,view.police?Math.min(5,state.health):0,100);
       story.showNarrative((view.police?'Patrol stun pulse':'Counterattack')+' · −'+cost+' HP'
         +(view.police && wanted.stars && !vehicleSystem.driving ? ' · To give up, stand still with the gun away' : '')); sfx.hurt();
       if (state.health<=0) flatlinePlayer();
@@ -2876,15 +2933,15 @@ function promptText() {
   if (!started || session.blocked || session.panel || dialogueOpen || heistUI.isOpen()) return null;
   if (heists.isBusy()) return null; // the heist HUD owns progress
   if (crewNet?.down) return null;
-  if (crewNet?.riding) return Math.abs(crewNet.lift?.speed || 0) < 3 ? words('Press E', 'Tap Use / Car', 'Press A') + ' to get out' : null;
+  if (crewNet?.riding) return Math.abs(crewNet.lift?.speed || 0) < 3 ? words('Press E', 'Tap Use', 'Press A') + ' to get out' : null;
   const driving = !!vehicleSystem.driving, block = ringBlock();
   if (streetTask()) return ringPrompt(null);
   if (block && driving) return ringPrompt(block);
-  const use = words('Press E', 'Tap Use / Car', 'Press A');
+  const use = words('Press E', 'Tap Use', 'Press A');
   if (driving) {
     const v = vehicleSystem.driving.vehicle;
     if (say() === true && Math.abs(v.speed) > 4) return null; // on a phone the line would sit there all drive
-    return Math.abs(v.speed)>1 ? 'Brake before exiting' : exitPoint(v) ? use+' to exit' : 'Move to a clear spot to exit';
+    return Math.abs(v.speed)>1 ? 'Brake before exiting' : exitPoint(v) ? words('Press E to exit', 'Tap Exit to get out', 'Press A to exit') : 'Move to a clear spot to exit';
   }
   const ride = crewNet?.offer(camera.position);
   if (ride) return `${use} to ride with ${ride.name}`;
@@ -2893,6 +2950,7 @@ function promptText() {
   if (place) { const { action, price } = places.offer(place.id, state.day, wanted); return `${use} to ${action}${price ? ` · $${price}` : ''}`; }
   const hidden = !block && secretHere();
   if (hidden) return use + (hidden.type === 'chalk' ? ' to read the chalk' : ' to press the button');
+  if (gunHere) return `${use} to swap your ${combat.weapons[commerce.selected].label} for the ${combat.weapons[gunHere].label}`;
   const { target, reason } = carAccess();
   if (target) return use+(target.occupied?' to steal occupied ':' to enter parked ')+nounOf(target);
   if (block) return ringPrompt(block);
@@ -2903,7 +2961,8 @@ function updatePrompt() {
   const prompt = $('interact-prompt'), text = promptText();
   if (text) setText(prompt, text);
   if (prompt.hidden !== !text) prompt.hidden = !text;
-  // Touch: Use lights up when it would do something (a door counts).
+  // Touch: Use is there when it would do something (a door counts), and always in a car, where it gets you out.
+  setText('interact', vehicleSystem.driving && !(text?.startsWith('Tap Use')) ? 'Exit' : 'Use');
   document.body.classList.toggle('can-use', (!!text?.startsWith('Tap') && !(vehicleSystem.driving && wanted.stars)) || (!!venues.near && !vehicleSystem.driving));
 }
 
@@ -3084,10 +3143,10 @@ function startGamepad() {
       map: { pan: (x, y) => mapScreen.move(x, y), zoom: factor => mapScreen.zoom(factor), pick: () => mapScreen.choose(),
         centre: () => mapScreen.centreOnYou(), clear: () => $('phone-clear').click() },
       view: () => { if (session.panel === 'phone') session.openPhone(); },
-      reload: () => (venues?.current ? venues.activate() : reload()),
+      reload: () => (venues?.current ? venues.activate() : reload()), inject,
       // indoors Y is the street action first: the till
       equip: () => { if (!(venues?.current && streetGame?.act())) toggleWeapon(); },
-      street: () => !!streetGame?.act(), fire: fireWeapon, firing: keepFiring, jump,
+      street: () => !!streetGame?.act(), nextWeapon: () => combat.equipped && !venues?.near && switchWeapon(1), fire: fireWeapon, firing: keepFiring, jump,
       pause: () => session.pause(), phone: () => session.openPhone(), photo: () => session.openPhoto(),
       heists: openHeists, radio: step => (step ? media?.tuneRadio(step) : media?.toggleRadio()),
       skip() {
@@ -3437,6 +3496,7 @@ function frame(now) {
 
   // region phone
   if (started && !paused) comms.tick(dt);
+  if (started && !paused) vitalsStep(dt);
   phoneUI?.tickBanner(dt);
   // endregion phone
 
@@ -3543,7 +3603,7 @@ async function boot() {
         if (loaded) easterEggs?.key(event.code, event.key);
       },
       onHardEscape: () => hideGalaxyEnding(true),
-      street: () => streetGame?.act(),
+      street: () => streetGame?.act(), inject,
     });
     director = new StoryDirector({
       nano, getState: () => state, getHeists: () => heists,
@@ -3557,6 +3617,7 @@ async function boot() {
     if (DEBUG) window.__ncDirector = director;
     nano.init().catch(e => { console.warn('Gemini Nano check failed', e); nano.markUnavailable(); });
     for (const id of ['nano-enable', 'nano-enable-start']) { const b = $(id); if (b) b.addEventListener('click', onNanoClick); }
+    createTouchMenu({ root: $('actions'), button: $('more-open') });
     $('heist-open').addEventListener('click', openHeists);
     $('galaxy-return').addEventListener('click', () => hideGalaxyEnding());
     $('help-open').addEventListener('click', () => session.openHelp());
@@ -3813,21 +3874,22 @@ async function boot() {
       }};
     }
     const mayTune = () => started && !session.blocked && !session.panel;
-    bindRadioButton($('radio-toggle'), {
+    bindSwipeButton($('radio-toggle'), {
       onTap: () => { if (mayTune()) media?.cycleRadio(); },
       onSwipe: step => { if (mayTune()) media?.tuneRadio(step); },
     });
-    const wheelTuner = createWheelTuner();
+    const wheelSteps = createWheelSteps();
     addEventListener('wheel', e => {
-      if (e.ctrlKey || !mayTune() || !vehicleSystem.driving) return;
-      const step = wheelTuner(e, performance.now() / 1000);
-      if (step) media?.tuneRadio(step);
+      if (e.ctrlKey || !mayTune()) return;
+      const step = wheelSteps(e, performance.now() / 1000);
+      if (step) vehicleSystem.driving ? media?.tuneRadio(step) : switchWeapon(step);
     }, { passive: true });
     // Fires when it is pressed, not when it is let go; a keyboard click has no pointer.
     const mayFire = () => started && !session.blocked && !session.panel && !venues.current;
     $('fireWeapon').onpointerdown = e => { if (e.button === 0 && mayFire()) pullTrigger(e.pointerId); };
     $('fireWeapon').onclick = e => { if (!e.detail && mayFire()) fireWeapon(); };
-    for(const [name,action] of Object.entries({interact,toggleWeapon,reload})){
+    bindSwipeButton($('toggleWeapon'), { onTap: () => { if (mayTune() && !venues.current) toggleWeapon(); }, onSwipe: step => { if (mayTune()) switchWeapon(step); } });
+    for(const [name,action] of Object.entries({interact,reload,inject})){
       $(name).onclick=()=>{if(started&&!session.blocked&&!session.panel&&!venues.current)action()};
     }
     const reloadGame = () => { if (started) saveGame(); location.reload(); }; // graphics

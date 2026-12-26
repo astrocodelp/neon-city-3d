@@ -4,6 +4,9 @@
 - Riders can be shot off their motorcycle, or knocked off by a car. The motorcycle slides on alone and anybody can take it.
 - You come off too in a hard crash: a moment on the ground, some health gone, and you can get back on.
 - Car radio: the mouse wheel changes the station while you drive. On a phone you swipe on the radio button, or tap it as before.
+- You carry three weapons at most. The mouse wheel changes between them on foot, on a phone a swipe on Equip, on a controller D-pad left. With full hands the game asks before it swaps, and the weapons you own but do not carry wait at the armory for free.
+- Health comes back: after a minute without harm, one point every three seconds. Eight injections with a green glow lie about the city, new ones every day. One heals 25 and nothing hurts you for 30 seconds: J on a keyboard, Inject on a phone, LT on a controller.
+- A calmer phone screen: walking about shows the sticks, Jump, your weapon and one Menu button; Use, Reload, Inject and the next step appear when they can be used, always in the same place. Heists, Phone, Photo and Pause are in Menu. The sticks fade until you touch them, and the stars show only when the police want you.
 - The big screens now say WASTED when you die and BUSTED when you are arrested.
 
 # New guns, armed police and PULSE (1.2.0)

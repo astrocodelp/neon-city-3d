@@ -14,17 +14,17 @@ export const REACH = 1.5, SEEN = 85, NOTICED = 22;
 /** The one the player stands on, of those not owned yet. */
 export const pickupAt = ({ x, z }, owned) => PICKUPS.find(p => !owned.includes(p.id) && Math.hypot(p.x - x, p.z - z) <= REACH) ?? null;
 
-export function createGunPickups({ scene, ground, reduced = false }) {
-  const glow = new THREE.MeshBasicMaterial({ color: 0xffc46b, transparent: true, opacity: .5, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexColors: true });
+export function createGunPickups({ scene, ground, reduced = false, items = PICKUPS, shape = model, size = 1.5, color = 0xffc46b, name = 'gun pickup ' }) {
+  const glow = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .5, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexColors: true });
   // A ring on the ground and a soft column over it, bright below and gone at the top: seen from across a street.
   const shaft = new THREE.CylinderGeometry(.34, .42, 3.4, 20, 1, true).translate(0, 1.7, 0), rise = shaft.attributes.position, shade = [];
   for (let i = 0; i < rise.count; i++) { const v = .55 * (1 - rise.getY(i) / 3.4) ** 2; shade.push(v, v, v); }
   shaft.setAttribute('color', new THREE.Float32BufferAttribute(shade, 3));
-  const views = PICKUPS.map(p => {
-    const group = new THREE.Group(), gun = model(p.id);
-    gun.scale.setScalar(1.5); gun.position.y = .95; gun.rotation.z = .12;
+  const views = items.map(p => {
+    const group = new THREE.Group(), gun = shape(p.id);
+    gun.scale.setScalar(size); gun.position.y = .95; gun.rotation.z = .12;
     group.add(gun, new THREE.Mesh(shaft, glow));
-    group.position.set(p.x, ground + .02, p.z); group.visible = false; group.name = 'gun pickup ' + p.id;
+    group.position.set(p.x, ground + .02, p.z); group.visible = false; group.name = name + p.id;
     scene.add(group);
     return { ...p, group, gun };
   });

@@ -25,7 +25,7 @@ const assert = require('node:assert/strict');
         const c=playerVehicles.list[4]; camera.position.set(c.x,2.1,c.z-2);
         window.oldNPC={...npcs[0].def}; Object.assign(npcs[0].def,{x:c.x,z:c.z-2});
       });
-      await hint(touch?'Tap Use / Car to enter':'Press E to enter');
+      await hint(touch?'Tap Use to enter':'Press E to enter');
       await p.waitForTimeout(700);
       const tiles=()=>p.evaluate(()=>[...__nc.world.tiles.keys()].sort());
       const first=await tiles();assert.ok(first.length);

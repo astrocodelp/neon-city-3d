@@ -1,6 +1,7 @@
 // The phone frame at the sizes that matter: home, apps, Back, hit areas, the banner and the pad.
 // Usage: BASE_URL=http://127.0.0.1:8099 [CHROME_PATH=...] [SHOT_DIR=...] node tests/phone-shell-browser.cjs
 const { chromium } = require('playwright');
+const openTray = require('./lib/tray.cjs');
 const assert = require('node:assert/strict');
 
 const NAMES = ['a', 'b', 'x', 'y', 'lb', 'rb', 'lt', 'rt', 'view', 'start', 'l3', 'r3', 'up', 'down', 'left', 'right'];
@@ -90,7 +91,7 @@ const HUD = ['stick-move', 'stick-look', 'actions', 'minimap', 'touch-actions', 
       const name = `${size.width}x${size.height}`;
       const page = await open(size);
       const press = selector => page.locator(selector)[size.touch ? 'tap' : 'click']();
-      if (size.touch) await press('#phone-open'); else await page.keyboard.press('p');
+      if (size.touch) { await openTray(page, '#phone-open'); await press('#phone-open'); } else await page.keyboard.press('p');
       assert.equal(await phone(page), true);
       assert.equal(await page.locator('#phone-home-app').isVisible(), true, name + ': the phone opens on home');
       assert.equal(await page.locator('#phone-lock').isVisible(), true, 'a glimpse of the lock screen');

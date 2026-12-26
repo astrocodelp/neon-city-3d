@@ -75,7 +75,7 @@ test('saves: old ones load, the three renamed ids are carried over, unknown ones
   const plain = readCommerce({ equipment: ['pulse', 'nova'], selected: 'nova', order: ['nova', 'water', 'meal', 'kit', 'pulse', 'dusk', 'ion'] });
   assert.deepEqual(plain.equipment, ['pulse', 'nova']);
   assert.equal(plain.selected, 'nova');
-  assert.deepEqual(plain.order, ['nova', 'water', 'meal', 'kit', 'pulse', 'dusk', 'ion', ...NEW]);
+  assert.deepEqual(plain.order, ['nova', 'water', 'meal', 'kit', 'pulse', 'dusk', 'ion', 'shot', ...NEW]);
   const theirs = readCommerce({ equipment: ['glock', 'ak', 'sniper', 'bat', 'railgun'], selected: 'ak', order: ['sniper', 'longshot', 'glock', 'railgun'] });
   assert.deepEqual(theirs.equipment, ['pulse', 'bat', 'courier', 'breaker', 'longshot']);
   assert.equal(theirs.selected, 'breaker');

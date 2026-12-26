@@ -24,10 +24,8 @@
   body.text-large #heist-stage { -webkit-line-clamp: 2; }
   body #narrative, body #hint-line { font-size: calc(14px * var(--t, 1)); }
   body #actions .action-btn { font-size: calc(12px * var(--t, 1)); }
-  body.text-large #actions .action-btn { font-size: 13px; } /* four of them share the gap between the sticks */
 
   /* ---- a chase or a drive clears what it does not need ---- */
-  body.driving #photo-open, body.hunted #photo-open, body.hunted #heist-open { display: none; }
   body.hunted #heist-hud #heist-progress { display: none; }
 
   /* ---- the card slot: a street job sits where the contract does, not over the sticks ---- */
@@ -42,11 +40,52 @@
     border-radius: 14px; background: rgba(16,39,65,.78); font: 700 calc(13px * var(--t, 1))/1.15 system-ui, sans-serif; }
   body #walking .street-buttons #fireWeapon { width: 72px; min-width: 72px; height: 72px; border-radius: 50%; background: rgba(255,45,123,.72); }
   body.melee #walking #reload { visibility: hidden; } /* the others keep their places */
-  body #walking .street-buttons #jump-brake { order: 2; }
+  /* On foot, from the thumb's corner: Fire or Jump, the weapon, and above them what only comes now and then. */
+  body:not(.driving) #walking #fireWeapon { order: -2; }
+  body.armed:not(.driving) #walking #toggleWeapon { order: -1; }
+  body #walking .street-buttons #jump-brake { order: 0; }
+  body:not(.driving) #walking #toggleWeapon { order: 1; }
+  body:not(.driving) #walking #reload { order: 2; }
+  body:not(.driving) #walking #interact { order: 3; }
+  body #walking .street-buttons #inject { order: 4; background: rgba(18,110,72,.85); }
+  body #walking .street-buttons :is(#toggleWeapon, #radio-toggle) { font-size: calc(12px * var(--t, 1)); white-space: nowrap; }
   body.driving:not(.pedals) #walking .street-buttons #jump-brake { order: 1; }
-  /* The lit button does the next thing. */
-  body:not(.can-use):not(.driving) #walking #interact { opacity: .6; }
+  /* Only what can be done now is there. Hidden ones keep their place, so no button moves under a thumb. */
+  body:not(.can-use):not(.driving) #walking #interact, body.armed:not(.can-reload) #walking #reload { visibility: hidden; }
+  body #walking .street-buttons :is(#toggleWeapon, #radio-toggle, #jump-brake) { background: rgba(10,18,34,.55); border-color: rgba(190,225,255,.32); }
+  #walking .street-buttons button { transition: scale .1s ease-out; }
+  #walking .street-buttons button:active { scale: .95; }
   body.can-use #walking #interact { border: 2px solid var(--yellow); background: rgba(150,122,20,.92); animation: use-pulse 1.2s ease-out 1; }
+
+  /* ---- the strip says what matters now: stars in a chase, the debt when it is calm ---- */
+  body #hud { top: calc(env(safe-area-inset-top, 0px) + 4px); right: auto; max-width: calc(100vw - 84px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+    box-sizing: border-box; min-height: 44px; display: flex; align-items: center; padding: 0 12px; border-radius: 10px; }
+  body #hud[hidden] { display: none; }
+  body #hud .hud-row { gap: 12px; align-items: center; }
+  body #hud .hud-stat { border: 0; padding: 0; }
+  #hud .hud-stat.wanted[data-state="clear"], body:is(.hunted, .immune) #hud .hud-stat.debt { display: none; }
+  /* ---- the sticks stay out of the picture until a thumb is on them ---- */
+  .joystick { opacity: .55; transition: opacity .15s ease-out; }
+  .joystick.active { opacity: 1; }
+
+  /* ---- one Menu button; the rest drops out of it ---- */
+  body #actions { display: flex; flex-direction: column; align-items: stretch; gap: 8px; left: auto; bottom: auto; transform: none;
+    top: calc(env(safe-area-inset-top, 0px) + 4px); right: calc(6px + env(safe-area-inset-right, 0px)); width: 66px; max-width: none; pointer-events: none; }
+  #actions button { pointer-events: auto; }
+  #more-open { display: flex; align-items: center; justify-content: center; gap: 6px; height: 44px; padding: 0; border-radius: 10px;
+    border: 1px solid rgba(190,225,255,.32); background: rgba(7,7,26,.86); color: #fff; font: 700 13px/1 system-ui, sans-serif; touch-action: manipulation; }
+  #more-open:active, #actions .action-btn:active { scale: .97; }
+  #actions.open #more-open { background: #fff; color: #07071a; }
+  #actions .action-btn { display: none; }
+  #actions.open { width: 148px; }
+  #actions.open #more-open { width: 66px; align-self: flex-end; }
+  #actions.open .action-btn:not(#save-game) { display: block; min-height: 48px; border-radius: 12px; background: #0b1226; font-size: calc(15px * var(--t, 1));
+    transform-origin: 100% 0; animation: menu-in .15s cubic-bezier(.23,1,.32,1); }
+  /* The next step, and a message nobody has read, come out by themselves: between the sticks. */
+  #actions:not(.open) :is(#heist-open[data-next], #phone-open[data-unread]) { display: block; position: fixed; left: 50%; translate: -50% 0;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px)); min-width: 64px; min-height: 48px; border-radius: 12px; }
+  #actions:not(.open):has(#heist-open[data-next]) #phone-open[data-unread] { bottom: calc(68px + env(safe-area-inset-bottom, 0px)); }
+  body:is(.hunted, .driving) #actions:not(.open) :is(#heist-open, #phone-open) { display: none; }
 
   /* ---- pedals: the stick only steers ---- */
   .street-buttons .pedal { display: none; }
@@ -94,6 +133,8 @@
   #fx-speedo.assist { color: #7df9ff; border-color: #7df9ff; }
 }
 
+@keyframes menu-in { from { opacity: 0; scale: .97; } }
+@media (prefers-reduced-motion: reduce) { #actions.open .action-btn { animation: none; } }
 @keyframes use-pulse { 50% { box-shadow: 0 0 0 9px rgba(255,225,86,.35); } }
 
 @media (pointer: coarse) and (max-width: 360px) {
@@ -110,19 +151,13 @@
   body.inside #narrative { top: calc(env(safe-area-inset-top, 0px) + 12px); bottom: auto; }
 }
 
-/* A short upright phone, gun out: Fire, Reload and Jump share one row so the message slot stays clear.
-   Use and Holster stay below, beside the prompt. */
+/* A short upright phone: lower rows, so the third one stays clear of the message. */
 @media (pointer: coarse) and (orientation: portrait) and (max-height: 700px) {
-  body.armed:not(.driving) #walking .street-buttons { display: grid; width: auto; grid-template-columns: repeat(3, auto);
-    justify-items: center; align-items: end; }
-  body.armed:not(.driving) #walking #jump-brake { grid-area: 1 / 1; }
-  body.armed:not(.driving) #walking #reload { grid-area: 1 / 2; }
-  body.armed:not(.driving) #walking #fireWeapon { grid-area: 1 / 3; }
-  body.armed:not(.driving) #walking #toggleWeapon { grid-area: 2 / 2; }
-  body.armed:not(.driving) #walking #interact { grid-area: 2 / 3; }
-  body.armed.hand-left:not(.driving) #walking #fireWeapon { grid-area: 1 / 1; }
-  body.armed.hand-left:not(.driving) #walking #jump-brake { grid-area: 1 / 3; }
-  body.armed.hand-left:not(.driving) #walking #interact { grid-area: 2 / 1; }
+  body:not(.driving) #walking .street-buttons { bottom: calc(130px + env(safe-area-inset-bottom, 0px)); }
+  body:not(.driving) #walking .street-buttons button:not(#fireWeapon) { height: 48px; min-height: 48px; }
+}
+@media (pointer: coarse) and (orientation: portrait) and (max-height: 700px) and (max-width: 360px) {
+  body:not(.driving) #walking .street-buttons { bottom: calc(120px + env(safe-area-inset-bottom, 0px)); }
 }
 
 /* A phone held sideways: the cluster sits left of the look stick. */
@@ -134,13 +169,19 @@
   body.pedals.driving #walking #pedal-gas { width: 84px; min-width: 84px; height: 72px; }
   body.pedals.driving #walking #pedal-brake { width: 72px; min-width: 72px; height: 64px; }
   body.pedals.driving .joystick-look { display: none; }
-  body #actions { left: calc(116px + env(safe-area-inset-left, 0px)); transform: none; }
   body #interact-prompt, body.pedals.driving #interact-prompt { left: calc(116px + env(safe-area-inset-left, 0px)); right: auto;
     bottom: calc(60px + env(safe-area-inset-bottom, 0px)); max-width: calc(100vw - 460px); }
   body #street-act { left: calc(116px + env(safe-area-inset-left, 0px)); right: auto;
     bottom: calc(118px + env(safe-area-inset-bottom, 0px)); max-width: calc(100vw - 460px); }
   body:not(.inside) #venue { left: calc(116px + env(safe-area-inset-left, 0px)); right: auto; width: max-content;
     max-width: calc(100vw - 460px); bottom: calc(60px + env(safe-area-inset-bottom, 0px)); }
+  /* No room between the thumbs: the next step stands beside Menu. */
+  #actions:not(.open) :is(#heist-open[data-next], #phone-open[data-unread]) { left: auto; translate: none; bottom: auto; min-height: 44px;
+    top: calc(env(safe-area-inset-top, 0px) + 4px); right: calc(80px + env(safe-area-inset-right, 0px)); }
+  #actions:not(.open):has(#heist-open[data-next]) #phone-open[data-unread] { bottom: auto; right: calc(152px + env(safe-area-inset-right, 0px)); }
+  body #hud { max-width: calc(100vw - 236px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)); }
+  #actions.open { display: grid; grid-template-columns: 1fr 1fr; width: 240px; }
+  #actions.open #more-open { grid-column: 1 / -1; justify-self: end; }
   body #notice { top: calc(env(safe-area-inset-top, 0px) + 72px); }
   body #narrative, body.driving #narrative, body:not(.inside):has(#skip-voicemail:not([hidden])) #narrative, body #story-call {
     top: calc(env(safe-area-inset-top, 0px) + 72px); }
@@ -152,8 +193,6 @@
 }
 @media (pointer: coarse) and (max-height: 560px) and (max-width: 700px) {
   body #walking .street-buttons, body.pedals.driving #walking .street-buttons { width: 136px; }
-  body #actions { grid-template-columns: repeat(3, 1fr); width: 174px; max-width: 174px; }
-  body #photo-open { display: none; }
   body #interact-prompt, body.pedals.driving #interact-prompt, body #street-act, body:not(.inside) #venue { max-width: calc(100vw - 376px); }
   /* Too narrow to centre: messages take the gap between the contract card and the map. */
   body #heist-hud, body #heist-hud.active-phone, body #job-hud, body.text-large #heist-hud, body.text-large #job-hud {
@@ -196,7 +235,6 @@
 }
 @media (pointer: coarse) and (max-height: 560px) {
   body.hand-left #walking .street-buttons { left: calc(116px + env(safe-area-inset-left, 0px)); right: auto; }
-  body.hand-left #actions { left: auto; right: calc(116px + env(safe-area-inset-right, 0px)); }
   body.hand-left #interact-prompt, body.hand-left #street-act, body.hand-left:not(.inside) #venue {
     left: auto; right: calc(116px + env(safe-area-inset-right, 0px)); }
   body.pedals.driving.hand-left #walking .street-buttons { left: calc(116px + env(safe-area-inset-left, 0px)); right: auto; }

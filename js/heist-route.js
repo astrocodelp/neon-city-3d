@@ -291,7 +291,7 @@ export function router(walls, driving = false) {
 export function guidance(h,player,car,cars,room,doors,touch){
   const s=h.stage();if(!s)return null;
   const door=doors.find(d=>d.file===s.room);
-  const pad=touch==='pad', use=pad?'A':touch?'Use / Car':'E';
+  const pad=touch==='pad', use=pad?'A':touch?'Use':'E';
   if(room){
     const task=room.door===door;
     return {target:room.spawn, action:task?s.action:'Exit '+room.door.name,key:pad?'A':task?(touch?'Task':'R'):(touch?'Exit':'E'),inside:true};

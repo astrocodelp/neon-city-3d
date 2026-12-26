@@ -72,7 +72,7 @@
     <p id="crew-note" role="status" aria-live="polite"></p>
   </section>
   <p class="tip-line keyboard-only">Walk with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> · <kbd>E</kbd> to interact · <kbd>F1</kbd> shows every control. A gold route shows where to go.</p>
-  <p class="tip-line touch-only">Touch: left stick moves (push fully to run), right stick looks and steers, Use / Car interacts, Jump / Brake works on foot and in a car.</p>
+  <p class="tip-line touch-only">Touch: left stick moves (push fully to run), right stick looks and steers, Use lights up when there is something to do. Menu has Heists, Phone, Photo and Pause.</p>
   <p class="tip-line pad-only">Controller: left stick walks, right stick looks, A interacts, D-pad up opens contracts, Start pauses.</p>
   <div class="desktop-actions start-foot">
     <button type="button" id="desktop-fullscreen" class="desktop-btn" hidden>Fullscreen</button>
@@ -188,14 +188,14 @@
     <summary>All controller buttons</summary>
     <p>Left stick walk · right stick look · RB or L3 sprint · LB jump · A interact or confirm · B back</p>
     <p>Driving: left stick steers · RT accelerate · LT brake and reverse · LB handbrake · D-pad left radio, right next station</p>
-    <p>Y equip · RT fire · X reload or room task · D-pad up contracts · D-pad down skip voicemail · View phone · R3 photo · Start pause</p>
+    <p>Y equip · LT injection · D-pad left next weapon · RT fire · X reload or room task · D-pad up contracts · D-pad down skip voicemail · View phone · R3 photo · Start pause</p>
   </details>
   <details class="controls keyboard-only">
     <summary>All controls</summary>
     <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>Shift</kbd> sprint · <kbd>Space</kbd> jump</p>
     <p><kbd>Mouse</kbd> or <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> look</p>
     <p><kbd>E</kbd> enter / exit a car, talk, do the objective · W/S drive · A/D steer · Space brake</p>
-    <p><kbd>Q</kbd> equip · <kbd>F</kbd> fire · <kbd>R</kbd> reload</p>
+    <p><kbd>Q</kbd> equip · mouse wheel next weapon · <kbd>J</kbd> injection · <kbd>F</kbd> fire · <kbd>R</kbd> reload</p>
     <p><kbd>H</kbd> contracts · <kbd>M</kbd> save · <kbd>F1</kbd> help · <kbd>Esc</kbd> pause · <kbd>Enter</kbd> start / resume</p>
   </details>
   <details class="controls touch-only">
@@ -212,7 +212,7 @@
 <div id="hud" hidden>
   <div class="hud-row">
     <div class="hud-stat money"><span id="money">500</span></div>
-    <div class="hud-stat health"><div class="health-bar" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span id="health">100</span></div></div>
+    <div class="hud-stat health"><div class="health-bar" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span id="health">100</span></div><b id="health-note"></b></div>
     <div class="hud-stat wanted" id="wanted" role="img" aria-label="Wanted level: none" data-state="clear" title="Police attention"><span class="star">★</span><span class="star">★</span><span class="star">★</span><span class="star">★</span><span class="star">★</span></div>
     <div class="hud-stat time" id="time">Day 1 - 08:00</div>
     <button type="button" id="help-open" class="hud-button" aria-haspopup="dialog" aria-controls="keyboard-help"><kbd>F1</kbd> Help</button>
@@ -253,6 +253,7 @@
   <div id="heist-progress" role="progressbar" aria-label="Heist objective progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden><div></div></div>
 </section>
 <div id="actions" hidden>
+  <button type="button" id="more-open" aria-expanded="false" aria-controls="actions">Menu</button>
   <button type="button" class="action-btn" id="heist-open" aria-haspopup="dialog" aria-controls="heist-journal" aria-keyshortcuts="H"><kbd>H</kbd> Heists</button>
 
   <button type="button" class="action-btn" id="phone-open" aria-haspopup="dialog" aria-controls="phone" aria-keyshortcuts="P"><kbd>P</kbd> Phone</button>
@@ -724,10 +725,11 @@
 </section>
 <div id="walking" role="group" aria-label="Touch controls">
   <div class="street-buttons">
-    <button id="interact">Use / Car</button>
-    <button id="toggleWeapon">Equip</button>
+    <button id="interact">Use</button>
+    <button id="toggleWeapon" aria-label="Equip or holster, swipe to change weapon">Equip</button>
     <button id="fireWeapon" data-tap="down">Fire</button>
     <button id="reload">Reload</button>
+    <button type="button" id="inject">Inject</button>
     <button type="button" id="radio-toggle" aria-label="Radio: tap or swipe to change station">‹ Radio ›</button>
     <button data-walk="Space" id="jump-brake" aria-label="Jump">Jump</button>
   </div>
@@ -747,13 +749,15 @@
       <div><dt>Move</dt><dd>Left stick walks, right stick looks. RB or L3 sprints, LB jumps.</dd></div>
       <div><dt>Use</dt><dd>A talks, enters, does the objective and confirms. B closes or pauses.</dd></div>
       <div><dt>Drive</dt><dd>Left stick steers, RT accelerates, LT brakes and reverses, LB is the handbrake, D-pad left turns the radio on or off, D-pad right picks the next station.</dd></div>
-      <div><dt>Sidearm</dt><dd>Y equips or holsters, RT fires or swings, X reloads.</dd></div>
+      <div><dt>Sidearm</dt><dd>Y equips or holsters, D-pad left takes the next weapon, RT fires or swings, X reloads.</dd></div>
+      <div><dt>Health</dt><dd>LT on foot uses an injection.</dd></div>
       <div><dt>Menus</dt><dd>D-pad moves, A selects, B goes back, right stick scrolls. D-pad up opens contracts, View opens the phone, R3 opens photo mode.</dd></div>
     </dl>
     <p class="pad-only">Typing your own line to someone needs a keyboard. The listed choices work with the controller.</p>
     <dl class="keyboard-only">
       <div><dt>Move / sprint / jump</dt><dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> · <kbd>Shift</kbd> · <kbd>Space</kbd></dd></div>
-      <div><dt>Sidearm</dt><dd><kbd>Q</kbd> equip or holster · <kbd>F</kbd> fire or swing. Buy arcade equipment at the shop marked A on the map and select it in the phone inventory. Blue map squares are patrols.</dd></div>
+      <div><dt>Sidearm</dt><dd><kbd>Q</kbd> equip or holster · <kbd>F</kbd> fire or swing · mouse wheel, or a swipe on Equip, changes weapon. You carry three; the others you own wait at the shop marked A on the map, which also sells them. Blue map squares are patrols.</dd></div>
+      <div><dt>Health</dt><dd>After a minute without harm your health slowly comes back. Injections with a green glow lie about the city: <kbd>J</kbd> or Inject heals 25 and nothing hurts you for 30 seconds. You carry three.</dd></div>
       <div><dt>Look around</dt><dd>Mouse or <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd></dd></div>
       <div><dt>Talk / enter / exit / objective</dt><dd><kbd>E</kbd></dd></div>
       <div><dt>Talk near a doorway</dt><dd><kbd>T</kbd></dd></div>

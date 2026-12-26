@@ -2,6 +2,7 @@
 // Teleports stand in for walking and driving; every accept, task, car, door and panel is a real input.
 // Usage: BASE_URL=http://127.0.0.1:8123/ node tests/browser-contracts.cjs   (SHOTS=<dir> saves screenshots)
 const {chromium}=require('playwright');
+const openTray = require('./lib/tray.cjs');
 const assert=require('node:assert/strict');
 const IDS=['after-hours-ledger','harbor-ghost','dead-drop-frequency','heights-ransom','eastside-dawn'];
 (async()=>{
@@ -87,7 +88,7 @@ const IDS=['after-hours-ledger','harbor-ghost','dead-drop-frequency','heights-ra
    await driveToRing(s);
    await p.evaluate(()=>__nc.wanted.reset('reset'));
    await shows('#heist-stage','gold ring');
-   await shows('#interact-prompt',touch?'Tap Use / Car to switch':'Press E to switch');
+   await shows('#interact-prompt',touch?'Tap Use to switch':'Press E to switch');
    await use('#interact');await stageIs(s.index+1);
    await use('#interact');await p.waitForFunction(()=>!__nc.vehicleSystem.driving);
    await tow();
@@ -103,7 +104,7 @@ const IDS=['after-hours-ledger','harbor-ghost','dead-drop-frequency','heights-ra
    assert.equal(await p.evaluate(()=>__nc.wanted.stars),0);
    await tow();
    await playing();
-   if(touch){await p.tap('#heist-open');await p.tap(`#heist-journal [data-choice-index="${digit}"]`);}
+   if(touch){await openTray(p,'#heist-open');await p.tap('#heist-open');await p.tap(`#heist-journal [data-choice-index="${digit}"]`);}
    else{await p.keyboard.press('h');await p.waitForSelector('#heist-journal [data-choice-index]');
     assert.match(await text(`#heist-journal [data-choice-index="${digit}"]`),/Resume at the getaway/);
     await p.keyboard.press(String(digit+1));}
@@ -129,7 +130,7 @@ const IDS=['after-hours-ledger','harbor-ghost','dead-drop-frequency','heights-ra
     }
     if(s.room){await room(s);continue;}
     await teleport(s.x,s.z);
-    await shows('#interact-prompt',touch?'Tap Use / Car to ':'Press E to ');
+    await shows('#interact-prompt',touch?'Tap Use to ':'Press E to ');
    // Every street task has its thing standing next to the ring.
    if(['objective','entry'].includes(s.kind))await p.waitForFunction(()=>__nc.jobProps.ids.length>0);
     if(s.kind==='handover')money=await p.evaluate(()=>__nc.state.money); // after any fine
@@ -178,7 +179,7 @@ const IDS=['after-hours-ledger','harbor-ghost','dead-drop-frequency','heights-ra
    }
   }else{
    // Drop Mara's auto-accepted job (two presses) and play the bank contract by touch.
-   await p.tap('#heist-open');
+   await openTray(p,'#heist-open');await p.tap('#heist-open');
    await p.tap('#heist-journal .choice.danger');
    assert.match(await text('#heist-journal .choice.danger'),/You lose 0 of 6 steps/);
    await p.tap('#heist-journal .choice.danger');

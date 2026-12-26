@@ -1,6 +1,7 @@
 // Pause, panel freeze, the loading-screen cheat guard and the touch Pause button.
 // Usage: BASE_URL=http://127.0.0.1:8099 [CHROME_PATH=/path/to/chrome] node tests/pause-browser.cjs
 const { chromium } = require('playwright');
+const openTray = require('./lib/tray.cjs');
 const assert = require('node:assert/strict');
 
 (async () => {
@@ -109,6 +110,7 @@ const assert = require('node:assert/strict');
       await ready(phone);
       await phone.tap('#startBtn');
       await phone.evaluate(() => document.querySelector('.ai-skip')?.click());
+      await openTray(phone, '#pause-game');
       const layout = await phone.evaluate(() => {
         const box = el => el.getBoundingClientRect();
         const pause = box(document.querySelector('#pause-game'));
@@ -120,7 +122,7 @@ const assert = require('node:assert/strict');
       });
       assert.deepEqual(layout, { hit: [], inside: true, scroll: true }, `Pause button at ${viewport.width} px`);
       if (process.env.SHOTS) await phone.screenshot({ path: `${process.env.SHOTS}/hud-${viewport.width}.png` });
-      await phone.tap('#pause-game');
+      await openTray(phone, '#pause-game'); await phone.tap('#pause-game');
       assert.deepEqual(await shown(phone), { start: true, blocked: true });
       await phone.tap('#settings-jump');
       assert.equal(await phone.locator('#gfx-quality').isVisible(), true, 'the settings are reachable');

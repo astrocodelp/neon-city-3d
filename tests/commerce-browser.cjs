@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+const openTray = require('./lib/tray.cjs');
 const assert = require('node:assert/strict');
 
 (async () => {
@@ -11,7 +12,7 @@ const assert = require('node:assert/strict');
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
       const press = locator => locator[touch ? 'tap' : 'click']();
-      const action = (id,key) => touch ? press(page.locator(id)) : page.keyboard.press(key);
+      const action = async (id,key) => { if (!touch) return page.keyboard.press(key); await openTray(page, id); await press(page.locator(id)); };
       const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('neon-city-save-v1')));
       await page.addInitScript(() => {
         if (!localStorage.getItem('neon-city-save-v1')) localStorage.setItem('neon-city-save-v1',
@@ -93,7 +94,7 @@ const assert = require('node:assert/strict');
 
       await action('#phone-open','p');
       await press(page.locator('#phone-profile'));
-      assert.equal(await page.locator('#profile-bag .shop-item').count(),15);
+      assert.equal(await page.locator('#profile-bag .shop-item').count(),16);
       assert.match(await page.locator('#profile-style').textContent(),/Indigo Braids · Full Beard/);
       await press(page.getByRole('button',{name:'Move up Rice bowl'}));
       await press(page.getByRole('button',{name:'Use Rice bowl'}));
