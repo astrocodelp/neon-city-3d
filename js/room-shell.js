@@ -1,13 +1,13 @@
-// What six of the rooms came without: a ceiling with lights, a closed front door and a sign with today's name.
+// What five of the rooms came without: a ceiling with lights, a closed front door and a sign with today's name.
 import * as THREE from './three.module.js';
 import { buildingName } from './building-names.js';
 import { createBoard, createKit } from './prop-kit.js';
 
-const OPEN = new Set(['BEK_Studios', 'Nexus_Cafe', 'Neon_Bank', 'After_Dark_Nightclub', 'Neon_Motors_Garage', 'Police_Station']);
+const OPEN = new Set(['BEK_Studios', 'Nexus_Cafe', 'Neon_Bank', 'Neon_Motors_Garage', 'Police_Station']);
 const HQ = 'Astrocode_HQ';
 export const needsShell = file => OPEN.has(file) || file === HQ;
 /** The old name boards inside the models: buildings were renamed since. */
-export const oldBoard = name => /_Export$/i.test(name) && /AFTER[ _]DARK|BEK[ _]STUDIOS|NEXUS[ _]CAFE|NEON[ _]BANK|NEON[ _]MOTORS|POLICE[ _]STATION/i.test(name);
+export const oldBoard = name => /_Export$/i.test(name) && /BEK[ _]STUDIOS|NEXUS[ _]CAFE|NEON[ _]BANK|NEON[ _]MOTORS|POLICE[ _]STATION/i.test(name);
 
 /** A group for the room, or null when the room is complete. `hex` is the colour of the venue. */
 export function createRoomShell(file, model, hex) {

@@ -179,6 +179,7 @@ export class Interiors {
     try {
       const model = door.file === CASINO
         ? (await import('./casino-room.js')).createCasinoRoom({quality: this.quality?.()})
+        : door.file === 'After_Dark_Nightclub' ? (await import('./club-room.js')).createClubRoom({quality: this.quality?.()})
         : hasServiceRoom(door.file) ? createServiceRoom(door.file, {quality: this.quality?.()})
         : isShop(door.file) ? await createShopRoom(door.file, this.loader)
         : (await this.loader.loadAsync(isApartment(door.file) ? apartmentAssetPath(door.file) : versioned(`assets/models/Interiors/${door.file}.glb`))).scene;
@@ -256,7 +257,7 @@ export class Interiors {
       this.status.textContent = door.name;
       if (door.file === 'After_Dark_Nightclub') {
         if (this.venueState.ice) key.color.setHex(0x20ffff);
-        this.status.textContent = this.venueState.ice ? 'Ice lights' : 'Rose lights';
+        this.status.textContent = 'PULSE · ' + (this.venueState.ice ? 'Ice lights' : 'Rose lights');
       }
       if (door.file === 'BEK_Studios') this.status.textContent = 'Studio desk · One shift per day';
       if (this.task(door)) this.status.textContent = job ? 'Walk to ' + plan.thing : 'Contract task ready';

@@ -32,7 +32,10 @@ const idleOf = gltf => gltf.animations.find(clip => /^idle$/i.test(clip.name)) ?
 
 // Guests: [body, x, z, turn, height, role]. They stand where nobody has to squeeze past.
 const GUESTS = {
-  After_Dark_Nightclub: [['05', -.9, -.9, .7], ['03', .3, -1.3, -.6], ['08', -3.3, 2.2, 3], ['02', 5, 2.5, -2.2]],
+  // Two show dancers on the podiums, the DJ, five on the floor, two who talk. A role is a dance (js/club-dance.js).
+  After_Dark_Nightclub: [['07', -3.55, -3.15, .5, .52, 'show'], ['05', 2, -3.15, -.35, .52, 'show'], ['11', -.78, -4.15, 0, .4, 'groove'],
+    ['09', -2.1, -.7, .7, 0, 'high'], ['08', -1.0, -1.35, 2.6, 0, 'groove'], ['03', .3, -1.0, -.6, 0, 'high'], ['14', -1.9, .75, 1.9, 0, 'groove'], ['06', .75, .55, -2.2, 0, 'groove'],
+    ['02', 4.9, 2.5, -2.2], ['12', 4.2, 3.1, 1.0]],
   Underground_Fight_Club: [['11', RING.boxer.x, RING.boxer.z, 0, RING.deck, 'boxer'],
     ['05', 4.75, -.75, -1.45, .37], ['09', 5.05, .35, -1.6, .37], ['14', 4.7, 1.35, -1.75, .37], ['08', 5.0, 2.4, -1.95, .37], ['12', 3.15, 3.35, -2.1]],
 };
