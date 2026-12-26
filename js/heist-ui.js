@@ -81,7 +81,7 @@ export function createHeistUI({ root, system, onAccept, onOpen, onClose, extra, 
     if (system.accept(h.id)) { onAccept(h); hide(); }
   }
   function resultsSection() {
-    const { result, rep, moneyTotal, finale, found } = pending, h = result.heist;
+    const { result, rep, moneyTotal, finale, found, weapon } = pending, h = result.heist;
     const s = element('section', 'job-section heist-results');
     s.setAttribute('aria-label', 'Contract results');
     s.appendChild(element('p', 'heist-kicker', finale ? 'ALL FIVE CONTRACTS COMPLETE' : 'CONTRACT COMPLETE'));
@@ -93,6 +93,7 @@ export function createHeistUI({ root, system, onAccept, onOpen, onClose, extra, 
     row('Payout', money(result.reward) + (result.bonus ? ' + ' + money(result.bonus) + ' bonus' : ''));
     row('Time', formatTime(result.elapsed) + ' · par ' + formatTime(h.par));
     if (found?.cash) row('Story bonus', money(found.cash));
+    if (weapon) row('Weapon', weapon);
     const gained = Object.entries(rep || h.rep || {}).map(([k, v]) => `+${v} ${k}`).join(', ');
     if (gained) row('Reputation', gained);
     if (Number.isFinite(moneyTotal)) row('Cash', money(moneyTotal));
@@ -237,8 +238,8 @@ export function createHeistUI({ root, system, onAccept, onOpen, onClose, extra, 
     return true;
   }
   // The game calls this on payout, then opens the panel while wantsPanel() is true.
-  function showResult(result, { rep, moneyTotal, found, finale = HEISTS.every(h => system.get(h.id).status === 'complete') } = {}) {
-    pending = { result, rep, moneyTotal, finale, found };
+  function showResult(result, { rep, moneyTotal, found, weapon, finale = HEISTS.every(h => system.get(h.id).status === 'complete') } = {}) {
+    pending = { result, rep, moneyTotal, finale, found, weapon };
     shown = false;
     render();
   }

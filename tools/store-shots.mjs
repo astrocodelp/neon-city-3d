@@ -109,8 +109,10 @@ const SCENES = {
     await shot(p, '11-shootout');
   },
   async injection(p) {
-    await p.evaluate(async () => {
-      const { SHOTS } = await import('/js/injections.js'), at = SHOTS.find(s => s.id === 'kettle'), { camera, state } = __nc;
+    await p.waitForFunction(() => __ncGameplay.injections.views[0].id);
+    await p.evaluate(() => { // one laid on the pavement by Copper Kettle
+      const at = __ncGameplay.injections.views[0], { camera, state } = __nc;
+      at.x = 14.5; at.z = 21.5; at.group.position.x = at.x; at.group.position.z = at.z;
       camera.position.x = at.x + 2.7; camera.position.z = at.z + .5; camera.rotation.set(-.2, Math.PI / 2 - .1, 0, 'YXZ'); state.minutes = 21 * 60;
     });
     await wait(p, 2500); await shot(p, '12-injection');

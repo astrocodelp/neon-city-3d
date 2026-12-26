@@ -79,11 +79,19 @@ export function carry(commerce, id) {
   commerce.selected = id;
   return left;
 }
+/** A finished heist pays with a gun never owned. It comes along if a hand is free, else it waits at the armory.
+ *  -> { id, carried }, or null when every one is owned. */
+export function awardWeapon(commerce, random = Math.random) {
+  const open = Object.keys(WEAPONS).filter(id => !commerce.equipment.includes(id));
+  if (!open.length) return null;
+  const id = open[Math.floor(random() * open.length)], room = commerce.carried.length < CARRY_LIMIT;
+  commerce.equipment = Object.keys(WEAPONS).filter(w => w === id || commerce.equipment.includes(w));
+  if (room) commerce.carried = [...commerce.carried, id];
+  return { id, carried: room };
+}
 /** The carried weapon after (or before) the one in use. */
 export const nextCarried = ({ carried, selected }, step = 1) => carried[(carried.indexOf(selected) + (step < 0 ? -1 : 1) + carried.length) % carried.length];
 const list = value => (Array.isArray(value) ? value.map(current) : []);
-// Where an injection was taken, and on which day: the next day another one lies there.
-const readShots = value => Object.fromEntries(Object.entries(value && typeof value === 'object' ? value : {}).filter(([id, day]) => /^[a-zA-Z]{1,20}$/.test(id) && Number.isInteger(day)).slice(0, 20));
 export function readCommerce(value) {
   const owned = list(value?.equipment), chosen = current(value?.selected);
   const equipment = Object.keys(EQUIPMENT).filter(id => id === 'pulse' || owned.includes(id));
@@ -99,7 +107,6 @@ export function readCommerce(value) {
     hair: Object.hasOwn(HAIR, value?.hair) ? value.hair : 'crop',
     beard: Object.hasOwn(BEARDS, value?.beard) ? value.beard : 'shave',
     equipment, selected, carried,
-    shots: readShots(value?.shots),
     order: [...new Set([...list(value?.order).filter(id => INVENTORY_SLOTS.includes(id)), ...INVENTORY_SLOTS])],
     garage: Object.keys(DEALERSHIP).filter(id => Array.isArray(value?.garage) && value.garage.includes(id)),
   };

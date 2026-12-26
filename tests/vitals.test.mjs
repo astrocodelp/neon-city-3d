@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CALM, IMMUNE, createVitals } from '../js/vitals.js';
-import { SHOTS, emptied } from '../js/injections.js';
+import * as THREE from '../js/three.module.js';
+import { OUT_SHOTS, createInjections } from '../js/injections.js';
 import { SUPPLIES, readCommerce, transact } from '../js/commerce.js';
 
 const run = (vitals, health, seconds, dt = .1) => { for (let t = 0; t < seconds; t += dt) health += vitals.update(dt, health); return health; };
@@ -39,9 +40,8 @@ test('an injection works at full health, is never sold, and three is the most', 
   assert.notEqual(transact({ save: () => true, player, commerce, kind: 'supply', id: 'shot' }).ok, true);
   assert.deepEqual([player.money, commerce.bag.shot], [1000, SUPPLIES.shot.limit - 1]);
 });
-test('a place is empty for the day it was emptied, across a save', () => {
-  const { shots } = readCommerce(JSON.parse(JSON.stringify({ shots: { center: 2, kettle: 1, bad: 'x' } })));
-  assert.deepEqual([emptied(shots, 2), emptied(shots, 3)], [['center'], []]);
-  assert.equal(new Set(SHOTS.map(s => s.id)).size, 8);
-  for (const { x, z } of SHOTS) assert.ok(Number.isFinite(x) && Number.isFinite(z));
+test('sixteen injections lie about the city', () => {
+  const found = createInjections({ scene: new THREE.Scene(), ground: .4 });
+  found.update(.1, { x: 0, z: 0 }, {}, true);
+  assert.equal(found.views.filter(v => v.id === 'shot' && !v.gone).length, OUT_SHOTS);
 });
