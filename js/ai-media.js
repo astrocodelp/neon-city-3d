@@ -15,6 +15,7 @@ import { STATION } from './ai-content.js';
 import { createVehicleSound, crashRate } from './vehicle-sound.js';
 import { isWantedReset } from './wanted-system.js';
 import { whoosh } from './whoosh.js';
+import { createGunshots, SHOTS, KNOCKS } from './gunshot.js';
 
 // Dialogue, leads and stage calls already show their text on screen; these kinds get subtitles.
 const SUBTITLE_KINDS = new Set(['voicemail', 'brief', 'dispatch', 'bark', 'radio', 'intro', 'news']);
@@ -35,6 +36,7 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
     },
     onIdle: () => subtitle.hide(),
   });
+  const guns = createGunshots(() => audio.output('sfx'));
   let manifest = { assets: {} };
   const ready = audio.loadManifest().then(m => { manifest = m; decorate(); return m; });
   fetch(ROOT + 'cast.json').then(r => (r.ok ? r.json() : {})).then(c => { cast = c || {}; }).catch(() => {});
@@ -52,7 +54,9 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
     if (!unlocked) return;
     ready.then(() => {
       if (!getState().started && has('music.title') && !titleMusic) titleMusic = audio.loop('music.title', { bus: 'music', fadeIn: 2 });
-      audio.preload(['sfx.ui-click', 'sfx.cash', 'sfx.hurt', 'sfx.pulse-shot', 'sfx.impact', 'sfx.reload']);
+      audio.preload(['sfx.ui-click', 'sfx.cash', 'sfx.hurt', 'sfx.impact']);
+      // One at a time, so that no frame has to wait for all of them.
+      [...Object.keys(SHOTS), ...Object.keys(KNOCKS)].forEach((id, i) => setTimeout(() => guns.prepare(id), 300 + i * 120));
     });
   }
   for (const type of ['pointerdown', 'keydown', 'touchend']) win.addEventListener(type, unlock, { capture: true, passive: true });
@@ -68,7 +72,7 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
     const loading = $('loading'), start = $('start');
     if (start && has('art.title')) { start.classList.add('ai-art'); start.style.setProperty('--ai-art', `url("${file('art.title')}")`); }
     if (loading && has('video.intro') && !loading.hidden) mountLoadingCinematic(loading);
-    if (start && has('video.intro')) { mountIntroButton(start); mountStartLoop(start); }
+    if (start && has('video.intro')) mountStartLoop(start);
     if (start) mountMixer(start);
   }
   function videoEl(id, { loop = true } = {}) {
@@ -116,37 +120,11 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
     new MutationObserver(sync).observe(start, { attributes: true, attributeFilter: ['hidden'] });
     sync();
   }
-  // Full-screen voiced intro: fal.ai clip + ElevenLabs narration + title theme.
-  function mountIntroButton(start) {
-    const watch = $('watch');
-    const b = doc.createElement('button');
-    b.type = 'button'; b.id = 'ai-intro'; b.textContent = 'Play voiced intro';
-    b.onclick = () => playIntro();
-    (watch?.parentElement || start).insertBefore(b, watch?.nextSibling || null);
-  }
-  function playIntro() {
-    unlock();
-    const overlay = doc.createElement('div');
-    overlay.className = 'ai-cine ai-cine-full';
-    overlay.setAttribute('role', 'dialog'); overlay.setAttribute('aria-label', 'Intro cinematic');
-    overlay.append(videoEl('video.intro', { loop: true }));
-    const skip = doc.createElement('button');
-    skip.type = 'button'; skip.className = 'ai-skip'; skip.textContent = 'Skip';
-    overlay.append(skip);
-    doc.body.append(overlay);
-    skip.focus();
-    const close = () => { overlay.remove(); audio.stopVoice('brief'); win.removeEventListener('keydown', onKey, true); };
-    const onKey = e => { if (e.key === 'Escape' || e.key === 'Enter' || e.code === 'KeyX') { e.preventDefault(); e.stopPropagation(); close(); } };
-    win.addEventListener('keydown', onKey, true);
-    skip.onclick = close;
-    audio.say(['intro.1', 'intro.2'], { priority: 'brief', onEnd: () => setTimeout(close, 1200) });
-  }
-
   // ---------- mixer (start / pause screen) ----------
   function mountMixer(start) {
     if ($('ai-mixer')) return;
     const box = doc.createElement('details');
-    box.id = 'ai-mixer'; box.className = 'ai-mixer';
+    box.id = 'ai-mixer'; box.className = 'ai-mixer'; box.open = true;
     const summary = doc.createElement('summary'); summary.textContent = 'Audio mix';
     box.append(summary);
     const labels = { master: 'Master', music: 'Music', voice: 'Voices', sfx: 'Effects', ambience: 'Ambience', radio: 'Car radio' };
@@ -164,7 +142,7 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
     credit.className = 'ai-credit';
     credit.textContent = `Voices, sound and music generated with ElevenLabs. Key art and cinematics generated with fal.ai. The songs of DRIFT and APEX are computed by this project's own tool. The radio plays while you drive: N switches it on or off, [ and ] change the station.`;
     box.append(credit);
-    start.append(box);
+    ($('settings') || start).append(box);
   }
 
   // ---------- dialogue and narrative: voice the line that is on screen ----------
@@ -275,8 +253,9 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
   });
   events?.on('weapon:fire', res => {
     if (!res?.ok) return;
-    audio.play('sfx.pulse-shot', { gain: 0.7, rate: (res.tone || 1) * (0.95 + Math.random() * 0.1) });
-    if (res.hit) setTimeout(() => audio.play('sfx.impact', { gain: 0.8 }), 70);
+    guns.play(res.gun);
+    if (res.hit) guns.play('hit', null, 0.06);
+    else if (res.wall) guns.play('wall', res.wall);
     else if (Math.random() < 0.15) bark('weapon', 500);
   });
   events?.on('weapon:swing', res => {
@@ -284,7 +263,9 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
     whoosh(audio, res.weight);
     if (res.hit) setTimeout(() => audio.play('sfx.impact', { gain: 0.6, rate: 1.15 }), 90);
   });
-  events?.on('weapon:reload', () => audio.play('sfx.reload', { gain: 0.6 }));
+  events?.on('weapon:empty', () => guns.play('dry'));
+  events?.on('weapon:reload', () => guns.play('reload'));
+  events?.on('shot:heard', shot => guns.play(shot.gun, shot.where));
   events?.on('vehicle:person', info => audio.play('sfx.impact', // softer than metal
     { gain: Math.min(.9, .4 + (info?.impact || 0) / 40), rate: .8 }));
   events?.on('vehicle:collision', info => {
@@ -440,7 +421,7 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
     doc.head.append(link);
   }
 
-  const api = { audio, ready, index, dispatch, bark, playIntro, showBriefing, toggleRadio, tuneRadio, cycleRadio, vehicles, get vehicleSound() { return vehicleSound; }, get radio() { return radio; } };
+  const api = { audio, ready, index, dispatch, bark, showBriefing, toggleRadio, tuneRadio, cycleRadio, vehicles, get vehicleSound() { return vehicleSound; }, get radio() { return radio; } };
   if (/[?&]debug\b/.test(win.location?.search || '')) win.__ncAiMedia = api;
   return api;
 }

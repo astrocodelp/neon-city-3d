@@ -1,19 +1,18 @@
-// Short-lived pulse-fire tracers and impact sparks. Pooled meshes/lines so combat never allocates
+// Short-lived pulse-fire tracers and impact sparks. Pooled meshes so combat never allocates
 // during a firefight and the same effect works for foot officers and helicopters.
 export function createPoliceFx({ scene, THREE, tracers = 18, sparks = 12 } = {}) {
   const shots = [];
   const sparksList = [];
-  const lineGeo = new THREE.BufferGeometry();
-  lineGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
+  const lineGeo = new THREE.BoxGeometry(1, 1, 1); // stretched along z
   const sparkGeo = new THREE.SphereGeometry(0.09, 6, 4);
   function init() {
     if (shots.length || sparksList.length) return;
     for (let i = 0; i < tracers; i++) {
-      const mat = new THREE.LineBasicMaterial({ color: 0xffe6a0, transparent: true, opacity: 0, depthWrite: false });
-      const line = new THREE.Line(lineGeo.clone(), mat);
+      const mat = new THREE.MeshBasicMaterial({ color: 0xffe6a0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+      const line = new THREE.Mesh(lineGeo, mat);
       line.visible = false; line.frustumCulled = false; line.name = 'police_tracer';
       scene.add(line);
-      shots.push({ line, mat, life: 0, ttl: 0.14 });
+      shots.push({ line, mat, life: 0, ttl: 0.09 });
     }
     for (let i = 0; i < sparks; i++) {
       const mat = new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0, depthWrite: false });
@@ -33,10 +32,10 @@ export function createPoliceFx({ scene, THREE, tracers = 18, sparks = 12 } = {})
     if (!shots.length) init();
     if (!shots.length) return;
     const shot = next(shots);
-    const pos = shot.line.geometry.getAttribute('position');
-    pos.setXYZ(0, from.x, from.y ?? 1.3, from.z);
-    pos.setXYZ(1, to.x, to.y ?? 1.3, to.z);
-    pos.needsUpdate = true;
+    const y = from.y ?? 1.3, end = to.y ?? 1.3, length = Math.hypot(to.x - from.x, end - y, to.z - from.z);
+    shot.line.position.set((from.x + to.x) / 2, (y + end) / 2, (from.z + to.z) / 2);
+    shot.line.lookAt(to.x, end, to.z);
+    shot.line.scale.set(0.022, 0.022, Math.max(0.01, length));
     shot.mat.color.setHex(color);
     shot.mat.opacity = 0.95;
     shot.life = shot.ttl;

@@ -339,8 +339,6 @@ body:not(.inside) #venue-status:not(:empty) { background:#071125; border-radius:
 .case-file button,#heist-open {background:#ffe678;color:#10182d;font-weight:700;padding:9px;border:1px solid #ffe678;border-radius:5px;min-height:44px;cursor:pointer}
 /* PLAY is the one solid button on the start screen; everything else is an outline. */
 .case-file button {background:transparent;color:#ffe678}
-.case-actions {display:flex;flex-wrap:wrap;gap:8px}
-.case-actions button {flex:1 1 140px}
 .case-file button:hover:not(:disabled),#heist-open:hover {background:white;color:#10182d}
 #heist-open kbd {color:inherit;border-color:currentColor}
 .case-file video {width:100%;max-height:32vh;margin-top:8px}
@@ -624,3 +622,16 @@ body.pad :is(button, a, select, input, summary, [tabindex]):not(canvas):focus { 
 .desktop-actions:has(> :not([hidden])) { margin-bottom:14px; }
 .desktop-btn, #boot-retry { min-height:44px; padding:8px 20px; border:1px solid var(--blue); border-radius:6px; background:#102741; }
 #boot-retry { margin-top:18px; }
+
+/* Start screen: title, PLAY, playing together; everything else waits behind Settings. */
+#start h1 { line-height: 1.1; filter: drop-shadow(0 0 26px rgba(0,212,255,0.35)); }
+#start .tag { letter-spacing: 0.02em; line-height: 1.5; color: #d3d8ee; text-wrap: balance; }
+#startBtn { border-radius: 10px; min-width: min(440px, 100%); box-shadow: 0 0 34px rgba(0,212,255,0.35); }
+#start :is(.desktop-btn, #crew-box button) { border-color: rgba(0,212,255,0.55); border-radius: 8px; background: rgba(16,39,65,0.85); font-weight: 600; font-size: 15px; }
+#start :is(.desktop-btn, #crew-box button):hover:not(:disabled) { border-color: var(--blue); background: #17395c; }
+#start #crew-box { box-sizing: border-box; width: min(440px, 100%); margin: 10px auto 16px; padding: 16px; gap: 12px; border-radius: 12px; background: rgba(7,7,26,0.78); }
+#start #crew-box .crew-row > button[type="submit"] { flex: 0 0 96px; }
+#settings { box-sizing: border-box; width: min(900px, 100%); display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 12px; align-items: start; scroll-margin-top: 12px; }
+#start #settings > * { box-sizing: border-box; width: auto; max-width: none; margin: 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: rgba(7,7,26,0.78); text-align: left; }
+#settings > .controls summary { cursor: pointer; color: var(--text); }
+#start .start-foot { margin: 16px 0; }

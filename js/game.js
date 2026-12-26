@@ -1,4 +1,4 @@
-import { brief, film, bearing } from './case-file.js';
+import { bearing } from './case-file.js';
 import { ARMORY, EQUIPMENT, isShop, readCommerce, transact } from './commerce.js';
 import { storefront } from './storefront.js';
 import { createTickets, crossedRedSignal, readTickets, ticketLabel } from './traffic-tickets.js';
@@ -90,6 +90,7 @@ import { createWantedUI } from './wanted-ui.js';
 // core-feel: feedback channels, game-feel layer and onboarding (all logic lives in these modules)
 import { createToasts } from './ui/toasts.js';
 import { createJuice } from './fx/juice.js';
+import { heard } from './gunshot.js';
 import { autoAcceptTarget, hintFor, renderHint } from './onboarding.js';
 // jobs-economy: street jobs, garage upgrades and the debt goal (js/jobs.js, js/garage.js, js/jobs-ui.js)
 import { createJobsGame, money } from './jobs-ui.js';
@@ -1638,7 +1639,6 @@ function onHeistChange() {
   if (jobs?.active && heists.active()) jobs.abandon(); // jobs-economy: a contract replaces a running street job
   if (!$('heist-hud')) return;
   const h = heists.active(), s = heists.stage();
-  if (!started || !$('start').hidden) setText('lead', brief(heists));
   const box = $('heist-hud'), show = !!(h && s);
   if (box.hidden === show) box.hidden = !show;
   box.classList.toggle('active-phone', show);
@@ -2435,6 +2435,29 @@ function toggleWeapon() {
   updateHUD();
 }
 function reload(){if(!vehicleSystem.driving && !session.blocked && combat.reload()) gameEvents.emit('weapon:reload');}
+// Somebody else's shot: the trail through the air and the bang from there.
+function shotSeen(from, to, { hit = false, color = 0xffe6a0, gun = 'officer' } = {}) {
+  policeFx?.spawn(from, to, { color, hit });
+  gameEvents.emit('shot:heard', { gun, where: heard(from, player, camera.rotation.y) });
+}
+// Where a shot that hits nobody ends: a wall, the street, or somewhere in the air.
+function shotEnd(range) {
+  const d = camera.getWorldDirection(new THREE.Vector3()), at = { x: camera.position.x, y: camera.position.y, z: camera.position.z };
+  for (let gone = 0; gone < range; gone += 0.4) {
+    at.x += d.x * 0.4; at.y += d.y * 0.4; at.z += d.z * 0.4;
+    if (at.y < 0.1) return { ...at, solid: true };
+    const near = colliderGrid ? colliderGrid.near(at.x, at.z) : colliders;
+    if (near.some(w => Math.abs(at.x - w.x) < w.hx && Math.abs(at.z - w.z) < w.hz)) return { ...at, solid: at.y < 9 }; // low things and roofs: no height known
+  }
+  return at;
+}
+let trigger = false; // held down (on touch: by which finger), the automatic guns go on
+for (const type of ['mouseup', 'pointerup', 'pointercancel', 'blur']) addEventListener(type, event => { if (trigger === true || event.pointerId === trigger || type === 'blur') trigger = false; });
+addEventListener('keyup', event => { if (event.code === 'KeyF') trigger = false; });
+function pullTrigger(finger = true) { trigger = finger; fireWeapon(); }
+function keepFiring() {
+  if (combat?.equipped && combat.weapons[combat.active].auto && !combat.cooldown && !combat.remaining && !vehicleSystem.driving) fireWeapon();
+}
 function fireWeapon() {
   if (venues?.current || venues?.loading) return;
   if (!started || session?.blocked || dialogueOpen || heistUI.isOpen()) return;
@@ -2445,14 +2468,20 @@ function fireWeapon() {
   const { yaw, targets } = helpsAim() ? helpAim(everyone) : { yaw: camera.rotation.y, targets: everyone };
   const result = combat.fire({ x: player.x, z: player.z, yaw, targets, blocked: session.blocked,
     losBlocked: target => !lineOfSight(player, target, 0.4) });
-  const { tone, cooldown } = combat.weapons[combat.active];
+  const { cooldown, range, color } = combat.weapons[combat.active];
   if (crewNet && result.ok) {
     crewNet.fired(combat.active, yaw + Math.PI, result.peer);
     if (result.hit && !result.peer) crewNet.hitOfficer(result.id, combat.weapons[combat.active].damage);
   }
   if (combat.melee) gameEvents.emit('weapon:swing', { ...result, weight: cooldown });
   else {
-    gameEvents.emit('weapon:fire', { ...result, tone });
+    let wall = null;
+    if (result.ok) {
+      const target = result.hit && targets.find(t => t.id === result.id), end = target ? { x: target.x, y: 1.3, z: target.z } : shotEnd(range);
+      policeFx?.spawn(gear.muzzle(), end, { color, hit: !!target || end.solid });
+      if (end.solid) wall = heard(end, player, camera.rotation.y);
+    }
+    gameEvents.emit('weapon:fire', { ...result, gun: combat.active, wall });
     if (result.ok) wantedGame.shot(); // after the crime it may have caused; a miss is heard too
   }
   if (result.hit) {
@@ -2464,8 +2493,8 @@ function fireWeapon() {
     else story.showNarrative((result.incapacitated ? 'Target down.'
       : result.nonLethal ? (result.melee ? 'You hit' : 'You shot') + ' a contact. They run, then hunt you for three minutes.'
       : 'Hit confirmed · target health '+result.health) + policeNote);
-  } else if (!result.ok && result.reason !== 'Recharging') story.showNarrative(result.reason !== 'R · Reload' ? result.reason
-    : words(result.reason, 'Empty. Tap Reload.', 'Empty. Press X to reload.'));
+  } else if (result.reason === 'R · Reload') { gameEvents.emit('weapon:empty'); reload(); } // an empty gun reloads itself
+  else if (!result.ok && result.reason !== 'Recharging') story.showNarrative(result.reason);
 }
 // ---- wanted-police: chase step and DETAINED ----
 const _fwd = new THREE.Vector3();
@@ -2507,7 +2536,7 @@ function updatePolice(dt) {
   lastAirCount = airCount;
   for (const shot of air?.shots || []) {
     const from = shot.from || shot.heli || { x: player.x, y: 28, z: player.z };
-    policeFx?.spawn({ x: from.x, y: from.y ?? 26, z: from.z }, { x: player.x, y: 1.25, z: player.z }, { color: shot.hit ? 0xffe0a0 : 0xff6b4a, hit: shot.hit });
+    shotSeen({ x: from.x, y: from.y ?? 26, z: from.z }, { x: player.x, y: 1.25, z: player.z }, { color: shot.hit ? 0xffe0a0 : 0xff6b4a, hit: shot.hit, gun: 'helicopter' });
     gameEvents.emit('police:shot', { source: 'helicopter', hit: shot.hit, damage: shot.damage });
     if (shot.hit) { damagePlayer(shot.damage, 'Police helicopter'); if (!wanted.stars) break; }
   }
@@ -2528,7 +2557,7 @@ function updatePolice(dt) {
     });
     for (const shot of fire?.shots || []) {
       const from = shot.from || shot.officer || { x: player.x, z: player.z };
-      policeFx?.spawn({ x: from.x, y: 1.35, z: from.z }, { x: player.x, y: 1.25, z: player.z }, { color: shot.hit ? 0xfff2b0 : 0xffa347, hit: shot.hit });
+      shotSeen({ x: from.x, y: 1.35, z: from.z }, { x: player.x, y: 1.25, z: player.z }, { color: shot.hit ? 0xfff2b0 : 0xffa347, hit: shot.hit });
       gameEvents.emit('police:shot', { source: 'officer', hit: shot.hit, damage: shot.damage });
       if (shot.hit) { damagePlayer(shot.damage, 'Officer pulse fire'); if (!wanted.stars) break; }
     }
@@ -2619,6 +2648,7 @@ function damagePlayer(amount, label) {
 function updateCombat(dt, paused) {
   if (!combat) return;
   if (!paused) { combat.tick(dt); policeCooldown = Math.max(0, policeCooldown-dt); }
+  if (paused) trigger = false; else if (trigger) keepFiring();
   gear.update(combat,!vehicleSystem.driving && !paused,dt);
   const neighbors = [...peds.list, ...npcList, ...crew.list.filter(v => v.used)];
   for (const view of neighbors) {
@@ -2763,7 +2793,7 @@ function setupCrew(airViews) {
           in: venues.current?.door.file ?? null, car: v ? { id: v.id, model: v.model || 'NormalCar1', h: v.heading, hp: v.health ?? 100 } : null };
       },
       target: v => combat.register(v.id, v),
-      tracer: (from, to, hit, color = 0xffe6a0) => policeFx.spawn(from, to, { color, hit }),
+      tracer: (from, to, hit, color, gun) => shotSeen(from, to, { color, hit, gun }),
       damage: damagePlayer,
       slow: k => { if (vehicleSystem.driving) vehicleSystem.driving.vehicle.speed *= k; },
       bust: fine => { if (fine) fined(); else detain(); },
@@ -2911,7 +2941,7 @@ function startGamepad() {
       reload: () => (venues?.current ? venues.activate() : reload()),
       // indoors Y is the street action first: the till
       equip: () => { if (!(venues?.current && streetGame?.act())) toggleWeapon(); },
-      street: () => !!streetGame?.act(), fire: fireWeapon, jump,
+      street: () => !!streetGame?.act(), fire: fireWeapon, firing: keepFiring, jump,
       pause: () => session.pause(), phone: () => session.openPhone(), photo: () => session.openPhoto(),
       heists: openHeists, radio: step => (step ? media?.tuneRadio(step) : media?.toggleRadio()),
       skip() {
@@ -3359,7 +3389,7 @@ async function boot() {
       onMap: toggleFullMap,
       saves: $('saves'), savesBack: () => saveUI?.back() ?? false,
       stats: () => perf.toggle(),
-      interact, talk, tvRemote, arcadeKey: (...args) => pixelArena?.key(...args), indoor: () => venues?.current || venues?.loading, notice: text => story.showNarrative(text), service: () => venues.activate(), jump, save: () => saveGame(true), toggleWeapon, fireWeapon, reload,
+      interact, talk, tvRemote, arcadeKey: (...args) => pixelArena?.key(...args), indoor: () => venues?.current || venues?.loading, notice: text => story.showNarrative(text), service: () => venues.activate(), jump, save: () => saveGame(true), toggleWeapon, fireWeapon: () => pullTrigger(), reload,
       // A code typed on the loading screen would be spent on a game that is not there yet.
       onKey: event => {
         const n = /^Digit([1-4])$/.exec(event.code)?.[1];
@@ -3638,7 +3668,11 @@ async function boot() {
     }
     const radioButton = $('radio-toggle');
     radioButton.onclick = () => { if (started && !session.blocked && !session.panel) media?.cycleRadio(); };
-    for(const [name,action] of Object.entries({interact,toggleWeapon,fireWeapon,reload})){
+    // Fires when it is pressed, not when it is let go; a keyboard click has no pointer.
+    const mayFire = () => started && !session.blocked && !session.panel && !venues.current;
+    $('fireWeapon').onpointerdown = e => { if (e.button === 0 && mayFire()) pullTrigger(e.pointerId); };
+    $('fireWeapon').onclick = e => { if (!e.detail && mayFire()) fireWeapon(); };
+    for(const [name,action] of Object.entries({interact,toggleWeapon,reload})){
       $(name).onclick=()=>{if(started&&!session.blocked&&!session.panel&&!venues.current)action()};
     }
     const reloadGame = () => { if (started) saveGame(); location.reload(); }; // graphics
@@ -3713,7 +3747,7 @@ async function boot() {
       prefs: phonePrefs,
       followers: () => comms.feed.best,
       onChange: () => phoneUI.setWall(),
-      pauseMenu: () => session.swap(session.pause),
+      pauseMenu: () => { session.swap(session.pause); if ($('settings').hidden) $('settings-jump').click(); },
     });
     phoneUI.addPage({ id: 'camera', label: 'Camera', order: 11, run: () => session.swap(session.openPhoto) });
     phoneUI.addPage({ id: 'settings', label: 'Settings', order: 12, render: phoneSettings.render });
@@ -3813,7 +3847,7 @@ async function boot() {
         setText('previously-goal', lines.at(-1));
       }
     };
-    $('prologue-toggle').onclick = () => enter(false, { prologue: !wantsNow() });
+    $('prologue-toggle').onclick = () => enter({ prologue: !wantsNow() });
     // save-ui.js writes this line every time it redraws the menu.
     new MutationObserver(startStory).observe($('continue-line'), { attributes: true, childList: true });
     startStory();
@@ -3894,10 +3928,13 @@ async function boot() {
     $('pad-aim').checked = touchOptions.value.aimHelp;
     $('pad-aim').addEventListener('change', () => { $('touch-aim').checked = $('pad-aim').checked; touchOptions.set('aimHelp', $('pad-aim').checked); });
     $('touch-aim').addEventListener('change', () => { $('pad-aim').checked = touchOptions.value.aimHelp; }); // a phone with a controller shows both
-    // Settings sit under the story on the pause screen: one button goes there.
-    gameEvents.on('game:start', () => { $('settings-jump').hidden = false; });
+    // One button opens and closes the settings; they are closed again at the next pause.
+    const showSettings = on => { $('settings').hidden = !on; $('settings-jump').setAttribute('aria-expanded', on); };
+    gameEvents.on('game:start', () => showSettings(false));
     $('settings-jump').addEventListener('click', () => {
-      $('gfx-box').scrollIntoView({ block: 'start', behavior: REDUCED.matches ? 'auto' : 'smooth' });
+      showSettings($('settings').hidden);
+      if ($('settings').hidden) return;
+      $('settings').scrollIntoView({ block: 'start', behavior: REDUCED.matches ? 'auto' : 'smooth' });
       $('gfx-quality').focus({ preventScroll: true });
     });
     // endregion feel
@@ -3939,7 +3976,7 @@ async function boot() {
         if (started) return reloadInto(saved);
         if (!applySave(saved)) { applySave(slots.read('live')); return 'This save could not be read.'; }
         saveGame(); // it is the current game from here on
-        session.closeSaves(); enter(false);
+        session.closeSaves(); enter();
         return null;
       },
       // claim false: the player chose "Start without a slot". replace: the slot given up for it.
@@ -3954,7 +3991,7 @@ async function boot() {
         applySave(null);
         slots.run.claim = claim;
         if (!claim) saveGame();
-        session.closeSaves(); enter(false);
+        session.closeSaves(); enter();
         return null;
       },
       open: () => session.openSaves(),
@@ -3975,13 +4012,6 @@ async function boot() {
     if (started && !$('start').hidden && dirty) saveGame();
     saveUI.title();
   }).observe($('start'), { attributes: true, attributeFilter: ['hidden'] });
-  const prologue = film($('prologue'), 0, 'Silent aerial over Neon City descending to the club district.');
-  prologue.hidden = true;
-  $('watch').onclick = () => {
-    prologue.hidden = false;
-    prologue.play().catch(() => {});
-    prologue.scrollIntoView({block:'nearest'});
-  };
   // The screen stays on while the city is in play, not on the menu.
   const awake = keepAwake(() => started && $('start').hidden);
   // The privacy link leaves the page: an old app shell has no way back from it. A current shell
@@ -3990,16 +4020,13 @@ async function boot() {
   shellLink();
   setTimeout(shellLink, 2000);
   new MutationObserver(() => { awake(); shellLink(); }).observe($('start'), { attributes: true, attributeFilter: ['hidden'] });
-  $('story-start').disabled = false;
-  $('story-start').onclick = () => enter(true);
-  btn.addEventListener('click', () => enter(false));
-  function enter(journal, { prologue: play } = {}) {
+  btn.addEventListener('click', () => enter());
+  function enter({ prologue: play } = {}) {
     if (cine) return;
-    prologue.pause();
     try { sfx.unlock(); } catch (e) { /* sound is optional */ }
     const fresh = !started && isFresh();
-    if (!journal && fresh && (play ?? wantsNow())) return openPrologue(fresh);
-    begin(journal, null, fresh);
+    if (fresh && (play ?? wantsNow())) return openPrologue(fresh);
+    begin(null, fresh);
   }
   // A run that has had its opening is not new, even before anything counts as progress.
   function isFresh() { return !caseState.data.prologue && !hasProgress({ ...savePayload(), playtime: slots.playtime }); }
@@ -4022,10 +4049,10 @@ async function boot() {
         try { localStorage.setItem(PROLOGUE_SEEN, '1'); } catch { /* storage is optional */ }
         camera.position.set(PLAYER_SPAWN.x, GROUND + EYE, PLAYER_SPAWN.z);
         faceMara();
-        begin(false, reason, fresh);
+        begin(reason, fresh);
       } });
   }
-  function begin(journal, reason, fresh) { // reason: how the prologue ended
+  function begin(reason, fresh) { // reason: how the prologue ended
     if (reason) caseState.data.prologue = reason === 'done' ? 'played' : 'skipped';
     else if (fresh && !DEBUG && !NOGL && !BENCH) caseState.data.prologue = 'skipped';
     const first = !started;
@@ -4037,8 +4064,7 @@ async function boot() {
     $('pause-save').hidden = false;
     for (const id of ['hud', 'reputation', 'story-panel', 'actions', 'minimap', 'crosshair']) $(id).hidden = false;
     onHeistChange();
-    session.resume(!journal, !!reason); // Esc, or a film that ends alone, is no gesture for the mouse
-    if (journal) session.openHeists();
+    session.resume(true, !!reason); // Esc, or a film that ends alone, is no gesture for the mouse
     if (first) {
       playStart = performance.now(); // core-feel
       const blank = !hasProgress({ ...savePayload(), playtime: slots.playtime });
@@ -4048,7 +4074,7 @@ async function boot() {
       if (plan) resumeSeat(plan);
       resume = null; // from here the city is what gets saved
       if (plan?.heat) wanted.addHeat(plan.heat, 'resume'); // loading wiped the sheet
-      const open = journal ? null : autoAcceptTarget({ get: heists.get, activeId: heists.active()?.id });
+      const open = autoAcceptTarget({ get: heists.get, activeId: heists.active()?.id });
       // After the prologue the job is taken from Mara herself: a route to her, not a contract.
       const meet = !!open && caseState.data.prologue === 'played';
       if (meet) setWaypoint({ name: MARA.name, x: MARA.x, z: MARA.z });
@@ -4056,9 +4082,9 @@ async function boot() {
       const chased = wanted.stars > 0 && plan?.heat >= 10;
       if (auto && heists.accept(auto.id)) contractAccepted(auto, 'Contract accepted: ' + auto.title + '. Follow the gold route to the marker.');
       // In a contract, the first thing said after Continue is that contract and its step.
-      else if (!journal && contractLine()) contractNote(contractLine());
+      else if (contractLine()) contractNote(contractLine());
       // Said in unvoiced words: a recorded lead played again on every Continue.
-      else if (!journal && !meet && !chased && !plan?.droppedJob) story.showNarrative(nextStep() + words(' · H / Heists', ' · Open Heists', ' · D-pad up / Heists'));
+      else if (!meet && !chased && !plan?.droppedJob) story.showNarrative(nextStep() + words(' · H / Heists', ' · Open Heists', ' · D-pad up / Heists'));
       if (chased) story.showNarrative('The police are still after you. Break line of sight.', 'objective');
       if (plan?.droppedJob) story.showNarrative('Your street job was dropped. Open Heists to start it again.', 'objective');
       // An older save has no stars in it: a saved getaway must not become a free one.

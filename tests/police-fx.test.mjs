@@ -9,25 +9,13 @@ class Vec3 {
 }
 class Obj {
   constructor() { this.position = new Vec3(); this.scale = new Vec3(); this.visible = true; this.children = []; }
+  lookAt(...at) { this.at = at; }
   add(...c) { this.children.push(...c); }
 }
-class Attr {
-  constructor(array) { this.array = array; this.needsUpdate = false; }
-  setXYZ(i, x, y, z) { this.array.set([x, y, z], i * 3); }
-}
-class Geo {
-  constructor() { this.attr = new Attr(new Float32Array(6)); }
-  setAttribute(_name, attr) { this.attr = attr; }
-  getAttribute() { return this.attr; }
-  clone() { return new Geo(); }
-}
 const THREE = {
-  BufferGeometry: Geo,
-  BufferAttribute: class { constructor(array) { this.array = array; } },
-  LineBasicMaterial: class { constructor(o) { Object.assign(this, o); this.color = { setHex(v) { this.hex = v; } }; } },
-  MeshBasicMaterial: class { constructor(o) { Object.assign(this, o); } },
+  BoxGeometry: class {},
+  MeshBasicMaterial: class { constructor(o) { Object.assign(this, o); this.color = { setHex(v) { this.hex = v; } }; } },
   SphereGeometry: class {},
-  Line: class extends Obj { constructor(geo, mat) { super(); this.geometry = geo; this.material = mat; } },
   Mesh: class extends Obj { constructor(geo, mat) { super(); this.geometry = geo; this.material = mat; } },
 };
 
@@ -40,8 +28,7 @@ test('police FX pools tracers and sparks, then fades and clears them', () => {
   assert.equal(fx.activeShots, 1);
   const line = scene.children.find(c => c.name === 'police_tracer' && c.visible);
   assert.ok(line, 'a tracer is visible');
-  const coords = [...line.geometry.getAttribute('position').array.slice(0, 6)];
-  [0, 1.3, 0, 10, 1.3, 0].forEach((v, i) => assert.ok(Math.abs(coords[i] - v) < 1e-4, `coord ${i}`));
+  assert.deepEqual([line.position.x, line.position.y, line.scale.z, line.at], [5, 1.3, 10, [10, 1.3, 0]]);
   const spark = scene.children.find(c => c.name === 'police_impact');
   assert.equal(spark.visible, true);
   fx.update(0.15);

@@ -11,7 +11,7 @@
 #crew-note:empty { display: none; }
 #crew-note { color: var(--yellow); }
 .crew-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.in-crew :is(#photo-open, #venue-photo, #new-game, #saves-open, #story-start, #prologue, #continue-line, #continue-step, #previously, #premise, #prologue-toggle) { display: none !important; }
+.in-crew :is(#photo-open, #venue-photo, #new-game, #saves-open, #continue-line, #continue-step, #previously, #premise, #prologue-toggle) { display: none !important; }
 
 #phone-crew-app .crew-body, #phone-crew-app .crew-line { padding: 0 16px 24px; margin: 0; }
 #phone-crew-app .crew-line { padding-bottom: 0; }

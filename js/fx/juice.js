@@ -8,7 +8,7 @@ import { fovKick, speedLineAlpha, toKmh, approach, SPEED_THRESHOLD } from './dri
 import { createCountUp } from './count-up.js';
 
 // The view tips up a little with each shot and settles again (radians).
-export const KICK = { dusk: 0.024, ion: 0.02, courier: 0.012, breaker: 0.008, longshot: 0.034, other: 0.014 };
+export const KICK = { dusk: 0.038, ion: 0.03, nova: 0.014, courier: 0.02, breaker: 0.013, longshot: 0.039, other: 0.022 };
 
 const OVERLAYS = [
   ['fx-vignette', 'div'], ['fx-speed', 'div'], ['fx-hitmarker', 'div'],
@@ -46,9 +46,10 @@ export function createJuice({ events, camera, doc = document, reducedQuery = glo
   if (events) {
     offs.push(events.on('weapon:fire', result => {
       if (!result?.ok) return;
-      shake.add(result.hit ? 0.22 : 0.13);
+      const force = KICK[weapon()] || KICK.other;
+      shake.add(0.12 + force * 6);
       if (result.hit) hitmarker(result.incapacitated);
-      if (!reduced()) kickPitch = KICK[weapon()] || KICK.other;
+      if (!reduced()) kickPitch = force;
     }));
     offs.push(events.on('weapon:swing', result => {
       if (!result?.ok || !result.hit) return; // the air pushes nobody

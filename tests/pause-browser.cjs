@@ -122,6 +122,7 @@ const assert = require('node:assert/strict');
       if (process.env.SHOTS) await phone.screenshot({ path: `${process.env.SHOTS}/hud-${viewport.width}.png` });
       await phone.tap('#pause-game');
       assert.deepEqual(await shown(phone), { start: true, blocked: true });
+      await phone.tap('#settings-jump');
       assert.equal(await phone.locator('#gfx-quality').isVisible(), true, 'the settings are reachable');
       await held(phone, 'touch pause');
       await phone.tap('#startBtn');

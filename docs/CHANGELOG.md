@@ -1,3 +1,13 @@
+# Gunshots and a calmer start screen (unreleased)
+
+- Every gun has its own shot: a crack, a punch and an echo down the street. Reloads, empty guns and hits have new sounds too.
+- Shots leave a bright trail and sparks where they land, with a stronger flash and recoil.
+- You now hear the police, the helicopter and your crew shoot, from the right side and distance.
+- Nova and Breaker keep firing while you hold the trigger. An empty gun reloads by itself. On a phone, Fire shoots when you press it.
+- The start screen shows PLAY, playing together and Settings. Everything else is behind Settings.
+
+---
+
 # Smoother on Windows (unreleased)
 
 - The desktop app uses the fast graphics card on Windows laptops that have two.
