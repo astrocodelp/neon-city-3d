@@ -2505,7 +2505,8 @@ function showShotAt(from, hit, gun, nth) {
 }
 /** Guns lying about: walking over one keeps it, in the hand if a gun is out already. */
 function lookForGuns(dt) {
-  const found = gunPickups?.update(dt, player, commerce.equipment, started && !vehicleSystem.driving && !venues.current && !venues.loading && !crewNet?.riding && !crewNet?.down, $('narrative').hidden);
+  // The tip waits for the first steps and while a hint shows: on a phone it would cover the way to the first contract.
+  const found = gunPickups?.update(dt, player, commerce.equipment, started && !vehicleSystem.driving && !venues.current && !venues.loading && !crewNet?.riding && !crewNet?.down, moved && $('narrative').hidden && $('hint-line').hidden);
   if (found?.near) story.showNarrative('Something is glowing nearby. Someone left a weapon.');
   if (!found?.taken) return;
   const { equipment, selected } = commerce, id = found.taken;
