@@ -1,8 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { AnimationMixer, Box3, Group } from '../js/three.module.js';
-import { GLTFLoader } from '../js/GLTFLoader.js';
+import { loadCharacter } from './character-glb.mjs';
 import { advanceKnockdown, CRIME_EVERY, sweepPeople } from '../js/pedestrian-impact.js';
 import { CLASSES, MODELS, specOf } from '../js/vehicle-classes.js';
 
@@ -92,8 +91,7 @@ test('people are up again in about four seconds and run, also out of a wall; a p
 });
 
 test('the real body lies on the road with bent knees and gets every joint back', async () => {
-  const b = readFileSync('assets/models/Characters/NC7_Pedestrian_02_001.glb');
-  const g = await new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), '');
+  const g = await loadCharacter('NC7_Pedestrian_02_001.glb');
   const p = person(28, 0);
   p.holder.add(g.scene);
   p.mixer = new AnimationMixer(g.scene);

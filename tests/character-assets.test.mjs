@@ -1,65 +1,82 @@
-// Guard for the optimized character GLBs (tools/optimize-assets.mjs). A merge bug once left
-// every index of the second and later parts pointing past the vertex array, so pedestrians drew
-// only skin; geometry, colours and the invisible-by-export material quirk must survive.
-// Compares against the originals in git history (skipped when that history is not available).
+// The contract of the people (built by tools/people): what the game's code looks for in them, what a
+// phone can carry, and that nothing in them was taken from a source that is not CC0.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
-import { gltfMaterialNeedsOpaqueFix } from '../js/material-fix.js';
-
-const ORIGINAL_REV = '7ec3c8b';
-const DIR = 'assets/models/Characters';
-const root = new URL('..', import.meta.url).pathname;
-
-function original(file) {
-  try { return execFileSync('git', ['show', `${ORIGINAL_REV}:${DIR}/${file}`], { cwd: root, maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'ignore'] }); }
-  catch { return null; }
-}
+import sharp from 'sharp';
+import { AnimationMixer, Box3, Vector3 } from '../js/three.module.js';
+import { gltfMaterialRenders } from '../js/material-fix.js';
+import { RUN_CLIP_SPEED, WALK_CLIP_SPEED } from '../js/traffic-sim.js';
+import { CHARACTERS, glbJson, loadCharacter } from './character-glb.mjs';
 
 await MeshoptDecoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
-const files = readdirSync(new URL(`../${DIR}/`, import.meta.url)).filter(f => f.endsWith('.glb'));
+const files = readdirSync(CHARACTERS).filter(f => f.endsWith('.glb'));
+const SIDED = ['Shoulder', 'UpperArm', 'LowerArm', 'Palm', 'MiddleHand', 'Fingers', 'Thumb1', 'Thumb2', 'UpperLeg', 'LowerLeg', 'Foot'];
+const BONES = ['Body', 'Hips', 'Abdomen', 'Torso', 'Neck', 'Head', ...SIDED.flatMap(b => [b + 'L', b + 'R'])];
 
-function summarize(doc) {
-  const out = { tris: 0, verts: 0, colours: [], needsFix: [] };
-  for (const mesh of doc.getRoot().listMeshes()) for (const p of mesh.listPrimitives()) {
-    const pos = p.getAttribute('POSITION'), idx = p.getIndices();
-    out.verts += pos.getCount(); out.tris += idx.getCount() / 3;
-    const m = p.getMaterial();
-    const [r, g, b, a] = m.getBaseColorFactor();
-    out.needsFix.push(gltfMaterialNeedsOpaqueFix({ alphaMode: m.getAlphaMode(), alphaCutoff: m.getAlphaCutoff(), pbrMetallicRoughness: { baseColorFactor: [r, g, b, a], baseColorTexture: m.getBaseColorTexture() ? {} : undefined } }));
-    const col = p.getAttribute('COLOR_0');
-    if (col) { const seen = new Set(); const e = []; for (let i = 0; i < col.getCount(); i++) seen.add(col.getElement(i, e).map(v => Math.round(v * 255)).join(',')); out.colours.push(...seen); }
-    else out.colours.push([r, g, b].map(v => Math.round(v * 255)).join(','));
-  }
-  return out;
-}
+test('all 23 people are there', () => assert.equal(files.length, 23));
 
 for (const file of files) {
-  test(`optimized ${file} keeps geometry, colours and the material quirk`, async () => {
-    const orig = original(file);
-    const doc = await io.readBinary(new Uint8Array(readFileSync(new URL(`../${DIR}/${file}`, import.meta.url))));
-    for (const mesh of doc.getRoot().listMeshes()) for (const p of mesh.listPrimitives()) {
+  test(`${file}: whole mesh, one picture, light enough for a phone`, async () => {
+    const bytes = readFileSync(new URL(file, CHARACTERS));
+    assert.ok(bytes.length < 500 * 1024, `${bytes.length} bytes`);
+    const root = (await io.readBinary(new Uint8Array(bytes))).getRoot();
+    let tris = 0, prims = 0;
+    for (const mesh of root.listMeshes()) for (const p of mesh.listPrimitives()) {
       const n = p.getAttribute('POSITION').getCount();
       let max = 0; for (const i of p.getIndices().getArray()) if (i > max) max = i;
-      assert.ok(max < n, `${file}: index ${max} past ${n} vertices`);
-      for (const s of p.listSemantics()) assert.equal(p.getAttribute(s).getCount(), n, `${file}: ${s} count differs from POSITION`);
+      assert.ok(max < n, `index ${max} past ${n} vertices`);
+      assert.deepEqual(p.listSemantics().sort(), ['JOINTS_0', 'NORMAL', 'POSITION', 'TEXCOORD_0', 'WEIGHTS_0']);
+      for (const s of p.listSemantics()) assert.equal(p.getAttribute(s).getCount(), n, `${s} count differs from POSITION`);
+      const w = p.getAttribute('WEIGHTS_0'), e = [];
+      for (let i = 0; i < n; i++) { w.getElement(i, e); assert.ok(Math.abs(e[0] + e[1] + e[2] + e[3] - 1) < .02, `vertex ${i} is not fully held by its bones`); }
+      tris += p.getIndices().getCount() / 3; prims++;
     }
-    assert.deepEqual(doc.getRoot().listAnimations().map(a => a.getName().toLowerCase()).sort(), ['idle', 'run', 'walk'], `${file}: clips`);
-    const after = summarize(doc);
-    assert.ok(after.needsFix.every(Boolean), `${file}: merged materials must keep the invisible-by-export quirk fixed by material-fix.js`);
-    if (!orig) return; // no history: structural checks only
-    const before = summarize(await io.readBinary(new Uint8Array(orig)));
-    assert.equal(after.tris, before.tris, `${file}: triangle count`);
-    assert.equal(after.verts, before.verts, `${file}: vertex count`);
-    const have = after.colours.map(c => c.split(',').map(Number));
-    for (const c of new Set(before.colours)) {
-      const want = c.split(',').map(Number);
-      assert.ok(have.some(h => h.every((v, i) => Math.abs(v - want[i]) <= 1)), `${file}: original colour ${c} missing (a body part would draw black or vanish)`);
+    assert.ok(tris > 5000 && tris < 10500, `${tris} triangles`);
+    assert.ok(prims <= 2, `${prims} draw calls`);
+    assert.equal(root.listTextures().length, 1);
+    const { width, height, format } = await sharp(root.listTextures()[0].getImage()).metadata();
+    assert.deepEqual([width, height, format], [1024, 1024, 'webp']);
+    for (const m of glbJson(bytes).materials) assert.ok(gltfMaterialRenders(m) && m.pbrMetallicRoughness.baseColorTexture, `${m.name} would not draw`);
+  });
+
+  test(`${file}: stands on the ground facing +z, with the bones and clips the game uses`, async () => {
+    const g = await loadCharacter(file), at = {};
+    g.scene.updateMatrixWorld(true);
+    for (const b of BONES) { const bone = g.scene.getObjectByName(b); assert.ok(bone?.isBone, `bone ${b}`); at[b] = bone.getWorldPosition(new Vector3()); }
+    for (const b of SIDED) assert.ok(at[b + 'L'].x > .02 && at[b + 'R'].x < -.02, `${b} on the wrong side`);
+    assert.deepEqual(g.animations.map(a => a.name).sort(), ['Idle', 'Run', 'Walk']);
+    const box = new Box3().setFromObject(g.scene, true);
+    assert.ok(Math.abs(box.min.y) < .02, `feet at ${box.min.y}`);
+    assert.ok(box.max.y > 1.6 && box.max.y < 2.02, `height ${box.max.y}`);
+    assert.ok(at.Head.y > 1.35 && at.Head.y < 1.75, `head joint at ${at.Head.y}`);
+    // Shoes reach further forward of the ankle than behind it.
+    assert.ok(box.max.z - at.FootL.z > .08, 'faces away from +z');
+
+    // The standing foot passes under the body as fast as the game thinks the clip walks and runs.
+    const feet = ['FootL', 'FootR'].map(n => g.scene.getObjectByName(n));
+    for (const [name, speed, slack] of [['Walk', WALK_CLIP_SPEED, .08], ['Run', RUN_CLIP_SPEED, .2]]) {
+      const mixer = new AnimationMixer(g.scene), clip = g.animations.find(a => a.name === name), n = 60, z = [[], []], y = [[], []];
+      mixer.clipAction(clip).play();
+      for (let i = 0; i <= n; i++) {
+        mixer.setTime(clip.duration * Math.min(i / n, .9999)); g.scene.updateMatrixWorld(true);
+        feet.forEach((f, k) => { const p = f.getWorldPosition(new Vector3()); z[k].push(p.z); y[k].push(p.y); });
+      }
+      const back = [];
+      for (const k of [0, 1]) { const low = Math.min(...y[k]); for (let i = 0; i < n; i++) if (y[k][i] < low + .012 && z[k][i + 1] < z[k][i]) back.push((z[k][i] - z[k][i + 1]) / clip.duration * n); }
+      back.sort((a, b) => a - b); const v = back[back.length >> 1];
+      assert.ok(Math.abs(v / speed - 1) < slack, `${name}: foot moves ${v?.toFixed(2)} m/s, not ${speed}`);
+      mixer.stopAllAction();
     }
   });
 }
+
+test('the people are built from CC0 assets only, and every one is on record', () => {
+  const sources = JSON.parse(readFileSync(new URL('../tools/people/sources.json', import.meta.url)));
+  assert.ok(Object.keys(sources).length > 40);
+  for (const [asset, s] of Object.entries(sources)) assert.ok(s.license === 'CC0' && s.author && s.pack, asset);
+});

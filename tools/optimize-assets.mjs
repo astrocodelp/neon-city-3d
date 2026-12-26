@@ -6,7 +6,7 @@
 //   node tools/optimize-assets.mjs                      optimise every unmarked GLB in place
 //   node tools/optimize-assets.mjs --from-git 7ec3c8b   read the originals from that commit
 //                                                       (idempotent: same input, same output)
-//   node tools/optimize-assets.mjs --only city|characters|vehicles|interiors|environment
+//   node tools/optimize-assets.mjs --only city|vehicles|interiors|environment
 //   node tools/optimize-assets.mjs --dry                report sizes, write nothing
 //
 // A file that carries asset.extras.ncOptimized is already done and is skipped, so a second run
@@ -20,8 +20,7 @@
 //   - meshopt compression (EXT_meshopt_compression, decoded by js/meshopt_decoder.module.js)
 //   - textures: WebP, resized when oversized, shared by content hash as assets/city/tex/<hash>.webp
 //     (the GLB keeps an external URI, so tiles share one cached file instead of embedding copies)
-// Characters: person materials are baked into vertex colours and merged into a body and a hair
-//   primitive (the people use one roughness and no textures); animations are resampled.
+// Characters are not handled here: tools/people builds and compresses them.
 // Vehicles: flatten + join by material. Interiors and environment: dedup, weld, quantize, meshopt.
 //
 // Node names, material names and extras the game reads are kept: world.js sorts materials into
@@ -31,7 +30,7 @@
 import { NodeIO, PropertyType } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import {
-  dedup, prune, flatten, join, weld, resample, meshopt,
+  dedup, prune, flatten, join, weld, meshopt,
 } from '@gltf-transform/functions';
 import { MeshoptEncoder } from 'meshoptimizer';
 import sharp from 'sharp';
@@ -42,13 +41,11 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join as pjoin, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isBakedSignal, isDoubleSided } from '../js/world.js';
-import { characterSide } from '../js/material-fix.js';
 
 export const PIPELINE_VERSION = 1;
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const MAX_TEXTURE = 1024;
 const FLAGS = { noBake: false, colorBits: 16 };
-const KEEP_CLIPS = /^(idle|walk|run)$/i;
 const log = (...a) => console.log(...a);
 
 // ---------------------------------------------------------------------------------------------
@@ -70,7 +67,6 @@ const round = (v, n = 4) => Math.round(v * 10 ** n) / 10 ** n;
 // when they have the same look AND the same name-derived class.
 const worldClass = name => [isDoubleSided(name), /asphalt|concrete/i.test(name), /glass/i.test(name),
   /neon|warm window|cool window/i.test(name)].map(Number).join('');
-const characterClass = name => String(characterSide(name));
 
 function materialSignature(m, classOf) {
   const tex = [m.getBaseColorTexture(), m.getNormalTexture(), m.getMetallicRoughnessTexture(), m.getEmissiveTexture(), m.getOcclusionTexture()]
@@ -293,134 +289,6 @@ async function optimizeCityTile(doc, report) {
   await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'high', quantizePosition: 16, quantizeTexcoord: 16, quantizeColor: FLAGS.colorBits }));
 }
 
-async function optimizeCharacter(doc, report) {
-  // Bake each person material into vertex colours and merge: one body primitive (front faces)
-  // and one hair/brow primitive (double-sided), as material-fix.js characterSide() expects.
-  // The merged materials keep the original's invisible-by-export quirk (MASK, alpha 0, no
-  // texture) because js/material-fix.js fixInvisibleMaterial() and tests/street-life.test.mjs
-  // rely on it; the game turns it solid at load time.
-  const root = doc.getRoot();
-  // The game plays Idle, Walk and Run only (js/agents.js, js/street-life.js, js/game.js); the other
-  // four clips of every export (Jump, RunningJump, Sit, Standing) are most of the file and unused.
-  for (const clip of root.listAnimations()) {
-    if (KEEP_CLIPS.test(clip.getName())) continue;
-    for (const ch of clip.listChannels()) ch.dispose();
-    for (const sampler of clip.listSamplers()) sampler.dispose();
-    clip.dispose();
-  }
-  const skinned = root.listNodes().filter(n => n.getSkin() && n.getMesh());
-  report.srcPrims = 0;
-  const materialsByClass = new Map();
-  for (const node of skinned) {
-    const mesh = node.getMesh();
-    const groups = { 0: [], 2: [] };
-    for (const prim of mesh.listPrimitives()) {
-      report.srcPrims++;
-      const m = prim.getMaterial();
-      const cls = characterSide(m?.getName());
-      const count = prim.getAttribute('POSITION').getCount();
-      const [r, g, b] = m ? m.getBaseColorFactor() : [1, 1, 1];
-      const col = new Float32Array(count * 3);
-      for (let i = 0; i < count; i++) { col[i * 3] = r; col[i * 3 + 1] = g; col[i * 3 + 2] = b; }
-      prim.setAttribute('COLOR_0', doc.createAccessor().setType('VEC3').setArray(col).setBuffer(root.listBuffers()[0]));
-      groups[cls].push(prim);
-    }
-    for (const [cls, prims] of Object.entries(groups)) {
-      if (!prims.length) continue;
-      if (!materialsByClass.has(cls)) {
-        const mat = doc.createMaterial(cls === '2' ? 'HairCards' : 'Body')
-          .setBaseColorFactor([1, 1, 1, 0]).setAlphaMode('MASK').setMetallicFactor(0)
-          .setRoughnessFactor(prims[0].getMaterial()?.getRoughnessFactor() ?? 0.69).setDoubleSided(cls === '2');
-        materialsByClass.set(cls, mat);
-      }
-      for (const p of prims) p.setMaterial(materialsByClass.get(cls));
-    }
-  }
-  // dedup() cannot join primitives, so merge each mesh's same-material primitives by hand.
-  mergeSkinnedPrimitives(doc);
-  await doc.transform(prune(), dedup());
-  report.mergedMaterials = report.srcPrims;
-  report.staticChannels = bakeStaticChannels(doc);
-  await doc.transform(
-    resample({ tolerance: 1e-4 }),
-    prune({ keepLeaves: true }),
-  );
-  await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'high', quantizePosition: 14, quantizeColor: 16, quantizeWeight: 8 }));
-}
-
-// A joint whose track never moves (scale 1, a fixed offset, ...) in every clip does not need a
-// channel: write the constant onto the node and drop the channels. Roughly half of a rig's tracks.
-function bakeStaticChannels(doc, eps = 1e-5) {
-  const groups = new Map(); // node|path -> channels
-  for (const clip of doc.getRoot().listAnimations()) {
-    for (const ch of clip.listChannels()) {
-      const key = ch.getTargetNode().getName() + '|' + ch.getTargetPath();
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key).push(ch);
-    }
-  }
-  let removed = 0;
-  for (const channels of groups.values()) {
-    const first = channels[0].getSampler().getOutput().getElement(0, []);
-    const constant = channels.every(ch => {
-      const out = ch.getSampler().getOutput(), el = [];
-      for (let i = 0; i < out.getCount(); i++) { out.getElement(i, el); if (el.some((v, k) => Math.abs(v - first[k]) > eps)) return false; }
-      return true;
-    });
-    if (!constant) continue;
-    const node = channels[0].getTargetNode(), path = channels[0].getTargetPath();
-    if (path === 'translation') node.setTranslation(first);
-    else if (path === 'rotation') node.setRotation(first);
-    else if (path === 'scale') node.setScale(first);
-    else continue;
-    for (const ch of channels) { ch.dispose(); removed++; }
-  }
-  for (const clip of doc.getRoot().listAnimations()) {
-    const used = new Set(clip.listChannels().map(ch => ch.getSampler()));
-    for (const sampler of clip.listSamplers()) if (!used.has(sampler)) { clip.removeSampler(sampler); sampler.dispose(); }
-  }
-  return removed;
-}
-
-// Concatenate primitives of one mesh that share a material (same attribute set, indexed).
-function mergeSkinnedPrimitives(doc) {
-  for (const mesh of doc.getRoot().listMeshes()) {
-    const byMaterial = new Map();
-    for (const prim of mesh.listPrimitives()) {
-      const key = (prim.getMaterial()?.getName() || '') + '|' + prim.listSemantics().sort().join(',') + '|' + prim.getMode();
-      if (!byMaterial.has(key)) byMaterial.set(key, []);
-      byMaterial.get(key).push(prim);
-    }
-    for (const prims of byMaterial.values()) {
-      if (prims.length < 2) continue;
-      const dst = prims[0], semantics = dst.listSemantics();
-      let vertexCount = 0, indexCount = 0;
-      // Counts and index arrays are read up front: the loop below replaces dst's attributes with the
-      // merged ones, and a later read of dst's POSITION count would then offset every other primitive.
-      const counts = prims.map(p => p.getAttribute('POSITION').getCount());
-      const indexArrays = prims.map(p => p.getIndices().getArray());
-      for (const p of prims) { vertexCount += p.getAttribute('POSITION').getCount(); indexCount += p.getIndices().getCount(); }
-      const buffer = doc.getRoot().listBuffers()[0];
-      for (const s of semantics) {
-        const a = dst.getAttribute(s);
-        const out = new (a.getArray().constructor)(vertexCount * a.getElementSize());
-        let o = 0;
-        for (const p of prims) { const arr = p.getAttribute(s).getArray(); out.set(arr, o); o += arr.length; }
-        dst.setAttribute(s, doc.createAccessor().setType(a.getType()).setArray(out).setNormalized(a.getNormalized()).setBuffer(buffer));
-      }
-      const idx = new Uint32Array(indexCount);
-      let io = 0, base = 0;
-      prims.forEach((p, k) => {
-        const ia = indexArrays[k];
-        for (let i = 0; i < ia.length; i++) idx[io + i] = ia[i] + base;
-        io += ia.length; base += counts[k];
-      });
-      dst.setIndices(doc.createAccessor().setType('SCALAR').setArray(vertexCount < 65535 ? new Uint16Array(idx) : idx).setBuffer(buffer));
-      for (const p of prims.slice(1)) mesh.removePrimitive(p);
-    }
-  }
-}
-
 async function optimizeVehicle(doc, report) {
   await doc.transform(prune(), dedup());
   await doc.transform(flatten(), join({ keepNamed: false, filter: node => !node.getMesh()?.listPrimitives().some(p => p.getMaterial()?.getAlphaMode() === 'BLEND') }));
@@ -439,7 +307,6 @@ async function optimizeStatic(doc, report) {
 
 export const GROUPS = {
   city: { dir: 'assets/city', match: /^tile_.*\.glb$/, run: optimizeCityTile, external: true },
-  characters: { dir: 'assets/models/Characters', match: /\.glb$/, run: optimizeCharacter },
   vehicles: { dir: 'assets/models/Vehicles', match: /\.glb$/, run: optimizeVehicle },
   interiors: { dir: 'assets/models/Interiors', match: /\.glb$/, run: optimizeStatic },
   environment: { dir: 'assets/models/Environment/LOD', match: /\.glb$/, run: optimizeStatic },

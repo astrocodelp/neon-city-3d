@@ -1,5 +1,6 @@
 import * as T from './three.module.js';
 import {giveSidearm} from './sidearm.js';
+import {createArmPose} from './street/pose.js';
 import {onStreet} from './street-life.js';
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const bead=new T.IcosahedronGeometry(1,0),box=new T.BoxGeometry();
@@ -7,9 +8,26 @@ function prop(parent,geometry,color,position,size,opacity=1){
   const m=new T.Mesh(geometry,new T.MeshBasicMaterial({color,transparent:opacity<1,opacity,depthWrite:opacity===1}));
   m.position.set(...position); m.scale.set(...size); parent.add(m);return m;
 }
-// A patrol's pistol follows the animated hand.
+// What people carry follows the animated hand or head.
+const follow=(v,o,bone,x,y,z)=>{
+  v.holder.worldToLocal(bone.getWorldPosition(o.position));
+  o.position.x+=x;o.position.y+=y;o.position.z+=z;
+};
 export function syncAccessory(v){
   v.sidearm?.sync();
+  if(v.cigarette)follow(v,v.cigarette,v.head,.02,-.035,.19);
+  if(v.phone)follow(v,v.phone,v.palm,-.01,.13*v.raised-.06,.03);
+}
+// The phone hangs in the left hand and comes up to be read (v.reading).
+function givePhone(v){
+  const arm=createArmPose(v.holder.children[0],'read'),step=v.mixer.update.bind(v.mixer);
+  v.phone=prop(v.holder,box,0x56ebff,[0,0,0],[.075,.15,.012]);
+  v.palm=v.holder.getObjectByName('PalmL');v.raised=0;
+  v.mixer.update=dt=>{
+    arm.restore();step(dt);
+    const to=v.reading?1:0;v.raised+=Math.sign(to-v.raised)*Math.min(Math.abs(to-v.raised),dt*3);
+    arm.apply(v.raised);return v.mixer;
+  };
 }
 export function dress(v,i){
   v.activity=['guard','smoke','phone','stroll','look','stroll'][i%6];
@@ -18,11 +36,13 @@ export function dress(v,i){
   if(v.activity==='guard'){
     giveSidearm(v); syncAccessory(v);
   }else if(v.activity==='smoke'){
-    prop(root,box,0xf4e8cf,[.04,1.56,.19],[.022,.023,.16]);
-    prop(root,bead,0xff6734,[.04,1.56,.28],[.019,.019,.02]);
+    v.cigarette=new T.Group();v.head=root.getObjectByName('Head');root.add(v.cigarette);
+    prop(v.cigarette,box,0xf4e8cf,[0,0,-.02],[.009,.009,.09]);
+    prop(v.cigarette,bead,0xff6734,[0,0,.027],[.007,.007,.008]);
+    syncAccessory(v);
     v.smoke=Array.from({length:4},()=>prop(root,bead,0xd9eaff,[0,0,0],[.04,.04,.04],.4));
   }else if(v.activity==='phone'){
-    v.phone=prop(root,box,0x56ebff,[.25,1.09,.24],[.095,.17,.03]);
+    givePhone(v); syncAccessory(v);
   }
 }
 export function pose(v,dt,scene){
@@ -56,10 +76,10 @@ export function pose(v,dt,scene){
   const t=v.phase+=dt;
   const pause=!v.intent && !onStreet(root.position) && !onStreet(v.route) && t%13<2.7;
   v.route.resting=pause && ['look','phone','smoke'].includes(v.activity);
-  if(v.phone)v.phone.position.y=pause?1.34:.9;
+  v.reading=pause;
   if(pause && v.activity==='look' && !reduced)root.rotation.y=v.yaw+.85*Math.sin(t%13*2.32);
   v.smoke?.forEach((m,i)=>{
     const u=((reduced?0:t*.62)+i/4)%1;
-    m.position.set(.04+.16*u*u,1.6+.65*u,.28+.14*u);m.scale.setScalar(.027+.11*u);m.material.opacity=.58*(1-u);
+    m.position.set(.04+.16*u*u,v.cigarette.position.y+.04+.65*u,.3+.14*u);m.scale.setScalar(.027+.11*u);m.material.opacity=.58*(1-u);
   });
 }

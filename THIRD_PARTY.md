@@ -26,7 +26,8 @@ are loaded by the game.
 | ESLint, `@eslint/js` | `npm run lint` | MIT |
 | `globals` | ESLint global definitions | MIT |
 | Playwright (installed separately) | `npm run test:e2e` browser harnesses | Apache-2.0 |
-| `@gltf-transform/core`, `extensions`, `functions`, `meshoptimizer`, `sharp` | `tools/optimize-assets.mjs`, `tools/extract-trees.mjs` (asset pipeline) | MIT / MIT / MIT / MIT / Apache-2.0 |
+| `@gltf-transform/core`, `extensions`, `functions`, `meshoptimizer`, `sharp` | `tools/optimize-assets.mjs`, `tools/extract-trees.mjs`, `tools/people/finish.mjs` (asset pipeline) | MIT / MIT / MIT / MIT / Apache-2.0 |
+| NumPy, SciPy, Pillow, opencv-python | `tools/people/build.py` (builds the characters) | BSD / BSD / MIT-CMU / Apache-2.0 |
 | `@capacitor/core`, `@capacitor/cli`, `@capacitor/android` | Optional Android wrapper (`android/`, `www/` staging) | MIT |
 | Expo, React Native, `react-native-webview`, EAS CLI | Optional cloud Android shell (`mobile-expo/`) and build service | MIT |
 | gitleaks (CI only) | Secret scanning | MIT |
