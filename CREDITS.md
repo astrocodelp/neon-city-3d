@@ -42,7 +42,10 @@ ElevenLabs terms of service, to confirm like the music in the table below.
 The lounge bar concept in `docs/lounge-bar/` is separate from the game and is not deployed. Its images
 are rendered in Blender Cycles from `lounge.py`. Its four audio files (`docs/lounge-bar/audio/*.mp3`),
 also heard in `lounge-film.mp4`, were generated on 26 Dec 2026 with ElevenLabs; prompts and ids are in
-[`docs/lounge-bar/audio/provenance.json`](docs/lounge-bar/audio/provenance.json). Terms: as above, to confirm.
+[`docs/lounge-bar/audio/provenance.json`](docs/lounge-bar/audio/provenance.json). The four PULSE clips (`docs/lounge-bar/pulse/*.mp4`, cut into
+`pulse-film.mp4`) were generated the same day with ElevenLabs (Seedance 2.5) from those renders; the people in
+them are not real. Ids: [`docs/lounge-bar/pulse/provenance.json`](docs/lounge-bar/pulse/provenance.json).
+Terms: as above, to confirm.
 
 ## AI-generated content
 

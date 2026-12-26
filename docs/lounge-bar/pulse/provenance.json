@@ -1,0 +1,59 @@
+[
+  {
+    "id": "pulse.singer",
+    "file": "docs/lounge-bar/pulse/singer.mp4",
+    "type": "video",
+    "model": "bytedance-seedance-v2.5",
+    "seconds": 6,
+    "resolution": "1080p",
+    "startFrame": "docs/lounge-bar/pulse/stage.jpg",
+    "generationId": "D0BkZRKtyYSJZtLrFLLS",
+    "node": "XJQZfx9gqRW41fzD4e93",
+    "tool": "ElevenLabs",
+    "date": "2026-12-26",
+    "via": "ElevenLabs connector, flow UJTQjWUEjJ4wH3GYCmhk"
+  },
+  {
+    "id": "pulse.dj",
+    "file": "docs/lounge-bar/pulse/dj.mp4",
+    "type": "video",
+    "model": "bytedance-seedance-v2.5",
+    "seconds": 6,
+    "resolution": "1080p",
+    "startFrame": "docs/lounge-bar/pulse/dj.jpg",
+    "generationId": "Us0WQC3b8vPihcH4d7bR",
+    "node": "MoD7DFSe0zFyLAFVigfc",
+    "tool": "ElevenLabs",
+    "date": "2026-12-26",
+    "via": "ElevenLabs connector, flow UJTQjWUEjJ4wH3GYCmhk",
+    "edits": "The model misspelled the wall sign, so the rendered PULSE sign was tracked over it and its floor reflection was blurred."
+  },
+  {
+    "id": "pulse.room",
+    "file": "docs/lounge-bar/pulse/room.mp4",
+    "type": "video",
+    "model": "bytedance-seedance-v2.5",
+    "seconds": 6,
+    "resolution": "1080p",
+    "startFrame": "docs/lounge-bar/pulse/hero.jpg",
+    "generationId": "x8YiULK2AGTf0T1KGJJG",
+    "node": "ydtTcrJVIsIHYan0ZvaZ",
+    "tool": "ElevenLabs",
+    "date": "2026-12-26",
+    "via": "ElevenLabs connector, flow UJTQjWUEjJ4wH3GYCmhk"
+  },
+  {
+    "id": "pulse.bar",
+    "file": "docs/lounge-bar/pulse/bar.mp4",
+    "type": "video",
+    "model": "bytedance-seedance-v2.5",
+    "seconds": 6,
+    "resolution": "1080p",
+    "startFrame": "docs/lounge-bar/pulse/bar.jpg",
+    "generationId": "gvekccIeizuSz0AJbmZ8",
+    "node": "bBiYlMXZaFFiobcaTt71",
+    "tool": "ElevenLabs",
+    "date": "2026-12-26",
+    "via": "ElevenLabs connector, flow UJTQjWUEjJ4wH3GYCmhk"
+  }
+]

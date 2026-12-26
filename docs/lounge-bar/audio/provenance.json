@@ -48,5 +48,18 @@
     "voice": "Jacob L. - Luxury Brand & Commercial",
     "voiceId": "4IqOR5JXomjKX4wVCOTm",
     "prompt": "[warm, unhurried] Good evening, and welcome. Two floors. One room. To your left, the stage, where the first voice of the night is about to begin. Behind the bar, light climbs all the way to the second floor. Upstairs, four tables, and the best view in the house. [softly] And when the singer takes her bow... the DJ takes over. Settle in. The night is yours."
+  },
+  {
+    "id": "pulse.host",
+    "file": "docs/lounge-bar/audio/pulse-host.mp3",
+    "type": "tts",
+    "model": "eleven_v4",
+    "seconds": 8,
+    "generationId": "DjbZJqbYtOxhFkpBTUDK",
+    "tool": "ElevenLabs",
+    "date": "2026-12-26",
+    "via": "ElevenLabs connector, flow UJTQjWUEjJ4wH3GYCmhk",
+    "voice": "Jacob L. - Luxury Brand & Commercial (4IqOR5JXomjKX4wVCOTm)",
+    "prompt": "[warm, intimate] Some nights have a rhythm of their own. A voice. A glass. A beat that finds you. [confident] This is Pulse."
   }
 ]
