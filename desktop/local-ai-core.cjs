@@ -46,7 +46,7 @@ function splitMessages(input, initialPrompts = []) {
   return { system, prompt };
 }
 
-function resolveLocalAIConfig({ env = process.env, resourcesPath = '', appPath = '', dlcPath = '', exists = fs.existsSync } = {}) {
+function resolveLocalAIConfig({ env = process.env, resourcesPath = '', appPath = '', dlcPath = '', userPath = '', exists = fs.existsSync } = {}) {
   const requested = typeof env.NEON_LOCAL_AI_MODEL === 'string' && env.NEON_LOCAL_AI_MODEL.trim();
   const disabled = env.NEON_NO_LOCAL_AI === '1';
   // Both models can be installed at once (one free DLC each). Explicit env/path wins, then
@@ -74,6 +74,7 @@ function resolveLocalAIConfig({ env = process.env, resourcesPath = '', appPath =
     resourcesPath ? { dir: path.join(resourcesPath, 'models'), source: 'resources' } : null,
     appPath ? { dir: path.join(appPath, 'models'), source: 'app' } : null,
     dlcPath ? { dir: dlcPath, source: 'dlc' } : null,
+    userPath ? { dir: userPath, source: 'download' } : null,
   ].filter(Boolean);
   let found = null;
   for (const base of bases) {

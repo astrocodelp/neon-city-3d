@@ -5,6 +5,8 @@
 - Friendly fire is always on. A friend can get you back up. Whoever stands at the fixer shares the pay.
 - Ride in a friend's car. Works between computers, phones and the Steam version.
 - Police helicopters now reach the outer streets.
+- Helicopters can be shaken off: out of sight they search where they last saw you, and a short glimpse gives nobody away. Their light no longer blinds you.
+- The test desktop build downloads the AI packs itself. A Steam release offers them as free DLCs.
 
 ---
 

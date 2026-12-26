@@ -1568,7 +1568,18 @@ function loadGame(text) {
     return false;
   }
 }
+// Test builds have no Steam DLC: there the pack downloads here and the button shows how far it is.
+const aiDownload = { id: '', text: '', done: false };
+globalThis.neonDesktop?.ai?.onProgress?.(({ id, state: at, progress = 0, reason }) => {
+  aiDownload.id = at === 'failed' ? '' : id;
+  aiDownload.done = at === 'done';
+  aiDownload.text = at === 'loading' ? `Downloading… ${Math.floor(progress * 100)}%` : at === 'checking' ? 'Checking the download…' : 'Restart the game to use it';
+  if (at === 'failed') toasts?.push('news', reason === 'space' ? 'Not enough free disk space for this AI pack.' : 'The download stopped. Press Download to go on where it stopped.');
+  if (nano) updateNanoStatus();
+});
 function onInstallAIPack(pack) {
+  if (aiDownload.done) { if (started) saveGame(); globalThis.neonDesktop.ai.restart(); return; }
+  if (pack.download) { if (!aiDownload.id) platform.installAIModel(pack.id); return; }
   Promise.resolve(platform.installAIModel(pack.id)).then(opened => {
     if (opened) toasts.push('news', 'Install the free ' + pack.name + ' pack in Steam, then restart Neon City.');
   });
@@ -1578,7 +1589,7 @@ function updateNanoInstall(s) {
   for (const id of ['nano-install', 'nano-install-start']) {
     const box = $(id);
     if (!box) continue;
-    const signature = packs.map(pack => [pack.id, pack.dlcAppId, pack.name, pack.size].join(':')).join('|');
+    const signature = packs.map(pack => [pack.id, pack.dlcAppId, pack.name, pack.size].join(':')).join('|') + aiDownload.id + aiDownload.done;
     if (box.dataset.signature !== signature) {
       box.textContent = '';
       for (const pack of packs) {
@@ -1586,12 +1597,14 @@ function updateNanoInstall(s) {
         button.type = 'button';
         button.className = 'nano-btn';
         button.dataset.aiPack = pack.id;
-        button.textContent = 'Install ' + pack.name + (pack.size ? ' (' + pack.size : '') + (pack.size ? ', restart after)' : '');
+        if (aiDownload.id && aiDownload.id !== pack.id) continue; // one at a time
+        button.textContent = (pack.download ? 'Download ' : 'Install ') + pack.name + (pack.size ? ' (' + pack.size : '') + (pack.size ? ', restart after)' : '');
         button.addEventListener('click', () => onInstallAIPack(pack));
         box.appendChild(button);
       }
       box.dataset.signature = signature;
     }
+    if (aiDownload.id && box.firstElementChild) box.firstElementChild.textContent = aiDownload.text;
     box.hidden = packs.length === 0;
   }
 }
@@ -2481,13 +2494,14 @@ function updatePolice(dt) {
   ];
   if (performance.now() > policeNightAt) { policeNightAt = performance.now() + 500; policeNight = skyAt(state.minutes, policeSky).night; }
   const losBlocked = (a, b) => !lineOfSight(a, b);
-  const playerSpeed = Math.hypot(vel.x, vel.z);
   const driving = vehicleSystem.driving?.vehicle || null;
+  const playerSpeed = driving ? Math.abs(driving.speed || 0) : Math.hypot(vel.x, vel.z);
   const air = policeAir?.update(dt, {
     stars: wanted.stars,
     player: { x: player.x, y: 0, z: player.z, speed: playerSpeed, driving: !!driving, health: state.health },
-    losBlocked,
+    losBlocked, radio: !!police?.seen,
   });
+  if (air?.lost) story.showNarrative('The helicopter lost you. Get away from the light and stay out of sight.', 'objective');
   const airCount = air?.count ?? policeAir?.count ?? 0;
   if (airCount > lastAirCount) story.showNarrative('Police helicopter inbound · break line of sight', 'objective');
   lastAirCount = airCount;
@@ -2811,7 +2825,13 @@ function setupCrewBox() {
   const steam = globalThis.neonDesktop?.steam;
   if (steam?.inviteCrew) steam.available().then(async on => {
     if (!on) return;
-    crewSteam = { invite: async () => { if (!await steam.inviteCrew(ROOM)) { crewStart.say('Steam could not open the invitation. Share the code instead.'); if (started) story.showNarrative('Steam could not open the invitation. Share the code instead: ' + ROOM); } } };
+    crewSteam = { invite: async () => {
+      const how = await steam.inviteCrew(ROOM);
+      if (how === 'overlay') return;
+      const text = how === 'chat' ? 'Invitation copied. Paste it in a Steam chat with your friend.' : 'Steam could not open the invitation. Share the code instead: ' + ROOM;
+      crewStart.say(text);
+      if (started) story.showNarrative(text);
+    } };
     if (!ROOM) steam.leaveCrew();
     else show();
     if (crewName(store) === 'Player') { try { store.setItem(CREW_NAME, readName(await steam.name())); if (!ROOM) show(); } catch { /* optional */ } }

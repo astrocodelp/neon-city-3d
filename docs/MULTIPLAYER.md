@@ -68,5 +68,7 @@ test runs. `CREW_URL=wss://... npm run test:e2e -- crew-browser` plays the brows
 
 `desktop/steam-crew.cjs` makes a private Steam lobby that only carries the room code. "Steam friends"
 opens Steam's invitation window; accepting it opens the room, also when the game was closed. The lobby
-logic is tested with a stand-in for Steam. The real invitation window needs the game's own AppID, the
-Steam client and two accounts, and has not been tried yet.
+logic is tested with a stand-in for Steam, and with test ID 480 the real client makes the lobby and keeps
+the code. The overlay is on for Windows only; elsewhere the button copies the invitation and opens the
+Steam friends list. Accepting a real invitation needs two computers and two accounts and has not been
+tried yet; with 480 both games must be open, because Steam would start Spacewar otherwise.

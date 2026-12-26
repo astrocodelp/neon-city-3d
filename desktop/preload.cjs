@@ -8,16 +8,17 @@ try {
   const parsed = JSON.parse(process.env.NEON_AI_DLC_PACKS || '[]');
   if (Array.isArray(parsed)) {
     packs = parsed
-      .filter(pack => pack && typeof pack.id === 'string' && /^\d+$/.test(String(pack.dlcAppId || '')))
+      .filter(pack => pack && typeof pack.id === 'string' && (pack.download === true || /^\d+$/.test(String(pack.dlcAppId || ''))))
       .map(pack => ({
         id: pack.id.slice(0, 32),
         name: String(pack.name || 'AI Pack').slice(0, 64),
         size: String(pack.size || '').slice(0, 16),
         dlcAppId: String(pack.dlcAppId),
+        download: pack.download === true,
       }));
   }
 } catch { packs = []; }
-const dlcAppIds = Object.fromEntries(packs.map(pack => [pack.id, pack.dlcAppId]));
+const dlcAppIds = Object.fromEntries(packs.filter(pack => pack.dlcAppId).map(pack => [pack.id, pack.dlcAppId]));
 const legacyDlcAppId = String(process.env.NEON_AI_DLC_APP_ID || '');
 const localAI = {
   local: active,
@@ -25,6 +26,9 @@ const localAI = {
   packs,
   dlcAppIds,
   dlcAppId: packs[0]?.dlcAppId || (/^\d+$/.test(legacyDlcAppId) ? legacyDlcAppId : ''),
+  // Test builds download the model themselves; both calls belong to that.
+  onProgress: handler => ipcRenderer.on('ai:progress', (_event, state) => handler(state)),
+  restart: () => ipcRenderer.send('app:restart'),
   install: id => ipcRenderer.invoke('ai:install-dlc', typeof id === 'string' ? id : ''),
 };
 

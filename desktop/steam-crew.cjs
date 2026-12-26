@@ -10,8 +10,11 @@ function lobbyFrom(argv = []) {
   return argv.includes('+connect_lobby') && /^\d{5,20}$/.test(id || '') ? BigInt(id) : null;
 }
 
-/** open(code) loads the room in the game window. */
-function createSteamCrew({ steam, open, warn = () => {} }) {
+/**
+ * open(code) loads the room in the game window. Steam's invitation window is part of its overlay;
+ * without one, byHand(code) helps the player to send the code in a Steam chat.
+ */
+function createSteamCrew({ steam, open, overlay = true, byHand = () => {}, warn = () => {} }) {
   let lobby = null, code = null, making = null, listener = null;
   const leave = () => { try { lobby?.leave(); } catch { /* already gone */ } lobby = null; code = null; };
 
@@ -32,8 +35,9 @@ function createSteamCrew({ steam, open, warn = () => {} }) {
           lobby = await making; code = next;
         }
       }
+      if (!overlay) { await byHand(next); return 'chat'; }
       lobby.openInviteDialog();
-      return true;
+      return 'overlay';
     } catch (error) { warn('Steam invite failed:', error?.message || error); return false; } finally { making = null; }
   }
   async function join(id) {

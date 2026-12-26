@@ -21,7 +21,9 @@ const positiveId = value => {
 
 // Returns 0 when a packaged game has no valid AppID: it then skips Steam instead of using 480.
 function steamAppId({ env, fileText, packaged }) {
-  return positiveId(env.STEAM_APP_ID) || positiveId(env.SteamAppId) || positiveId(fileText)
+  // A "non-Steam game" shortcut gets a made-up id with the top bit set, which is no app.
+  const launched = positiveId(env.SteamAppId);
+  return positiveId(env.STEAM_APP_ID) || (launched < 2 ** 31 ? launched : 0) || positiveId(fileText)
     || (packaged ? 0 : 480);
 }
 

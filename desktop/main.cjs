@@ -2,7 +2,7 @@
 // Run from the repository root after `npm --prefix desktop install`:
 //   npm run desktop
 // Steamworks is optional: without the SDK (or without the Steam client) the game still runs.
-const { app, BrowserWindow, dialog, ipcMain, Menu, screen, session, shell, utilityProcess } = require('electron');
+const { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, screen, session, shell, utilityProcess } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { resolveLocalAIConfig } = require('./local-ai-core.cjs');
@@ -11,6 +11,7 @@ const { SAVE_IDS, savePath, pathFor, readSave, writeSave, removeSave } = require
 const {
   MIN_WIDTH, MIN_HEIGHT, wantSteamOverlay, steamAppId, isGamePage, restoreWindowState, crashLoop,
 } = require('./shell-rules.cjs');
+const { createModelDownload } = require('./ai-download.cjs');
 const { createSteamCrew, lobbyFrom } = require('./steam-crew.cjs');
 
 const packaged = () => app.isPackaged;
@@ -42,7 +43,12 @@ function initSteam() {
     // steamworks.js is an optional native dependency; a normal desktop build can omit it.
     const steamworks = require('steamworks.js');
     steam = steamworks.init(appId);
-    steamCrew = createSteamCrew({ steam, open: openRoom, warn: console.warn });
+    steamCrew = createSteamCrew({ steam, open: openRoom, warn: console.warn,
+      overlay: wantSteamOverlay(process.env, process.platform),
+      byHand: async code => {
+        clipboard.writeText(`Join my crew in Neon City. Room code: ${code} https://neon-city-3d-khaki.vercel.app/?room=${code}`);
+        await shell.openExternal('steam://open/friends');
+      } });
     steamCrew.listen();
   } catch (error) {
     steam = null; steamCrew = null;
@@ -254,13 +260,20 @@ function readAiConfig() {
   return { dlcAppIds, preferredModel };
 }
 
-function aiPacksFor(dlcAppIds = {}) {
+// A build with Valve's test AppID can have no DLC, so there the game downloads the same files itself.
+function isTestBuild() {
+  try { return ['', '480'].includes(fs.readFileSync(path.join(gameRoot(), 'steam_appid.txt'), 'utf8').trim()); } catch { return false; }
+}
+const downloadDir = () => path.join(app.getPath('userData'), 'models');
+
+function aiPacksFor(dlcAppIds = {}, test = isTestBuild()) {
   const packs = [];
   for (const id of MODEL_ORDER) {
     const model = MODELS[id];
     const dlcAppId = String(dlcAppIds[id] || '');
-    if (!model || !/^\d+$/.test(dlcAppId)) continue;
-    packs.push({ id, name: model.name, size: model.size, dlcAppId });
+    if (!model) continue;
+    if (/^\d+$/.test(dlcAppId)) packs.push({ id, name: model.name, size: model.size, dlcAppId });
+    else if (test) packs.push({ id, name: model.name, size: model.size, dlcAppId: '', download: true });
   }
   return packs;
 }
@@ -294,6 +307,7 @@ function startLocalAI() {
     appPath: path.join(__dirname, '..'),
     // Free DLC depots install under the game root, so the model lands in <install>/models.
     dlcPath: path.join(installRoot(), 'models'),
+    userPath: downloadDir(),
   });
   if (config.requested && !config.enabled) {
     console.warn('Local AI model not found or disabled:', config.requested);
@@ -338,6 +352,14 @@ function startLocalAI() {
   }
 }
 
+let aiDownload = null;
+// The model is found when the game starts.
+ipcMain.on('app:restart', event => {
+  const win = windowOf(event);
+  if (!win) return;
+  win.once('closed', () => { app.relaunch(); app.quit(); });
+  win.close();
+});
 ipcMain.handle('ai:install-dlc', async (_event, requestedId) => {
   const packs = aiPacksFor(aiConfig.dlcAppIds);
   const pack = typeof requestedId === 'string' && requestedId
@@ -346,6 +368,12 @@ ipcMain.handle('ai:install-dlc', async (_event, requestedId) => {
       || null)
     : (packs[0] || null);
   if (!pack) return false;
+  if (pack.download) {
+    aiDownload ||= createModelDownload({ dir: downloadDir(), licenses: packaged() ? path.join(process.resourcesPath, 'licenses') : gameRoot(), tell: state => {
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('ai:progress', state);
+    } });
+    return aiDownload.start(MODELS[pack.id]);
+  }
   try { await shell.openExternal(`steam://install/${pack.dlcAppId}`); return true; } catch { return false; }
 });
 
@@ -379,6 +407,7 @@ app.whenReady().then(() => {
 app.on('before-quit', () => {
   quitting = true;
   steamCrew?.stop();
+  aiDownload?.stop();
   try { aiHandler?.kill(); } catch { /* already stopped */ }
   aiHandler = null;
 });

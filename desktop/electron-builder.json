@@ -21,6 +21,7 @@
     "save-file.cjs",
     "shell-rules.cjs",
     "steam-crew.cjs",
+    "ai-download.cjs",
     "ai-config.json",
     "game/**/*",
     "!node_modules/node-llama-cpp/bins/**/*",
