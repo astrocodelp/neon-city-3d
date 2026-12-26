@@ -82,9 +82,11 @@ Additional notes: the AI packs need 16 GB of memory and 3.4 GB (Gemma) or 4.7 GB
 | Community icon | `community_icon.jpg` | 184x184 |
 | Windows client icon | `icons/icon.ico` | 16 to 256 |
 
-Screenshots, in this order, are in `steam/store/screenshots/` (1920x1080, all from the game). Take them again after a
-change to the graphics: `node tools/store-shots.mjs steam/store/screenshots`. Mark all of
-them except `03-police.jpg` as suitable for all ages; leave `04-casino.jpg` out too if a reviewer objects.
+Screenshots, in this order, are in `steam/store/screenshots/` (1920x1080, all from the game). They show 1.2.1;
+`10-motorcycle.jpg`, `11-shootout.jpg` and `12-injection.jpg` are what is new in it. Take them again after a change to
+the graphics: `node tools/store-shots.mjs steam/store/screenshots` (with `SLOW=1` on a computer without a graphics card).
+Mark all of them except `03-police.jpg`, `11-shootout.jpg` and `12-injection.jpg` as suitable for all ages; leave
+`04-casino.jpg` out too if a reviewer objects.
 There is no trailer yet.
 
 ## Content survey
@@ -97,7 +99,8 @@ Answer from what is in the game:
 | Crime | Yes. Car theft and robbery are the theme. |
 | Gambling | Yes, simulated. Slots, blackjack and roulette with in-game money only. It cannot be bought or cashed out. |
 | Alcohol and tobacco | A bar and a nightclub appear as places. |
-| Sex, nudity, drugs, strong language | None found in the game's text. |
+| Drugs | Fictional medicine only: the player can pick up adrenaline injections, which stop damage for 30 seconds. No recreational drugs found. |
+| Sex, nudity, strong language | None found in the game's text. |
 | In-game purchases | None. |
 | Online | Yes. Players see each other's chosen names. No voice or text chat. |
 

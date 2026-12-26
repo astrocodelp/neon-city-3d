@@ -1,7 +1,9 @@
 // Real pictures from the game, for the Steam page and for looking over the graphics:
-//   CHROME_PATH=... node tools/store-shots.mjs steam/store/screenshots [drive crew police casino mara morning rain phone club]
+//   CHROME_PATH=... node tools/store-shots.mjs steam/store/screenshots [drive crew police casino mara morning phone club motorcycle shootout injection]
 //   CHROME_PATH=... node tools/store-shots.mjs /tmp/look tour rooms
-// Needs playwright (npm i --no-save playwright) and a real graphics card.
+// Needs playwright (npm i --no-save playwright). Best with a real graphics card; without one add SLOW=1: every scene
+// then plays in a small window, counted in frames instead of seconds, and only the picture itself is drawn full size.
+/* global window, document, requestAnimationFrame, CSSStyleSheet, __nc, __ncGameplay, bike, near, ready */
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { startServer } from './serve.mjs';
@@ -9,14 +11,17 @@ import { startServer } from './serve.mjs';
 const [out, ...only] = process.argv.slice(2);
 if (!out) throw new Error('Where should the pictures go?');
 mkdirSync(out, { recursive: true });
+const SLOW = !!process.env.SLOW, FULL = { width: 1920, height: 1080 }, SMALL = { width: 480, height: 270 };
 const server = await startServer({ crew: true });
 const base = server.url.replace(/\/$/, '');
-const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: process.platform === 'darwin' ? ['--use-angle=metal'] : [] });
-const wait = (page, ms) => page.waitForTimeout(ms);
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: process.platform === 'darwin' ? ['--use-angle=metal'] : SLOW ? ['--no-sandbox', '--enable-unsafe-swiftshader'] : [] });
+// A slow frame moves the game on by 0.1 s at most (js/game.js), so there a second is ten frames.
+const frames = (page, n) => page.evaluate(n => new Promise(done => { const next = () => (n-- > 0 ? requestAnimationFrame(next) : done()); next(); }), n);
+const wait = async (page, ms) => { if (SLOW) await frames(page, Math.ceil(ms / 100)); else await page.waitForTimeout(ms); };
 
 async function open(query = '&quality=ultra') {
-  const page = await (await browser.newContext({ viewport: { width: 1920, height: 1080 } })).newPage();
-  page.setDefaultTimeout(60000);
+  const page = await (await browser.newContext({ viewport: SLOW ? SMALL : FULL })).newPage();
+  page.setDefaultTimeout(SLOW ? 240000 : 60000);
   page.on('pageerror', e => console.log('ERROR', e.message));
   await page.goto(`${base}/?debug${query}`);
   await page.waitForFunction(() => window.__nc?.session && !document.querySelector('#startBtn').disabled);
@@ -36,7 +41,12 @@ async function start(page) {
   await wait(page, 5000);
   return page;
 }
-const shot = async (page, name) => { await page.screenshot({ path: `${out}/${name}.jpg`, type: 'jpeg', quality: 93 }); console.log(name); };
+const shot = async (page, name) => {
+  if (SLOW) { await page.setViewportSize(FULL); await frames(page, 2); }
+  await page.screenshot({ path: `${out}/${name}.jpg`, type: 'jpeg', quality: 93, timeout: 0 });
+  if (SLOW) await page.setViewportSize(SMALL);
+  console.log(name);
+};
 const stand = (page, x, z, yaw, pitch, hour) => page.evaluate(([x, z, yaw, pitch, hour]) => {
   const { camera, state } = __nc;
   camera.position.x = x; camera.position.z = z; camera.rotation.set(pitch, yaw, 0, 'YXZ');
@@ -72,6 +82,39 @@ const SCENES = {
   async mara(p) { await stand(p, -7.6, 33.2, Math.atan2(2.4, -1.8), -.02, 21); await wait(p, 1500); await p.evaluate(() => __nc.story.openDialogue({ def: { name: 'Mara Chen' } })); await wait(p, 1500); await shot(p, '09-mara'); },
   async morning(p) { await stand(p, -30, 58, Math.PI * .8, .05, 7.2); await wait(p, 3500); await shot(p, '06-morning'); },
   async phone(p) { await stand(p, 0, 26, WEST, .04, 21); await wait(p, 1000); await p.evaluate(() => __nc.session.openPhone()); await wait(p, 2500); await shot(p, '08-phone'); },
+  async motorcycle(p) {
+    await p.evaluate(() => { __nc.state.minutes = 20.5 * 60; window.bike = __nc.playerVehicles.list.find(c => c.model === 'Bike');
+      Object.assign(bike, { x: 12, z: 26, heading: -Math.PI / 2, speed: 0 }); __nc.camera.position.x = 12; __nc.camera.position.z = 28; });
+    await wait(p, 800); await p.evaluate(() => __ncGameplay.enterVehicle(bike)); await wait(p, 900);
+    // From the right lane into the left one.
+    await p.keyboard.down('w'); await p.waitForFunction(() => bike.speed > 12); await p.keyboard.down('a');
+    await p.waitForFunction(() => Math.abs(bike.lean) > .35); await shot(p, '10-motorcycle');
+  },
+  async shootout(p) {
+    await stand(p, 0, 26, WEST, 0, 22);
+    await p.evaluate(() => {
+      __nc.combat.collect('breaker'); __ncGameplay.commerce.bag = { ...__ncGameplay.commerce.bag, shot: 2 }; __ncGameplay.inject();
+      const { camera } = __nc, list = () => __nc.crewPolice().officers.list.filter(o => o.state !== 'down');
+      const far = o => Math.hypot(o.x - camera.position.x, o.z - camera.position.z);
+      window.near = () => list().filter(o => far(o) < 17).sort((a, b) => far(a) - far(b));
+      window.ready = () => near().length > 1 && far(near()[0]) < 12;
+      setInterval(() => { // three stars, eyes on whoever is closest
+        __nc.wanted.set(60);
+        const [o] = near();
+        if (o) camera.rotation.set(-.03, Math.atan2(camera.position.x - o.x, camera.position.z - o.z) - .12, 0, 'YXZ');
+      }, 50);
+    });
+    // While they are still coming; the shots go past them.
+    await p.waitForFunction(() => ready()); await p.evaluate(() => { const fire = () => { __ncGameplay.fireWeapon(); requestAnimationFrame(fire); }; fire(); });
+    await shot(p, '11-shootout');
+  },
+  async injection(p) {
+    await p.evaluate(async () => {
+      const { SHOTS } = await import('/js/injections.js'), at = SHOTS.find(s => s.id === 'kettle'), { camera, state } = __nc;
+      camera.position.x = at.x + 2.7; camera.position.z = at.z + .5; camera.rotation.set(-.2, Math.PI / 2 - .1, 0, 'YXZ'); state.minutes = 21 * 60;
+    });
+    await wait(p, 2500); await shot(p, '12-injection');
+  },
   async tour(p) {
     const speed = () => p.evaluate(() => new Promise(done => {
       let n = 0; const from = performance.now();
@@ -117,7 +160,7 @@ async function crew() {
   for (const page of pages) await page.context().close();
 }
 
-for (const name of only.length ? only : ['drive', 'crew', 'police', 'casino', 'mara', 'morning', 'phone', 'club']) {
+for (const name of only.length ? only : ['drive', 'crew', 'police', 'casino', 'mara', 'morning', 'phone', 'club', 'motorcycle', 'shootout', 'injection']) {
   if (name === 'crew') { await crew(); continue; }
   const page = await start(await open());
   try { await SCENES[name](page); } catch (e) { console.log(name, e.message.slice(0, 200)); }
