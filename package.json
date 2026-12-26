@@ -1,6 +1,6 @@
 {
   "name": "neon-city-3d",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "description": "Neon City: an open-world neon city in a browser tab. No-build Three.js r160, native ES modules, static hosting.",
   "type": "module",

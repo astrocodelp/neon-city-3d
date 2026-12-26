@@ -220,7 +220,7 @@ export function createJobsGame({
     hooks.onEnd?.(r); updateHud();
     return true;
   }
-  const FAIL_TEXT = { detained: 'You were arrested.', flatlined: 'You were flatlined.' };
+  const FAIL_TEXT = { detained: 'Busted: you were arrested.', flatlined: 'You were wasted.' };
   /** End the running job as a failure (arrest, death). Call before wanted.reset. */
   function fail(code) {
     const event = runner.fail(code, FAIL_TEXT[code]);

@@ -1,4 +1,4 @@
-// DOM for the wanted level: the five-star HUD row and the FLATLINED / DETAINED full-screen card.
+// DOM for the wanted level: the five-star HUD row and the WASTED (dead) / BUSTED (arrested) full-screen card.
 // Kept out of game.js. Text is written only when it changes; the card respects reduced motion in CSS.
 export const starLabel = (stars, state) => (stars === 0 ? 'Wanted level: none' : `Wanted level: ${stars} of 5 stars, ${state === 'search' ? 'police searching' : 'police pursuing'}`);
 
@@ -19,7 +19,7 @@ export function createWantedUI({ doc = document, setTimer = setTimeout, clearTim
     // kind: 'flatlined' | 'detained'. The card fades in over 2 s (desaturating the city) and clears itself.
     showScreen(kind, subtitle = '', ms = 2600) {
       if (!card) return;
-      title.textContent = kind === 'detained' ? 'DETAINED' : 'FLATLINED';
+      title.textContent = kind === 'detained' ? 'BUSTED' : 'WASTED';
       sub.textContent = subtitle;
       card.dataset.kind = kind;
       card.hidden = false;

@@ -1,8 +1,10 @@
-# Motorcycles, radio and big words (unreleased)
+# Motorcycles, radio and big words (1.2.1)
 
 - Motorcycles handle like motorcycles: they lean over first and then turn, run wide at speed, brake worse while leaning and lift a wheel.
 - Riders can be shot off their motorcycle, or knocked off by a car. The motorcycle slides on alone and anybody can take it.
 - You come off too in a hard crash: a moment on the ground, some health gone, and you can get back on.
+- Car radio: the mouse wheel changes the station while you drive. On a phone you swipe on the radio button, or tap it as before.
+- The big screens now say WASTED when you die and BUSTED when you are arrested.
 
 # New guns, armed police and PULSE (1.2.0)
 

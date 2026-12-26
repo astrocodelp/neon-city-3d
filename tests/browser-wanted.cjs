@@ -71,7 +71,7 @@ const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8123').replace(/\/$/, ''
     console.log('detained', JSON.stringify(out));
     assert.equal(out.money, 850, 'at three stars the fine is 15% of $1000 (it was 10% at every level)');
     assert.ok(Math.hypot(out.x + 36, out.z - 10) < 3, 'released at the South Precinct door');
-    assert.equal(out.screen, 'DETAINED');
+    assert.equal(out.screen, 'BUSTED');
     assert.equal(out.cruisers, 0);
     assert.deepEqual(errors, []);
     console.log('PASS browser-wanted');

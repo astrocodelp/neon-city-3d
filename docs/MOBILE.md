@@ -127,7 +127,7 @@ Project configuration:
   from the title or pause screen the app goes to the background) and restarts the activity when
   Android kills the WebView renderer. The third kill within a minute shows a message with 'Try again'.
   A kill while the app is not in front waits for the return and is not counted. These changes have not been compiled or run on a device.
-- `versionCode 5` / `versionName 1.2.0` match the Expo app. Both apps share one application ID, so
+- `versionCode 6` / `versionName 1.2.1` match the Expo app. Both apps share one application ID, so
   Play accepts only one upload per version code: raise it before uploading the second one.
 
 Release notes:
@@ -229,10 +229,10 @@ access for `com.astrocodelp.neoncity`, save its JSON key as
 ```bash
 cd mobile-expo
 EXPO_ACCOUNT=stellarfirm.ai npx eas-cli submit -p android \
-  --id <build-id-of-the-1.2.0-AAB> --profile production --non-interactive
+  --id <build-id-of-the-1.2.1-AAB> --profile production --non-interactive
 ```
 
-The submit profile uploads to the `internal` track as a draft. No `1.2.0` build exists yet. The builds
+The submit profile uploads to the `internal` track as a draft. No `1.2.1` build exists yet. The builds
 below predate the current shell and are kept as a record:
 
 - `stellarfirm.ai` 1.1.0 preview APK: build `6463143e-7108-4b8c-a5d2-fec538ca0f09` —

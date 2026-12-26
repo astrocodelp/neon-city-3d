@@ -90,8 +90,8 @@ const assert = require('node:assert/strict');
     });
     assert.deepEqual(on, [true, true]);
     if (shots) {
-      await p.evaluate(() => { for (const c of __nc.playerVehicles.list) if (c !== mine) c.x = 200; Object.assign(mine, { x: -20, z: -3, heading: Math.PI / 2, speed: 18, health: 100 }); });
-      await p.keyboard.down('w'); await p.keyboard.down('a'); await p.waitForTimeout(500); await shot('5-lean'); await p.keyboard.up('a'); await p.keyboard.up('w');
+      await p.evaluate(() => { for (const c of __nc.playerVehicles.list) if (c !== mine) c.x = 200; Object.assign(mine, { x: -75, z: -25, heading: Math.PI / 2, speed: 18, health: 100 }); });
+      await p.keyboard.down('w'); await p.keyboard.down('a'); await p.waitForFunction(() => Math.abs(mine.lean) > .6); await p.evaluate(() => { __nc.freeze = true; }); await shot('5-lean'); await p.keyboard.up('a'); await p.keyboard.up('w');
     }
     console.log('PASS the player comes off in a crash, lies a moment, stands up and gets back on');
     assert.deepEqual(errors, []);

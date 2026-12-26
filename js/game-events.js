@@ -20,8 +20,8 @@
 //   police:call        { x, z }           a witness got through to the police about a crime there
 //   police:pit         { slow, damage }   a cruiser PIT contact hurt the player's car
 //   police:busted      { stars }          arrest rule met (then police:detained)
-//   police:detained    { fine }           DETAINED: fined, released at the South Precinct
-//   police:flatlined   (none)             FLATLINED: player HP hit 0, woke in the clinic
+//   police:detained    { fine }           BUSTED: fined, released at the South Precinct
+//   police:flatlined   (none)             WASTED: player HP hit 0, woke in the clinic
 //   run:new            { slot }           a game without progress began
 //   job:start           job         a street job began (js/jobs-ui.js)
 //   job:end             result      a street job finished, failed or was abandoned

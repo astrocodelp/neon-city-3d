@@ -80,7 +80,8 @@ import { createBlackHoleScene } from './black-hole.js';
 import { versioned } from './asset-version.js';
 import { attachJoystick } from './joystick.js';
 import { attachAiMedia } from './ai-media.js';
-// wanted-police: stars, cruisers, DETAINED / FLATLINED (js/wanted-system.js, police-system.js, wanted-game.js, wanted-ui.js)
+// wanted-police: stars, cruisers, BUSTED / WASTED (js/wanted-system.js, police-system.js, wanted-game.js, wanted-ui.js)
+import { bindRadioButton, createWheelTuner } from './radio-controls.js';
 import { CLEAR_AFTER, createWanted, detainedFine } from './wanted-system.js';
 import { assessCrime as assessWitness } from './witness-system.js';
 import { createPolice } from './police-system.js';
@@ -2638,7 +2639,7 @@ function fireWeapon() {
   } else if (result.reason === 'R · Reload') { gameEvents.emit('weapon:empty'); reload(); } // an empty gun reloads itself
   else if (!result.ok && result.reason !== 'Recharging') story.showNarrative(result.reason);
 }
-// ---- wanted-police: chase step and DETAINED ----
+// ---- wanted-police: chase step and BUSTED ----
 const _fwd = new THREE.Vector3();
 function inView(x, z) { // cruisers spawn outside this cone, so they never pop in on screen
   camera.getWorldDirection(_fwd);
@@ -2749,7 +2750,7 @@ function updateCitations(dt) {
 function detain() {
   const fine = detainedFine(state.money, wanted.stars); state.money -= fine;
   if (ROOM) heists.cancel(); // the crew carries on
-  else if (heists.activeId) handleHeistResult(heists.fail('Detained by police'));
+  else if (heists.activeId) handleHeistResult(heists.fail('Busted by the police'));
   jobs?.fail('detained'); // a running street job ends as a failure before the sheet is wiped
   if (!ROOM) { wanted.reset('detained'); police.clear(); policeAir?.clear(); policeCombat?.reset(); lastAirCount = 0; }
   calmNpcs(npcList); standUp();
@@ -2757,7 +2758,7 @@ function detain() {
   const door = doors.find(d => d.file === 'Police_Station');
   camera.position.set(door.x, GROUND + EYE, door.z); player.x = door.x; player.z = door.z; vy = 0;
   wantedUI.showScreen('detained', 'Fine $' + fine + ' · released at South Precinct');
-  story.showNarrative('DETAINED · fine $' + fine + '. Released at South Precinct.');
+  story.showNarrative('BUSTED · fine $' + fine + '. Released at South Precinct.');
   gameEvents.emit('police:detained', { fine }); updateHUD();
   saveGame(); // a reload must not bring the stars or the fine back
 }
@@ -2777,7 +2778,7 @@ function flatlinePlayer() {
   wantedUI.showScreen('flatlined','Medical fee $100 · you wake in a clinic'); gameEvents.emit('police:flatlined'); // wanted-police
   if (vehicleSystem.driving) { vehicleSystem.driving.vehicle.speed=0; exitVehicle(true); }
   camera.position.set(PLAYER_SPAWN.x,GROUND+EYE,PLAYER_SPAWN.z);
-  story.showNarrative('You wake in a clinic. Medical fee $100.');
+  story.showNarrative('WASTED · you wake in a clinic. Medical fee $100.');
   saveGame(); // as in detain()
 }
 function damagePlayer(amount, label) {
@@ -3811,8 +3812,17 @@ async function boot() {
         press(); setTimeout(() => session.held.delete(code),180);
       }};
     }
-    const radioButton = $('radio-toggle');
-    radioButton.onclick = () => { if (started && !session.blocked && !session.panel) media?.cycleRadio(); };
+    const mayTune = () => started && !session.blocked && !session.panel;
+    bindRadioButton($('radio-toggle'), {
+      onTap: () => { if (mayTune()) media?.cycleRadio(); },
+      onSwipe: step => { if (mayTune()) media?.tuneRadio(step); },
+    });
+    const wheelTuner = createWheelTuner();
+    addEventListener('wheel', e => {
+      if (e.ctrlKey || !mayTune() || !vehicleSystem.driving) return;
+      const step = wheelTuner(e, performance.now() / 1000);
+      if (step) media?.tuneRadio(step);
+    }, { passive: true });
     // Fires when it is pressed, not when it is let go; a keyboard click has no pointer.
     const mayFire = () => started && !session.blocked && !session.panel && !venues.current;
     $('fireWeapon').onpointerdown = e => { if (e.button === 0 && mayFire()) pullTrigger(e.pointerId); };
