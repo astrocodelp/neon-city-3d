@@ -124,6 +124,9 @@ const url = `${base}/?debug&seed=3&prologue=1${shots ? '&quality=low' : '&nogl'}
 
       // The Journal: what has been said, who is who, and the voicemail again.
       await press('#phone-open');
+      await page.waitForFunction(() => __nc.session.panel === 'phone');
+      // A text that just came in opens its own thread; Home leads to the apps from there too.
+      if (!await page.locator('#phone-journal').isVisible()) await press('#phone-home');
       await press('#phone-journal');
       const journal = await page.locator('#phone-journal-app').textContent();
       assert.match(journal, /You told Mara nobody gets hurt\./);
