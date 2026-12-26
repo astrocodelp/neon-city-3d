@@ -1,5 +1,6 @@
 import { edgePenalty } from './city-layout.js';
 import { power } from './car-wear.js';
+import { isBike, leanBrake, leanStep, leanTurn } from './motorcycle.js';
 import { BOUNCE, exitOffsets, specOf, touchGap } from './vehicle-classes.js';
 
 export { exitOffsets };
@@ -7,7 +8,7 @@ export { exitOffsets };
 // Brake and steer together and the car slides: it turns harder, brakes less and travels where it was
 // going. Letting go after a long slide gives a short boost. A tool for corners, no faster over a street.
 export const SLIDE = { steer: 0.35, speed: 9, held: 0.6, charge: 1.2, enough: 0.35, boost: 1.3, top: 1.15 };
-const settle = v => { v.slide = v.slip = v.charge = v.boost = 0; };
+const settle = v => { v.slide = v.slip = v.charge = v.boost = 0; if (v.lean) v.lean = 0; };
 const still = v => { v.accelNow = v.turnNow = 0; v.braking = v.reversing = false; };
 
 // Player-controlled vehicle rules, independent from rendering.
@@ -23,12 +24,12 @@ export function createVehicleSystem({ onCrime = () => {}, onCollision = () => {}
       driving.stolen = true;
       onCrime({ type: 'vehicle-theft', x: vehicle.x, z: vehicle.z, vehicle });
     }
-    vehicle.playerDriving = true;
+    vehicle.playerDriving = true; delete vehicle.fallen; // a bike that lies there is picked up
     return { ok: true, stolen: driving.stolen, vehicle };
   }
   function step(input, dt) {
     if (!driving) return null;
-    const v = driving.vehicle, s = specOf(v), able = power(v.health, s); // s: what this class can do
+    const v = driving.vehicle, s = specOf(v), able = power(v.health, s), bike = isBike(v); // s: what this class can do
     dt = Math.min(0.05, Math.max(0, dt));
     collisionCooldown = Math.max(0, collisionCooldown - dt);
     const throttle = input.forward ? 1 : input.back ? -1 : 0;
@@ -46,7 +47,7 @@ export function createVehicleSystem({ onCrime = () => {}, onCollision = () => {}
     v.boost = input.brake ? 0 : Math.max(0, (v.boost || 0) - dt);
     const top = maxForward * (boosted ? SLIDE.top : 1);
 
-    if (input.brake) v.speed = Math.sign(v.speed)*Math.max(0,Math.abs(v.speed)-(s.brake - .7 * s.brake * v.slide)*brakingScale()*dt);
+    if (input.brake) v.speed = Math.sign(v.speed)*Math.max(0,Math.abs(v.speed)-(s.brake - .7 * s.brake * v.slide)*(bike ? leanBrake(v) : 1)*brakingScale()*dt);
     // Above the top speed (a boost that ran out, a car just wrecked) it slows down, not in one frame.
     else if (throttle > 0) v.speed = v.speed > top ? Math.max(top, v.speed - 8 * dt) : Math.min(top, v.speed + (boosted ? accel + 14 : accel) * dt);
     else if (throttle < 0) v.speed = Math.max(maxReverse, v.speed - (v.speed > 0 ? s.brake * .8 : accel / 1.2) * dt);
@@ -56,6 +57,10 @@ export function createVehicleSystem({ onCrime = () => {}, onCollision = () => {}
     const turn = Math.min(1, Math.abs(v.speed) / 2.5) * Math.sign(v.speed || 1);
     v.steering = (v.steering||0)+(steer-(v.steering||0))*(1-Math.exp(-s.steer*dt));
     let turned = v.steering * turn * 1.65 * s.grip * (v.grip || 1) * (1 + 0.75 * v.slide * s.slide) * dt / (1+Math.abs(v.speed)*.035); // jobs-economy: tyre upgrades set v.grip
+    if (bike && dt) { // it leans first and then turns (js/motorcycle.js)
+      leanStep(v, v.steering, dt);
+      turned = leanTurn(v, turned / dt, 1 + 0.75 * v.slide * s.slide) * dt;
+    }
     if (s.tight) { // a long vehicle needs room, however slowly it goes
       const most = Math.abs(v.speed) / s.tight * dt;
       turned = Math.max(-most, Math.min(most, turned));

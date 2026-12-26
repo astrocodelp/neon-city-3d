@@ -81,6 +81,7 @@ function lampSpots(geometry) {
   return { head: spot(LAMP.head), tail: spot(LAMP.tail) };
 }
 
+const LYING = 1.2;                             // radians: a motorcycle rests on its handlebar and a peg
 export class VehicleFleet {
   /** look: js/city-look.js, for lamp glows, ground shadows, time of day and presets. */
   constructor(scene, { look = null, preset = 'medium', reduced = () => false } = {}) {
@@ -116,7 +117,7 @@ export class VehicleFleet {
     const entry = {
       holder, model, spec, kind, source, batch, colour, far: this.far[shape.far], wheel: this.wheels[shape.wheel], bike: shape.wheel === 'bike',
       wheels: wheelsOf(model), pose: createPose(), near: false, on: false, x: holder.position.x, z: holder.position.z, yaw: holder.rotation.y,
-      v: 0, a: 0, turn: 0, front: 0, back: 0, placed: false, brake: 0, tail: 0, left: 0, right: 0, blink: 0, beacon: 0, steerFor: 0, hurt: 0, dent: null, signals: null, kerb: 0, wasFront: 0,
+      v: 0, a: 0, turn: 0, front: 0, back: 0, placed: false, brake: 0, tail: 0, left: 0, right: 0, blink: 0, beacon: 0, steerFor: 0, hurt: 0, dent: null, signals: null, kerb: 0, wasFront: 0, down: 0, side: 1,
       glow: this.look?.addVehicle(holder, { length: spec.L, width: spec.W, ...this.spots.get(model) }) ?? null,
     };
     holder.userData.fleet = entry;
@@ -162,6 +163,10 @@ export class VehicleFleet {
       e.x = x; e.z = z; e.yaw = yaw; e.placed = true;
       this.lamps(e, dt, driven, blink);
       this.lift(e, jumped ? Infinity : dt);
+      if (e.bike) {                                              // without its rider it goes over
+        if (source?.fallen && !driven) { e.side = source.fallen; e.down = Math.min(1, e.down + dt / .4); }
+        else e.down = Math.max(0, e.down - dt / .4);
+      }
       if (jumped) { e.v = e.a = e.turn = 0; e.kerb = 0; continue; }
       if (!e.near && !driven) continue;                          // far away nobody sees it lean
       // How fast it rolls is read from the ground covered, so the wheels never slide.
@@ -235,9 +240,11 @@ export class VehicleFleet {
       if (!frustum.intersectsSphere(sphere) && !(this.shadows && away < 14)) continue;
       const p = e.pose, detailed = e.near, yaw = holder.rotation.y;
       const climb = Math.atan2(e.front - e.back, spec.wb);
-      euler.set(detailed ? p.roll : 0, yaw, climb + (detailed ? p.pitch : 0));
+      const down = e.down * e.down, pitch = detailed ? p.pitch * (1 - down) : 0;
+      euler.set((detailed ? p.roll : 0) * (1 - down) + e.side * LYING * down, yaw, climb + pitch);
       turn.setFromEuler(euler);
-      const height = (e.front + e.back) / 2 + (detailed ? p.heave : 0);
+      const height = (e.front + e.back) / 2 + (detailed ? p.heave : 0)
+        + (e.bike ? Math.abs(Math.sin(pitch)) * spec.wb / 2 + .05 * down : 0); // one wheel lifts, the other stays on the ground
       let batch = e.batch;
       if (detailed) { size.set(1, 1, 1); nearCount++; }
       else { batch = e.far; size.set(spec.L, spec.H, spec.W); farCount++; }

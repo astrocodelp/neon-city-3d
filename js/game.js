@@ -47,14 +47,15 @@ import { alarmText, failText, interruptedText, objectivePrompt, stageToast } fro
 import { HeistMarkers } from './heist-view.js';
 import { createHeistUI } from './heist-ui.js';
 import { prepareCharacter } from './material-fix.js';
-import { restriction, vehicleAt, safeExit, takeTraffic } from './vehicle-access.js';
+import { restriction, vehicleAt, safeExit, dropFromTraffic, takeTraffic } from './vehicle-access.js';
 import { PlayerVehicles } from './player-vehicles.js';
 import { OLD_CARS, VehicleFleet } from './vehicle-fleet.js';
 import { createCruiserViews } from './cruiser-views.js';
 import { createVehicleSystem, blockedPose, exitOffsets } from './vehicle-system.js';
 import { createCombatSystem } from './combat-system.js';
 import { SWING } from './arcade-weapons.js';
-import { advanceKnockdown, sweepPeople } from './pedestrian-impact.js';
+import { fallDamage, isBike, spareWalker, throwsRider, tipOver, tumbleAt } from './motorcycle.js';
+import { advanceKnockdown, knockDown, sweepPeople } from './pedestrian-impact.js';
 // ---- perf lane: graphics quality, perf HUD / ?bench, collision buckets ----
 import { createGraphics } from './graphics.js';
 import { createPerf, benchSeconds, BENCH_SEED } from './perf-hud.js';
@@ -483,6 +484,7 @@ function besideProps([x, z]) {
 const EYE = 1.7;
 function updatePlayer(dt) {
   if (!started || dialogueOpen || window.__nc?.freeze || vehicleSystem?.driving || crewNet?.down || crewNet?.riding) return;
+  if (tumble) return stepTumble(dt);
   const speed = keys.sprint ? 8.5 * (progression.has('conditioning') ? 1.1 : 1) : 4.2;
   // A stick gives its angle; keys give eight directions. Speed is the same for both.
   const stick = session?.blocked ? null : session?.axes.move;
@@ -1461,7 +1463,7 @@ let streetGame;
 
 // region feel
 let feel = null, haptics = null, lockAt = 0;
-const aimTargets = () => [...npcList, ...peds.list, ...crew.list.filter(v => v.used), ...(crewViews?.people.values() ?? [])].filter(n => !n.incapacitated).map(n => {
+const aimTargets = () => [...npcList, ...riders(), ...peds.list, ...crew.list.filter(v => v.used), ...(crewViews?.people.values() ?? [])].filter(n => !n.incapacitated).map(n => {
   const pos=(n.holder || n.obj).position; n.x=pos.x; n.z=pos.z;
   return n;
 });
@@ -2007,7 +2009,7 @@ function carAccess() {
   return vehicleAt(camera.position, playerVehicles.list, traffic.sim?.cars || []);
 }
 function interact() {
-  if (!started || session?.blocked || session?.panel || heists.isBusy() || crewNet?.down) return;
+  if (!started || session?.blocked || session?.panel || heists.isBusy() || crewNet?.down || tumble) return;
   if (crewNet?.riding) { if (Math.abs(crewNet.lift?.speed || 0) < 3) crewNet.stepOut(); else story.showNarrative('Wait for the car to stop.'); return; }
   if (venues.canExit) return venues.interact();
   if (venues.station) return venues.activate();
@@ -2067,7 +2069,7 @@ function seatedArcadeTv() {
 
 function jump() {
   if (venues?.current || venues?.loading) return;
-  if (!started || session?.blocked || vehicleSystem?.driving || camera.position.y > GROUND + EYE + 0.05) return;
+  if (!started || session?.blocked || vehicleSystem?.driving || tumble || camera.position.y > GROUND + EYE + 0.05) return;
   vy = 7;
   easterEggs?.jump();
   secrets.jump({ outdoors: true, x: player.x, z: player.z, day: state.day, minutes: state.minutes });
@@ -2206,7 +2208,7 @@ function setupGameplaySystems() {
       if (director) director.remember('crime', outcome === 'none' ? 'Stole a vehicle without a police report.' : 'Stole an occupied vehicle.');
       story.updateRep();
     },
-    onCollision: info => { dent(info.vehicle, info.zone, info.impact); if (info.impact >= 6) { roadViolation = 'collision'; if (!wanted.stars) story.showNarrative('Crash. Ease off before the next one.'); } gameEvents.emit('vehicle:collision', info); jobCollision(info?.impact); }, // core-feel payload { type, impact }; jobs-economy damage
+    onCollision: info => { dent(info.vehicle, info.zone, info.impact); if (info.impact >= 6) { roadViolation = 'collision'; if (!wanted.stars) story.showNarrative('Crash. Ease off before the next one.'); } gameEvents.emit('vehicle:collision', info); jobCollision(info?.impact); bikeCrash(info); }, // core-feel payload { type, impact }; jobs-economy damage
   });
   gear = createGear(scene,camera);
   combat = createCombatSystem({
@@ -2375,6 +2377,7 @@ function enterVehicle(vehicle) {
   if (!playerVehicles.list.includes(vehicle)) {
     vehicle = takeTraffic(traffic, vehicle, playerVehicles.list);
     if (!vehicle) return;
+    if (isBike(vehicle)) riderFalls(vehicle, 3); // pulled off, not vanished
     playerVehicles.sync();
   }
   const result = vehicleSystem.enter(vehicle, { x: camera.position.x, z: camera.position.z });
@@ -2420,6 +2423,81 @@ function ranInto({ target, type, x, z, impact, counts }) {
     : outcome === 'reported' ? 'A witness is calling the police.' : 'They got away with a scare.'));
   gameEvents.emit('crime', { type, x, z, witnessed: report.seen, reported: report.reported });
 }
+// ---- motorcycles (js/motorcycle.js): riders can be shot off and come off in a crash, the player too ----
+const falls = [];           // decided in the middle of a crash, done when the step is over
+let tumble = null, riderCount = 0;
+/** Whoever rides a motorcycle in the traffic, as somebody to aim at. */
+function riders() {
+  const out = [];
+  traffic?.sim?.cars.forEach((bike, i) => {
+    if (!isBike(bike)) return;
+    if (!bike.rider) combat.register('rider-' + riderCount, bike.rider = { id: 'rider-' + riderCount++, name: 'The rider', health: 100, bike });
+    bike.rider.holder = traffic.cars[i].holder;
+    out.push(bike.rider);
+  });
+  return out;
+}
+/** A walker nobody sees takes the rider's place and falls. Returns who, or null when the crowd has nobody to spare. */
+function riderFalls(bike, impact, { health = 100, dead = false } = {}) {
+  const view = spareWalker(peds.list, player, p => p.holder.visible && lineOfSight(player, p.holder.position));
+  if (!view) return null;
+  const fx = Math.sin(bike.heading), fz = Math.cos(bike.heading);
+  view.holder.position.set(bike.x, 0, bike.z); view.holder.rotation.y = view.yaw = bike.heading;
+  Object.assign(view, { health, dead });
+  peds.sim.relocate(view.route, (x, z) => Math.hypot(x - bike.x, z - bike.z) < 50); // so they walk on from here
+  knockDown(view, fx, fz, Math.random() < .5 ? -1 : 1, impact);
+  return view;
+}
+/** A rider in the traffic comes off; the motorcycle slides on alone and can be taken. */
+function unseat(car, impact, how) {
+  const { v, hx, hz } = car, bike = dropFromTraffic(traffic, car, playerVehicles.list);
+  if (!bike) return null;
+  tipOver(bike, hx * v, hz * v, Math.random() < .5 ? -1 : 1);
+  playerVehicles.sync();
+  return riderFalls(bike, impact, how);
+}
+function bikeCrash({ type, impact, vehicle, car }) {
+  if (isBike(vehicle) && throwsRider(impact, { scrape: type === 'vehicle-scrape' })) falls.push({ impact });
+  if (car && isBike(car) && traffic.sim?.cars.includes(car) && throwsRider(impact + 3)) falls.push({ impact, car });
+}
+function comeOff(before) {
+  for (const { impact, car } of falls.splice(0)) {
+    if (!car) { fallOff(before, impact); continue; }
+    const target = traffic.sim.cars.includes(car) && unseat(car, impact);
+    if (target) ranInto({ target, type: 'ped-hit', x: car.x, z: car.z, impact, counts: true });
+  }
+}
+/** The player flies on where the motorcycle stopped. */
+function fallOff({ heading, speed }, impact) {
+  const v = vehicleSystem.driving?.vehicle;
+  if (!v) return;
+  const fx = Math.sin(heading) * Math.sign(speed || 1), fz = Math.cos(heading) * Math.sign(speed || 1), side = Math.random() < .5 ? -1 : 1;
+  const ways = [5, 3.5, 2.4].map(far => [fx * far * Math.min(1, impact / 14), fz * far * Math.min(1, impact / 14)]);
+  const people = [...npcList, ...peds.list].filter(n => !n.incapacitated).map(n => (n.holder || n.obj).position);
+  const spot = safeExit(v, [...ways, ...exitOffsets(v)], solidWalls(), playerVehicles.list, traffic.sim?.cars || [], people) ?? { x: v.x, z: v.z };
+  const { vx, vz } = { vx: Math.sin(v.heading) * v.speed, vz: Math.cos(v.heading) * v.speed };
+  vehicleSystem.exit(v, player, () => spot);
+  tipOver(v, vx, vz, side);
+  resetMotion(); playerVehicles.sync();
+  camera.position.set(spot.x, GROUND + EYE, spot.z);
+  camera.lookAt(spot.x + fx, GROUND + EYE - .25, spot.z + fz);
+  tumble = { t: 0, side };
+  const hurt = jobs ? jobs.absorb(fallDamage(impact)) : fallDamage(impact);
+  if (!easterEggs?.godMode() && !cheatBuff('ghost')) state.health = Math.max(1, state.health - hurt);
+  sfx.hurt(); updateHUD();
+  story.showNarrative('You came off the motorcycle. ' + words('E gets you back on.', 'Tap Use to get back on.', 'A gets you back on.'));
+  gameEvents.emit('vehicle:exit', { vehicle: v });
+}
+function stepTumble(dt) {
+  const down = tumbleAt(tumble.t += dt);
+  if (down === null) return standUp();
+  camera.position.y = GROUND + EYE - 1.3 * down;
+  camera.rotation.z = REDUCED.matches ? 0 : tumble.side * .9 * down;
+}
+function standUp() {
+  if (!tumble) return;
+  tumble = null; vy = 0; camera.rotation.z = 0; camera.position.y = GROUND + EYE;
+}
 function updateVehicle(dt) {
   if (!vehicleSystem || session.blocked || session.panel) return;
   // A car that was run into rolls on, also after the driver got out.
@@ -2435,6 +2513,8 @@ function updateVehicle(dt) {
   const input=steerHelp(v, own, dt);
   if(input.brake && !own.brake) input.assisted=true; // the help brakes for a corner: that is no slide
   driveStep(vehicleSystem, input, dt, { walls, parked: playerVehicles.list, traffic: traffic.sim?.cars || [], bump: (...hit) => traffic.sim?.bump?.(...hit) });
+  if (falls.length) comeOff(before);
+  if (vehicleSystem.driving?.vehicle !== v) return;
   sweepPeople(before, v, peds.list, lineOfSight, ranInto);
   if (Math.abs(v.speed) > 2 && crossedRedSignal(before, v, traffic.sim)) roadViolation = 'signal';
   player.x = v.x; player.z = v.z; playerVehicles.sync();
@@ -2526,13 +2606,15 @@ function fireWeapon() {
   if (venues?.current || venues?.loading) return;
   if (!started || session?.blocked || dialogueOpen || heistUI.isOpen()) return;
   if (!combat.equipped) { const held = combat.weapons[combat.active].label.toLowerCase(); story.showNarrative(words(`Press Q to equip the ${held} first.`, 'Tap Equip first.', `Press Y to equip the ${held} first.`)); return; }
-  if (crewNet?.down) return;
+  if (crewNet?.down || tumble) return;
   if (vehicleSystem.driving || crewNet?.riding) { story.showNarrative('Holster while driving. Exit the vehicle to aim.'); return; }
   const everyone = aimTargets();
   const { yaw, targets } = helpsAim() ? helpAim(everyone) : { yaw: camera.rotation.y, targets: everyone };
   const result = combat.fire({ x: player.x, z: player.z, yaw, targets, blocked: session.blocked,
     losBlocked: target => !lineOfSight(player, target, 0.4) });
   const { cooldown, range } = combat.weapons[combat.active];
+  const shot = result.hit && everyone.find(p => p.id === result.id);
+  if (shot?.bike) unseat(shot.bike, Math.max(6, shot.bike.v), shot);
   if (crewNet && result.ok) {
     crewNet.fired(combat.active, yaw + Math.PI, result.peer);
     if (result.hit && !result.peer) crewNet.hitOfficer(result.id, combat.weapons[combat.active].damage);
@@ -2550,7 +2632,7 @@ function fireWeapon() {
     const policeNote = !report ? '' : report.seen ? ' Police are responding.'
       : report.reported ? ' A witness is calling the police.' : ' No police report.';
     if (result.peer) story.showNarrative('You hit ' + crewNet.nameOf(result.peer) + '.');
-    else story.showNarrative((result.incapacitated ? 'Target down.'
+    else story.showNarrative((shot?.bike ? (result.incapacitated ? 'You shot the rider dead.' : 'You shot the rider off the motorcycle.') : result.incapacitated ? 'Target down.'
       : result.nonLethal ? (result.melee ? 'You hit' : 'You shot') + ' a contact. They run, then hunt you for three minutes.'
       : 'Hit confirmed · target health '+result.health) + policeNote);
   } else if (result.reason === 'R · Reload') { gameEvents.emit('weapon:empty'); reload(); } // an empty gun reloads itself
@@ -2670,7 +2752,7 @@ function detain() {
   else if (heists.activeId) handleHeistResult(heists.fail('Detained by police'));
   jobs?.fail('detained'); // a running street job ends as a failure before the sheet is wiped
   if (!ROOM) { wanted.reset('detained'); police.clear(); policeAir?.clear(); policeCombat?.reset(); lastAirCount = 0; }
-  calmNpcs(npcList);
+  calmNpcs(npcList); standUp();
   if (vehicleSystem.driving) { vehicleSystem.driving.vehicle.speed = 0; exitVehicle(true, true); }
   const door = doors.find(d => d.file === 'Police_Station');
   camera.position.set(door.x, GROUND + EYE, door.z); player.x = door.x; player.z = door.z; vy = 0;
@@ -2688,6 +2770,7 @@ function fined() {
   saveGame(); // a reload must not bring the star or the fine back
 }
 function flatlinePlayer() {
+  standUp();
   if (crewNet) return crewNet.goDown();
   if (heists.activeId) handleHeistResult(heists.fail('Incapacitated by police'));
   state.health=50; state.money=Math.max(0,state.money-100); jobs?.fail('flatlined'); wanted.reset('flatlined'); police?.clear(); policeAir?.clear(); policeCombat?.reset(); lastAirCount=0; calmNpcs(npcList);

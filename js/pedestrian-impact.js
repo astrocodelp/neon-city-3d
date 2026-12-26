@@ -70,7 +70,8 @@ const LIMP = [
   ['UpperArmL', .64, -.13], ['UpperArmR', .45, .15], ['LowerArmL', 0, -.53], ['LowerArmR', 0, .69],
 ];
 
-function knockDown(actor, fx, fz, side, impact) {
+/** A person falls the way (fx, fz), to one side. Riders come off their motorcycle the same way. */
+export function knockDown(actor, fx, fz, side, impact) {
   const root = actor.holder, energy = unit(impact / 25);
   const push = 2.5 + 8 * energy, lateral = side * (3.8 + energy), turn = Math.atan2(-fx, -fz) - root.rotation.y;
   actor.incapacitated = true; // the crowd, the police and the aim all leave such a person alone
@@ -105,7 +106,7 @@ export function advanceKnockdown(actor, dt, collide, reduced = false) {
     const [x, z] = collide(pos.x + k.vx * step, pos.z + k.vz * step);
     if (!edgePenalty(x, z)) { pos.x = x; pos.z = z; }
   }
-  const ground = onStreet(pos) ? 0 : .4, t = unit(k.age / flight), rise = smooth((k.age - riseAt) / .9);
+  const ground = onStreet(pos) ? 0 : .4, t = unit(k.age / flight), rise = actor.dead ? 0 : smooth((k.age - riseAt) / .9);
   const tilt = (reduced ? 1 : smooth(t)) * (1 - rise);
   const arc = reduced ? 0 : 4 * t * (1 - t) * (.12 + .58 * k.energy);
   root.rotation.set(-Math.PI / 2 * tilt, k.yaw + k.turn * (reduced ? 1 : smooth(t * 2)), 0, 'YXZ');

@@ -10,7 +10,7 @@ export const SUSPENSION = Object.freeze({
   compact: [.007, .07, .0035, .045, .07], sedan: [.006, .06, .003, .04, .07], taxi: [.006, .06, .003, .04, .07],
   police: [.005, .05, .0028, .035, .06], suv: [.009, .09, .004, .055, .1], sports: [.0035, .035, .002, .025, .04],
   ambulance: [.01, .09, .004, .05, .09], truck: [.008, .075, .003, .035, .08], fire: [.008, .075, .003, .035, .08],
-  bus: [.008, .075, .003, .035, .08], motorcycle: [0, .75, .003, .03, .05],
+  bus: [.008, .075, .003, .035, .08], motorcycle: [0, .87, .007, .11, .05],
 });
 const clamp = (n, most) => Math.max(-most, Math.min(most, n));
 
@@ -37,7 +37,7 @@ export function stepPose(pose, { v = 0, a = 0, turn = 0, steer = null, slide = 0
   let angle = Math.atan(spec.wb * turn / speed);
   if (steer !== null) { const slow = Math.max(0, 1 - Math.abs(v) / 6); angle += (steer * .5 - angle) * Math.max(slow, .35); }
   pose.steer += (clamp(angle, most) - pose.steer) * (1 - Math.exp(-10 * dt));
-  const lean = bike ? -clamp(Math.atan(v * turn / 9.8), mostRoll) : clamp(v * turn * k, mostRoll);
+  const lean = bike ? -clamp(Math.atan(v * turn / 14.7), mostRoll) : clamp(v * turn * k, mostRoll);
   settle(pose, 'roll', lean * calm, dt);
   settle(pose, 'pitch', clamp(a * q, mostPitch) * calm, dt);
   if (bump) pose.kickV += bump * SPRING * 2;

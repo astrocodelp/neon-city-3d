@@ -1,5 +1,6 @@
 // Steering help for touch: hold the stick up and the car follows the drawn route. Pure.
 // It never stops for lights or keeps the limit: that stays the driver's job.
+import { isBike, leanFor } from './motorcycle.js';
 import { specOf } from './vehicle-classes.js';
 
 export const LANE = 3; // the lane centre js/traffic-sim.js drives on, right of the road's line
@@ -47,8 +48,9 @@ export function createDriveAssist() {
       if (Math.abs(off) >= 1.9) return own; // the route goes the other way; round a corner it is up to a right angle off
       // A corner 0.9 s ahead: at speed the car would run wide, so lift and brake.
       const far = lanePoint(path, look + car.speed * 0.9);
+      // A motorcycle has to lean over first: at speed it is told how far.
       return {
-        steer: clamp(off * 1.8, -1, 1) * blend + steer * (1 - blend),
+        steer: clamp(isBike(car) && car.speed > 12 ? leanFor(car, off, look) : off * 1.8, -1, 1) * blend + steer * (1 - blend),
         slow: car.speed > 10 * Math.min(1, grip) && Math.abs(wrap(far.h - car.heading)) > 0.5,
       };
     },

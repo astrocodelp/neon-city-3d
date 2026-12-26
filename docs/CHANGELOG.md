@@ -1,3 +1,9 @@
+# Motorcycles, radio and big words (unreleased)
+
+- Motorcycles handle like motorcycles: they lean over first and then turn, run wide at speed, brake worse while leaning and lift a wheel.
+- Riders can be shot off their motorcycle, or knocked off by a car. The motorcycle slides on alone and anybody can take it.
+- You come off too in a hard crash: a moment on the ground, some health gone, and you can get back on.
+
 # New guns, armed police and PULSE (1.2.0)
 
 - Twelve modelled weapons, each with its own magazine. Eleven of them lie about the city: walk over one to keep it.

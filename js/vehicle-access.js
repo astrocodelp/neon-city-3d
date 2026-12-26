@@ -26,9 +26,17 @@ export function vehicleAt(position, parked, traffic) {
 // Sim and renderer iterate in lockstep. Detach both slots together; the existing
 // holder stays in the scene, and the new owner has no lane/route coordinates.
 export function takeTraffic(traffic, car, parked) {
+  return restriction(car) ? null : detach(traffic, car, parked);
+}
+/** The same for a motorcycle that lost its rider, at any speed. */
+export function dropFromTraffic(traffic, car, parked) {
+  const vehicle = detach(traffic, car, parked);
+  return vehicle && Object.assign(vehicle, { occupied: false, health: 85 });
+}
+function detach(traffic, car, parked) {
   const index = traffic.sim.cars.indexOf(car);
   const view = traffic.cars[index];
-  if (!view || restriction(car)) return null;
+  if (!view) return null;
   traffic.sim.cars.splice(index, 1);
   traffic.cars.splice(index, 1);
   const vehicle = {
