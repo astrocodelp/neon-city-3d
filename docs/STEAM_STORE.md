@@ -9,12 +9,13 @@ Everything to paste or upload in Steamworks. The images are in `steam/store/`.
 | Name | Neon City |
 | Developer | BEK Studios, Astrocode |
 | Publisher | Astrocode |
-| Genres | Action, Adventure |
+| Genres | Action, Adventure, Free To Play |
+| Price | Free. The two AI packs are free too. |
 | Website | https://neon-city-3d-khaki.vercel.app |
 | Languages | English: interface, full audio, subtitles |
 | Players | Single-player, Online Co-op, Cross-Platform Multiplayer |
 | Features | Steam Achievements, Steam Cloud, Partial Controller Support |
-| Tags | Open World, Cyberpunk, Heist, Crime, Online Co-Op, Action, Driving, Exploration, First-Person, Story Rich, Stylized, Night, 3D, Singleplayer, Multiplayer |
+| Tags | Free to Play, Open World, Cyberpunk, Heist, Crime, Online Co-Op, Action, Driving, Exploration, First-Person, Story Rich, Stylized, Night, 3D, Singleplayer, Multiplayer |
 
 Tick Achievements and Cloud only once they are set up in Steamworks (see [STEAM.md](STEAM.md)).
 Controller support is partial: typing your own line needs a keyboard.
@@ -107,7 +108,7 @@ Mature content description:
 
 **Pre-generated**
 
-> We used AI tools to make some of the content that ships with the game. Character voices, most sound effects and the music were generated with ElevenLabs. The key art, heist cards and short briefing videos were generated with FLUX and Kling through fal.ai. Our team wrote the prompts and selected and edited the results. The store and library artwork is based on the same key art.
+> We used AI tools to make some of the content that ships with the game. Character voices, most sound effects and the music were generated with ElevenLabs. The key art, heist cards and short briefing videos were generated with FLUX and Kling through fal.ai. The 3D models were made by our team and polished with AI tools. Our team wrote the prompts and selected and edited the results. The store and library artwork is based on the same key art.
 
 **Live-generated**
 
@@ -117,11 +118,11 @@ Mature content description:
 
 ## Check before you submit
 
-- [ ] `CREDITS.md` still says "to confirm" for the characters, vehicles, interiors and plants, and for the
-      commercial terms of ElevenLabs, fal.ai, FLUX.1 [dev] and Kling. Valve asks you to confirm that you
-      hold the rights, so settle these first.
+- [ ] Say whether the characters and vehicles started from a Quaternius pack, and which AI tools polished the 3D models
+      (`CREDITS.md`). Add the tools to the pre-generated text above.
+- [x] Commercial use of ElevenLabs and fal.ai: paid accounts, confirmed by the team.
 - [ ] Play the Windows build on a real PC and correct the system requirements.
-- [ ] Choose a price, or free to play.
+- [x] Price: free.
 - [ ] Give a support email address.
 - [ ] Allow 3 to 5 working days for Valve to review the page (submit at least 7 days ahead), and at least
       2 weeks as "Coming soon" before release.
