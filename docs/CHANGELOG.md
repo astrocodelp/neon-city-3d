@@ -1,4 +1,4 @@
-# New guns, armed police and PULSE (unreleased)
+# New guns, armed police and PULSE (1.2.0)
 
 - Twelve modelled weapons, each with its own magazine. Eleven of them lie about the city: walk over one to keep it.
 - Shots are flashes, fast bullets, sparks and marks on the walls, no longer lines of light.

@@ -4,8 +4,8 @@
 
 - Package name: `com.astrocodelp.neoncity`
 - App name: **Neon City**
-- Version: `1.1.2` (versionCode `4`)
-- No `1.1.2` build exists yet. Build one with `npm run build:android:release` in `mobile-expo/`.
+- Version: `1.2.0` (versionCode `5`)
+- No `1.2.0` build exists yet. Build one with `npm run build:android:release` in `mobile-expo/`.
   The builds below are older and lack the current app shell, so do not submit them.
 - Older EAS production build `1.1.1` (versionCode `3`, AAB, `stellarfirm.ai`):
   - Build page: <https://expo.dev/accounts/stellarfirm.ai/projects/neon-city-3d/builds/80fadc6b-af9b-4bf1-aff7-451794917c8c>
@@ -84,7 +84,7 @@ Neon City is a fictional game. All characters, brands and locations are invented
    confirm the privacy policy URL returns 200.
 2. In Play Console, create the app for package `com.astrocodelp.neoncity` (if it does not exist),
    complete the store listing, graphics, content rating, data safety and privacy policy sections.
-3. Build the `1.1.2` production AAB (`npm run build:android:release` in `mobile-expo/`), upload it to
+3. Build the `1.2.0` production AAB (`npm run build:android:release` in `mobile-expo/`), upload it to
    **Internal testing** first and test the installed build: launch with no network, retry, Back,
    photo sharing, and launch offline after one full online visit.
 4. Promote the tested release to production and submit for review.
@@ -95,6 +95,6 @@ access is created and its JSON key is placed outside git:
 ```bash
 cd mobile-expo
 EXPO_ACCOUNT=stellarfirm.ai npx eas-cli submit -p android \
-  --id <build-id-of-the-1.1.2-AAB> \
+  --id <build-id-of-the-1.2.0-AAB> \
   --profile production --non-interactive
 ```
