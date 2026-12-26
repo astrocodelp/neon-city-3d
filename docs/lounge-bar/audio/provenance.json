@@ -1,0 +1,52 @@
+[
+  {
+    "id": "lounge.singer",
+    "file": "docs/lounge-bar/audio/singer.mp3",
+    "type": "music",
+    "model": "eleven_music_v2_5",
+    "seconds": 60,
+    "generationId": "UgpO4sJh8LC0bugm4cm9",
+    "tool": "ElevenLabs",
+    "date": "2026-12-26",
+    "via": "ElevenLabs connector, flow UJTQjWUEjJ4wH3GYCmhk",
+    "prompt": "One-minute sultry neo-soul jazz ballad performed live by a smoky female vocalist with original English lyrics about city lights after midnight. Grand piano, upright bass, brushed drums, soft muted trumpet, 78 BPM, intimate and luxurious, warm live-room production. Begins with solo piano, the voice enters early, and it swells gently to a rich final chorus."
+  },
+  {
+    "id": "lounge.dj",
+    "file": "docs/lounge-bar/audio/dj.mp3",
+    "type": "music",
+    "model": "eleven_music_v2_5",
+    "seconds": 60,
+    "generationId": "jSJv2ATO3wZModuV2Sd8",
+    "tool": "ElevenLabs",
+    "date": "2026-12-26",
+    "via": "ElevenLabs connector, flow UJTQjWUEjJ4wH3GYCmhk",
+    "prompt": "One-minute instrumental deep house track for an upscale nightclub, 122 BPM, four-on-the-floor kick, warm rolling sub bass, silky Rhodes chords, crisp hi-hats, airy synth pads and subtle chopped vocal textures without lyrics. Confident, glamorous late-night energy, polished modern production, building from a filtered intro to a full groove."
+  },
+  {
+    "id": "lounge.crowd",
+    "file": "docs/lounge-bar/audio/crowd.mp3",
+    "type": "sfx",
+    "model": "eleven_text_to_sound_v3",
+    "seconds": 25,
+    "generationId": "JOBgSbQ89EFgbefl5TDd",
+    "tool": "ElevenLabs",
+    "date": "2026-12-26",
+    "via": "ElevenLabs connector, flow UJTQjWUEjJ4wH3GYCmhk",
+    "prompt": "Upscale cocktail lounge ambience: relaxed murmur of a small well-dressed crowd, soft laughter, clinking glasses, ice in a cocktail shaker, large warm room, no music"
+  },
+  {
+    "id": "lounge.host",
+    "file": "docs/lounge-bar/audio/host.mp3",
+    "type": "voice",
+    "model": "eleven_v4",
+    "seconds": 23,
+    "generationId": "uEGoZ5XwMQTnLQL0K4cs",
+    "tool": "ElevenLabs",
+    "date": "2026-12-26",
+    "via": "ElevenLabs connector, flow UJTQjWUEjJ4wH3GYCmhk",
+    "voice": "Jacob L. - Luxury Brand & Commercial",
+    "voiceId": "4IqOR5JXomjKX4wVCOTm",
+    "prompt": "[warm, unhurried] Good evening, and welcome. Two floors. One room. To your left, the stage, where the first voice of the night is about to begin. Behind the bar, light climbs all the way to the second floor. Upstairs, four tables, and the best view in the house. [softly] And when the singer takes her bow... the DJ takes over. Settle in. The night is yours."
+  }
+]
