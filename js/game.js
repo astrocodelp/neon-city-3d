@@ -2277,7 +2277,7 @@ function setupGameplaySystems() {
   let seized = null;
   gameEvents.on('police:busted', () => { seized = vehicleSystem.driving?.stolen ? vehicleSystem.driving.vehicle : null; });
   gameEvents.on('police:detained', () => {
-    if (seized && carRecycler?.impound(seized, player)) story.showNarrative(`The police kept the stolen ${nounOf(seized)}.`);
+    if (seized && carRecycler?.impound(seized, player)) story.showNarrative(`The police kept the stolen ${nounOf(seized)}.`, 'dialogue', { wait: 15000 }); // third in line after an arrest
     seized = null;
   });
   // endregion police

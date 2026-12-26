@@ -32,7 +32,7 @@ const executablePath = process.env.CHROME_PATH || process.env.CHROME_BIN || unde
       cop.holder.position.set(player.x + 8, 0, player.z);
       cop.holder.rotation.y = Math.atan2(player.x - cop.holder.position.x, player.z - cop.holder.position.z);
       window.__shots = [];
-      __nc.gameEvents.on('police:shot', shot => window.__shots.push({ ...shot }));
+      __nc.gameEvents.on('police:shot', shot => window.__shots.push({ ...shot, seen: __nc.policeFx.activeShots })); // a bullet is gone in a few frames
     });
     await page.waitForFunction(() => window.__shots?.some(shot => shot.source === 'officer'), null, { timeout: 15000 });
     await page.waitForFunction(() => __nc.state.health < 100, null, { timeout: 15000 });
@@ -40,11 +40,11 @@ const executablePath = process.env.CHROME_PATH || process.env.CHROME_BIN || unde
       health: __nc.state.health,
       officerShots: window.__shots.filter(shot => shot.source === 'officer').length,
       hits: window.__shots.filter(shot => shot.source === 'officer' && shot.hit).length,
-      tracers: __nc.policeFx.activeShots,
+      tracers: Math.min(...window.__shots.filter(shot => shot.source === 'officer').map(shot => shot.seen)),
     }));
     assert.ok(fire.officerShots >= 2, 'officers fire a burst at 3 stars');
     assert.ok(fire.health < 100, 'ranged police fire damages the player');
-    assert.ok(fire.tracers > 0, 'tracer FX is visible');
+    assert.ok(fire.tracers > 0, 'every shot is seen');
 
     // 4 stars: one helicopter; 5 stars: two.
     await page.evaluate(() => { __nc.state.health = 100; __nc.wanted.set(80); });

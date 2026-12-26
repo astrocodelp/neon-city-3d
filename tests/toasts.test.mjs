@@ -128,3 +128,12 @@ test('a change of contract drops its stale toasts and leaves the others alone', 
   assert.equal(toasts.push('objective', 'Contract accepted: B.', { topic: 'contract' }), true);
   toasts.dispose();
 });
+
+test('a toast with its own limit survives a long queue', () => {
+  const q = createToastQueue({ maxWaitMs: 1000, minMs: 100 });
+  q.push('objective', 'first', 0, { ttl: 2000 });
+  q.push('dialogue', 'stale', 0);
+  q.push('dialogue', 'kept', 0, { wait: 5000 });
+  q.tick(2001);
+  assert.equal(q.current.text, 'kept');
+});

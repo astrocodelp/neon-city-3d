@@ -9,7 +9,8 @@
 //    long briefing can be read) and the best queued one follows.
 //  - Identical kind+text is dropped while on screen, queued, or shown within `dedupeMs`
 //    (a repeat of the live toast just refreshes its time on screen).
-//  - Queued toasts that wait longer than `maxWaitMs` are stale and dropped; the queue is capped.
+//  - Queued toasts that wait longer than `maxWaitMs` are stale and dropped (`wait` in the options
+//    sets another limit for one toast); the queue is capped.
 //  - A toast may carry a `topic`; drop(topic) removes its toasts once what they say is no longer true.
 export const PRIORITY = { objective: 4, money: 3, dialogue: 2, news: 1 };
 export const TTL = { objective: 5200, money: 3600, dialogue: 4500, news: 7000 };
@@ -37,7 +38,7 @@ export function createToastQueue(options = {}) {
   }
 
   function prune(now) {
-    queue = queue.filter(t => now - t.queuedAt <= cfg.maxWaitMs);
+    queue = queue.filter(t => now - t.queuedAt <= t.wait);
     for (const [key, seen] of recent) if (now - seen.at > cfg.dedupeMs) recent.delete(key);
   }
 
@@ -65,7 +66,7 @@ export function createToastQueue(options = {}) {
     if (queue.some(t => t.kind === kind && t.text === text)) return false;
     const seen = recent.get(key)?.at;
     if (seen !== undefined && now - seen < cfg.dedupeMs) return false;
-    queue.push({ id: ++seq, kind, text, topic: opts.topic, priority: PRIORITY[kind], queuedAt: now, ttl: opts.ttl || ttlFor(kind, text) });
+    queue.push({ id: ++seq, kind, text, topic: opts.topic, priority: PRIORITY[kind], queuedAt: now, ttl: opts.ttl || ttlFor(kind, text), wait: opts.wait || cfg.maxWaitMs });
     if (queue.length > cfg.maxQueue) {
       const worst = queue.reduce((w, t) => (better(t, w) < 0 ? t : w));
       queue = queue.filter(t => t !== worst);
