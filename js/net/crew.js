@@ -96,7 +96,7 @@ export function createCrew({ server, code, name, session, bank, views, hunt, mir
       const s = seen(m.id);
       if (!s || s.in) return;
       const to = m.hit === me ? game.where() : m.hit ? seen(m.hit) : { x: s.x + Math.sin(m.yaw) * 25, z: s.z + Math.cos(m.yaw) * 25 };
-      if (to && !WEAPONS[m.gun]?.melee) game.tracer({ x: s.x, y: 1.35, z: s.z }, { x: to.x, y: 1.25, z: to.z }, !!m.hit, WEAPONS[m.gun]?.color);
+      if (to && !WEAPONS[m.gun]?.melee) game.tracer({ x: s.x, y: 1.35, z: s.z }, { x: to.x, y: 1.25, z: to.z }, !!m.hit);
     },
     hurt(m) { if (!down) game.damage(m.d, nameOf(m.by) + ' shot you'); },
     up(m) {
@@ -171,7 +171,7 @@ export function createCrew({ server, code, name, session, bank, views, hunt, mir
     if (at && kind !== 'pit') game.tracer(from, { x: at.x, y: 1.25, z: at.z }, damage > 0, kind === 'stun' ? 0x7fd4ff : 0xffa347);
     if (to !== me || down) return;
     if (kind === 'pit') game.slow(slow);
-    if (damage) game.damage(damage, { stun: 'Stun pulse', pit: 'Police car' }[kind] ?? 'Officer pulse fire');
+    if (damage) game.damage(damage, { stun: 'Stun pulse', pit: 'Police car' }[kind] ?? 'Officer gunfire');
   }
   const police = {
     hit(id, damage, info) {

@@ -21,12 +21,17 @@ const assert=require('node:assert/strict');
           v.idle.setEffectiveWeight(1-walk);
           for(let i=0;i<10;i++){
             v.mixer.update(.1);syncAccessory(v);v.holder.updateMatrixWorld(true);
-            const box=new T.Box3().setFromObject(prop,true);
+            // The gun's own box, so that a tilted one is not taken for a big one.
+            prop.geometry.computeBoundingBox();const box=prop.geometry.boundingBox,inside=prop.matrixWorld.clone().invert();
             const point=new T.Vector3();let count=0;
             body.traverse(m=>{
               if(!m.isSkinnedMesh)return;
+              const {skinIndex:bone,skinWeight:weight}=m.geometry.attributes;
               for(let j=0;j<m.geometry.attributes.position.count;j++){
-                if(box.containsPoint(m.getVertexPosition(j,point).applyMatrix4(m.matrixWorld)))count++;
+                if(!box.containsPoint(m.getVertexPosition(j,point).applyMatrix4(m.matrixWorld).applyMatrix4(inside)))continue;
+                let most=0;for(let k=1;k<4;k++)if(weight.getComponent(j,k)>weight.getComponent(j,most))most=k;
+                // The hand that holds it does touch it.
+                if(!/(LowerArm|Palm|Hand|Finger|Thumb)[A-Za-z]*\d?R$/.test(m.skeleton.bones[bone.getComponent(j,most)].name))count++;
               }
             });
             result.push(count);

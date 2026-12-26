@@ -1,54 +1,45 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as THREE from '../js/three.module.js';
 import { createPoliceFx } from '../js/police-fx.js';
 
-class Vec3 {
-  constructor() { this.x = 0; this.y = 0; this.z = 0; }
-  set(x, y, z) { this.x = x; this.y = y; this.z = z; }
-  setScalar(v) { this.x = this.y = this.z = v; }
-}
-class Obj {
-  constructor() { this.position = new Vec3(); this.scale = new Vec3(); this.visible = true; this.children = []; }
-  add(...c) { this.children.push(...c); }
-}
-class Attr {
-  constructor(array) { this.array = array; this.needsUpdate = false; }
-  setXYZ(i, x, y, z) { this.array.set([x, y, z], i * 3); }
-}
-class Geo {
-  constructor() { this.attr = new Attr(new Float32Array(6)); }
-  setAttribute(_name, attr) { this.attr = attr; }
-  getAttribute() { return this.attr; }
-  clone() { return new Geo(); }
-}
-const THREE = {
-  BufferGeometry: Geo,
-  BufferAttribute: class { constructor(array) { this.array = array; } },
-  LineBasicMaterial: class { constructor(o) { Object.assign(this, o); this.color = { setHex(v) { this.hex = v; } }; } },
-  MeshBasicMaterial: class { constructor(o) { Object.assign(this, o); } },
-  SphereGeometry: class {},
-  Line: class extends Obj { constructor(geo, mat) { super(); this.geometry = geo; this.material = mat; } },
-  Mesh: class extends Obj { constructor(geo, mat) { super(); this.geometry = geo; this.material = mat; } },
+const setup = () => {
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(); camera.position.set(0, 1.6, 4); camera.updateMatrixWorld();
+  const fx = createPoliceFx({ scene, camera, random: () => .5 });
+  const mesh = name => scene.getObjectByName(name), squares = name => (mesh(name).visible ? mesh(name).geometry.drawRange.count / 6 : 0);
+  return { scene, fx, mesh, squares };
 };
+const from = { x: 0, y: 1.3, z: 0 };
 
-test('police FX pools tracers and sparks, then fades and clears them', () => {
-  const scene = new Obj();
-  const fx = createPoliceFx({ scene, THREE, tracers: 2, sparks: 1 });
-  fx.init();
-  assert.equal(scene.children.length, 3);
-  fx.spawn({ x: 0, z: 0 }, { x: 10, z: 0 }, { hit: true });
-  assert.equal(fx.activeShots, 1);
-  const line = scene.children.find(c => c.name === 'police_tracer' && c.visible);
-  assert.ok(line, 'a tracer is visible');
-  const coords = [...line.geometry.getAttribute('position').array.slice(0, 6)];
-  [0, 1.3, 0, 10, 1.3, 0].forEach((v, i) => assert.ok(Math.abs(coords[i] - v) < 1e-4, `coord ${i}`));
-  const spark = scene.children.find(c => c.name === 'police_impact');
-  assert.equal(spark.visible, true);
-  fx.update(0.15);
-  assert.equal(fx.activeShots, 0, 'tracer expires');
-  assert.equal(line.visible, false);
-  fx.spawn({ x: 0, z: 0 }, { x: 5, z: 0 });
-  fx.clear();
-  assert.equal(fx.activeShots, 0);
-  assert.equal(spark.visible, false);
+test('a firefight is two draw calls, whatever is fired, and nothing is left on screen afterwards', () => {
+  const { scene, fx, squares, mesh } = setup();
+  for (let i = 0; i < 60; i++) { fx.spawn(from, { x: 30, y: 1.3, z: i / 10 }, { hit: i % 2 === 0, wall: i % 2 ? { normal: { x: -1, y: 0, z: 0 } } : null }); fx.update(.016); }
+  assert.equal(scene.children.length, 2);
+  assert.ok(squares('gunfire') > 5 && squares('gun_smoke') > 5);
+  for (let i = 0; i < 200; i++) fx.update(.1);
+  assert.equal(fx.activeShots, 0); assert.equal(fx.marks, 0);
+  assert.equal(mesh('gunfire').visible || mesh('gun_smoke').visible, false);
+});
+
+test('a shot is a short streak that flies, never a line from the gun to the target', () => {
+  const { fx, mesh } = setup();
+  fx.spawn(from, { x: 40, y: 1.3, z: 0 }, { flash: false });
+  let last = -1;
+  for (let i = 0; i < 6; i++) {
+    fx.update(.016);
+    const p = mesh('gunfire').geometry.attributes.position, xs = [0, 1, 2, 3].map(k => p.getX(k));
+    assert.ok(Math.max(...xs) - Math.min(...xs) < 3, 'under three metres');
+    assert.ok(Math.min(...xs) > last, 'it moves on'); last = Math.min(...xs);
+  }
+  for (let i = 0; i < 8; i++) fx.update(.016);
+  assert.equal(fx.activeShots, 0, 'gone in a fifth of a second');
+});
+
+test('walls and streets keep a mark for a while, people do not', () => {
+  const { fx } = setup();
+  fx.spawn(from, { x: 5, y: 1.3, z: 0 }, { hit: true }); assert.equal(fx.marks, 0);
+  fx.spawn(from, { x: 5, y: 1.3, z: 0 }, { wall: { normal: { x: -1, y: 0, z: 0 } } }); fx.spawn(from, { x: 5, y: 0, z: 0 }, { wall: { kind: 'ground' } });
+  assert.equal(fx.marks, 2);
+  fx.update(1); assert.equal(fx.marks, 2);
+  fx.clear(); assert.equal(fx.marks + fx.activeShots, 0);
 });

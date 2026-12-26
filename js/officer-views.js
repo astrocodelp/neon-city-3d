@@ -5,6 +5,7 @@ import * as THREE from './three.module.js';
 import { clone } from '../utils/SkeletonUtils.js';
 import { characterBounds, contactShadow } from './agents.js';
 import { onRoad } from './city-layout.js';
+import { giveSidearm } from './sidearm.js';
 
 const PAVEMENT_Y = 0.4, ROAD_Y = 0;
 const SHIRT = 0x2c5aa8, VEST = 0x101a33, TROUSERS = 0x18223c, BOOTS = 0x0a0c12, BADGE = 0xffd75e;
@@ -91,15 +92,16 @@ export function createOfficerViews({ scene, models, max }) {
     scene.add(holder);
     const mixer = new THREE.AnimationMixer(body);
     const action = name => { const clip = g.animations.find(a => a.name.toLowerCase() === name); return clip ? mixer.clipAction(clip).play().setEffectiveWeight(0) : null; };
-    pool.push({ id: 'cop-' + i, name: 'Police officer', police: true, duty: true, holder, mixer,
-      walk: action('walk'), run: action('run'), idle: action('idle'), health: 100, used: false });
+    const view = { id: 'cop-' + i, name: 'Police officer', police: true, duty: true, holder, mixer,
+      walk: action('walk'), run: action('run'), idle: action('idle'), health: 100, used: false };
+    giveSidearm(view); pool.push(view);
   }
   return {
     list: pool,
     spawn(o) {
       const v = pool.find(p => p.id === o.id && !p.used);
       if (!v) return null;
-      Object.assign(v, { used: true, duty: true, intent: 'duty', provoked: false, health: 100, dead: false, incapacitated: false, fall: 0, flinch: 0, gait: 0, yaw: o.yaw });
+      Object.assign(v, { used: true, duty: true, intent: 'duty', provoked: false, health: 100, dead: false, incapacitated: false, aiming: false, fall: 0, flinch: 0, gait: 0, yaw: o.yaw });
       v.mixer.timeScale = 1;
       v.holder.position.set(o.x, onRoad(o.x, o.z) ? ROAD_Y : PAVEMENT_Y, o.z); v.holder.rotation.set(0, o.yaw, 0);
       v.holder.visible = v.holder.matrixWorldAutoUpdate = true;
@@ -110,6 +112,8 @@ export function createOfficerViews({ scene, models, max }) {
     draw(officers, dt) {
       for (const o of officers) {
         if (!o.view || o.state === 'down') continue;
+        o.view.aiming = o.aim > 0 || o.cooldown > 0;
+        o.view.sidearm?.sync();
         const p = o.view.holder.position;
         p.y += ((onRoad(p.x, p.z) ? ROAD_Y : PAVEMENT_Y) - p.y) * Math.min(1, 12 * dt);
       }

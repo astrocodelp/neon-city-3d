@@ -1,4 +1,4 @@
-import { SWING, WEAPONS } from './arcade-weapons.js';
+import { SWING, WEAPONS, magazine } from './arcade-weapons.js';
 import { react } from './street-life.js';
 // Non-graphic arcade combat: range, cooldown, incapacitation and consequences.
 // `wanted` (js/wanted-system.js) makes police heat shared: combat then reads it, never adds or decays
@@ -8,9 +8,9 @@ export const HOSTILE_SECONDS = 180;
 export function createCombatSystem({ onCrime = () => {}, onDefeated = () => {}, onPlayerDamage = () => {}, wanted = null } = {}) {
   let equipped = false;
   let cooldown = 0, remaining = 0, shots=0;
-  const charge=Object.fromEntries(Object.keys(WEAPONS).map(id => [id,8]));
+  const charge=Object.fromEntries(Object.keys(WEAPONS).map(id => [id,magazine(id)]));
   function reload(){
-    if(!equipped || weapons[active].melee || remaining || charge[active]===8) return false;
+    if(!equipped || weapons[active].melee || remaining || charge[active]===magazine(active)) return false;
     remaining=1; return true;
   }
   let localHeat = 0;
@@ -22,7 +22,7 @@ export function createCombatSystem({ onCrime = () => {}, onDefeated = () => {}, 
   function register(id, npc) { if (npc.peer || !npcs.has(id)) npcs.set(id, npc); }
   function equip(value = !equipped) { equipped = !!value; return equipped; }
   function tick(dt) {
-    if(remaining && (remaining=Math.max(0,remaining-dt))===0) charge[active]=8;
+    if(remaining && (remaining=Math.max(0,remaining-dt))===0) charge[active]=magazine(active);
     cooldown = Math.max(0, cooldown - dt);
     alertTimer = Math.max(0, alertTimer - dt);
     if (!wanted) localHeat = Math.max(0, localHeat - dt * (alertTimer > 0 ? 0.04 : 0.55));
@@ -78,7 +78,7 @@ export function createCombatSystem({ onCrime = () => {}, onDefeated = () => {}, 
     }
     return { ok: true, id, health: npc.health, incapacitated: npc.incapacitated, ...(npc.nonLethal ? { nonLethal: true, hostile: true } : {}) };
   }
-  return { reload, get remaining(){return remaining},get shots(){return shots},get ammo(){return weapons[active].melee ? null : charge[active]}, get melee(){return !!weapons[active].melee}, get active() { return active; }, select(id) { if (Object.hasOwn(weapons,id)) { remaining=0; active=id; } }, collect(id) { if (Object.hasOwn(weapons,id)) { remaining=0; active=id; equipped=true; } }, register, equip, tick, fire, damage, weapons,
+  return { reload, get remaining(){return remaining},get shots(){return shots},get ammo(){return weapons[active].melee ? null : charge[active]}, get mag(){return magazine(active)}, get melee(){return !!weapons[active].melee}, get active() { return active; }, select(id) { if (Object.hasOwn(weapons,id)) { remaining=0; active=id; } }, collect(id) { if (Object.hasOwn(weapons,id)) { remaining=0; active=id; equipped=true; } }, register, equip, tick, fire, damage, weapons,
     get equipped() { return equipped; }, get heat() { return getHeat(); }, get cooldown() { return cooldown; },
     setHeat(value) { if (wanted) wanted.set(value); else localHeat = Math.max(0, Math.min(100, value)); alertTimer = getHeat() >= 15 ? 35 : alertTimer; } };
 }

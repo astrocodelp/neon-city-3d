@@ -222,7 +222,7 @@
 <div id="hud" hidden>
   <div class="hud-row">
     <div class="hud-stat money"><span id="money">500</span></div>
-    <div class="hud-stat health"><span id="health">100</span></div>
+    <div class="hud-stat health"><div class="health-bar" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span id="health">100</span></div></div>
     <div class="hud-stat wanted" id="wanted" role="img" aria-label="Wanted level: none" data-state="clear" title="Police attention"><span class="star">★</span><span class="star">★</span><span class="star">★</span><span class="star">★</span><span class="star">★</span></div>
     <div class="hud-stat time" id="time">Day 1 - 08:00</div>
     <button type="button" id="help-open" class="hud-button" aria-haspopup="dialog" aria-controls="keyboard-help"><kbd>F1</kbd> Help</button>
@@ -729,6 +729,7 @@
   <div id="till" hidden><label>Nerve <meter id="till-nerve" min="0" max="100" low="30" high="70" optimum="50" value="50"></meter></label><label>Bag <progress id="till-bag" max="100" value="0"></progress></label></div>
   <!-- endregion street -->
   <output id="venue-status" aria-live="polite"></output>
+  <div class="health-bar" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"></div>
   <p id="venue-stats"></p>
 </section>
 <div id="walking" role="group" aria-label="Touch controls">

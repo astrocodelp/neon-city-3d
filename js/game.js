@@ -21,6 +21,8 @@ import { createPlaceFronts } from './place-fronts.js';
 import { createServices, GYM, isService, PIT, RING } from './services.js';
 import { createBoutBar } from './bout-bar.js';
 import { createGear } from './arcade-gear.js';
+import { createGunPickups, pickupText } from './gun-pickups.js';
+import { createTrigger } from './trigger.js';
 let gear;
 import { guidance, router } from './heist-route.js';
 import { createGps, footprintLayer, drawRoute } from './gps.js';
@@ -96,7 +98,7 @@ import { createJobsGame, money } from './jobs-ui.js';
 import { JobMarker } from './job-marker.js';
 import { districtAt, nearestDistrict } from './districts.js';
 import { createMapLayers } from './map-layers.js';
-import { AREAS, outsideCity } from './city-layout.js';
+import { AREAS, onRoad, outsideCity } from './city-layout.js';
 import { drawStreets } from './city-map.js';
 // region saves
 import { createSaveSlots, hasProgress, parseSave } from './save-slots.js';
@@ -299,7 +301,7 @@ const DESKTOP = platform.kind === 'desktop';
 registerPWA({ canReload: () => !started });
 let scene, camera, renderer, controls, world, fleet = null, traffic, peds, heistMarkers, heistUI, director, session, playerVehicles;
 let combat, vehicleSystem, policeCooldown = 0, pedestrianAccumulator = 0;
-let policeCombat = null, policeAir = null, policeFx = null, lastAirCount = 0;
+let policeCombat = null, policeAir = null, policeFx = null, gunPickups = null, lastAirCount = 0;
 let juice = null, playStart = 0, moved = false; // core-feel
 let jobs, jobMarker; // jobs-economy
 const nano = new GeminiNano({ onStatus: updateNanoStatus });
@@ -717,10 +719,25 @@ function updateTouchHud() {
   setText('fireWeapon', combat.melee ? 'Swing' : combat.ammo ? 'Fire ' + combat.ammo : 'Empty');
   setText('reload', combat.remaining ? 'Reloading' : 'Reload');
 }
+// Two bars, the HUD's and the one indoors, both straight from state.health.
+let healthShown = null;
+function showHealth() {
+  const hp = Math.round(state.health);
+  if (hp === healthShown) return;
+  const lost = healthShown !== null && hp < healthShown;
+  healthShown = hp;
+  setText('health', String(hp));
+  for (const bar of document.querySelectorAll('.health-bar')) {
+    bar.style.setProperty('--hp', hp / 100);
+    bar.dataset.level = hp <= 25 ? 'low' : hp <= 55 ? 'mid' : 'good';
+    bar.setAttribute('aria-valuenow', hp);
+    if (lost && !REDUCED.matches) { bar.classList.remove('hurt'); void bar.offsetWidth; bar.classList.add('hurt'); }
+  }
+}
 function updateHUD() {
   setText('money', '$' + (juice ? juice.money(state.money) : state.money)); // core-feel: count-up
-  setText('health', String(Math.round(state.health)));
-  setText('weapon', combat?.equipped ? combat.active.toUpperCase()+(combat.melee?'':' · '+(combat.remaining?'Reloading…':combat.ammo+(say()==='pad'?'/8 · X reload':say()?'/8':'/8 · R reload'))) : (say()==='pad'?'Y · Equip':'Q · Equip'));
+  showHealth();
+  setText('weapon', combat?.equipped ? combat.weapons[combat.active].label+(combat.melee?'':' · '+(combat.remaining?'Reloading…':combat.ammo+'/'+combat.mag+(say()==='pad'?' · X reload':say()?'':' · R reload'))) : (say()==='pad'?'Y · Equip':'Q · Equip'));
   updateTouchHud();
   wantedUI.setStars(wanted.stars, wanted.state); // wanted-police
   const h = Math.floor(state.minutes / 60) % 24, m = Math.floor(state.minutes % 60);
@@ -1667,7 +1684,7 @@ function onHeistChange() {
 // Indoors the HUD is away, so the venue panel carries cash, health and stars.
 function showVenueStats() {
   const stars = wanted.stars;
-  setText('venue-stats', `${money(state.money)} · Health ${Math.round(state.health)}` + (stars ? ` · ${'★'.repeat(stars)}` : ''));
+  setText('venue-stats', `${money(state.money)}` + (stars ? ` · ${'★'.repeat(stars)}` : ''));
 }
 // Touch has no room for the contract card indoors, so the venue panel carries the task and its progress.
 function updateVenueTask() {
@@ -2227,7 +2244,8 @@ function setupGameplaySystems() {
   policeCombat = createPoliceCombat();
   const airViews = createHelicopterViews({ scene, THREE });
   policeAir = createPoliceAir({ spawn: airViews.spawn });
-  policeFx = createPoliceFx({ scene, THREE });
+  policeFx = createPoliceFx({ scene, camera });
+  gunPickups = createGunPickups({ scene, ground: GROUND, reduced: REDUCED.matches });
   wantedGame = createWantedGame({ wanted, police, events: gameEvents, story, state, sfx, clamp, onBusted: detain, onFined: fined, incident, words,
     ui: createPoliceUI({ words }), godMode: () => !!easterEggs?.godMode() || cheatBuff('ghost') });
   if (ROOM) setupCrew(airViews);
@@ -2435,6 +2453,59 @@ function toggleWeapon() {
   updateHUD();
 }
 function reload(){if(!vehicleSystem.driving && !session.blocked && combat.reload()) gameEvents.emit('weapon:reload');}
+// ---- where a shot goes ----
+const _muzzle = new THREE.Vector3(), _aim = new THREE.Vector3();
+/** Follows a shot until a wall or the street stops it: { at, wall } with wall null for open sky. */
+function shotEnd(from, way, range, step = .2) {
+  for (let d = step; d <= range; d += step) {
+    const x = from.x + way.x * d, y = from.y + way.y * d, z = from.z + way.z * d;
+    const floor = onRoad(x, z) ? 0.02 : GROUND + 0.01;
+    if (y <= floor) return { at: { x, y: floor, z }, wall: { kind: 'ground' } };
+    const w = (colliderGrid?.near(x, z) ?? colliders).find(c => Math.abs(x - c.x) < c.hx && Math.abs(z - c.z) < c.hz);
+    if (!w) continue;
+    // Out through the side it came in by.
+    const ox = Math.max(0, w.hx - Math.abs(x - w.x)), oz = Math.max(0, w.hz - Math.abs(z - w.z));
+    const back = Math.min(way.x ? ox / Math.abs(way.x) : Infinity, way.z ? oz / Math.abs(way.z) : Infinity, step);
+    const side = (way.x ? ox / Math.abs(way.x) : Infinity) < (way.z ? oz / Math.abs(way.z) : Infinity);
+    return { at: { x: x - way.x * back, y: y - way.y * back, z: z - way.z * back }, wall: { normal: side ? { x: -Math.sign(way.x), y: 0, z: 0 } : { x: 0, y: 0, z: -Math.sign(way.z) } } };
+  }
+  return { at: { x: from.x + way.x * range, y: from.y + way.y * range, z: from.z + way.z * range }, wall: null };
+}
+/** The player's own shot: from the muzzle in the picture to the person hit, or on to a wall. */
+function showShot(result, yaw, people, range) {
+  const from = gear.muzzle(_muzzle), target = result.hit && people.find(p => p.id === (result.id ?? result.peer));
+  if (!from || !policeFx) return;
+  if (target) { policeFx.spawn(from, { x: target.x, y: 1.35, z: target.z }, { hit: true, flash: false }); return; }
+  const pitch = camera.rotation.x, pellets = combat.active === 'dusk' ? 5 : 1;
+  for (let i = 0; i < pellets; i++) {
+    const spread = pellets > 1 ? .07 : .008, y = yaw + (Math.random() - .5) * spread, p = pitch + (Math.random() - .5) * spread;
+    _aim.set(-Math.sin(y) * Math.cos(p), Math.sin(p), -Math.cos(y) * Math.cos(p));
+    const { at, wall } = shotEnd(camera.position, _aim, range);
+    policeFx.spawn(from, at, { wall, flash: false });
+  }
+}
+/** Someone fires at the player. A miss goes past and hits what is behind. */
+function showShotAt(from, hit) {
+  if (hit) { policeFx?.spawn(from, { x: player.x, y: 1.2, z: player.z }); return; }
+  const side = Math.random() < .5 ? -1 : 1, off = .6 + Math.random() * .8;
+  _aim.set(player.x - from.x, 1.3 + Math.random() * .5 - from.y, player.z - from.z);
+  const flat = Math.hypot(_aim.x, _aim.z) || 1, x = _aim.x, z = _aim.z;
+  _aim.x += side * off * -z / flat; _aim.z += side * off * x / flat; _aim.normalize();
+  const { at, wall } = shotEnd(from, _aim, flat + 30);
+  policeFx?.spawn(from, at, { wall });
+}
+const trigger = createTrigger(); // held down, an automatic gun goes on firing
+/** Guns lying about: walking over one keeps it, in the hand if a gun is out already. */
+function lookForGuns(dt) {
+  const found = gunPickups?.update(dt, player, commerce.equipment, started && !vehicleSystem.driving && !venues.current && !venues.loading && !crewNet?.riding && !crewNet?.down);
+  if (found?.near) story.showNarrative('Something is glowing nearby. Someone left a weapon.', 'objective');
+  if (!found?.taken) return;
+  const { equipment, selected } = commerce, id = found.taken;
+  commerce.equipment = Object.keys(combat.weapons).filter(w => w === id || equipment.includes(w)); commerce.selected = id;
+  if (!saveGame()) { Object.assign(commerce, { equipment, selected }); return; }
+  combat.select(id); sfx.money(); updateHUD();
+  story.showNarrative(pickupText(id) + (combat.equipped ? '' : words(' Press Q to take it out.', ' Tap Equip to take it out.', ' Press Y to take it out.')));
+}
 function fireWeapon() {
   if (venues?.current || venues?.loading) return;
   if (!started || session?.blocked || dialogueOpen || heistUI.isOpen()) return;
@@ -2445,14 +2516,16 @@ function fireWeapon() {
   const { yaw, targets } = helpsAim() ? helpAim(everyone) : { yaw: camera.rotation.y, targets: everyone };
   const result = combat.fire({ x: player.x, z: player.z, yaw, targets, blocked: session.blocked,
     losBlocked: target => !lineOfSight(player, target, 0.4) });
-  const { tone, cooldown } = combat.weapons[combat.active];
+  const { tone, cooldown, sound, auto, range } = combat.weapons[combat.active];
+  if (result.ok) trigger.fired(auto);
+  if (result.ok && !combat.melee) showShot(result, yaw, everyone, range);
   if (crewNet && result.ok) {
     crewNet.fired(combat.active, yaw + Math.PI, result.peer);
     if (result.hit && !result.peer) crewNet.hitOfficer(result.id, combat.weapons[combat.active].damage);
   }
   if (combat.melee) gameEvents.emit('weapon:swing', { ...result, weight: cooldown });
   else {
-    gameEvents.emit('weapon:fire', { ...result, tone });
+    gameEvents.emit('weapon:fire', { ...result, tone, sound });
     if (result.ok) wantedGame.shot(); // after the crime it may have caused; a miss is heard too
   }
   if (result.hit) {
@@ -2507,7 +2580,7 @@ function updatePolice(dt) {
   lastAirCount = airCount;
   for (const shot of air?.shots || []) {
     const from = shot.from || shot.heli || { x: player.x, y: 28, z: player.z };
-    policeFx?.spawn({ x: from.x, y: from.y ?? 26, z: from.z }, { x: player.x, y: 1.25, z: player.z }, { color: shot.hit ? 0xffe0a0 : 0xff6b4a, hit: shot.hit });
+    showShotAt({ x: from.x, y: from.y ?? 26, z: from.z }, shot.hit);
     gameEvents.emit('police:shot', { source: 'helicopter', hit: shot.hit, damage: shot.damage });
     if (shot.hit) { damagePlayer(shot.damage, 'Police helicopter'); if (!wanted.stars) break; }
   }
@@ -2517,7 +2590,7 @@ function updatePolice(dt) {
     night: policeNight, armed: !!combat?.equipped && !vehicleSystem.driving, strict: policeStrict(),
     patrols: peds.list.filter(v => v.police), civilians: peds.list,
   });
-  // Ranged pulse fire: active officers with a clear view aim, then fire bursts. Surrender still
+  // Gunfire: active officers with a clear view aim, then fire bursts. Surrender still
   // works: a player standing still with the gun away is arrested, not shot.
   if (wanted.stars >= 2 && !wantedGame?.yields) {
     const shooters = shootersOf(police?.officers?.list || []);
@@ -2528,9 +2601,9 @@ function updatePolice(dt) {
     });
     for (const shot of fire?.shots || []) {
       const from = shot.from || shot.officer || { x: player.x, z: player.z };
-      policeFx?.spawn({ x: from.x, y: 1.35, z: from.z }, { x: player.x, y: 1.25, z: player.z }, { color: shot.hit ? 0xfff2b0 : 0xffa347, hit: shot.hit });
-      gameEvents.emit('police:shot', { source: 'officer', hit: shot.hit, damage: shot.damage });
-      if (shot.hit) { damagePlayer(shot.damage, 'Officer pulse fire'); if (!wanted.stars) break; }
+      showShotAt(shot.officer?.view?.sidearm?.muzzle(new THREE.Vector3()) ?? { x: from.x, y: 1.35, z: from.z }, shot.hit);
+      gameEvents.emit('police:shot', { source: 'officer', hit: shot.hit, damage: shot.damage, distance: Math.hypot(from.x - player.x, from.z - player.z) });
+      if (shot.hit) { damagePlayer(shot.damage, 'Officer gunfire'); if (!wanted.stars) break; }
     }
   } else {
     policeCombat?.reset();
@@ -2618,7 +2691,7 @@ function damagePlayer(amount, label) {
 // paused: nobody moves, reloads or cools down, but poses and the weapon's visibility stay right.
 function updateCombat(dt, paused) {
   if (!combat) return;
-  if (!paused) { combat.tick(dt); policeCooldown = Math.max(0, policeCooldown-dt); }
+  if (!paused) { combat.tick(dt); policeCooldown = Math.max(0, policeCooldown-dt); if (trigger.again(combat)) fireWeapon(); lookForGuns(dt); }
   gear.update(combat,!vehicleSystem.driving && !paused,dt);
   const neighbors = [...peds.list, ...npcList, ...crew.list.filter(v => v.used)];
   for (const view of neighbors) {
@@ -2763,7 +2836,7 @@ function setupCrew(airViews) {
           in: venues.current?.door.file ?? null, car: v ? { id: v.id, model: v.model || 'NormalCar1', h: v.heading, hp: v.health ?? 100 } : null };
       },
       target: v => combat.register(v.id, v),
-      tracer: (from, to, hit, color = 0xffe6a0) => policeFx.spawn(from, to, { color, hit }),
+      tracer: (from, to, hit) => policeFx.spawn(from, to, { hit }),
       damage: damagePlayer,
       slow: k => { if (vehicleSystem.driving) vehicleSystem.driving.vehicle.speed *= k; },
       bust: fine => { if (fine) fined(); else detain(); },

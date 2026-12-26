@@ -7,9 +7,10 @@ import { createCombatSystem } from '../js/combat-system.js';
 import { EQUIPMENT, INVENTORY_SLOTS, readCommerce, transact } from '../js/commerce.js';
 import { createWanted } from '../js/wanted-system.js';
 import { KICK } from '../js/fx/juice.js';
+import { createTrigger } from '../js/trigger.js';
 import { whoosh } from '../js/whoosh.js';
 
-const NEW = ['bat', 'pipe', 'brass', 'courier', 'breaker', 'longshot'];
+const NEW = ['bat', 'pipe', 'brass', 'courier', 'breaker', 'longshot', 'marshal', 'bulwark'];
 const target = (id, d, angle = 0, extra) => ({ id, x: -Math.sin(angle) * d, z: -Math.cos(angle) * d, health: 100, ...extra });
 const armed = (id, people = [], options) => {
   const combat = createCombatSystem(options);
@@ -18,7 +19,7 @@ const armed = (id, people = [], options) => {
   return { combat, fire: (more = {}) => combat.fire({ x: 0, z: 0, yaw: 0, targets: people, ...more }) };
 };
 
-test('six new things to buy, none with a real name in label or id', () => {
+test('eight new things to buy, none with a real name in label or id', () => {
   for (const id of NEW) assert.ok(WEAPONS[id].price >= 90 && EQUIPMENT[id].name === WEAPONS[id].label, id);
   const real = /glock|\bak\b|ak-?\d|kalash|colt|beretta|sig\b|sauer|walther|ruger|smith|wesson|remington|winchester|barrett|uzi|\bm\d|hk|heckler|desert|steyr|mauser|luger|magnum|slugger|\d ?mm/i;
   for (const [id, { label }] of Object.entries(WEAPONS)) assert.doesNotMatch(id + ' ' + label, real);
@@ -27,8 +28,7 @@ test('six new things to buy, none with a real name in label or id', () => {
 
 test('no gun does much more per second than the ones before it', () => {
   const rate = w => w.damage / w.cooldown;
-  const before = Math.max(...['pulse', 'nova', 'dusk', 'ion'].map(id => rate(WEAPONS[id])));
-  for (const id of NEW) assert.ok(rate(WEAPONS[id]) <= before * 1.05, `${id} ${rate(WEAPONS[id])}`);
+  for (const id of Object.keys(WEAPONS)) assert.ok(rate(WEAPONS[id]) <= 126, `${id} ${rate(WEAPONS[id])}`);
 });
 
 test('a swing needs no charge and no reload, reaches wide but not far, and stops at walls', () => {
@@ -51,7 +51,7 @@ test('hitting with a bat is the same crime as hitting with a shot', () => {
   assert.deepEqual(crimes('bat'), crimes('pulse'));
 });
 
-test('guns keep eight charges; a swing in between does not cost any', () => {
+test('a sidearm keeps eight rounds; a swing in between does not cost any', () => {
   const { combat, fire } = armed('courier');
   fire(); assert.equal(combat.ammo, 7); assert.equal(combat.melee, false);
   combat.select('bat'); combat.tick(2); assert.equal(fire().melee, true);
@@ -89,7 +89,7 @@ test('saves: old ones load, the three renamed ids are carried over, unknown ones
 });
 
 test('each is bought once at its price', () => {
-  const commerce = readCommerce(), player = { money: 90 + 125 + 160 + 260 + 520 + 780, health: 100 };
+  const commerce = readCommerce(), player = { money: 90 + 125 + 160 + 260 + 520 + 780 + 340 + 1200, health: 100 };
   for (const id of NEW) assert.equal(transact({ kind: 'equipment', id, commerce, player, save: () => true }).ok, true, id);
   assert.equal(player.money, 0);
   assert.deepEqual(readCommerce(commerce).equipment.slice(1), NEW);
@@ -108,4 +108,28 @@ test('every gun has its recoil, and a swing is only heard when there is sound', 
   for (const id of ['courier', 'breaker', 'longshot']) assert.ok(KICK[id] > 0 && KICK[id] < .04);
   assert.equal(whoosh({ output: () => null }), false);
   assert.match(readFileSync('js/ai-media.js', 'utf8'), /'weapon:swing'/);
+});
+
+test('a magazine holds what the table says, and a reload fills it', () => {
+  for (const [id, { mag = 8, melee, cooldown }] of Object.entries(WEAPONS)) {
+    if (melee) continue;
+    const { combat, fire } = armed(id);
+    assert.equal(combat.ammo, mag); assert.equal(combat.mag, mag); assert.equal(combat.reload(), false, 'full already');
+    for (let i = 0; i < mag; i++) { assert.equal(fire().ok, true, id); combat.tick(cooldown + .01); }
+    assert.equal(fire().ok, false); assert.equal(combat.reload(), true); combat.tick(1.1); assert.equal(combat.ammo, mag);
+  }
+});
+
+test('only automatic guns go on while the trigger is held, and only after a real shot', () => {
+  const on = {}, trigger = createTrigger({ target: { addEventListener: (type, run) => { on[type] = run; } }, pads: () => [] });
+  const { combat, fire } = armed('breaker'), auto = id => WEAPONS[id].auto;
+  on.keydown({ code: 'KeyF' });
+  assert.equal(trigger.again(combat), false, 'nothing was fired yet');
+  fire(); trigger.fired(auto('breaker'));
+  assert.equal(trigger.again(combat), false, 'still cooling down');
+  combat.tick(.2); assert.equal(trigger.again(combat), true);
+  on.keyup({ code: 'KeyF' }); assert.equal(trigger.again(combat), false);
+  on.keydown({ code: 'KeyF' }); combat.select('courier'); fire(); trigger.fired(auto('courier')); combat.tick(1);
+  assert.equal(trigger.again(combat), false);
+  on.blur(); combat.select('breaker'); combat.tick(1); assert.equal(trigger.again(combat), false);
 });

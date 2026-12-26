@@ -8,7 +8,7 @@ import { fovKick, speedLineAlpha, toKmh, approach, SPEED_THRESHOLD } from './dri
 import { createCountUp } from './count-up.js';
 
 // The view tips up a little with each shot and settles again (radians).
-export const KICK = { dusk: 0.024, ion: 0.02, courier: 0.012, breaker: 0.008, longshot: 0.034, other: 0.014 };
+export const KICK = { dusk: 0.024, ion: 0.02, courier: 0.012, breaker: 0.008, longshot: 0.034, marshal: 0.03, nova: 0.009, bulwark: 0.01, other: 0.014 };
 
 const OVERLAYS = [
   ['fx-vignette', 'div'], ['fx-speed', 'div'], ['fx-hitmarker', 'div'],

@@ -59,7 +59,7 @@ game's own script (`js/ai-content.js`, `js/voice-script.js`).
 | Asset group | Files | Tool and model | Terms | Status | Notes |
 |---|---|---|---|---|---|
 | Voices | `assets/ai/voice/<kind>/*.mp3` (195), `assets/ai/cast.json` | ElevenLabs text-to-speech `eleven_v4` | ElevenLabs terms of service for output generated on the team's paid account | to confirm | Dialogue, stage calls, police dispatch, radio, barks, voicemails, briefs, intro, news, leads, film. Voice names and ids per speaker in `cast.json`. Transcribed back for QA (`assets/ai/qa.json`, ElevenLabs `scribe_v1`). |
-| Sound effects | `assets/ai/sfx/*.mp3` (20) | ElevenLabs sound generation `eleven_text_to_sound_v2` | ElevenLabs terms of service, as above | to confirm | Includes 4 seamless loops (engine idle and rev, siren, rain). |
+| Sound effects | `assets/ai/sfx/*.mp3` (26) | ElevenLabs sound generation `eleven_text_to_sound_v2` (guns and bullet hits: `eleven_text_to_sound_v3`) | ElevenLabs terms of service, as above | to confirm | Includes 4 seamless loops (engine idle and rev, siren, rain). |
 | Music | `assets/ai/music/*.mp3` (4) | ElevenLabs Music `/v1/music`, instrumental | ElevenLabs terms of service, as above | to confirm | Title theme and the 3 NEON 88.7 radio tracks. |
 | Images | `assets/ai/art/*.webp` (7) | fal.ai `fal-ai/flux/dev` | fal.ai terms of service and the FLUX.1 [dev] model licence | to confirm | Key art, title and 5 heist cards. Fixed seeds recorded in `provenance.json`. |
 | Cinematics | `assets/ai/video/*.mp4` and `.webp` posters (12) | fal.ai `fal-ai/kling-video/v2.5-turbo/pro/image-to-video` | fal.ai terms of service and the Kling model terms | to confirm | Intro and 5 heist briefing clips, made from the images above. |

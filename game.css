@@ -58,8 +58,15 @@ kbd {
 .hud-stat { font-size: 15px; font-weight: 700; padding-right: 12px; border-right: 1px solid var(--line); white-space: nowrap; }
 .hud-stat:last-child { border-right: 0; padding-right: 0; }
 .hud-stat.money { color: var(--green); }
-.hud-stat.health { color: var(--pink); }
-.hud-stat.health::before { content: "HP "; font-size: 11px; color: var(--muted); }
+.hud-stat.health { display: flex; align-items: center; gap: 6px; }
+.hud-stat.health::before { content: "HP"; font-size: 11px; color: var(--muted); }
+.health-bar { --hp: 1; --tone: #46d17f; position: relative; width: 132px; height: 16px; border-radius: 4px; overflow: hidden; background: rgba(255,255,255,.12); box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); }
+.health-bar::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255,255,255,.28), transparent 55%), var(--tone); transform: scaleX(var(--hp)); transform-origin: left; transition: transform .25s ease-out, background-color .25s; }
+.health-bar[data-level="mid"] { --tone: #e0a52e; }
+.health-bar[data-level="low"] { --tone: #e2354b; }
+.health-bar span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 11px; line-height: 1; color: #fff; text-shadow: 0 0 3px #000, 0 1px 2px #000; font-variant-numeric: tabular-nums; }
+.health-bar.hurt { animation: healthHurt .35s ease-out; }
+@keyframes healthHurt { 0% { box-shadow: 0 0 0 2px #fff, 0 0 14px 4px #ff2f4a; } 100% { box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); } }
 /* wanted-police: five stars, dim when empty, flashing while police are searching */
 .hud-stat.wanted { color: var(--orange); font-size: 15px; letter-spacing: 2px; }
 .hud-stat.wanted .star { opacity: 0.22; transition: opacity 0.2s, text-shadow 0.2s; }
@@ -235,6 +242,8 @@ body:not(.inside) #venue { background:none; border-color:transparent; }
 body:not(.inside) #venue-status:not(:empty) { background:#071125; border-radius:8px; padding:4px 8px; }
 #venue-stats { display:none; margin:2px 6px; color:#9fe9ff; font:600 12px system-ui; font-variant-numeric:tabular-nums; }
 .inside #venue-stats { display:block; }
+#venue .health-bar { display:none; width:auto; height:9px; margin:4px 6px; }
+.inside #venue .health-bar { display:block; }
 /* A room task before you stand at it. */
 #venue #service[data-far] { border-style:dashed; color:#c3d3df; }
 .inside #venue { top:12px; }
@@ -255,7 +264,8 @@ body:not(.inside) #venue-status:not(:empty) { background:#071125; border-radius:
   #hud { top:calc(env(safe-area-inset-top, 0px) + 6px); left:6px; right:6px; padding:6px 8px; gap:4px 6px; border-radius:8px; max-width:none; background:rgba(7,7,26,.86); backdrop-filter:none; }
   #hud .hud-row { gap:4px 6px; }
   .hud-stat { font-size:11px; padding-right:5px; }
-  .hud-stat.health::before { font-size:9px; }
+  .hud-stat.health::before { content:none; }
+  #hud .health-bar { width:62px; height:15px; }
   .hud-stat.wanted { font-size:10px; letter-spacing:0; }
   .hud-button { min-height:44px; min-width:44px; padding:3px 6px; font-size:11px; }
   #hud .hud-row { flex-wrap:nowrap; }

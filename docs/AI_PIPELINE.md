@@ -13,7 +13,7 @@ voice clips with speech-to-text. The game runs unchanged if `assets/ai/` is miss
 |---|---|---|---|---|
 | Voices | ElevenLabs TTS `eleven_v4`, mp3 44.1 kHz 64 kbps | `assets/ai/voice/<kind>/<id>.mp3` | 195 clips, 16,927 characters | 9.5 MB |
 | Voice QA | ElevenLabs speech-to-text `scribe_v1` | `assets/ai/qa.json` | 195 transcripts, mean match 0.998, 0 below 0.85 | — |
-| Sound effects | ElevenLabs `/v1/sound-generation`, `eleven_text_to_sound_v2` (4 seamless loops) | `assets/ai/sfx/*.mp3` | 20 | 0.65 MB |
+| Sound effects | ElevenLabs `/v1/sound-generation`, `eleven_text_to_sound_v2` (4 seamless loops); gunfire, reload and bullet hits `eleven_text_to_sound_v3` | `assets/ai/sfx/*.mp3` | 26 | 0.72 MB |
 | Music | ElevenLabs Music `/v1/music`, instrumental | `assets/ai/music/*.mp3` | title theme (75 s) and 3 radio tracks (90 s each) | 4.1 MB |
 | Images | fal.ai `fal-ai/flux/dev`, 1280×720, 28 steps, fixed seeds | `assets/ai/art/*.webp` | key art, title, 5 heist cards, 4 ad and 2 casino pictures | 0.9 MB |
 | Cinematics | fal.ai `fal-ai/kling-video/v2.5-turbo/pro/image-to-video`, 5 s, from the images above | `assets/ai/video/*.mp4` and a `.webp` poster each | intro and 5 heist briefing clips | 4.6 MB |

@@ -4,7 +4,7 @@ const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 
 const ITEMS = [['bat', 'Baseball bat', true], ['pipe', 'Steel pipe', true], ['brass', 'Brass knuckles', true],
-  ['courier', 'Courier sidearm'], ['breaker', 'Breaker carbine'], ['longshot', 'Longshot rifle']];
+  ['courier', 'Courier sidearm'], ['breaker', 'Breaker carbine'], ['longshot', 'Longshot rifle'], ['marshal', 'Marshal revolver'], ['bulwark', 'Bulwark machine gun']];
 const NAMES = ['a', 'b', 'x', 'y', 'lb', 'rb', 'lt', 'rt', 'view', 'start', 'l3', 'r3', 'up', 'down', 'left', 'right'];
 const fakePad = names => {
   window.__pad = { down: [], axes: [0, 0, 0, 0] };
@@ -28,7 +28,7 @@ const fakePad = names => {
     await page.waitForFunction(() => window.__nc?.venues && window.__nc?.playerVehicles?.ready && !document.querySelector('#startBtn').disabled);
     return page;
   }
-  const fresh = { version: 1, state: { money: 3000, health: 100, day: 1, minutes: 720 } };
+  const fresh = { version: 1, state: { money: 4000, health: 100, day: 1, minutes: 720 } };
   // What an earlier build with other names left behind.
   const older = { version: 1, state: { money: 50, health: 100, day: 1, minutes: 720 },
     commerce: { equipment: ['pulse', 'glock', 'sniper'], selected: 'sniper', order: ['sniper', 'water', 'pulse', 'glock', 'ak'] } };
@@ -88,7 +88,7 @@ const fakePad = names => {
       assert.deepEqual(await fits('#shop-list'), [], way + ': the shop list fits');
       await page.locator('#shop-list article').last().scrollIntoViewIfNeeded();
       await shot(page, `armory-${way}-end`);
-      assert.equal(await page.evaluate(() => __nc.state.money), 3000 - 90 - 125 - 160 - 260 - 520 - 780);
+      assert.equal(await page.evaluate(() => __nc.state.money), 4000 - 90 - 125 - 160 - 260 - 520 - 780 - 340 - 1200);
       if (way === 'pad') await press('b'); else await act('Escape', '#shop-close');
       await page.evaluate(() => __nc.camera.position.copy(__nc.venues.current.spawn));
       await page.waitForFunction(() => !document.querySelector('#door').hidden);
@@ -116,14 +116,14 @@ const fakePad = names => {
         await act('f', '#fireWeapon', 'rt');
         await page.waitForFunction(() => window.__seen.length);
         assert.deepEqual(await page.evaluate(() => window.__seen[0]), [melee ? 'weapon:swing' : 'weapon:fire', true], `${way}: ${label}`);
-        assert.equal(await page.evaluate(() => __nc.combat.ammo), melee ? null : 7);
+        assert.equal(await page.evaluate(() => __nc.combat.ammo), melee ? null : await page.evaluate(() => __nc.combat.mag) - 1);
         if (way === 'touch') {
-          assert.match(await page.locator('#fireWeapon').textContent(), melee ? /^Swing$/ : /^Fire \d$/);
+          assert.match(await page.locator('#fireWeapon').textContent(), melee ? /^Swing$/ : /^Fire \d+$/);
           assert.equal(await page.locator('#reload').isVisible(), !melee);
           if (id === 'bat' || id === 'courier') await shot(page, `touch-${id}`);
         }
       }
-      console.log('PASS', way, 'buys, selects, equips and uses all six');
+      console.log('PASS', way, 'buys, selects, equips and uses all eight');
       await page.context().close();
     }
 

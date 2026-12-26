@@ -52,7 +52,7 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
     if (!unlocked) return;
     ready.then(() => {
       if (!getState().started && has('music.title') && !titleMusic) titleMusic = audio.loop('music.title', { bus: 'music', fadeIn: 2 });
-      audio.preload(['sfx.ui-click', 'sfx.cash', 'sfx.hurt', 'sfx.pulse-shot', 'sfx.impact', 'sfx.reload']);
+      audio.preload(['sfx.ui-click', 'sfx.cash', 'sfx.hurt', 'sfx.gun-shot', 'sfx.gun-rifle', 'sfx.gun-boom', 'sfx.bullet-hit', 'sfx.body-hit', 'sfx.gun-reload', 'sfx.impact']);
     });
   }
   for (const type of ['pointerdown', 'keydown', 'touchend']) win.addEventListener(type, unlock, { capture: true, passive: true });
@@ -275,16 +275,28 @@ export function attachAiMedia({ events, sfx = null, getState = () => ({}), doc =
   });
   events?.on('weapon:fire', res => {
     if (!res?.ok) return;
-    audio.play('sfx.pulse-shot', { gain: 0.7, rate: (res.tone || 1) * (0.95 + Math.random() * 0.1) });
-    if (res.hit) setTimeout(() => audio.play('sfx.impact', { gain: 0.8 }), 70);
-    else if (Math.random() < 0.15) bark('weapon', 500);
+    audio.play('sfx.gun-' + (res.sound || 'shot'), { gain: 0.75, rate: (res.tone || 1) * (0.95 + Math.random() * 0.1) });
+    if (res.hit) setTimeout(() => audio.play('sfx.body-hit', { gain: 0.8 }), 70);
+    else {
+      if (Math.random() < 0.4) setTimeout(() => audio.play('sfx.bullet-hit', { gain: 0.25, rate: 0.9 + Math.random() * 0.25 }), 60);
+      if (Math.random() < 0.15) bark('weapon', 500);
+    }
+  });
+  let volley = 0; // the shots of one burst arrive together and are heard one after the other
+  events?.on('police:shot', shot => {
+    const now = performance.now(), wait = Math.max(0, volley - now), far = Math.min(1, (shot?.distance ?? 24) / 40);
+    volley = now + wait + 110;
+    setTimeout(() => {
+      audio.play(shot?.source === 'helicopter' ? 'sfx.gun-rifle' : 'sfx.gun-shot', { gain: 0.6 - 0.35 * far, rate: 0.92 + Math.random() * 0.1 });
+      if (!shot?.hit) setTimeout(() => audio.play('sfx.bullet-hit', { gain: 0.4, rate: 0.9 + Math.random() * 0.25 }), 50);
+    }, wait);
   });
   events?.on('weapon:swing', res => {
     if (!res?.ok) return;
     whoosh(audio, res.weight);
     if (res.hit) setTimeout(() => audio.play('sfx.impact', { gain: 0.6, rate: 1.15 }), 90);
   });
-  events?.on('weapon:reload', () => audio.play('sfx.reload', { gain: 0.6 }));
+  events?.on('weapon:reload', () => audio.play('sfx.gun-reload', { gain: 0.6 }));
   events?.on('vehicle:person', info => audio.play('sfx.impact', // softer than metal
     { gain: Math.min(.9, .4 + (info?.impact || 0) / 40), rate: .8 }));
   events?.on('vehicle:collision', info => {

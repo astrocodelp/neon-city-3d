@@ -429,7 +429,18 @@ const saloon = {
 const CARS = {
   NormalCar1: saloon,
   Taxi: saloon,
-  Cop: saloon,
+  // A two-door pursuit coupe: long bonnet, low roof that falls to the tail, one long door a side.
+  Cop: {
+    ...saloon, deck: [[-2.35, .96], [-2.24, 1.03], [-1.8, 1.02], [-1.2, .97], [.2, .925], [1, .9], [1.7, .835], [2.15, .755], [2.35, .665]], flare: .025,
+    rows: carRows(.19, .69, { waist: .945, shoulder: .975, edge: .86 }),
+    cab: {
+      posts: [[-1.98, -.9], [-1.42, -.74], [-.78, -.62], [-.64, -.52], [.66, -.06], [.84, .04]], panes: ['paint', 'glass', 'paint', 'glass', 'paint'],
+      roof: [[-.9, 1.33], [-.6, 1.385], [-.25, 1.405], [.04, 1.375]], wide: .66,
+    },
+    lamp: [[.42, .55], [.86, .575], [.85, .67], [.46, .645]], grille: [[-.42, .46], [.42, .46], [.4, .64], [-.4, .64]], bars: 1,
+    tailLamp: [[.34, .8], [.83, .78], [.83, .9], [.36, .905]], bar: true,
+    doors: [[[.86, .3], [.85, .55], [.78, .85]], [[-.72, .3], [-.78, .6], [-.74, .9]]], handles: [[-.56, .79]], mirror: [.6, .985], panel: [-.7, .84],
+  },
   NormalCar2: {
     ...saloon, deck: [[-2.35, .93], [-2.26, 1], [-1.7, 1], [-1, .98], [.2, .95], [1, .915], [1.7, .83], [2.15, .74], [2.35, .655]],
     cab: {
@@ -580,16 +591,40 @@ function taxi(m, d) {
     for (let i = 0; i < 12; i++) for (const k of [0, 1]) if ((i + k) % 2) m.panel('side', box4(-.94 + i * .15, .82 + k * .045, -.79 + i * .15, .865 + k * .045), 'line', { lift: .005, edge: false });
   });
 }
-function patrol(m, d) {
-  const y = along(d.cab.roof, -.25);
-  m.box(-.25, y + .02, 0, .2, .04, 1.1, 'trim');
-  m.box(-.25, y + .08, 0, .22, .09, .22, 'gloss', { narrow: .9, bottom: false });
-  m.both(() => {
-    m.box(-.25, y + .085, .34, .26, .1, .42, 'beaconB', { narrow: .84, bottom: false });
-    m.strip('side', [[-1.9, .66], [-1.05, .66], [0, .66], [.95, .66], [1.9, .62]], .05, 'cyan', .006);
-    m.tube([d.x1 - .02, .3, .3], [d.x1 + .0, .62, .3], .022, 'trim', { sides: 5 });
+// Strokes of the letters on a patrol car's doors, in a cell of 1 by 1.
+const LETTERS = {
+  P: [[0, 0, 0, 1], [0, 1, 1, 1], [1, 1, 1, .48], [1, .48, 0, .48]], O: [[0, 0, 0, 1], [0, 1, 1, 1], [1, 1, 1, 0], [1, 0, 0, 0]],
+  L: [[0, 1, 0, 0], [0, 0, 1, 0]], I: [[.5, 0, .5, 1]], C: [[1, 1, 0, 1], [0, 1, 0, 0], [0, 0, 1, 0]], E: [[1, 1, 0, 1], [0, 1, 0, 0], [0, 0, 1, 0], [0, .5, .8, .5]],
+};
+/** A word on both sides, each to be read from its own side. x is the middle, y the foot. */
+function lettering(m, word, x, y, { w = .1, h = .15, space = .055, bold = .032, look = 'line' } = {}) {
+  const step = w + space, from = -(word.length * step - space) / 2;
+  const write = way => [...word].forEach((c, i) => {
+    for (const [x0, y0, x1, y1] of LETTERS[c]) {
+      const along = Math.hypot(x1 - x0, y1 - y0) || 1, ex = (x1 - x0) / along * bold / 2, ey = (y1 - y0) / along * bold / 2; // corners closed
+      const u = v => x + way * (from + i * step + v);
+      m.strip('side', [[u(x0 * w - ex), y + y0 * h - ey], [u(x1 * w + ex), y + y1 * h + ey]], bold, look, .008);
+    }
   });
-  m.tube([d.x1 - .01, .6, -.32], [d.x1 - .01, .6, .32], .02, 'trim', { sides: 5 });
+  const start = m.tris.length;
+  write(-1);
+  m.tris.push(...m.tris.splice(start).map(([a, b, c, l]) => [...[a, c, b].map(p => [p[0], p[1], -p[2]]), l]));
+  write(1);
+}
+function patrol(m, d) {
+  const y = along(d.cab.roof, -.25), nose = d.x1;
+  // Light bar: a dark tray over the whole roof and a long lens a side.
+  m.box(-.25, y + .035, 0, .24, .07, 1.16, 'trim');
+  m.box(-.25, y + .122, 0, .24, .1, .16, 'gloss', { narrow: .9, bottom: false });
+  m.both(() => {
+    m.box(-.25, y + .13, .33, .27, .12, .46, 'beaconB', { narrow: .86, bottom: false });
+    // Push bar: two uprights and a hoop round the lamps.
+    m.box(nose + .005, .47, .3, .05, .4, .05, 'trim');
+    m.tube([nose - .01, .34, .3], [nose - .1, .36, .74], .02, 'trim', { sides: 4, open: true });
+    m.tube([nose - .01, .6, .3], [nose - .13, .58, .76], .02, 'trim', { sides: 4, open: true });
+  });
+  m.tube([nose, .58, -.3], [nose, .58, .3], .02, 'trim', { sides: 4, open: true });
+  lettering(m, 'POLICE', .06, .5);
 }
 
 function car(m, model, far) {
@@ -598,7 +633,7 @@ function car(m, model, far) {
   d.hidden = [d.cuts[0] + .25, d.cuts.at(-1) - .1];
   if (d.middle) d.cuts = [...d.cuts, -.7, -.3, .15, .5];
   if (L !== spec.L && model === 'Cop') d.deck = spec.deck.map(([x, y]) => [Math.abs(x) > 2.3 ? Math.sign(x) * L / 2 : x, y]);
-  const white = model === 'Cop' ? [-1.05, .98] : null;
+  const white = spec.panel ?? null;
   if (white) d.cuts = [...d.cuts, ...white];
   d.skin = (j, x) => (j === 0 ? 'trim' : white && j < 5 && x > white[0] && x < white[1] ? 'white' : d.clad && j === 1 && x > d.axles[0] && x < d.axles[1] ? 'trim' : 'paint');
   if (far) {
@@ -613,10 +648,10 @@ function car(m, model, far) {
   cabin(m, d, body, true);
   m.both(() => {
     m.flag('front', d.lamp, 'head'); m.flag('rear', d.tailLamp, 'tail');
-    if (model === 'Cop') m.flag('side', box4(-1.02, .3, .96, .9), 'white');
+    if (model === 'Cop') m.flag('side', box4(d.panel[0], .3, d.panel[1], .86), 'white');
   });
   if (model === 'Taxi') m.box(-.3, 1.54, 0, .22, .16, .66, 'sign', { bottom: false });
-  if (model === 'Cop') m.both(() => m.box(-.25, 1.54, .3, .24, .15, .58, 'beaconB', { bottom: false }));
+  if (model === 'Cop') m.both(() => m.box(-.25, 1.5, .3, .24, .17, .58, 'beaconB', { bottom: false }));
   farWheels(m, model);
   return d;
 }
