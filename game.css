@@ -656,6 +656,7 @@ body.pad :is(button, a, select, input, summary, [tabindex]):not(canvas):focus { 
 #sysreq summary:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
 #sysreq table { width: 100%; border-collapse: collapse; }
 #sysreq :is(th, td) { padding: 9px 16px; border-top: 1px solid var(--line); vertical-align: top; }
+#sysreq p { margin: 0; padding: 12px 16px; border-top: 1px solid var(--line); color: var(--muted); }
 #sysreq thead th { color: var(--blue); }
 #sysreq tbody th { width: 22%; color: var(--muted); font-weight: 600; }
 @media (max-width: 480px) { #sysreq table { font-size: 13px; } #sysreq :is(th, td) { padding: 8px 6px; } }

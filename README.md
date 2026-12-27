@@ -103,8 +103,10 @@ A standard-layout gamepad is picked up when you press a button. Left stick walks
 | RAM | 8 GB | 16 GB |
 | GPU | WebGL 2-capable GPU, 2 GB VRAM | Dedicated GPU with 4–8 GB VRAM |
 | Graphics | Low preset, 720p, 30 FPS target | High/Ultra preset, 1080p, 60 FPS target |
-| Storage | 6 GB available | SSD with 10 GB available |
+| Storage | 1 GB available | SSD with 1 GB available |
 | Android GPU | Adreno 530, Mali-G71 or equivalent | Adreno 640+, Mali-G76+ or equivalent |
+
+Optional AI packs (desktop app only) need 16 GB of RAM and more storage: 3.4 GB for Gemma 4 E2B or 4.7 GB for DeepSeek R1 7B.
 
 ## Run locally
 
