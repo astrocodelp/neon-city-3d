@@ -94,6 +94,18 @@ A standard-layout gamepad is picked up when you press a button. Left stick walks
   keyboard only, has 44 px touch targets, labelled controls, focus management in every dialog,
   and a 320 px layout.
 
+## System requirements
+
+| | Minimum | Recommended |
+|---|---|---|
+| OS | Windows 10 64-bit, macOS 12+, Android 10+ | Windows 11, macOS 13+, Android 12+ |
+| CPU | 4-core Intel i5 / Ryzen 3 / Apple A12 | 6-core Intel i5/i7 / Ryzen 5 / Apple M1 |
+| RAM | 8 GB | 16 GB |
+| GPU | WebGL 2-capable GPU, 2 GB VRAM | Dedicated GPU with 4–8 GB VRAM |
+| Graphics | Low preset, 720p, 30 FPS target | High/Ultra preset, 1080p, 60 FPS target |
+| Storage | 6 GB available | SSD with 10 GB available |
+| Android GPU | Adreno 530, Mali-G71 or equivalent | Adreno 640+, Mali-G76+ or equivalent |
+
 ## Run locally
 
 There is nothing to build. The game is static files, but it must be served over HTTP because
