@@ -651,3 +651,12 @@ body.pad :is(button, a, select, input, summary, [tabindex]):not(canvas):focus { 
 #start #settings > * { box-sizing: border-box; width: auto; max-width: none; margin: 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: rgba(7,7,26,0.78); text-align: left; }
 #settings > .controls summary { cursor: pointer; color: var(--text); }
 #start .start-foot { margin: 16px 0; }
+#start #sysreq { box-sizing: border-box; flex-shrink: 0; width: min(720px, 100%); margin-top: 6px; border: 1px solid var(--line); border-radius: 12px; background: rgba(7,7,26,0.78); text-align: left; font-size: 14px; line-height: 1.45; }
+#start #sysreq summary { padding: 14px 16px; cursor: pointer; font-weight: 600; }
+#sysreq summary:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+#sysreq table { width: 100%; border-collapse: collapse; }
+#sysreq :is(th, td) { padding: 9px 16px; border-top: 1px solid var(--line); vertical-align: top; }
+#sysreq p { margin: 0; padding: 12px 16px; border-top: 1px solid var(--line); color: var(--muted); }
+#sysreq thead th { color: var(--blue); }
+#sysreq tbody th { width: 22%; color: var(--muted); font-weight: 600; }
+@media (max-width: 480px) { #sysreq table { font-size: 13px; } #sysreq :is(th, td) { padding: 8px 6px; } }

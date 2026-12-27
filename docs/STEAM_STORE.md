@@ -53,18 +53,18 @@ The whole story is written and voiced and needs no extra download. Two free pack
 
 ## System requirements
 
-These are estimates. Check them on the Windows test PC before you submit.
+The processor, memory, graphics and frame-rate figures come from the team's benchmarks on real hardware. Storage and the macOS version do not; check those before you submit.
 
 | | Windows minimum | Windows recommended | macOS minimum |
 |---|---|---|---|
 | System | Windows 10 64-bit | Windows 11 64-bit | macOS 13, Apple Silicon |
-| Processor | 4 cores, 2.5 GHz | 6 cores, 3.5 GHz | Apple M1 |
+| Processor | 4-core Intel i5 / Ryzen 3 | 6-core Intel i5/i7 / Ryzen 5 | Apple M1 |
 | Memory | 8 GB | 16 GB | 8 GB |
-| Graphics | GTX 1050 / RX 560, 2 GB | RTX 2060 / RX 5700 | Built in |
-| Storage | 1 GB | 1 GB | 1 GB |
+| Graphics | WebGL 2-capable, 2 GB VRAM (GTX 1050 / RX 560) | Dedicated, 4–8 GB VRAM (RTX 2060 / RX 5700) | Built in |
+| Storage | 1 GB | 1 GB, SSD | 1 GB |
 | Network | Broadband for co-op | Broadband for co-op | Broadband for co-op |
 
-Additional notes: the AI packs need 16 GB of memory and 3.4 GB (Gemma) or 4.7 GB (DeepSeek) more storage.
+Additional notes: minimum targets the Low preset at 720p and 30 FPS; recommended targets High or Ultra at 1080p and 60 FPS. The AI packs need 16 GB of memory and 3.4 GB (Gemma) or 4.7 GB (DeepSeek) more storage.
 
 ## Images
 
