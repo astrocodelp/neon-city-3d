@@ -53,7 +53,7 @@ The whole story is written and voiced and needs no extra download. Two free pack
 
 ## System requirements
 
-These are estimates. Check them on the Windows test PC before you submit.
+The processor, memory, graphics and frame-rate figures come from the team's benchmarks on real hardware. Storage and the macOS version do not; check those before you submit.
 
 | | Windows minimum | Windows recommended | macOS minimum |
 |---|---|---|---|
