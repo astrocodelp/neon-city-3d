@@ -5,8 +5,12 @@
 - Package name: `com.astrocodelp.neoncity`
 - App name: **Neon City**
 - Version: `1.2.1` (versionCode `6`)
-- No `1.2.1` build exists yet. Build one with `npm run build:android:release` in `mobile-expo/`.
-  The builds below are older and lack the current app shell, so do not submit them.
+- Release build: EAS production `1.2.1` (versionCode `6`, AAB, `stellarfirm.ai`), built 28 Dec 2026 from
+  commit `2cff4cd`. Not yet uploaded to Play or tested on a device.
+  - Build page: <https://expo.dev/accounts/stellarfirm.ai/projects/neon-city-3d/builds/fd29ce78-da2d-477f-ad6e-546a37c4bb40>
+  - AAB: <https://expo.dev/artifacts/eas/olcBdS2YA0oejycXMEC1GKzNErDQPyTl6608lqtxFX4.aab>
+  - SHA-256: `81c058cd0d50c784aefd58ae3aa98f3764b03bd97967196ea10dc38d29f5c997`
+- The builds below are older and lack the current app shell, so do not submit them.
 - Older EAS production build `1.1.1` (versionCode `3`, AAB, `stellarfirm.ai`):
   - Build page: <https://expo.dev/accounts/stellarfirm.ai/projects/neon-city-3d/builds/80fadc6b-af9b-4bf1-aff7-451794917c8c>
   - AAB: <https://expo.dev/artifacts/eas/K5d2Sw7DE3shZfEcrYyq1Vt3rLqL85Ze89F3Aql7FFs.aab>
@@ -84,8 +88,7 @@ Neon City is a fictional game. All characters, brands and locations are invented
    confirm the privacy policy URL returns 200.
 2. In Play Console, create the app for package `com.astrocodelp.neoncity` (if it does not exist),
    complete the store listing, graphics, content rating, data safety and privacy policy sections.
-3. Build the `1.2.1` production AAB (`npm run build:android:release` in `mobile-expo/`), upload it to
-   **Internal testing** first and test the installed build: launch with no network, retry, Back,
+3. Upload the `1.2.1` production AAB (linked above) to **Internal testing** first and test the installed build: launch with no network, retry, Back,
    photo sharing, and launch offline after one full online visit.
 4. Promote the tested release to production and submit for review.
 
@@ -95,6 +98,6 @@ access is created and its JSON key is placed outside git:
 ```bash
 cd mobile-expo
 EXPO_ACCOUNT=stellarfirm.ai npx eas-cli submit -p android \
-  --id <build-id-of-the-1.2.1-AAB> \
+  --id fd29ce78-da2d-477f-ad6e-546a37c4bb40 \
   --profile production --non-interactive
 ```
