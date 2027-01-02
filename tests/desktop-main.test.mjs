@@ -389,3 +389,31 @@ test('the game page is recognised however its folder name is percent-encoded', (
     assert.equal(rules.isGamePage(pathToFileURL(path.resolve('/opt', folder, 'privacy.html')).href, index), false);
   }
 });
+
+test('the Keratsini DLC: Steam decides who may play, files alone only without Steam', t => {
+  const dlc = require('../desktop/dlc.cjs');
+  const dir = scratch(t), steam = owned => ({ apps: { isDlcInstalled: id => id === 77 && owned } });
+  assert.equal(dlc.dlcState({ root: dir }), 'none');
+  assert.equal(dlc.dlcState({ root: dir, steam: steam(true), appId: '77' }), 'store', 'owned, still downloading');
+  mkdirSync(path.join(dir, 'dlc', 'keratsini'), { recursive: true });
+  writeFileSync(dlc.dlcIndex(dir), '<!doctype html>');
+  assert.equal(dlc.dlcState({ root: dir }), 'ready');
+  assert.equal(dlc.dlcState({ root: dir, steam: steam(true), appId: '77' }), 'ready');
+  assert.equal(dlc.dlcState({ root: dir, steam: steam(false), appId: '77' }), 'store', 'copied files are not a licence');
+  assert.equal(dlc.dlcState({ root: dir, steam: { apps: { isDlcInstalled() { throw new Error('no'); } } }, appId: '77' }), 'store');
+  const file = path.join(dir, 'dlc-config.json');
+  writeFileSync(file, '{"keratsini":"77"}');
+  assert.equal(dlc.dlcAppId({ file }), '77');
+  assert.equal(dlc.dlcAppId({ env: { STEAM_DLC_APP_ID_KERATSINI: '88' }, file }), '88');
+  assert.equal(dlc.dlcAppId({ env: { STEAM_DLC_APP_ID_KERATSINI: 'x' }, file: path.join(dir, 'none') }), '');
+});
+
+test('the DLC keeps its own save, apart from the slots of the main game', t => {
+  const { log } = startMain(t);
+  const call = (name, ...args) => { const event = {}; log.ipc.get(name)(event, ...args); return event.returnValue; };
+  assert.equal(call('save:load', 'keratsini'), null);
+  assert.equal(call('save:store', 'keratsini', '{"mission":3}'), true);
+  assert.equal(call('save:load', 'keratsini'), '{"mission":3}');
+  assert.equal(call('save:load', '../keratsini'), null);
+  assert.equal('keratsini' in call('save:read-all'), false);
+});

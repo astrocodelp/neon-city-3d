@@ -1,0 +1,13 @@
+// The Keratsini DLC depot. Associate it with the DLC app in Steamworks.
+// It installs into the base game's root, so the DLC lands in <install>/dlc/keratsini/.
+"DepotBuild"
+{
+  "DepotID" "YOUR_KERATSINI_DEPOT_ID"
+  "contentroot" "/absolute/path/to/neon-city-3d/steam/content/dlc-keratsini/"
+  "FileMapping"
+  {
+    "LocalPath" "*"
+    "DepotPath" "."
+    "recursive" "1"
+  }
+}

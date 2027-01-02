@@ -17,6 +17,7 @@ const env = {
   STEAM_DLC_APP_ID: '',
   STEAM_DLC_APP_ID_DEEPSEEK: '',
   STEAM_DLC_APP_ID_GEMMA: '',
+  // STEAM_DLC_APP_ID_KERATSINI passes through: that DLC is the same on every system.
 };
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 const run = args => {

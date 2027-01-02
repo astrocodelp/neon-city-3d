@@ -3097,6 +3097,16 @@ function desktopChrome() {
   full.hidden = quit.hidden = false;
   full.onclick = () => platform.toggleFullscreen();
   quit.onclick = () => { if (started) saveGame(); platform.quit(); };
+  // The Keratsini DLC: play it, or see it on Steam. Asked again on return from the Steam window.
+  const dlc = $('dlc-keratsini');
+  const showDlc = async () => {
+    const found = await platform.dlcState();
+    dlc.hidden = found === 'none';
+    dlc.textContent = found === 'store' ? 'Get Keratsini' : 'Play Keratsini';
+  };
+  dlc.onclick = async () => { dlc.disabled = true; await platform.openDlc(); dlc.disabled = false; };
+  addEventListener('focus', showDlc);
+  showDlc();
 }
 // A: a highlighted venue button, then the room's contract task, then the same as E.
 function padInteract() {

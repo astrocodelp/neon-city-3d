@@ -13,6 +13,7 @@ const {
 } = require('./shell-rules.cjs');
 const { createModelDownload } = require('./ai-download.cjs');
 const { createSteamCrew, lobbyFrom } = require('./steam-crew.cjs');
+const { dlcAppId, dlcIndex, dlcState } = require('./dlc.cjs');
 
 const packaged = () => app.isPackaged;
 const gameRoot = () => (packaged() ? path.join(__dirname, 'game') : path.join(__dirname, '..'));
@@ -161,7 +162,7 @@ function createWindow(aiHandler) {
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (event, url) => {
-    if (!isGamePage(url, indexFile())) event.preventDefault();
+    if (!isGamePage(url, indexFile()) && !(keratsini() === 'ready' && isGamePage(url, dlcIndex(installRoot())))) event.preventDefault();
   });
   win.webContents.on('before-input-event', (event, input) => {
     if (input.type === 'keyDown' && (input.key === 'F11' || (input.alt && input.key === 'Enter'))) {
@@ -196,6 +197,28 @@ ipcMain.on('app:toggle-fullscreen', event => {
   win?.setFullScreen(!win.isFullScreen());
 });
 
+// ---------- the Keratsini DLC ----------
+const keratsiniId = () => dlcAppId({ env: process.env, file: path.join(__dirname, 'dlc-config.json') });
+const keratsini = () => dlcState({ root: installRoot(), steam, appId: keratsiniId() });
+ipcMain.handle('dlc:state', () => keratsini());
+ipcMain.handle('dlc:open', async event => {
+  const win = windowOf(event);
+  if (!win) return false;
+  const state = keratsini();
+  if (state === 'ready') {
+    steamCrew?.leave();
+    try { steam?.localplayer.setRichPresence('status', 'In Keratsini'); } catch { /* optional */ }
+    win.loadFile(dlcIndex(installRoot()));
+    return true;
+  }
+  if (state !== 'store') return false;
+  try { await shell.openExternal(`steam://store/${keratsiniId()}`); return true; } catch { return false; }
+});
+ipcMain.on('dlc:home', event => {
+  const win = windowOf(event);
+  if (win) loadGame(win);
+});
+
 const saveFile = () => savePath(app.getPath('userData'));
 ipcMain.on('save:read', event => {
   let text = null;
@@ -209,8 +232,12 @@ ipcMain.on('save:write', (_event, text) => {
 const fileFor = id => pathFor(app.getPath('userData'), id);
 ipcMain.on('save:read-all', event => {
   const saves = {};
-  for (const id of SAVE_IDS) if (id !== 'live') saves[id] = readSave(fileFor(id));
+  for (const id of SAVE_IDS) if (id !== 'live' && id !== 'keratsini') saves[id] = readSave(fileFor(id));
   event.returnValue = saves;
+});
+ipcMain.on('save:load', (event, id) => {
+  const file = fileFor(id);
+  event.returnValue = file ? readSave(file) : null;
 });
 ipcMain.on('save:store', (event, id, text) => {
   const file = fileFor(id);

@@ -15,5 +15,6 @@
     "YOUR_MACOS_DEPOT_ID"   "depot_macos.vdf"
     "YOUR_LINUX_DEPOT_ID"   "depot_linux.vdf"
     // OPTIONAL_MODEL_DEPOT
+    // OPTIONAL_KERATSINI_DEPOT
   }
 }

@@ -44,6 +44,8 @@ const modelEnv = (overrides = {}) => ({
   STEAM_DEPOT_MODEL_GEMMA: '',
   STEAM_DLC_APP_ID_DEEPSEEK: '',
   STEAM_DLC_APP_ID_GEMMA: '',
+  STEAM_DEPOT_KERATSINI: '',
+  STEAM_DLC_APP_ID_KERATSINI: '',
   ...overrides,
 });
 
@@ -270,4 +272,22 @@ test('steam packaging takes the AppID from steam_appid.txt when STEAM_APP_ID is 
     assert.doesNotMatch(error.stderr, /480/);
     return true;
   });
+});
+
+test('the Keratsini DLC is staged as its own depot under dlc/keratsini', async t => {
+  const base = await mkdtemp(path.join(tmpdir(), 'neon-steam-dlc-'));
+  t.after(() => rm(base, { recursive: true, force: true }));
+  const release = await fakeRelease(base), source = path.join(base, 'keratsini');
+  for (const dir of ['css', 'js', 'utils', 'assets', 'icons', 'vendor', 'tests']) { await mkdir(path.join(source, dir), { recursive: true }); await writeFile(path.join(source, dir, 'a.txt'), dir); }
+  for (const file of ['index.html', 'LICENSE', 'CREDITS.md', 'THIRD_PARTY.md']) await writeFile(path.join(source, file), file);
+  const env = modelEnv({ STEAM_RELEASE_DIR: release, STEAM_CONTENT_DIR: path.join(base, 'content'), STEAM_GENERATED_DIR: path.join(base, 'generated'), STEAM_APP_ID: '123456', STEAM_DLC_APP_ID_KERATSINI: '777', STEAM_KERATSINI_DIR: source });
+  await run(process.execPath, ['steam/prepare.mjs'], { cwd: root, env });
+  const staged = path.join(base, 'content', 'dlc-keratsini', 'dlc', 'keratsini');
+  assert.equal(await readFile(path.join(staged, 'index.html'), 'utf8'), 'index.html');
+  await assert.rejects(readFile(path.join(staged, 'tests', 'a.txt')), 'development files stay out');
+  assert.match(await readFile(path.join(base, 'generated', 'app_build.vdf'), 'utf8'), /"777"\s+"depot_keratsini.vdf"/);
+  const depot = await readFile(path.join(base, 'generated', 'depot_keratsini.vdf'), 'utf8');
+  assert.match(depot, /"DepotID" "777"/);
+  assert.ok(depot.includes(path.join(base, 'content', 'dlc-keratsini')) && !depot.includes('/absolute/path'));
+  await assert.rejects(run(process.execPath, ['steam/prepare.mjs'], { cwd: root, env: { ...env, STEAM_KERATSINI_DIR: path.join(base, 'nowhere') } }), /index.html is missing/);
 });

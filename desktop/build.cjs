@@ -45,6 +45,11 @@ fs.writeFileSync(path.join(__dirname, 'ai-config.json'), JSON.stringify({
   preferredModel,
 }, null, 2) + '\n');
 
+// The Keratsini DLC is a depot of its own (steam/prepare.mjs); the base game only knows its AppID.
+const keratsini = String(process.env.STEAM_DLC_APP_ID_KERATSINI || '').trim();
+if (keratsini && !/^\d+$/.test(keratsini)) throw new Error('STEAM_DLC_APP_ID_KERATSINI must be numeric');
+fs.writeFileSync(path.join(__dirname, 'dlc-config.json'), JSON.stringify({ keratsini }) + '\n');
+
 const models = path.join(__dirname, 'models');
 fs.rmSync(models, { recursive: true, force: true });
 fs.mkdirSync(models, { recursive: true });

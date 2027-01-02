@@ -35,6 +35,10 @@ for (const id of MODEL_ORDER) {
   ).trim();
   if (value) modelDepots[id] = value;
 }
+// The Keratsini DLC comes from its own repository, by default the folder beside this one.
+const keratsiniDepot = (process.env.STEAM_DEPOT_KERATSINI || process.env.STEAM_DLC_APP_ID_KERATSINI || '').trim();
+const keratsiniSource = process.env.STEAM_KERATSINI_DIR || path.join(root, '..', 'neon-city-keratsini');
+const KERATSINI_FILES = ['index.html', 'css', 'js', 'utils', 'assets', 'icons', 'vendor', 'LICENSE', 'CREDITS.md', 'THIRD_PARTY.md'];
 const modelSource = process.env.STEAM_MODEL_DIR || path.join(root, 'models');
 const pickDir = (env, candidates) => process.env[env] ||
   candidates.map(name => path.join(release, name)).find(existsSync) || path.join(release, candidates[0]);
@@ -53,6 +57,12 @@ for (const [id, depotId] of Object.entries(modelDepots)) {
   const model = MODELS[id];
   if (!existsSync(path.join(modelSource, model.file))) {
     throw new Error(`${id} model depot requested but ${model.file} is missing in ${modelSource}. Run: npm run ai:model -- ${id}`);
+  }
+}
+if (keratsiniDepot) {
+  if (!/^\d+$/.test(keratsiniDepot)) throw new Error(`Keratsini depot must be numeric, got "${keratsiniDepot}"`);
+  for (const name of KERATSINI_FILES) {
+    if (!existsSync(path.join(keratsiniSource, name))) throw new Error(`Keratsini depot requested but ${name} is missing in ${keratsiniSource}. Clone neon-city-keratsini there or set STEAM_KERATSINI_DIR.`);
   }
 }
 if (appId === '480') console.warn('steam: using Spacewar AppID 480 for a local packaging check only; do not upload this.');
@@ -112,6 +122,16 @@ for (const id of MODEL_ORDER) {
   stagedModels.push({ id, depotId, vdfName });
 }
 
+if (keratsiniDepot) {
+  const target = path.join(content, 'dlc-keratsini', 'dlc', 'keratsini');
+  await mkdir(target, { recursive: true });
+  for (const name of KERATSINI_FILES) await cp(path.join(keratsiniSource, name), path.join(target, name), { recursive: true });
+  const template = await readFile(path.join(root, 'steam', 'depot_keratsini.vdf.example'), 'utf8');
+  await writeFile(path.join(generated, 'depot_keratsini.vdf'), template
+    .replaceAll('YOUR_KERATSINI_DEPOT_ID', keratsiniDepot)
+    .replace('/absolute/path/to/neon-city-3d/steam/content/dlc-keratsini/', vdfPath(path.join(content, 'dlc-keratsini')) + '/'));
+}
+
 const appTemplate = await readFile(path.join(root, 'steam', 'app_build.vdf.example'), 'utf8');
 const modelLines = stagedModels.map(model => `    "${model.depotId}" "${model.vdfName}"\n`).join('');
 const appBuild = appTemplate
@@ -120,6 +140,7 @@ const appBuild = appTemplate
   .replaceAll('YOUR_MACOS_DEPOT_ID', depotIds.macos)
   .replaceAll('YOUR_LINUX_DEPOT_ID', depotIds.linux)
   .replace('    // OPTIONAL_MODEL_DEPOT\n', modelLines)
+  .replace('    // OPTIONAL_KERATSINI_DEPOT\n', keratsiniDepot ? `    "${keratsiniDepot}" "depot_keratsini.vdf"\n` : '')
   .replaceAll('/absolute/path/to/steam-build-output/', vdfPath(path.join(generated, 'output')) + '/');
 await writeFile(path.join(generated, 'app_build.vdf'), appBuild);
 
@@ -132,7 +153,7 @@ for (const platform of Object.keys(sources)) {
   await writeFile(path.join(generated, `depot_${platform}.vdf`), vdf);
 }
 
-console.log(`steam: staged ${Object.keys(sources).join(', ')}${stagedModels.length ? ' + model:' + stagedModels.map(model => model.id).join(',') : ''} for AppID ${appId}`);
+console.log(`steam: staged ${Object.keys(sources).join(', ')}${stagedModels.length ? ' + model:' + stagedModels.map(model => model.id).join(',') : ''}${keratsiniDepot ? ' + Keratsini DLC' : ''} for AppID ${appId}`);
 console.log(`steam: depot content -> ${content}`);
 console.log(`steam: VDFs -> ${generated}`);
 console.log(`steam: upload with SteamCMD: +login YOUR_BUILD_ACCOUNT +run_app_build ${path.join(generated, 'app_build.vdf')} +quit`);

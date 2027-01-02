@@ -135,6 +135,14 @@ export function createPlatform({ native = globalThis.neonDesktop ?? null } = {})
     } catch { return Promise.resolve(false); }
   }
 
+  // The Keratsini DLC. 'none' in the browser and in a build that knows nothing of it.
+  async function dlcState() {
+    try { const state = await native?.dlc?.state?.(); return ['ready', 'store'].includes(state) ? state : 'none'; } catch { return 'none'; }
+  }
+  async function openDlc() {
+    try { return await native?.dlc?.open?.() === true; } catch { return false; }
+  }
+
   // The calls below are safe no-ops in the browser, where there is no native bridge.
   function quit() {
     try { native?.app?.quit?.(); } catch { /* the shell is closing */ }
@@ -180,6 +188,8 @@ export function createPlatform({ native = globalThis.neonDesktop ?? null } = {})
     syncAchievements,
     setRichPresence,
     installAIModel,
+    dlcState,
+    openDlc,
     quit,
     toggleFullscreen,
     readSave,

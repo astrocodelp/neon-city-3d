@@ -46,8 +46,15 @@ contextBridge.exposeInMainWorld('neonDesktop', {
     write: json => ipcRenderer.send('save:write', String(json)),
     // Slots and older autosaves, all confirmed.
     readAll: () => ipcRenderer.sendSync('save:read-all'),
+    load: id => ipcRenderer.sendSync('save:load', String(id)),
     store: (id, json) => ipcRenderer.sendSync('save:store', String(id), String(json)),
     remove: id => ipcRenderer.sendSync('save:remove', String(id)),
+  },
+  // The Keratsini DLC: 'ready', 'store' or 'none'. open() starts it or opens its Steam page.
+  dlc: {
+    state: () => ipcRenderer.invoke('dlc:state'),
+    open: () => ipcRenderer.invoke('dlc:open'),
+    home: () => ipcRenderer.send('dlc:home'),
   },
   steam: {
     available: () => ipcRenderer.invoke('steam:available'),

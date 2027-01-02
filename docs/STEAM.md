@@ -134,6 +134,28 @@ unpacked game on each OS, then upload those folders with the SDK's `ContentBuild
 6. Download the [Steamworks SDK](https://partner.steamgames.com/doc/sdk) on the upload machine. Its
    `tools/ContentBuilder` directory contains SteamCMD and the upload scripts.
 
+### The Keratsini DLC
+
+The real map of Keratsini and Drapetsona with Greek voices. It lives in its own repository,
+`neon-city-keratsini`, and is uploaded as one depot that is the same on every operating system.
+
+1. In Steamworks, open the base game and add a **DLC**. Note its AppID and create a depot for it.
+   Give it a price, a store page and its own ownership package.
+2. Clone `neon-city-keratsini` beside this repository, or set `STEAM_KERATSINI_DIR`.
+3. Build the base game and stage with `STEAM_DLC_APP_ID_KERATSINI=<DLC AppID>` set. If its depot ID
+   differs from the AppID, set `STEAM_DEPOT_KERATSINI` too when staging. `steam:prepare` then writes
+   `steam/content/dlc-keratsini/` and `depot_keratsini.vdf`, and adds the depot to `app_build.vdf`.
+
+The depot installs into `<game install>/dlc/keratsini/`. The title screen then shows **Play
+Keratsini**. Without the DLC it shows **Get Keratsini**, which opens the Steam store page. With
+Steam running, Steam says who owns it; without Steam the files are enough. A build without the DLC
+AppID and without the files shows neither button. The DLC's save is `neon-city-keratsini.json`, in
+the same folder and Cloud pattern as the others. To try it in development, clone or link the DLC
+repository to `dlc/keratsini/` (git ignores it) and run `npm run desktop`.
+
+It has its own missions and rules. Weapons, heists, interiors, the casino and crews of the base
+game do not exist on this map, so the store page must not promise them.
+
 ### Build the depot content
 
 Run on each target OS (or CI runners for all three):
@@ -275,6 +297,7 @@ as files through `window.neonDesktop.save`, each written to a temporary file and
 | `neon-city-save-v1.json` | the game being played (autosave) |
 | `neon-city-slot-1.json` to `neon-city-slot-3.json` | the three save slots |
 | `neon-city-auto-1.json`, `neon-city-auto-2.json` | two older autosaves |
+| `neon-city-keratsini.json` | the Keratsini DLC |
 
 Steam Cloud must sync only those files. **Do not enable Auto-Cloud on the `Local Storage` folder.** It
 is Chromium's live database: its files change names and only work together, and it also holds the
@@ -316,6 +339,8 @@ and test a conflict.
 - [ ] Real AppID in `steam_appid.txt`; no Spacewar ID in a shipped depot.
 - [ ] Steamworks SDK binaries are present in CI but not committed; achievements and Cloud tested
       against the real app.
+- [ ] Keratsini DLC: bought, installed, played, removed and refunded on a test account; its store page
+      credits OpenStreetMap, and the ElevenLabs plan allows commercial use.
 - [ ] A save made on one operating system loads on another through Steam Cloud.
 - [ ] Windows/macOS/Linux artifacts boot offline, save, reload and quit cleanly.
 - [ ] Capsule art, screenshots and store copy prepared; the app and taskbar show the game icon.

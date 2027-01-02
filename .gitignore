@@ -13,6 +13,8 @@ __pycache__/
 desktop/game/
 desktop/models/
 desktop/ai-config.json
+desktop/dlc-config.json
+/dlc/
 /models/
 release/
 /www/

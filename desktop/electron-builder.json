@@ -22,6 +22,8 @@
     "shell-rules.cjs",
     "steam-crew.cjs",
     "ai-download.cjs",
+    "dlc.cjs",
+    "dlc-config.json",
     "ai-config.json",
     "game/**/*",
     "!node_modules/node-llama-cpp/bins/**/*",

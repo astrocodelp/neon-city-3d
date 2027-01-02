@@ -1,5 +1,6 @@
 # Unreleased
 
+- Steam: the Keratsini DLC, the real map of Keratsini and Drapetsona with Greek voices, starts from the title screen.
 - Guns and injections turn up at random on the pavements: 18 guns and 16 injections. Every three minutes whatever was taken lies somewhere else.
 - Every finished contract pays a weapon you do not own yet. With full hands it waits at the armory.
 

@@ -10,10 +10,11 @@ const SAVE_NAME = 'neon-city-save-v1.json';
 const savePath = userData => path.join(userData, 'saves', SAVE_NAME);
 
 // The page names a save, never a path.
-const SAVE_IDS = ['live', 'slot1', 'slot2', 'slot3', 'auto1', 'auto2'];
+const SAVE_IDS = ['live', 'slot1', 'slot2', 'slot3', 'auto1', 'auto2', 'keratsini'];
 function pathFor(userData, id) {
   if (!SAVE_IDS.includes(id)) return null;
   if (id === 'live') return savePath(userData);
+  if (id === 'keratsini') return path.join(userData, 'saves', 'neon-city-keratsini.json');   // the DLC's own game
   return path.join(userData, 'saves', `neon-city-${id.slice(0, -1)}-${id.slice(-1)}.json`);
 }
 
